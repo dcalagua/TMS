@@ -25,8 +25,8 @@ import { GpsProvidersPage } from "./GpsProvidersPage";
 function connection(overrides: Partial<GpsConnection> = {}): GpsConnection {
   return {
     id: "conn-geotab", provider: "GEOTAB", displayName: "Geotab Lima", enabled: true, sourceSlug: "geotab",
-    endpointUrl: "https://my.geotab.com", accountLabel: "acme · api@acme.pe", credentialConfigured: true,
-    credentialHint: null, credentialUpdatedAt: "2026-11-30T15:00:00Z", fieldMapping: null, pollIntervalSeconds: 60,
+    endpointUrl: "https://my.geotab.com", accountLabel: "acme · api@acme.pe", accessConfigured: true,
+    credentialHint: null, accessUpdatedAt: "2026-11-30T15:00:00Z", fieldMapping: null, pollIntervalSeconds: 60,
     polled: true, pollingEnabled: true, webhookPath: null, lastPollAt: "2026-11-30T15:10:00Z", lastPollStatus: "OK",
     lastPollError: null, lastPollPositions: 12, consecutiveFailures: 0, circuitOpenUntil: null, nextPollAt: null,
     lastReceivedAt: null, mappedDevices: 3, version: 1, createdAt: "2026-11-30T15:00:00Z",

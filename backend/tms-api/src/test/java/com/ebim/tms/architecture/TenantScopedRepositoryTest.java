@@ -87,8 +87,16 @@ class TenantScopedRepositoryTest {
      * name yet. The table is unreachable from a company-scoped request by construction: V51 revokes
      * every privilege on it from {@code tms_app}, and provisioning runs on the owner connection.
      */
+    /*
+     * {@code GpsProviderConnectionRepository#findWebhookTargetById} (V85, ADR-007 addendum): a signed GPS
+     * webhook names its connection in the URL before any company is known - the connection is what
+     * says whose it is. {@code GpsWebhookService} verifies the HMAC over the raw body with that
+     * connection's own secret before reading or writing anything else, and every later read is
+     * company-scoped.
+     */
     private static final Set<String> DELIBERATELY_UNSCOPED_FINDERS =
-            Set.of("PlatformProvisioningRepository#findByIdempotencyKey");
+            Set.of("PlatformProvisioningRepository#findByIdempotencyKey",
+                    "GpsProviderConnectionRepository#findWebhookTargetById");
 
     @ArchTest
     void no_service_reads_a_row_by_bare_id(JavaClasses classes) {

@@ -81,7 +81,7 @@ public class GpsWebhookService {
      */
     public Caller authenticate(UUID connectionId, String signatureHeader, byte[] body) {
         Optional<GpsProviderConnection> found = connectionId == null ? Optional.empty()
-                : connections.findById(connectionId);
+                : connections.findWebhookTargetById(connectionId);
         if (found.isEmpty() || found.get().provider() != GpsProvider.GENERIC_WEBHOOK || !found.get().enabled()
                 || !found.get().hasCredential()) {
             return refuse("unknown, disabled or non-webhook connection " + connectionId);

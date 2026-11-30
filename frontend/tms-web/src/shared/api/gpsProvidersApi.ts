@@ -17,9 +17,9 @@ export interface GpsConnection {
   sourceSlug: string;
   endpointUrl: string | null;
   accountLabel: string | null;
-  credentialConfigured: boolean;
+  accessConfigured: boolean;
   credentialHint: string | null;
-  credentialUpdatedAt: string | null;
+  accessUpdatedAt: string | null;
   fieldMapping: Record<string, string> | null;
   pollIntervalSeconds: number;
   polled: boolean;

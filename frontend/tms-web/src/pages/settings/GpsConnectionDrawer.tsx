@@ -64,7 +64,7 @@ export function GpsConnectionDrawer({ connection, readOnly, saving, error, webho
   const [dirty, setDirty] = useState(false);
 
   const polled = provider !== "GENERIC_WEBHOOK";
-  const keepCredential = editing && connection.credentialConfigured;
+  const keepCredential = editing && connection.accessConfigured;
 
   function touch<T>(setter: (value: T) => void) {
     return (value: T) => { setter(value); setDirty(true); };
@@ -159,7 +159,7 @@ export function GpsConnectionDrawer({ connection, readOnly, saving, error, webho
               </Typography>
               {keepCredential && (
                 <Typography variant="caption" color="text.secondary" component="p" sx={{ mb: 1 }}>
-                  {t("Guardadas el {{when}}. TMS no las vuelve a mostrar.", { when: fmtDateTime(connection.credentialUpdatedAt) })}
+                  {t("Guardadas el {{when}}. TMS no las vuelve a mostrar.", { when: fmtDateTime(connection.accessUpdatedAt) })}
                 </Typography>
               )}
               <Stack spacing={1.5}>

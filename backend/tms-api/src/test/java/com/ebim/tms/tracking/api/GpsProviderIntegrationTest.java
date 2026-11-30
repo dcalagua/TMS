@@ -199,7 +199,7 @@ class GpsProviderIntegrationTest {
         String created = perform(ADMIN_A, COMPANY_A, post(GPS).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.connection.provider").value("GEOTAB"))
-                .andExpect(jsonPath("$.connection.credentialConfigured").value(true))
+                .andExpect(jsonPath("$.connection.accessConfigured").value(true))
                 .andExpect(jsonPath("$.connection.sourceSlug").value("geotab"))
                 .andExpect(jsonPath("$.webhookSecret").doesNotExist())
                 .andReturn().getResponse().getContentAsString();
