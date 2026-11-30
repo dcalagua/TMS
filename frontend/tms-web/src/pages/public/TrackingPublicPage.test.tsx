@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { axe } from "../../a11y/axe";
@@ -188,6 +188,63 @@ describe("TrackingPublicPage at 390 px", () => {
     const languages = screen.getByRole("group", { name: "Idioma" });
     expect(within(languages).getByRole("button", { name: "ES" })).toHaveAttribute("aria-pressed", "true");
     expect(within(languages).getByRole("button", { name: "EN" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("offers the delivery survey once the order is delivered, and thanks the customer after sending", async () => {
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (String(url).endsWith("/survey")) {
+        return json({ rating: 4, comment: "Llegó bien", submittedAt: "2026-10-22T17:00:00Z", alreadySubmitted: false }, 201);
+      }
+      expect(init?.method ?? "GET").toBe("GET");
+      return json({ ...DELIVERED, survey: { available: true, submitted: false, rating: null } });
+    });
+    renderPage();
+
+    expect(await screen.findByRole("heading", { level: 2, name: "¿Cómo fue tu entrega?" })).toBeInTheDocument();
+    const send = screen.getByRole("button", { name: "Enviar" });
+    expect(send).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("radio", { name: "4 de 5 estrellas" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Comentario (opcional)" }), { target: { value: "  Llegó bien " } });
+    expect(screen.getByText("13 / 500")).toBeInTheDocument();
+    fireEvent.click(send);
+
+    expect(await screen.findByRole("heading", { level: 2, name: "¡Gracias por tu opinión!" })).toBeInTheDocument();
+    const surveyCall = fetchMock.mock.calls.find(([url]) => String(url).endsWith("/survey")) as [string, RequestInit];
+    expect(surveyCall[0]).toMatch(new RegExp(`/public/tracking/${TOKEN}/survey$`));
+    expect(surveyCall[1].method).toBe("POST");
+    expect(JSON.parse(String(surveyCall[1].body))).toEqual({ rating: 4, comment: "Llegó bien" });
+    const headers = new Headers(surveyCall[1].headers);
+    expect(headers.has("Authorization")).toBe(false);
+    expect(surveyCall[1].credentials).toBe("omit");
+  });
+
+  it("thanks a customer who already answered instead of asking again", async () => {
+    fetchMock.mockImplementation(async () => json({ ...DELIVERED, survey: { available: false, submitted: true, rating: 5 } }));
+    renderPage();
+
+    expect(await screen.findByRole("heading", { level: 2, name: "¡Gracias por tu opinión!" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Enviar" })).not.toBeInTheDocument();
+  });
+
+  it("shows no survey while the order is still on its way", async () => {
+    fetchMock.mockImplementation(async () => json({ ...BASE, survey: { available: false, submitted: false, rating: null } }));
+    renderPage();
+
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByText("¿Cómo fue tu entrega?")).not.toBeInTheDocument();
+  });
+
+  it("says so when the survey is no longer accepted", async () => {
+    fetchMock.mockImplementation(async (url: string) => (String(url).endsWith("/survey")
+      ? json({ code: "resource-not-found", status: 404 }, 404)
+      : json({ ...DELIVERED, survey: { available: true, submitted: false, rating: null } })));
+    renderPage();
+
+    await screen.findByRole("heading", { level: 2, name: "¿Cómo fue tu entrega?" });
+    fireEvent.click(screen.getByRole("radio", { name: "2 de 5 estrellas" }));
+    fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Esta encuesta ya no está disponible."));
   });
 
   it("has no automatically detectable accessibility violations", async () => {

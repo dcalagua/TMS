@@ -104,6 +104,10 @@ export const CAPABILITY = {
   CLAIMS_MANAGE: "CLAIMS_MANAGE",
   /** Aceptar, aceptar en parte o rechazar el reclamo que abrió **otra** persona (cuatro ojos). */
   CLAIMS_DECIDE: "CLAIMS_DECIDE",
+  /** ADR-032: ver las políticas de avisos al cliente, el historial y los avisos de un pedido. */
+  CUSTOMER_NOTIFICATIONS_VIEW: "CUSTOMER_NOTIFICATIONS_VIEW",
+  /** ADR-032: cambiar las políticas, reintentar un aviso fallido y el teléfono de avisos de un pedido. */
+  CUSTOMER_NOTIFICATIONS_MANAGE: "CUSTOMER_NOTIFICATIONS_MANAGE",
 } as const;
 
 /**

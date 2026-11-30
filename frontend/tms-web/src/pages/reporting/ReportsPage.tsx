@@ -28,6 +28,7 @@ import { t } from "../../lib/i18n";
 import { fmtDate, fmtDateTime, fmtDecimal, fmtMoney, fmtPercent, fmtQuantity, fmtVolumeM3, fmtWeightKg } from "../../lib/locale";
 import { DailyColumnChart } from "./DailyColumnChart";
 import { CarbonFootprintSection } from "./CarbonFootprintSection";
+import { DeliverySatisfactionSection } from "./DeliverySatisfactionSection";
 
 /** El periodo más largo que se puede elegir, en días con los dos extremos. */
 const MAX_RANGE_DAYS = 30;
@@ -49,6 +50,8 @@ export function ReportsPage() {
   const companyId = selected?.id ?? "";
   // V73: la huella de carbono del período, con su propio permiso.
   const canReadEmissions = hasPermission("settlement.emission:read");
+  // ADR-032: la encuesta de entrega que el cliente contesta desde el enlace de seguimiento.
+  const canReadSurveys = hasPermission("orders.order:read");
 
   // Los últimos 30 días, escritos en el filtro y no dejados al backend: así el chip dice qué
   // periodo rige. Se aplica al elegirlo, no se puede vaciar y no pasa de 30 días.
@@ -305,6 +308,12 @@ export function ReportsPage() {
           </Table>
         </TableContainer>
       </AppCard>
+
+      {canReadSurveys && (
+        <Box sx={{ mt: 3 }}>
+          <DeliverySatisfactionSection companyId={companyId} from={report.from} to={report.to} />
+        </Box>
+      )}
 
       {canReadEmissions && (
         <Box sx={{ mt: 3 }}>

@@ -119,6 +119,9 @@ export const UsersPage = lazy(() =>
   import("../pages/settings/UsersPage").then((m) => ({ default: m.UsersPage })));
 export const IntegrationsPage = lazy(() =>
   import("../pages/settings/IntegrationsPage").then((m) => ({ default: m.IntegrationsPage })));
+// ADR-032: «Avisos al cliente» — políticas por evento e historial de lo enviado.
+export const CustomerNotificationsPage = lazy(() =>
+  import("../pages/settings/CustomerNotificationsPage").then((m) => ({ default: m.CustomerNotificationsPage })));
 export const AuditPage = lazy(() =>
   import("../pages/security/AuditPage").then((m) => ({ default: m.AuditPage })));
 

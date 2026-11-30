@@ -5,7 +5,7 @@ import {
   PlaceRounded, TripOriginRounded, PinDropRounded, CropFreeRounded, CalendarViewWeekRounded, AltRouteRounded,
   BusinessRounded, AccountTreeRounded, LocalShippingRounded, BadgeRounded,
   PaidRounded,
-  ApartmentRounded, GroupsRounded, PowerRounded, HistoryRounded,
+  ApartmentRounded, GroupsRounded, PowerRounded, HistoryRounded, ForumRounded,
   EventAvailableRounded,
   ReceiptLongRounded,
   EventNoteRounded,
@@ -110,6 +110,7 @@ export const ICON_TINTS: Record<string, string> = {
   "/settings/company": "#B0BEC5",
   "/settings/users": "#42A5F5",
   "/settings/integrations": "#26C6DA",
+  "/settings/customer-notifications": "#66BB6A",
   "/security/audit": "#FF8A65",
   "/account": "#B0BEC5",
 };
@@ -287,6 +288,9 @@ export const NAV_SECTIONS: NavSection[] = [
       // Lleva su propia capability, a diferencia de sus dos vecinas: emitir una credencial de
       // máquina no es deliberadamente la misma decisión que invitar a una persona.
       { to: "/settings/integrations", label: "Integraciones", icon: <PowerRounded />, capability: "INTEGRATION_VIEW" },
+      // ADR-032: qué mensajes recibe el cliente final. Su propia capability: escribir a clientes es una
+      // decisión distinta de administrar personas.
+      { to: "/settings/customer-notifications", label: "Avisos al cliente", icon: <ForumRounded />, capability: "CUSTOMER_NOTIFICATIONS_VIEW" },
       // También la suya, y por una razón más afilada que la del hub de integraciones: el
       // rastro de auditoría nombra a colegas. Un PLANNER pasa el filtro IAM_VIEW del grupo,
       // pero `audit.log:read` solo se concede a los dos roles de administración.

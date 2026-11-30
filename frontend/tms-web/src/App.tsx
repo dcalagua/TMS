@@ -30,6 +30,7 @@ import {
   DeliveryTrackingPage, ShipmentTrackingPage,
   DocumentDeliveriesPage, PortalTripPage, PortalTripsPage, PortalInvoicePage, PortalInvoicesPage,
   TrackingPublicPage,
+  CustomerNotificationsPage,
 } from "./app/lazyRoutes";
 
 /**
@@ -149,6 +150,7 @@ export default function App() {
                     <Route path="settings/company" element={<CompanySettingsPage />} />
                     <Route path="settings/users" element={<UsersPage />} />
                     <Route path="settings/integrations" element={<IntegrationsPage />} />
+                    <Route path="settings/customer-notifications" element={<CustomerNotificationsPage />} />
 
                     {/* El histórico de auditoría, al lado de la administración de usuarios que en
                         buena parte explica. Solo lectura y tras su propio permiso: quién hizo qué
