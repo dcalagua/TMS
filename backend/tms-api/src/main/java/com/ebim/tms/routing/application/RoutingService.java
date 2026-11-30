@@ -66,6 +66,7 @@ public class RoutingService implements RoutingPort {
     private static final String PROVIDER_METRIC = "tms.routing.provider.calls";
     private static final String PROVIDER_TIMER = "tms.routing.provider.duration";
     private static final String MATRIX_TIMER = "tms.routing.matrix.duration";
+    private static final String MATRIX_PROVIDER_TIMER = "tms.routing.provider.matrix.duration";
 
     private final TravelEstimateRepository cache;
     private final List<RoutingProviderAdapter> adapters;
@@ -146,12 +147,7 @@ public class RoutingService implements RoutingPort {
                 asked = asked.subList(0, budget);
             }
 
-            Map<Leg, TravelEstimate> answers = new LinkedHashMap<>();
-            for (Leg leg : asked) {
-                estimate(companyId, leg.origin(), leg.destination())
-                        .ifPresent(estimate -> answers.put(leg, estimate));
-            }
-            return answers;
+            return resolveAll(companyId, asked);
         } finally {
             sample.stop(Timer.builder(MATRIX_TIMER)
                     .description("Time to answer one routing matrix, cache reads and provider calls included")
@@ -182,6 +178,98 @@ public class RoutingService implements RoutingPort {
         return legs;
     }
 
+    /**
+     * The matrix's own chain (ADR-010 addendum): every leg read from the cache, the misses asked of
+     * the provider in <em>one</em> table request, and whatever the provider could not answer
+     * estimated locally - each leg exactly as {@link #resolve} would have answered it, only batched.
+     *
+     * <p>Leg by leg, a 50-stop matrix against a road service was 2450 HTTP round trips; as a table
+     * it is one (or a handful, when the server caps the table size and the adapter chunks it). With
+     * no provider configured nothing changes: every miss is the local estimate, as before.
+     */
+    private Map<Leg, TravelEstimate> resolveAll(UUID companyId, List<Leg> asked) {
+        RoutingProviderAdapter provider = firstAvailableAdapter();
+        String providerName = provider == null ? fallback.name() : provider.name();
+        OffsetDateTime now = now();
+
+        Map<Leg, TravelEstimate> answers = new LinkedHashMap<>();
+        // LinkedHashMap rather than Map.of/HashMap: the value is the expired row, or null for a miss.
+        Map<Leg, TravelEstimateRow> misses = new LinkedHashMap<>();
+        for (Leg leg : asked) {
+            Optional<TravelEstimateRow> cached = cache.findLeg(companyId, providerName,
+                    leg.origin().latitude(), leg.origin().longitude(),
+                    leg.destination().latitude(), leg.destination().longitude());
+            if (cached.isPresent() && cached.get().isFreshAt(now)) {
+                count(LOOKUP_METRIC, "hit");
+                answers.put(leg, cached.get().toEstimate());
+            } else {
+                count(LOOKUP_METRIC, cached.isPresent() ? "expired" : "miss");
+                misses.put(leg, cached.orElse(null));
+            }
+        }
+
+        if (!misses.isEmpty()) {
+            Map<Leg, TravelEstimate> measured = provider == null ? Map.of() : askMatrix(provider, misses.keySet());
+            for (Map.Entry<Leg, TravelEstimateRow> miss : misses.entrySet()) {
+                Leg leg = miss.getKey();
+                TravelEstimate answer = measured.get(leg);
+                TravelEstimate computed = atStoredPrecision(
+                        answer != null ? answer : localEstimate(leg.origin(), leg.destination()));
+                store(companyId, leg.origin(), leg.destination(), computed, miss.getValue(), providerName, now);
+                answers.put(leg, computed);
+            }
+        }
+
+        // The caller's order, whichever path answered each leg.
+        Map<Leg, TravelEstimate> ordered = new LinkedHashMap<>();
+        for (Leg leg : asked) {
+            TravelEstimate answer = answers.get(leg);
+            if (answer != null) {
+                ordered.put(leg, answer);
+            }
+        }
+        return ordered;
+    }
+
+    /**
+     * One table request for the distinct origins and destinations of the missed legs. Returns only
+     * the legs that were asked for; anything the provider could not measure is absent. Never throws
+     * - the same broad catch as {@link #compute}, for the same reason.
+     */
+    private Map<Leg, TravelEstimate> askMatrix(RoutingProviderAdapter provider, Set<Leg> legs) {
+        Set<GeoPoint> origins = new LinkedHashSet<>();
+        Set<GeoPoint> destinations = new LinkedHashSet<>();
+        for (Leg leg : legs) {
+            origins.add(leg.origin());
+            destinations.add(leg.destination());
+        }
+        Timer.Sample sample = Timer.start(meterRegistry);
+        try {
+            Map<Leg, TravelEstimate> table = provider.matrix(List.copyOf(origins), List.copyOf(destinations));
+            Map<Leg, TravelEstimate> wanted = new LinkedHashMap<>();
+            if (table != null) {
+                for (Leg leg : legs) {
+                    TravelEstimate answer = table.get(leg);
+                    if (answer != null) {
+                        wanted.put(leg, answer);
+                    }
+                }
+            }
+            count(PROVIDER_METRIC, wanted.isEmpty() ? "empty" : "ok", provider.name());
+            return wanted;
+        } catch (RuntimeException failed) {
+            count(PROVIDER_METRIC, "error", provider.name());
+            log.warn("Routing provider {} failed a matrix of {} legs; falling back to local estimates: {}",
+                    provider.name(), legs.size(), failed.toString());
+            return Map.of();
+        } finally {
+            sample.stop(Timer.builder(MATRIX_PROVIDER_TIMER)
+                    .tag("provider", provider.name())
+                    .description("Time a routing provider took to answer one matrix request")
+                    .register(meterRegistry));
+        }
+    }
+
     /** Cache, then provider, then local estimate. */
     private TravelEstimate resolve(UUID companyId, GeoPoint origin, GeoPoint destination) {
         RoutingProviderAdapter provider = firstAvailableAdapter();
@@ -199,7 +287,7 @@ public class RoutingService implements RoutingPort {
         count(LOOKUP_METRIC, cached.isPresent() ? "expired" : "miss");
 
         TravelEstimate computed = atStoredPrecision(compute(provider, origin, destination));
-        store(companyId, origin, destination, computed, cached.orElse(null), now);
+        store(companyId, origin, destination, computed, cached.orElse(null), providerName, now);
         return computed;
     }
 
@@ -327,16 +415,17 @@ public class RoutingService implements RoutingPort {
      * a call with no transaction at all starts this class's own read-write one, where it is false.
      */
     private void store(UUID companyId, GeoPoint origin, GeoPoint destination, TravelEstimate estimate,
-            TravelEstimateRow expired, OffsetDateTime now) {
+            TravelEstimateRow expired, String lookedUpAs, OffsetDateTime now) {
         if (TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {
             count(LOOKUP_METRIC, "not-stored-read-only");
             return;
         }
         OffsetDateTime expiresAt = now.plus(properties.cacheTtl());
+        TravelEstimateRow existing = rowToRefresh(companyId, origin, destination, estimate, expired, lookedUpAs);
         try {
-            if (expired != null) {
-                expired.refresh(estimate, expiresAt);
-                cache.saveAndFlush(expired);
+            if (existing != null) {
+                existing.refresh(estimate, expiresAt);
+                cache.saveAndFlush(existing);
             } else {
                 cache.saveAndFlush(new TravelEstimateRow(companyId, origin, destination, estimate, expiresAt));
             }
@@ -344,6 +433,30 @@ public class RoutingService implements RoutingPort {
             count(LOOKUP_METRIC, "raced");
             log.debug("Another instance cached the same leg first; keeping its row.");
         }
+    }
+
+    /**
+     * The row this answer belongs in, when one exists.
+     *
+     * <p>A row's identity includes the provider that <em>produced</em> it. The lookup was made under
+     * the provider that <em>would</em> answer, and the two differ when a road provider is configured
+     * but could not measure this leg: the answer is then a local estimate and belongs under the
+     * local estimator's name. Inserting it blindly the second time that happens would hit
+     * {@code uq_travel_estimate_leg} - and inside the caller's transaction PostgreSQL aborts the
+     * whole transaction on a unique violation, which is a routing lookup failing a planning run.
+     * Looking the right row up first and refreshing it is what keeps "routing never fails a
+     * decision" true with a provider that is sometimes down (ADR-010 addendum).
+     */
+    private TravelEstimateRow rowToRefresh(UUID companyId, GeoPoint origin, GeoPoint destination,
+            TravelEstimate estimate, TravelEstimateRow expired, String lookedUpAs) {
+        if (expired != null && expired.provider().equals(estimate.provider())) {
+            return expired;
+        }
+        if (estimate.provider().equals(lookedUpAs)) {
+            return expired;
+        }
+        return cache.findLeg(companyId, estimate.provider(), origin.latitude(), origin.longitude(),
+                destination.latitude(), destination.longitude()).orElse(null);
     }
 
     /** The first configured adapter that says it can answer, or {@code null} for none. */

@@ -16,6 +16,8 @@ import com.ebim.tms.shared.audit.AuditAggregateType;
 import com.ebim.tms.shared.audit.AuditRecorder;
 import com.ebim.tms.shared.security.CompanyScope;
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.OffsetDateTime;
 import java.time.DateTimeException;
 import java.time.ZoneId;
 import java.util.HashMap;
@@ -60,13 +62,15 @@ public class LocationService {
     private final ZoneRepository zoneRepository;
     private final AuditActorProvider auditActorProvider;
     private final AuditRecorder auditRecorder;
+    private final Clock clock;
 
     public LocationService(LocationRepository locationRepository, ZoneRepository zoneRepository,
-            AuditActorProvider auditActorProvider, AuditRecorder auditRecorder) {
+            AuditActorProvider auditActorProvider, AuditRecorder auditRecorder, Clock clock) {
         this.locationRepository = locationRepository;
         this.zoneRepository = zoneRepository;
         this.auditActorProvider = auditActorProvider;
         this.auditRecorder = auditRecorder;
+        this.clock = clock;
     }
 
     @Transactional(readOnly = true)
@@ -108,11 +112,12 @@ public class LocationService {
                 request.zoneId(), request.serviceTimeMinutes(), identity.system(), identity.reference(), actorId);
         location.setDeliveryContact(blankToNull(request.contactName()), blankToNull(request.contactPhone()),
                 blankToNull(request.deliveryInstructions()), actorId);
+        location.recordCoordinateProvenance(request.geoSource(), request.geoPrecision(), OffsetDateTime.now(clock));
         location.replaceRoles(request.roles());
 
         Location saved = saveOrConflict(location, code);
         auditRecorder.record(scope, AuditAggregateType.LOCATION, saved.id(), AuditAction.CREATE,
-                Map.of("code", saved.code(), "type", saved.type().name()));
+                withGeoSource(Map.of("code", saved.code(), "type", saved.type().name()), saved));
         return LocationView.from(saved, zone);
     }
 
@@ -137,11 +142,12 @@ public class LocationService {
                 request.serviceTimeMinutes(), identity.system(), identity.reference(), actorId);
         location.setDeliveryContact(blankToNull(request.contactName()), blankToNull(request.contactPhone()),
                 blankToNull(request.deliveryInstructions()), actorId);
+        location.recordCoordinateProvenance(request.geoSource(), request.geoPrecision(), OffsetDateTime.now(clock));
         location.replaceRoles(request.roles());
 
         Location saved = saveOrConflict(location, code);
         auditRecorder.record(scope, AuditAggregateType.LOCATION, saved.id(), AuditAction.UPDATE,
-                Map.of("code", saved.code()));
+                withGeoSource(Map.of("code", saved.code()), saved));
         return LocationView.from(saved, zone);
     }
 
@@ -200,6 +206,19 @@ public class LocationService {
         auditRecorder.record(scope, AuditAggregateType.LOCATION, saved.id(),
                 active ? AuditAction.ACTIVATE : AuditAction.DEACTIVATE, Map.of("code", saved.code()));
         return LocationView.from(saved, resolveZone(scope, saved.zoneId()));
+    }
+
+    /** Adds how the point was obtained (V79) to an audit entry, when it is known. */
+    private static Map<String, Object> withGeoSource(Map<String, Object> metadata, Location location) {
+        if (location.geoSource() == null) {
+            return metadata;
+        }
+        Map<String, Object> extended = new HashMap<>(metadata);
+        extended.put("geoSource", location.geoSource().name());
+        if (location.geoPrecision() != null) {
+            extended.put("geoPrecision", location.geoPrecision().name());
+        }
+        return extended;
     }
 
     private Location find(CompanyScope scope, UUID id) {
