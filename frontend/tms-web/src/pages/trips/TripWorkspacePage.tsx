@@ -56,6 +56,8 @@ import { findingText } from "../fleet/fleetDocumentText";
 import { TenderWaterfallCard } from "./TenderWaterfallCard";
 import { WorkspaceCard } from "./WorkspaceCard";
 import { ShareTrackingDrawer } from "./ShareTrackingDrawer";
+import { TripChatButton } from "./TripChatDrawer";
+import { TripLoadCheckCard } from "./TripLoadCheckCard";
 import { useCanShareTracking } from "../orders/trackingLinks";
 import { R, STATUS, neutralSoft, type StatusTone } from "../../theme";
 
@@ -631,6 +633,8 @@ export function TripWorkspacePage() {
                 </Button>
               </>
             )}
+            {/* V82: el chat con el transportista del viaje, con lo que aún no se leyó. */}
+            <TripChatButton companyId={companyId} tripId={trip.id} shipmentNumber={trip.shipmentNumber} canWrite={canExecute} />
             {/* La hoja de ruta se abre en otra pestaña: imprimirla no saca a nadie del viaje. */}
             <Button
               component={Link} to={`/trips/${trip.id}/print`} target="_blank" rel="noopener"
@@ -820,6 +824,17 @@ export function TripWorkspacePage() {
                           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
                             {stop.executionNotes}
                           </Typography>
+                        )}
+
+                        {/* V82: la constancia de entrega imprimible, cuando ya hay algo registrado. */}
+                        {stopDeliveries.length > 0 && (
+                          <Button
+                            component={Link} to={`/trips/${trip.id}/stops/${stop.id}/pod`} target="_blank" rel="noopener"
+                            size="small" startIcon={<PrintRounded />} onClick={(event) => event.stopPropagation()}
+                            sx={{ mt: 0.5, textTransform: "none" }}
+                          >
+                            {t("Constancia de entrega")}
+                          </Button>
                         )}
 
                         {/* Los pedidos de esta parada y qué se entregó de cada uno. Un pedido sin
@@ -1065,6 +1080,9 @@ export function TripWorkspacePage() {
               />
             }
           />
+
+          {/* V82: lo que el conductor confirmó de la carga antes de la primera parada. */}
+          <TripLoadCheckCard companyId={companyId} tripId={trip.id} />
 
           {canReadEmissions && <TripEmissionCard companyId={companyId} tripId={trip.id} version={trip.version} />}
 

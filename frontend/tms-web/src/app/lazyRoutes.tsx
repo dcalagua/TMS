@@ -128,6 +128,13 @@ export const CustomerNotificationsPage = lazy(() =>
 export const AuditPage = lazy(() =>
   import("../pages/security/AuditPage").then((m) => ({ default: m.AuditPage })));
 
+// V82: la constancia de entrega imprimible de una parada y la revisión de ubicaciones propuestas
+// por los conductores.
+export const StopPodPrintPage = lazy(() =>
+  import("../pages/trips/StopPodPrintPage").then((m) => ({ default: m.StopPodPrintPage })));
+export const LocationProposalsPage = lazy(() =>
+  import("../pages/masters/LocationProposalsPage").then((m) => ({ default: m.LocationProposalsPage })));
+
 // ADR-029: la página pública del enlace de seguimiento. Fuera de todo armazón y sin sesión; lleva su
 // propio <Suspense> en App.tsx porque no vive bajo AppLayout.
 export const TrackingPublicPage = lazy(() =>

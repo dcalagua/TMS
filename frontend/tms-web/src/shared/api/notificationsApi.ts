@@ -17,6 +17,7 @@ export const NOTIFICATION_TYPES = [
   "DELIVERY_FAILED",
   "TRIP_DISPATCHED",
   "TRIP_READY_TO_CLOSE",
+  "TRIP_MESSAGE_RECEIVED",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 

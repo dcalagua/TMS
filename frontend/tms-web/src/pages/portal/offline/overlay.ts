@@ -4,7 +4,7 @@ import type {
 import { STOP_TRANSITION_TARGET } from "../../../shared/api/portalApi";
 import type { StopExecutionStatus } from "../../../shared/api/planningApi";
 import {
-  byCreatedAt, isDocumentEntry, isPositionEntry, type DocumentOutboxEntry, type ExecutionOutboxEntry, type OutboxEntry,
+  byCreatedAt, isDocumentEntry, isDriverEntry, isPositionEntry, type DocumentOutboxEntry, type ExecutionOutboxEntry, type OutboxEntry,
 } from "./types";
 
 /**
@@ -73,6 +73,8 @@ export function applyOutboxOverlay(detail: PortalTripDetail, entries: OutboxEntr
   const failedExecutions: ExecutionOutboxEntry[] = [];
   for (const entry of [...entries].sort(byCreatedAt)) {
     if (entry.tripId !== detail.trip.tripId || isPositionEntry(entry)) continue;
+    // V82: el chat, la carga y las ubicaciones se pintan en sus propias vistas, no en las paradas.
+    if (isDriverEntry(entry)) continue;
     if (!isDocumentEntry(entry)) {
       (entry.state === "FAILED" ? failedExecutions : executions).push(entry);
       continue;

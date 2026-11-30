@@ -800,6 +800,7 @@ export const ENUM_LABELS = {
     CUSTOMER_CLOSED: "Cliente cerrado",
     DELIVERY_FAILED: "Entrega fallida",
     DELIVERY_REJECTED: "Entrega rechazada",
+    LOAD_DISCREPANCY: "Diferencia en la carga",
     OTHER: "Otra",
     TRAFFIC_DELAY: "Demora por tráfico",
     VEHICLE_BREAKDOWN: "Avería del vehículo",

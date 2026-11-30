@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import {
   SpeedRounded, BroadcastOnPersonalRounded, BarChartRounded,
   AssignmentTurnedInRounded, ViewKanbanRounded, MapRounded,
-  PlaceRounded, TripOriginRounded, PinDropRounded, CropFreeRounded, CalendarViewWeekRounded, AltRouteRounded,
+  PlaceRounded, EditLocationAltRounded, TripOriginRounded, PinDropRounded, CropFreeRounded, CalendarViewWeekRounded, AltRouteRounded,
   BusinessRounded, AccountTreeRounded, LocalShippingRounded, BadgeRounded,
   PaidRounded,
   ApartmentRounded, GroupsRounded, PowerRounded, HistoryRounded, ForumRounded,
@@ -96,6 +96,7 @@ export const ICON_TINTS: Record<string, string> = {
   "/incidents": "#FF8A65",
   "/work-assignments": "#7E57C2",
   "/masters/locations": "#4FC3F7",
+  "/masters/location-proposals": "#4FC3F7",
   "/masters/origins": "#4DB6AC",
   "/masters/destinations": "#7986CB",
   "/masters/zones": "#9CCC65",
@@ -223,6 +224,9 @@ export const NAV_SECTIONS: NavSection[] = [
       // en el menú porque así es como sigue pensando el trabajo un planificador, y porque rutas,
       // pedidos y planificación hablan ese vocabulario.
       { to: "/masters/locations", label: "Ubicaciones", icon: <PlaceRounded /> },
+      // V82: lo que los conductores corrigieron desde la puerta del cliente, para revisar.
+      { to: "/masters/location-proposals", label: "Ubicaciones propuestas", icon: <EditLocationAltRounded />,
+        permission: "masterdata.location:read" },
       { to: "/masters/origins", label: "Orígenes", icon: <TripOriginRounded /> },
       { to: "/masters/destinations", label: "Destinos", icon: <PinDropRounded /> },
       { to: "/masters/zones", label: "Zonas", icon: <CropFreeRounded /> },

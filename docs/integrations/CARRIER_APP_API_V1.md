@@ -1,10 +1,320 @@
-# Carrier app API v1
+# Carrier App API v1 (driver app)
 
-The HTTP contract a carrier-side client (the web portal PWA, the native Android driver app) uses
-against TMS. Other sections of this document may be added by other branches; this one is owned by
-ADR-033.
+**Audience:** the developer of the native Android driver app. **Status:** v1, implemented on branch
+`feat/driver-app-parity` (migration V82) on top of the carrier portal (ADR-018, V57; V70 addendum;
+ADR-019). The web portal (`frontend/tms-web/src/pages/portal`) is a client of exactly these endpoints;
+nothing below is web-only.
 
-## Positions: share the device's location while a trip is on the road (ADR-033)
+TMS stays the source of truth: the app reads and writes through the Spring Boot API only. It never
+talks to the database or to Supabase Storage directly; Supabase is used **only for sign-in**.
+
+---
+
+## 1. Conventions
+
+### 1.1 Base URL and headers
+
+```
+Base:            https://<tms-api-host>/api/v1
+Authorization:   Bearer <Supabase access token (JWT)>
+X-Company-Id:    <uuid of the company, from GET /api/v1/me>
+Idempotency-Key: <client-generated, 1..128 chars; UUID v4 recommended>   (every write)
+Accept:          application/json
+```
+
+* **Auth.** Sign in with Supabase Auth (email/password or the method the tenant uses) and send the
+  access token as a bearer. Refresh it with the Supabase SDK before it expires; a `401` means refresh
+  and retry. No cookies, no sessions: every request is self-contained.
+* **Who may call.** A user whose membership in the company has a `carrier_id` and the role
+  `CARRIER_OPERATOR`. The carrier is resolved **server-side** from the membership, never from the
+  request. Permissions used here: `portal.trip:read` (reads), `portal.stop:execute` (stop actions,
+  incidents, chat, load check, location proposals), `portal.delivery:report` (delivery result + POD).
+* **Bootstrap.** `GET /api/v1/me` returns the user, their companies and the permissions per company.
+  Pick the company whose membership carries the carrier; send its id as `X-Company-Id`.
+* **Times** are ISO-8601 with offset (`2026-12-01T08:15:00-05:00` or `...Z`). Every write that
+  happened "at a time" accepts the **phone's** time of the tap (`occurredAt`, `sentAt`,
+  `checkedAt`, `capturedAt`, `deliveredAt`): send the time the driver pressed the button, not the
+  time of the sync. The server clamps future times to its own clock (stop actions refuse a time more
+  than the allowed skew in the future).
+* **Files** go as `multipart/form-data` parts. Accepted media types: `image/jpeg`, `image/png`,
+  `image/webp` (the deployment may also accept `application/pdf`); max **5 MB per file** by default
+  (`TMS_EVIDENCE_MAX_FILE_SIZE`), 32 MB per request. Downscale photos on the phone (the web portal
+  uses a 1600 px long edge, JPEG 0.8). Nothing is ever exposed by URL: files are downloaded through
+  the authenticated endpoints below.
+
+### 1.2 Errors (RFC 9457, `application/problem+json`)
+
+Every failure has the same shape:
+
+```json
+{
+  "type": "urn:tms:problem:conflict",
+  "title": "Conflicting request",
+  "status": 409,
+  "detail": "Confirm the load of trip SH-000123 before starting its stops.",
+  "instance": "/api/v1/portal/trips/6f0.../stops/91c.../arrive",
+  "code": "conflict",
+  "timestamp": "2026-12-01T13:15:02.117Z",
+  "correlationId": "8f2c1d40-3b6e-4a11-9c77-52b0d9a1e004"
+}
+```
+
+Branch on `status` and `code`, show `detail` to the driver (English today; the web portal maps it).
+
+| HTTP | `code` | Meaning for the app | Retry? |
+|---|---|---|---|
+| 400 | `malformed-request` / `validation-failed` | The request breaks a rule (missing field, too long, bad coordinates, photos not stored on this deployment). | **No.** Mark the queued item failed and show `detail`. |
+| 401 | `unauthenticated` / `invalid-token` | Token missing/expired. | Pause the queue, refresh the token, then resume. |
+| 403 | `access-denied`, `company-scope-forbidden`, `principal-not-provisioned` | Not a carrier user / lacks the permission / not a member of `X-Company-Id`. | No. |
+| 404 | `resource-not-found` | The trip is not one of **your carrier's dispatched** trips (same answer for "does not exist"), or the stop/order/message is not on it. | No. |
+| 409 | `conflict` | State does not allow it (trip not `IN_TRANSIT`, stop not reached, load already confirmed, load check required first, proposal already reviewed). | No. |
+| 409 | `idempotency-key-reused` | The same key was used for a **different** action/target. Client bug: generate a new key. | No. |
+| 413 | `payload-too-large` | File over the limit. | No. |
+| 423 | `tenant-suspended` | The tenant is suspended: writes refused, reads still work. | Later. |
+| 5xx / no response | `internal-error`, `storage-unavailable`, ... | Server or network trouble. | **Yes**, same key, exponential back-off (the web portal uses 5 s, 10 s, 20 s ... up to 5 min). |
+
+### 1.3 Idempotency and offline replay (the contract that makes offline safe)
+
+* Generate **one key per user intent** (when the driver opens the form / taps the button), persist it
+  with the queued request, and reuse it on **every** retry of that request.
+* A replay with the same key and the same target is answered `200` with the current state and
+  **records nothing new** (no second event, message, check, proposal, notification or webhook).
+* The same key with another target/action is `409 idempotency-key-reused`.
+* Keys are unique per (company, user): two drivers can never collide.
+* **Ordering.** Send the queued writes of one trip **in the order they were made, one at a time**:
+  the load check before the arrival at the first stop, the arrival before the delivery of that stop,
+  a chat message after whatever preceded it. Do not let a later item of the same trip overtake an
+  earlier one that is still pending; items of different trips are independent. If something of the
+  trip is still queued, queue the new action too even if the network is back.
+* Keep photos/signatures as files in the queue (the web portal keeps them as blobs in IndexedDB) so a
+  replay re-sends the same bytes.
+
+### 1.4 Reads offline
+
+`GET` responses can be cached per (user, company, path) and shown with their age when there is no
+signal. Wipe the cache and the queue when the user signs out or another user signs in on the device.
+
+---
+
+## 2. Trips (existing, ADR-018 / V70 - relied on)
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | `/portal/trips?days=14&pendingOnly=false` | `portal.trip:read` | My carrier's dispatched trips, newest first (`days` 1..90). |
+| GET | `/portal/trips/{tripId}` | `portal.trip:read` | One trip: stops in sequence, each with `executionStatus`, `allowedExecutionTransitions`, contact, `latitude/longitude`, `orders` (with `lines` and the recorded `delivery`) and `documents`; plus `incidents` and `evidenceEnabled`. |
+| POST | `/portal/trips/{tripId}/stops/{stopId}/arrive` | `portal.stop:execute` | JSON `{"occurredAt": "...", "notes": null, "latitude": -12.05, "longitude": -77.04}` (position optional, both or neither). |
+| POST | `/portal/trips/{tripId}/stops/{stopId}/service` | `portal.stop:execute` | `{"occurredAt": "..."}` |
+| POST | `/portal/trips/{tripId}/stops/{stopId}/complete` | `portal.stop:execute` | `{"occurredAt": "..."}` |
+| POST | `/portal/trips/{tripId}/stops/{stopId}/fail` | `portal.stop:execute` | `{"occurredAt": "...", "exceptionType": "CUSTOMER_CLOSED", "notes": "..."}` |
+| POST | `/portal/trips/{tripId}/incidents` | `portal.stop:execute` | `{"tripStopId": null, "exceptionType": "TRAFFIC_DELAY", "occurredAt": "...", "notes": "..."}` |
+| POST (multipart) | `/portal/trips/{tripId}/documents/{documentId}/report` | `portal.document:report` | Document delivery (ADR-018): `status`, `reasonCode`, `remark`, `reportedAt`, `photos[]`, `signature`. |
+
+Stop actions and deliveries are accepted only while the trip is `IN_TRANSIT` (`409` otherwise), and
+only the transitions in `allowedExecutionTransitions`. They all answer with the whole portal trip
+(same shape as `GET /portal/trips/{tripId}`), so the app can replace its cached copy.
+
+**V82:** with the company's load check `REQUIRED`, the four stop actions answer
+`409 conflict` ("Confirm the load of trip ... before starting its stops.") until the load check of
+section 4 exists. Read the mode from `GET .../load-check` and gate the UI.
+
+---
+
+## 3. Proof of delivery (existing, V70 - relied on)
+
+### 3.1 Record the delivery of one order at a stop, with photos and signature
+
+`POST /portal/trips/{tripId}/stops/{stopId}/orders/{orderId}/delivery` -
+`multipart/form-data`, permission `portal.delivery:report`, header `Idempotency-Key`.
+
+| Part | Type | Rule |
+|---|---|---|
+| `result` | text | `DELIVERED`, `PARTIAL`, `REJECTED`, `FAILED`, `NOT_ATTEMPTED`. Required. |
+| `deliveredAt` | ISO-8601 | When it happened; defaults to now; ignored for `NOT_ATTEMPTED`. |
+| `receiverName` | text ≤120 | Who received (results with a receiver). |
+| `receiverDocument` | text ≤60 | Receiver's ID. |
+| `notes` | text ≤1000 | Required when not everything was delivered. |
+| `refusedWeightKg` / `refusedVolumeM3` / `refusedPallets` | number | `PARTIAL` only, when the order has no `lines` (split order). |
+| `refusedLines` | JSON text | `PARTIAL` with lines: `[{"orderLineId":"...","quantity":5,"notes":"caja rota"}]`. |
+| `photos` | file, 0..5 | JPEG/PNG/WebP. |
+| `signature` | file, 0..1 | The handwritten signature as an **image** (PNG recommended; the web portal draws it on a canvas and exports PNG). |
+
+The stop must have been reached (`arrive`) first (`409` otherwise). Files require
+`evidenceEnabled: true` on the trip; with it `false`, send the result without files (`400` otherwise).
+The answer is the portal trip; the order's `delivery` now has `result`, `receiverName`, `source:
+"CARRIER_PORTAL"` and `evidenceCount`. A replay with the same key changes nothing.
+
+**Video:** not supported in v1 (the evidence store accepts images and PDF only).
+
+### 3.2 Printable "Constancia de entrega"
+
+The printable proof of delivery is an **office** page (`/trips/{tripId}/stops/{stopId}/pod` in the web
+app, browser print-to-PDF) built from the same data: trip, stop, arrival/departure times, arrival
+distance to the destination, each order's result, receiver, notes, photos and signature. The driver
+app does not need an endpoint for it; to show the driver what was recorded, read
+`GET /portal/trips/{tripId}` (the order's `delivery`) and the document evidence downloads:
+`GET /portal/trips/{tripId}/documents/{documentId}/evidence/{evidenceId}/content`.
+
+---
+
+## 4. Load check before the first stop (V82, new)
+
+A **check, not a dispatch**: it never moves the trip or an order (the warehouse dispatch is the
+dispatch source, ADR-013). One check per trip. Discrepancies open a `LOAD_DISCREPANCY` incident for
+the office (it appears in `incidents` of the trip and rings the office's bell).
+
+### 4.1 Read the mode and the check
+
+`GET /portal/trips/{tripId}/load-check` - `portal.trip:read`
+
+```json
+{
+  "tripId": "6f0b...",
+  "mode": "REQUIRED",
+  "check": null,
+  "photosEnabled": true
+}
+```
+
+`mode`: `OFF` (do not offer it), `OPTIONAL` (offer it; default), `REQUIRED` (stop actions refused
+until it exists). After the check:
+
+```json
+{
+  "tripId": "6f0b...",
+  "mode": "REQUIRED",
+  "photosEnabled": true,
+  "check": {
+    "id": "c51e...",
+    "outcome": "WITH_DISCREPANCIES",
+    "notes": "Revisado en muelle 3",
+    "hasPhoto": true,
+    "checkedAt": "2026-12-01T07:42:10-05:00",
+    "checkedByName": "Juan Pérez",
+    "tripExceptionId": "e0a2...",
+    "discrepancies": [
+      { "orderId": "1d2c...", "orderNumber": "TO-000123", "orderLineId": "9a8b...",
+        "materialCode": "SKU-100", "materialDescription": "Cemento 42.5 kg", "uom": "UN",
+        "kind": "MISSING", "quantity": 5, "reason": "Faltan 5 bolsas" }
+    ]
+  }
+}
+```
+
+### 4.2 Submit the check
+
+`POST /portal/trips/{tripId}/load-check` - `multipart/form-data`, `portal.stop:execute`,
+`Idempotency-Key` required. The trip must be `IN_TRANSIT`.
+
+| Part | Type | Rule |
+|---|---|---|
+| `checkedAt` | ISO-8601 | When the driver confirmed. Optional (now). |
+| `notes` | text ≤1000 | Optional. |
+| `discrepancies` | JSON text | `[]` (or absent) = everything as planned. Else up to 200 items `{"orderId", "orderLineId"?, "kind", "quantity"?, "reason"}`: `orderId` must be on this trip, `orderLineId` (optional) a line of that order (from `stops[].orders[].lines[].orderLineId`), `kind` `MISSING`/`EXTRA`/`DAMAGED`, `quantity` > 0 optional, `reason` 1..300 chars required. |
+| `photo` | file, 0..1 | Photo of the loaded truck. |
+
+Build the checklist from `GET /portal/trips/{tripId}`: every `stops[].orders[]` with its quantities
+and `lines`, and the `documents` of each stop. Answer: the same body as 4.1. Errors: `400` (invalid
+discrepancy, mode `OFF`), `404` (not your trip), `409` (`conflict`: trip not on the road, or the trip
+already has a check), `409 idempotency-key-reused`.
+
+`GET /portal/trips/{tripId}/load-check/photo` downloads the photo (`Content-Disposition: attachment`).
+
+---
+
+## 5. Trip chat driver ⇄ office (V82, new)
+
+Polling, no push/Realtime: poll `GET .../messages` every 15-30 s while the chat is open (and less
+often for the unread badge). A message from the driver raises `TRIP_MESSAGE_RECEIVED` in the office
+(once per unread burst).
+
+### 5.1 Read the thread
+
+`GET /portal/trips/{tripId}/messages` - `portal.trip:read`
+
+```json
+{
+  "tripId": "6f0b...",
+  "shipmentNumber": "SH-000123",
+  "unreadCount": 1,
+  "photosEnabled": true,
+  "messages": [
+    { "id": "m1...", "authorSide": "CARRIER", "authorName": "Juan Pérez", "body": "Tráfico en la Panamericana",
+      "hasPhoto": false, "sentAt": "2026-12-01T09:01:00-05:00", "readAt": "2026-12-01T09:03:12-05:00", "mine": true },
+    { "id": "m2...", "authorSide": "OFFICE", "authorName": "Despacho Lima", "body": "Ok, avisamos al cliente",
+      "hasPhoto": false, "sentAt": "2026-12-01T09:04:00-05:00", "readAt": null, "mine": false }
+  ]
+}
+```
+
+Oldest first, the newest 500. `unreadCount` = office messages the carrier has not read. `readAt` on a
+message = when the **other** side read it (use it for "seen" ticks on the driver's own messages).
+
+### 5.2 Send a message
+
+`POST /portal/trips/{tripId}/messages` - `multipart/form-data`, `portal.stop:execute`,
+`Idempotency-Key` required.
+
+| Part | Type | Rule |
+|---|---|---|
+| `body` | text | 1..1000 characters after trimming. |
+| `sentAt` | ISO-8601 | When "Send" was pressed (kept through offline). Optional. |
+| `photo` | file, 0..1 | Optional; requires `photosEnabled`. |
+
+At least one of `body`/`photo`. Allowed on any trip the carrier can see (not only `IN_TRANSIT`).
+Answer: the thread (5.1). Messages queued offline are shown by the app as "pending" until the
+replay succeeds.
+
+### 5.3 Mark the office's messages read / download a photo
+
+* `POST /portal/trips/{tripId}/messages/read` - `portal.trip:read`, no body; answers the thread.
+  Not idempotency-keyed (it is naturally idempotent); call it only online, when the chat is visible.
+* `GET /portal/trips/{tripId}/messages/{messageId}/photo` - the photo bytes.
+
+---
+
+## 6. Correct a customer's location from the field (V82, new)
+
+The phone's position at the stop is sent as a **proposal**; nothing changes until the office approves
+it (masterdata permission). Use a fresh, high-accuracy fix (`maximumAge: 0`), and send the reported
+accuracy.
+
+### 6.1 Propose
+
+`POST /portal/trips/{tripId}/stops/{stopId}/location-proposal` - JSON, `portal.stop:execute`,
+`Idempotency-Key` required.
+
+```json
+{ "latitude": -12.046123, "longitude": -77.042877, "accuracyM": 8.4,
+  "note": "La entrada es por la calle lateral", "capturedAt": "2026-12-01T10:12:30-05:00" }
+```
+
+`latitude` ∈ [-90, 90] and `longitude` ∈ [-180, 180] required (rounded to 6 decimals); `accuracyM` ≥ 0
+optional; `note` ≤500 optional. Answer `200`:
+
+```json
+{
+  "id": "p1...", "locationId": "l1...", "locationCode": "CLIENTE-1", "locationName": "Bodega San Martín",
+  "locationAddress": "Av. Perú 123", "currentLatitude": -12.05, "currentLongitude": -77.04,
+  "tripId": "6f0b...", "shipmentNumber": "SH-000123", "tripStopId": "s1...", "stopSequence": 1,
+  "proposedByName": "Juan Pérez", "latitude": -12.046123, "longitude": -77.042877, "accuracyM": 8.4,
+  "previousLatitude": -12.05, "previousLongitude": -77.04, "distanceFromCurrentM": 460,
+  "note": "La entrada es por la calle lateral", "capturedAt": "2026-12-01T10:12:30-05:00",
+  "status": "PENDING", "reviewedByName": null, "reviewedAt": null, "reviewNote": null,
+  "createdAt": "2026-12-01T10:12:31-05:00"
+}
+```
+
+Errors: `400` (coordinates missing/out of range, note too long), `404` (not your trip / stop not on
+it), `409 idempotency-key-reused`.
+
+### 6.2 Follow up
+
+`GET /portal/trips/{tripId}/location-proposals` - `portal.trip:read`: the proposals of the trip with
+their `status` (`PENDING`, `APPROVED`, `REJECTED`), reviewer and note. Show the latest per stop.
+
+---
+
+## 7. Positions: share the device's location while a trip is on the road (ADR-033)
 
 The device reports where it is while its trip is on the road. TMS draws it on the office's live
 fleet map, computes an ETA to the next stop from it, and **does nothing else with it**: a position
@@ -118,3 +428,32 @@ A `200` means the whole request is settled: remove it from the queue.
 on the road with its last position, `source`, age, signal (`LIVE` < 10 min, `STALE`, `NONE`), next
 stop with ETA and a state (`ON_TIME`, `AT_RISK`, `LATE`, `NO_SIGNAL`, `UNKNOWN`). The office screen
 «Mapa en vivo» polls it every 25 s.
+
+## 8. What the office does with it (for context; not callable by a carrier)
+
+| Office endpoint | Permission |
+|---|---|
+| `GET/POST /planning/trips/{tripId}/messages`, `POST .../messages/read`, `GET .../messages/{id}/photo` | `planning.trip:read` / `planning.trip:execute` |
+| `GET /planning/trip-messages/unread` | `planning.trip:read` |
+| `GET /planning/trips/{tripId}/load-check`, `GET .../load-check/photo` | `planning.trip:read` |
+| `GET /masterdata/location-proposals?status=PENDING`, `POST .../{id}/approve|reject` `{"note"}` | `masterdata.location:read` / `:manage` |
+| `GET/PUT /admin/companies/current/driver-app` `{"loadCheckMode": "OFF|OPTIONAL|REQUIRED"}` | `iam.company:read` / `:manage` |
+
+A carrier user calling these gets `403`.
+
+---
+
+## 9. Isolation guarantees
+
+* The carrier comes from the membership; a carrier only ever reaches trips assigned to it **and**
+  already dispatched by the warehouse. Everything else is one `404`.
+* In the database, every table behind these endpoints (`trip_message`, `trip_load_check`,
+  `trip_load_check_line`, `location_position_proposal`, and V70's execution tables) has a RESTRICTIVE
+  row-level policy keyed on `tms.current_carrier_id()`: even a missing predicate in code could not
+  return another carrier's rows (proved by `DriverAppParityIntegrationTest`).
+* Tenant isolation (company) applies on top (ADR-005).
+
+## 10. Change policy
+
+Additive changes (new optional fields in responses, new endpoints) may happen without notice; ignore
+unknown JSON fields. Anything breaking gets a `v2` document.

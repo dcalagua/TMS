@@ -1,5 +1,6 @@
 import type { DocumentDeliveryReason } from "../../../shared/api/documentDeliveriesApi";
 import type { PortalExecutionAction } from "../../../shared/api/portalApi";
+import type { DriverAppAction } from "../driverAppOutbox";
 import type { ReportStatus } from "../portalReport";
 
 /**
@@ -96,10 +97,22 @@ export interface PositionOutboxEntry extends OutboxEntryBase {
   headingDegrees: number | null;
 }
 
-export type OutboxEntry = DocumentOutboxEntry | ExecutionOutboxEntry | PositionOutboxEntry;
+/**
+ * Un mensaje del chat, la confirmación de carga o una ubicación propuesta (V82), hecho sin red.
+ * Sale en la misma fila que las acciones de parada del viaje: la carga confirmada llega antes que
+ * la llegada a la primera parada.
+ */
+export interface DriverOutboxEntry extends OutboxEntryBase {
+  kind: "DRIVER";
+  action: DriverAppAction;
+  title: string;
+  reportedAt: string;
+}
+
+export type OutboxEntry = DocumentOutboxEntry | ExecutionOutboxEntry | PositionOutboxEntry | DriverOutboxEntry;
 
 /** Lo que la persona reportó y ve en la cola: todo menos las ubicaciones. */
-export type VisibleOutboxEntry = DocumentOutboxEntry | ExecutionOutboxEntry;
+export type VisibleOutboxEntry = DocumentOutboxEntry | ExecutionOutboxEntry | DriverOutboxEntry;
 
 /** Un reporte de documento (incluidas las entradas sin `kind` de antes de V70). */
 export function isDocumentEntry(entry: OutboxEntry): entry is DocumentOutboxEntry {
@@ -109,6 +122,11 @@ export function isDocumentEntry(entry: OutboxEntry): entry is DocumentOutboxEntr
 /** Una ubicación compartida (ADR-033). */
 export function isPositionEntry(entry: OutboxEntry): entry is PositionOutboxEntry {
   return entry.kind === "POSITION";
+}
+
+/** Una acción del conductor de V82: chat, carga o ubicación. */
+export function isDriverEntry(entry: OutboxEntry): entry is DriverOutboxEntry {
+  return entry.kind === "DRIVER";
 }
 
 export function isVisibleEntry(entry: OutboxEntry): entry is VisibleOutboxEntry {

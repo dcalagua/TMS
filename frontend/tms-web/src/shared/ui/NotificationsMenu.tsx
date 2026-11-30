@@ -31,6 +31,10 @@ const MESSAGE: Record<NotificationType, { title: string; text: string }> = {
     title: "Viaje listo para cerrar",
     text: "El viaje {{trip}} terminó sus {{stopCount}} paradas. Falta completarlo.",
   },
+  TRIP_MESSAGE_RECEIVED: {
+    title: "Mensaje del conductor",
+    text: "El transportista escribió en el chat del viaje {{trip}}.",
+  },
 };
 
 const SEVERITY_ICON: Record<NotificationSeverity, typeof InfoOutlined> = {

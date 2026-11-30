@@ -16,6 +16,7 @@ import com.ebim.tms.shared.security.CompanyScope;
 import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /**
@@ -237,6 +238,25 @@ public class TripAlertPublisher {
                         driver.id(), driver.licenseExpiresOn().toString()),
                 occurredAt,
                 args));
+    }
+
+    /**
+     * The carrier wrote in the trip chat (V82). Keyed on the trip and on the first message of the
+     * current unread burst, so a run of messages before anybody in the office looks rings once, and
+     * the next message after somebody has read them rings again.
+     *
+     * @param firstUnreadMessageId the oldest carrier message on this trip the office has not read
+     */
+    public void messageReceived(CompanyScope scope, Trip trip, UUID firstUnreadMessageId, OffsetDateTime sentAt) {
+        raise(scope, NotificationType.TRIP_MESSAGE_RECEIVED, trip,
+                NotificationType.TRIP_MESSAGE_RECEIVED.dedupeKey(trip.id(), firstUnreadMessageId.toString()),
+                sentAt, shipmentArgs(trip));
+    }
+
+    /** The office opened the chat: the burst's alert has been answered. The other half of {@link #messageReceived}. */
+    public void messagesRead(CompanyScope scope, Trip trip, UUID firstUnreadMessageId, OffsetDateTime readAt) {
+        notifications.resolve(scope,
+                NotificationType.TRIP_MESSAGE_RECEIVED.dedupeKey(trip.id(), firstUnreadMessageId.toString()), readAt);
     }
 
     /** Every trip-shaped alert names the shipment, and names it the way the outside world does. */

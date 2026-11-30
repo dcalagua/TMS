@@ -111,6 +111,8 @@ class SchemaExposureIntegrationTest {
             "document_delivery_evidence",
             // V70: the Idempotency-Key of each carrier-portal execution action. Append-only.
             "portal_action_receipt",
+            // V82: driver app parity - the trip chat, the load check and field location proposals.
+            "trip_message", "trip_load_check", "trip_load_check_line", "location_position_proposal",
             // V59: the warehouse's material profiles (ADR-022).
             "material_profile",
             // V61: order cancellation with the warehouse (ADR-025 section 4).
@@ -195,6 +197,8 @@ class SchemaExposureIntegrationTest {
             "document_delivery_evidence",
             // V70's portal_action_receipt is not here: append-only, its tenant policy is split into
             // p_tenant_company_scope_select / _insert like transport_event's.
+            // V82: driver app parity.
+            "trip_message", "trip_load_check", "trip_load_check_line", "location_position_proposal",
             // V59: the warehouse's material profiles (ADR-022).
             "material_profile",
             // V61: order cancellation with the warehouse (ADR-025 section 4).
@@ -407,7 +411,9 @@ class SchemaExposureIntegrationTest {
                 SELECT t.name
                 FROM unnest(ARRAY['trip', 'trip_stop', 'trip_order_assignment', 'order_delivery',
                                   'order_delivery_line', 'delivery_evidence', 'transport_event',
-                                  'trip_exception', 'portal_action_receipt',
+                                  'trip_exception', 'portal_action_receipt', 'trip_message',
+                                  'trip_load_check', 'trip_load_check_line',
+                                  'location_position_proposal',
                                   -- V81 (ADR-033): the portal writes the phone's position.
                                   'tracking_position']) AS t(name)
                 WHERE NOT EXISTS (SELECT 1 FROM pg_policies p
@@ -510,6 +516,12 @@ class SchemaExposureIntegrationTest {
         withheld.put("document_delivery_order", List.of("UPDATE", "DELETE"));
         withheld.put("document_delivery_event", List.of("UPDATE", "DELETE"));
         withheld.put("portal_action_receipt", List.of("UPDATE", "DELETE"));
+        // V82: a chat message is written once (only its read marker is updatable, a column grant); a load
+        // check and its lines are records; a location proposal is reviewed, never deleted.
+        withheld.put("trip_message", List.of("UPDATE", "DELETE"));
+        withheld.put("trip_load_check", List.of("UPDATE", "DELETE"));
+        withheld.put("trip_load_check_line", List.of("UPDATE", "DELETE"));
+        withheld.put("location_position_proposal", List.of("DELETE"));
         withheld.put("document_delivery_evidence", List.of("UPDATE", "DELETE"));
         // V59: a profile the warehouse stops sending stays as the last known copy.
         withheld.put("material_profile", List.of("DELETE"));
