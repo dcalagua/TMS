@@ -27,7 +27,7 @@ import {
 import { notifyError } from "../../lib/ui";
 import { t } from "../../lib/i18n";
 import { fmtDateTime } from "../../lib/locale";
-import { RouteStopProposal } from "./RouteStopProposal";
+import { describeOptimizeError, RouteStopProposal } from "./RouteStopProposal";
 
 const FORM_ID = "route-form";
 
@@ -273,7 +273,7 @@ function RouteForm({
         view, originId: askedOrigin, previousIds: askedIds, shownIds: view.improved ? view.destinationIds : askedIds,
       });
     } catch (error) {
-      notifyError(t("No se pudieron optimizar las paradas"), describeApiError(error as ApiError));
+      notifyError(t("No se pudieron optimizar las paradas"), describeOptimizeError(error as ApiError));
     } finally {
       setOptimizing(false);
     }

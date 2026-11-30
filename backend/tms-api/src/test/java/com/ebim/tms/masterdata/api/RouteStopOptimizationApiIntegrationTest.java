@@ -7,8 +7,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.ebim.tms.database.DockerAvailability;
 import com.ebim.tms.database.PostgresTestDatabase;
+import com.ebim.tms.intelligence.application.AiAssistPort;
+import com.ebim.tms.intelligence.application.AiAvailability;
+import com.ebim.tms.intelligence.application.AiOutcome;
+import com.ebim.tms.intelligence.application.AiRequest;
+import com.ebim.tms.intelligence.application.AiResult;
 import com.ebim.tms.shared.api.ApiHeaders;
+import com.ebim.tms.shared.api.FeatureNotConfiguredException;
 import com.ebim.tms.shared.reference.StopSequenceAdvisorPort;
+import com.ebim.tms.shared.reference.StopSequenceAdvisorPort.AdviceFailedException;
+import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.security.TestJwts;
 import java.sql.SQLException;
 import java.util.List;
@@ -17,7 +25,10 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.MethodOrderer;
+import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestMethodOrder;
 import org.junit.jupiter.api.condition.EnabledIf;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -31,20 +42,24 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.convention.TestBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 /**
- * "Optimizar paradas" (ADR-030) through the real filter chain, a migrated PostgreSQL and the real
- * {@code RoutingPort} - with the AI replaced by {@link FakeAdvisor}. No test here talks to
- * Anthropic: a test suite that spends money and fails when a vendor is down is not a test suite.
+ * "Optimizar paradas" (ADR-030) through the real filter chain, a migrated PostgreSQL, the real
+ * {@code RoutingPort} and the real ADR-035 gates and ledger ({@code MeteredStopSequenceAdvisor},
+ * {@code AiAssistant}, {@code tms.ai_usage}) - with only the provider replaced by
+ * {@link FakeAdvisor}. No test here talks to Anthropic: a test suite that spends money and fails
+ * when a vendor is down is not a test suite.
  */
 @EnabledIf(value = DockerAvailability.CONDITION, disabledReason = DockerAvailability.DISABLED_REASON)
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Import(RouteStopOptimizationApiIntegrationTest.Overrides.class)
+@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class RouteStopOptimizationApiIntegrationTest {
 
     private static final String OPTIMIZE = "/api/v1/masterdata/routes/optimize-stops";
@@ -65,24 +80,42 @@ class RouteStopOptimizationApiIntegrationTest {
     @Autowired
     private MockMvc mockMvc;
 
+    /**
+     * The ADR-030 provider, replaced by name: the metering decorator in front of it stays the real
+     * one, so every request here goes through the switches, the budget and the ledger.
+     */
+    @TestBean(name = StopSequenceAdvisorPort.PROVIDER_BEAN, methodName = "fakeProvider")
+    private StopSequenceAdvisorPort provider;
+
     private String adminToken;
     private String viewerToken;
 
-    /** The AI, as a test controls it: whether it is configured, and what it answers. */
+    static StopSequenceAdvisorPort fakeProvider() {
+        return new FakeAdvisor();
+    }
+
+    /** The AI, as a test controls it: whether it is configured, and what it answers or how it fails. */
     static final class FakeAdvisor implements StopSequenceAdvisorPort {
         static volatile boolean available = true;
         static volatile Function<StopSequenceQuestion, List<Integer>> answer = question -> List.of();
+        static volatile RuntimeException failure;
         static final AtomicReference<StopSequenceQuestion> lastQuestion = new AtomicReference<>();
 
         @Override
-        public boolean isAvailable() {
-            return available;
+        public void requireAvailable(CompanyScope scope) {
+            if (!available) {
+                throw new FeatureNotConfiguredException("The AI assistant is not configured.");
+            }
         }
 
         @Override
-        public StopSequenceAdvice advise(StopSequenceQuestion question) {
+        public StopSequenceAdvice advise(CompanyScope scope, StopSequenceQuestion question) {
             lastQuestion.set(question);
-            return new StopSequenceAdvice(answer.apply(question), "Primero la parada 2, que está más cerca.", "fake-model");
+            if (failure != null) {
+                throw failure;
+            }
+            return new StopSequenceAdvice(answer.apply(question), "Primero la parada 2, que está más cerca.",
+                    "fake-model", 1200, 300);
         }
     }
 
@@ -94,10 +127,29 @@ class RouteStopOptimizationApiIntegrationTest {
             return TestJwts.decoder();
         }
 
+        /**
+         * The installation has AI on (the test profile leaves {@code tms.ai.enabled} false). Only its
+         * availability matters: the route assistant's call goes to the provider, never here.
+         */
         @Bean
         @Primary
-        StopSequenceAdvisorPort fakeAdvisor() {
-            return new FakeAdvisor();
+        AiAssistPort enabledInstallation() {
+            return new AiAssistPort() {
+                @Override
+                public AiAvailability availability() {
+                    return AiAvailability.ENABLED;
+                }
+
+                @Override
+                public String model() {
+                    return "scripted-model";
+                }
+
+                @Override
+                public AiResult complete(AiRequest request) {
+                    return AiResult.notOk(AiOutcome.FAILED, "scripted-model", 0, 0, "not used by this test");
+                }
+            };
         }
     }
 
@@ -116,10 +168,12 @@ class RouteStopOptimizationApiIntegrationTest {
                 INSERT INTO tms.company (id, organization_id, code, name, time_zone) VALUES
                     ('%s', '%s', 'RO-A', 'Company A', 'America/Lima'),
                     ('%s', '%s', 'RO-B', 'Company B', 'America/Lima');
+                INSERT INTO tms.company_settings (company_id, ai_enabled) VALUES ('%s', true);
                 INSERT INTO tms.app_user (auth_user_id, email, full_name) VALUES
                     ('%s', 'ro.admin@example.invalid', 'RO Admin'),
                     ('%s', 'ro.viewer@example.invalid', 'RO Viewer');
-                """.formatted(ORGANIZATION, COMPANY_A, ORGANIZATION, COMPANY_B, ORGANIZATION, ADMIN_AUTH, VIEWER_AUTH));
+                """.formatted(ORGANIZATION, COMPANY_A, ORGANIZATION, COMPANY_B, ORGANIZATION, COMPANY_A, ADMIN_AUTH,
+                        VIEWER_AUTH));
         membership("ro.admin@example.invalid", COMPANY_A, "COMPANY_ADMIN");
         membership("ro.viewer@example.invalid", COMPANY_A, "VIEWER");
 
@@ -138,6 +192,7 @@ class RouteStopOptimizationApiIntegrationTest {
         viewerToken = TestJwts.validFor(VIEWER_AUTH);
         FakeAdvisor.available = true;
         FakeAdvisor.answer = question -> List.of();
+        FakeAdvisor.failure = null;
         FakeAdvisor.lastQuestion.set(null);
     }
 
@@ -145,6 +200,8 @@ class RouteStopOptimizationApiIntegrationTest {
     @DisplayName("the proposal comes back in destination ids, measured against the current order, and only geometry was asked")
     void proposalIsMeasuredAgainstTheCurrentOrder() throws Exception {
         FakeAdvisor.answer = question -> List.of(2, 1);
+        long okRows = usageRows("OK");
+        long okTokens = usageTokens("OK");
 
         String body = optimize(asAdmin(post(OPTIMIZE)), origin, far, near)
                 .andExpect(status().isOk())
@@ -165,6 +222,12 @@ class RouteStopOptimizationApiIntegrationTest {
         assertThat(asked.distanceKm()).hasSize(3).allSatisfy(row -> assertThat(row).hasSize(3));
         // The order the planner sent: far is stop 1, near is stop 2.
         assertThat(asked.stops().get(0).latitude()).isEqualByComparingTo("-12.2");
+
+        // Metered like every AI call (ADR-035): one row, the tokens the provider reported, who asked.
+        assertThat(usageRows("OK")).isEqualTo(okRows + 1);
+        assertThat(usageTokens("OK")).isEqualTo(okTokens + 1500);
+        assertThat(count("SELECT count(*) FROM tms.ai_usage WHERE feature = 'ROUTE_STOP_SEQUENCE'"
+                + " AND model = 'fake-model' AND app_user_id IS NOT NULL")).isPositive();
     }
 
     @Test
@@ -182,10 +245,65 @@ class RouteStopOptimizationApiIntegrationTest {
     @DisplayName("an answer that drops or repeats a stop is refused as ai-unavailable, never shown")
     void invalidSequenceIsRefused() throws Exception {
         FakeAdvisor.answer = question -> List.of(1, 1);
+        long failedRows = usageRows("FAILED");
 
         optimize(asAdmin(post(OPTIMIZE)), origin, far, near)
                 .andExpect(status().isBadGateway())
                 .andExpect(jsonPath("$.code").value("ai-unavailable"));
+
+        // The tokens were spent on an answer that bought nothing.
+        assertThat(usageRows("FAILED")).isEqualTo(failedRows + 1);
+    }
+
+    @Test
+    @DisplayName("a refusal is 502 ai-unavailable and metered as REFUSED at what it cost")
+    void refusalIsMeteredAtItsPrice() throws Exception {
+        FakeAdvisor.failure = new AdviceFailedException(AdviceFailedException.Reason.REFUSED,
+                "The model declined the request.", "fake-model", 400, 20, null);
+        long refusedRows = usageRows("REFUSED");
+        long refusedTokens = usageTokens("REFUSED");
+
+        optimize(asAdmin(post(OPTIMIZE)), origin, far, near)
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.code").value("ai-unavailable"));
+
+        assertThat(usageRows("REFUSED")).isEqualTo(refusedRows + 1);
+        assertThat(usageTokens("REFUSED")).isEqualTo(refusedTokens + 420);
+    }
+
+    @Test
+    @DisplayName("with AI switched off for the company the endpoint answers 503, says so, and asks nobody")
+    void companySwitchOff() throws Exception {
+        long rows = count("SELECT count(*) FROM tms.ai_usage WHERE feature = 'ROUTE_STOP_SEQUENCE'");
+        execute("UPDATE tms.company_settings SET ai_enabled = false WHERE company_id = '" + COMPANY_A + "'");
+        try {
+            optimize(asAdmin(post(OPTIMIZE)), origin, far, near)
+                    .andExpect(status().isServiceUnavailable())
+                    .andExpect(jsonPath("$.code").value("feature-not-configured"))
+                    .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("this company")));
+        } finally {
+            execute("UPDATE tms.company_settings SET ai_enabled = true WHERE company_id = '" + COMPANY_A + "'");
+        }
+
+        assertThat(FakeAdvisor.lastQuestion.get()).isNull();
+        assertThat(count("SELECT count(*) FROM tms.ai_usage WHERE feature = 'ROUTE_STOP_SEQUENCE'")).isEqualTo(rows);
+    }
+
+    /** Last: the spend it writes would exhaust the budget for every test after it. */
+    @Test
+    @Order(Integer.MAX_VALUE)
+    @DisplayName("with the daily budget spent the endpoint answers 429 rate-limited, metered, and asks nobody")
+    void budgetExhausted() throws Exception {
+        execute("INSERT INTO tms.ai_usage (company_id, feature, model, input_tokens, output_tokens, outcome)"
+                + " VALUES ('" + COMPANY_A + "', 'CONTROL_TOWER_BRIEFING', 'scripted-model', 10000000, 0, 'OK')");
+        long exhaustedRows = usageRows("BUDGET_EXHAUSTED");
+
+        optimize(asAdmin(post(OPTIMIZE)), origin, far, near)
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("rate-limited"));
+
+        assertThat(FakeAdvisor.lastQuestion.get()).isNull();
+        assertThat(usageRows("BUDGET_EXHAUSTED")).isEqualTo(exhaustedRows + 1);
     }
 
     @Test
@@ -203,10 +321,13 @@ class RouteStopOptimizationApiIntegrationTest {
     @DisplayName("with no API key the endpoint answers 503 feature-not-configured")
     void notConfigured() throws Exception {
         FakeAdvisor.available = false;
+        long rows = count("SELECT count(*) FROM tms.ai_usage WHERE feature = 'ROUTE_STOP_SEQUENCE'");
 
         optimize(asAdmin(post(OPTIMIZE)), origin, far, near)
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.code").value("feature-not-configured"));
+
+        assertThat(count("SELECT count(*) FROM tms.ai_usage WHERE feature = 'ROUTE_STOP_SEQUENCE'")).isEqualTo(rows);
     }
 
     @Test
@@ -245,6 +366,28 @@ class RouteStopOptimizationApiIntegrationTest {
 
     private MockHttpServletRequestBuilder asViewer(MockHttpServletRequestBuilder builder) {
         return builder.header("Authorization", "Bearer " + viewerToken).header(ApiHeaders.COMPANY_ID, COMPANY_A.toString());
+    }
+
+    private static long usageRows(String outcome) {
+        return count("SELECT count(*) FROM tms.ai_usage WHERE feature = 'ROUTE_STOP_SEQUENCE' AND company_id = '"
+                + COMPANY_A + "' AND outcome = '" + outcome + "'");
+    }
+
+    private static long usageTokens(String outcome) {
+        return count("SELECT coalesce(sum(input_tokens + output_tokens), 0) FROM tms.ai_usage"
+                + " WHERE feature = 'ROUTE_STOP_SEQUENCE' AND company_id = '" + COMPANY_A + "' AND outcome = '"
+                + outcome + "'");
+    }
+
+    private static long count(String sql) {
+        try (var connection = PostgresTestDatabase.connect(jdbcUrl);
+                var statement = connection.createStatement();
+                var resultSet = statement.executeQuery(sql)) {
+            resultSet.next();
+            return resultSet.getLong(1);
+        } catch (SQLException failed) {
+            throw new IllegalStateException("could not read the AI usage ledger", failed);
+        }
     }
 
     private static void membership(String email, UUID companyId, String roleCode) {

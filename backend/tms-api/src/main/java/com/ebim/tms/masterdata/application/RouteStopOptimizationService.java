@@ -3,7 +3,6 @@ package com.ebim.tms.masterdata.application;
 import com.ebim.tms.masterdata.domain.Location;
 import com.ebim.tms.masterdata.domain.LocationRole;
 import com.ebim.tms.masterdata.infrastructure.LocationRepository;
-import com.ebim.tms.shared.api.FeatureNotConfiguredException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ProblemType;
 import com.ebim.tms.shared.api.ProblemTypedException;
@@ -40,6 +39,11 @@ import org.springframework.transaction.support.TransactionTemplate;
  * transaction and the distances in {@code RoutingPort}'s own; the tenant is bound per connection
  * ({@code TenantScopedDataSource}), so RLS applies to both.
  *
+ * <p><b>Gated and metered like every AI call (ADR-035).</b> The advisor this service receives is the
+ * metering decorator: the installation and company switches, the daily token budget and one
+ * {@code tms.ai_usage} row per call ({@code ROUTE_STOP_SEQUENCE}) all happen behind the port, so
+ * this module never depends on {@code intelligence}.
+ *
  * <p><b>The model's answer is checked, not trusted.</b> It must name every stop exactly once, or it
  * is reported as {@code ai-unavailable}: a sequence that drops or repeats a stop would, applied,
  * silently change which places the route serves.
@@ -65,11 +69,9 @@ public class RouteStopOptimizationService {
     }
 
     public RouteStopOptimizationView optimize(CompanyScope scope, RouteStopOptimizationRequest request) {
-        // First, so an unconfigured deployment answers 503 without computing a matrix for nothing.
-        if (!advisor.isAvailable()) {
-            throw new FeatureNotConfiguredException(
-                    "The AI assistant is not configured: set tms.ai.anthropic.api-key (ANTHROPIC_API_KEY).");
-        }
+        // First, so an unconfigured deployment - or a company with AI switched off - answers 503
+        // without computing a matrix for nothing.
+        advisor.requireAvailable(scope);
         List<UUID> stopIds = request.destinationIds();
         if (new HashSet<>(stopIds).size() != stopIds.size()) {
             throw new InvalidRequestException("A destination appears more than once in the stops.");
@@ -79,7 +81,7 @@ public class RouteStopOptimizationService {
         int stopCount = stopIds.size();
 
         Matrix matrix = matrix(scope.companyId(), points);
-        StopSequenceAdvice advice = advisor.advise(
+        StopSequenceAdvice advice = advisor.advise(scope,
                 new StopSequenceQuestion(points.get(0), points.subList(1, points.size()), matrix.distanceKm()));
         List<Integer> sequence = validated(advice.sequence(), stopCount);
 
@@ -135,10 +137,7 @@ public class RouteStopOptimizationService {
 
     /** Every stop number 1..n exactly once, or the answer is unusable. */
     static List<Integer> validated(List<Integer> sequence, int stops) {
-        boolean permutation = sequence.size() == stops
-                && sequence.stream().allMatch(number -> number != null && number >= 1 && number <= stops)
-                && new HashSet<>(sequence).size() == stops;
-        if (!permutation) {
+        if (!StopSequenceAdvisorPort.namesEveryStopOnce(sequence, stops)) {
             throw new ProblemTypedException(ProblemType.AI_UNAVAILABLE,
                     "The assistant's sequence does not name every stop exactly once.");
         }

@@ -88,12 +88,7 @@ public class AiAssistant {
             return cached.get();
         }
 
-        long budget = properties.dailyTokenBudget();
-        if (budget > 0 && ledger.tokensSince(companyId, startOfUtcDay()) >= budget) {
-            record(scope, request.feature(), port.model(), 0, 0, AiOutcome.BUDGET_EXHAUSTED, null);
-            log.info("AI budget exhausted: company={} feature={}", companyId, request.feature());
-            throw new AiBudgetExhaustedException();
-        }
+        requireBudget(scope, request.feature());
 
         long started = System.nanoTime();
         AiResult result;
@@ -131,12 +126,7 @@ public class AiAssistant {
             return AiTurn.disabled(availability.name());
         }
         UUID companyId = scope.companyId();
-        long budget = properties.dailyTokenBudget();
-        if (budget > 0 && ledger.tokensSince(companyId, startOfUtcDay()) >= budget) {
-            record(scope, request.feature(), port.model(), 0, 0, AiOutcome.BUDGET_EXHAUSTED, null);
-            log.info("AI budget exhausted: company={} feature={}", companyId, request.feature());
-            throw new AiBudgetExhaustedException();
-        }
+        requireBudget(scope, request.feature());
 
         long started = System.nanoTime();
         AiTurn turn;
@@ -158,6 +148,34 @@ public class AiAssistant {
                 request.feature(), turn.outcome(), turn.toolCalls().size(), turn.inputTokens(), turn.outputTokens(),
                 durationMs);
         return turn;
+    }
+
+    /**
+     * The budget gate of {@link #complete}, for a feature whose model call is made outside
+     * {@link AiAssistPort} (ADR-030's route assistant, through {@code MeteredStopSequenceAdvisor}).
+     * A refusal is metered as a {@code BUDGET_EXHAUSTED} row, exactly as {@link #complete} meters it.
+     * Checks no switch: call {@link #availability} first.
+     *
+     * @throws AiBudgetExhaustedException when the company has spent its daily budget
+     */
+    public void requireBudget(CompanyScope scope, String feature) {
+        long budget = properties.dailyTokenBudget();
+        if (budget > 0 && ledger.tokensSince(scope.companyId(), startOfUtcDay()) >= budget) {
+            record(scope, feature, port.model(), 0, 0, AiOutcome.BUDGET_EXHAUSTED, null);
+            log.info("AI budget exhausted: company={} feature={}", scope.companyId(), feature);
+            throw new AiBudgetExhaustedException();
+        }
+    }
+
+    /**
+     * Meters one model call made outside {@link AiAssistPort}, the row {@link #complete} would have
+     * written for it. Never throws: metering does not break the answer.
+     */
+    public void recordCall(CompanyScope scope, String feature, String model, long inputTokens, long outputTokens,
+            AiOutcome outcome, Integer durationMs) {
+        record(scope, feature, model == null ? port.model() : model, inputTokens, outputTokens, outcome, durationMs);
+        log.info("AI call: company={} feature={} outcome={} in={} out={} ms={}", scope.companyId(), feature, outcome,
+                inputTokens, outputTokens, durationMs);
     }
 
     /** Forgets this company's cached answers (its switch changed). */
