@@ -202,7 +202,7 @@ public class AnthropicAiAssistAdapter implements AiAssistPort {
             return AiTurn.notOk(AiOutcome.REFUSED, model, in, out, "refusal");
         }
         if (BetaStopReason.MAX_TOKENS.equals(reason) || BetaStopReason.MODEL_CONTEXT_WINDOW_EXCEEDED.equals(reason)) {
-            return AiTurn.notOk(AiOutcome.TRUNCATED, model, in, out, reason.asString());
+            return AiTurn.notOk(AiOutcome.CUT_OFF, model, in, out, reason.asString());
         }
         if (BetaStopReason.TOOL_USE.equals(reason)) {
             List<AiToolCall> calls = new ArrayList<>();
