@@ -4,7 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { Box, Button, Tooltip, Typography } from "@mui/material";
 import {
   AddRounded, UploadRounded, AssignmentTurnedInRounded, EditRounded, VisibilityRounded,
-  CheckCircleRounded, CancelRounded, ReplayRounded,
+  CheckCircleRounded, CancelRounded, ReplayRounded, AutoAwesomeRounded,
 } from "@mui/icons-material";
 import { fetchDestinations } from "../../shared/api/destinationsApi";
 import type { ApiError } from "../../shared/api/httpClient";
@@ -29,6 +29,8 @@ import { fmtDate, fmtDecimal, fmtQuantity, fmtVolumeM3, fmtWeightKg } from "../.
 import { OrderFormDrawer } from "./OrderFormDrawer";
 import { isPartlyPlanned } from "../../shared/api/ordersApi";
 import { OrderImportDrawer } from "./OrderImportDrawer";
+import { AiOrderIntakeDrawer } from "./AiOrderIntakeDrawer";
+import { AI_ACCENT } from "../../shared/ui/AiInsightCard";
 import { releaseWithOverride } from "../scheduling/releaseFlow";
 import { OrderFilterBar, OrderStatusTabs } from "./OrderFilters";
 import { DEFAULT_ORDER_FILTERS, type OrderFilters } from "./orderFilterModel";
@@ -55,7 +57,7 @@ const STATUS_TONE: Record<OrderStatus, StatusTone> = {
   CANCELLED: "cancelled",
 };
 
-type ModalState = { mode: "create" } | { mode: "edit"; orderId: string } | { mode: "import" } | null;
+type ModalState = { mode: "create" } | { mode: "edit"; orderId: string } | { mode: "import" } | { mode: "ai" } | null;
 
 /** Totales de las filas que están en pantalla. Deliberadamente no se presentan como una cifra de
  * toda la empresa: el backend pagina, así que lo que hay más allá de esta página simplemente no
@@ -144,6 +146,8 @@ export function OrdersPage() {
   const { selected, hasPermission } = useCompany();
   const companyId = selected?.id ?? "";
   const canManage = hasPermission("orders.order:manage");
+  // IA-4: leer pedidos de un correo o un WhatsApp. Solo quien puede crearlos, y con el copiloto.
+  const canUseAiIntake = canManage && hasPermission("intelligence.copilot:read");
   const queryClient = useQueryClient();
 
   const [searchParams] = useSearchParams();
@@ -449,6 +453,14 @@ export function OrdersPage() {
         refreshing={ordersQuery.isFetching}
         actions={canManage && (
           <>
+            {canUseAiIntake && (
+              <Button
+                variant="outlined" startIcon={<AutoAwesomeRounded />} onClick={() => setModal({ mode: "ai" })}
+                sx={{ color: AI_ACCENT, borderColor: AI_ACCENT, "&:hover": { borderColor: AI_ACCENT } }}
+              >
+                {t("Crear pedidos con IA")}
+              </Button>
+            )}
             <Button variant="outlined" startIcon={<UploadRounded />} onClick={() => setModal({ mode: "import" })}>
               {t("Importar")}
             </Button>
@@ -510,6 +522,10 @@ export function OrdersPage() {
             refresh();
           }}
         />
+      )}
+
+      {modal?.mode === "ai" && (
+        <AiOrderIntakeDrawer companyId={companyId} onClose={() => setModal(null)} onCreated={refresh} />
       )}
 
       {modal?.mode === "import" && (
