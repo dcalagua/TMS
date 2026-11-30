@@ -224,6 +224,27 @@ public class Trip {
     @Column(name = "updated_by")
     private UUID updatedBy;
 
+    /**
+     * Who chose the current stop order, once somebody has chosen it explicitly (V78, ADR-031):
+     * {@code OPTIMIZED} when a planner applied an optimiser proposal, {@code MANUAL} when they
+     * reordered by hand in the route editor. Null for a trip whose stops are still in the order
+     * its orders were assigned.
+     */
+    @Column(name = "sequence_source")
+    private String sequenceSource;
+
+    /** When {@link #sequenceSource} was last set. */
+    @Column(name = "sequence_changed_at")
+    private OffsetDateTime sequenceChangedAt;
+
+    /** Kilometres of the run just before the last explicit resequencing, on the routing port's figures. */
+    @Column(name = "sequence_baseline_km")
+    private BigDecimal sequenceBaselineKm;
+
+    /** Kilometres of the run just after it - the pair is what the "ahorro" KPI is computed from. */
+    @Column(name = "sequence_result_km")
+    private BigDecimal sequenceResultKm;
+
     protected Trip() {
         // JPA
     }
@@ -833,5 +854,35 @@ public class Trip {
      */
     public void touch(UUID actorId) {
         this.updatedBy = actorId;
+    }
+
+    /**
+     * Applies an explicit stop order and records who chose it and what it measured (V78, ADR-031).
+     * Legality - which states allow it, the version, that the list is exactly the current stops - is
+     * {@code TripSequenceOptimizationService}'s; this only writes.
+     */
+    public void resequence(List<UUID> destinationIdsInOrder, String source, BigDecimal baselineKm,
+            BigDecimal resultKm, OffsetDateTime at, UUID actorId) {
+        reorderStops(destinationIdsInOrder, actorId);
+        this.sequenceSource = source;
+        this.sequenceChangedAt = at;
+        this.sequenceBaselineKm = baselineKm;
+        this.sequenceResultKm = resultKm;
+    }
+
+    public String sequenceSource() {
+        return sequenceSource;
+    }
+
+    public OffsetDateTime sequenceChangedAt() {
+        return sequenceChangedAt;
+    }
+
+    public BigDecimal sequenceBaselineKm() {
+        return sequenceBaselineKm;
+    }
+
+    public BigDecimal sequenceResultKm() {
+        return sequenceResultKm;
     }
 }

@@ -217,6 +217,45 @@ public class AutoPlanningService {
         return AutoPlanView.applied(outcome, created, snapshot.orderNumbers(), snapshot.vehicleCodes());
     }
 
+    // --- engine comparison (ADR-031) ---------------------------------------------------------
+
+    /**
+     * Runs several engines on the same snapshot and measures every proposal with one ruler
+     * ({@link ProposalMeter}). Writes nothing. With no names given, every registered engine.
+     *
+     * <p>The orders the calendar excluded before any engine ran are counted as unplanned in every
+     * row alike, so the rows add up to the same day.
+     */
+    @Transactional(readOnly = true)
+    public AutoPlanComparisonView compare(CompanyScope scope, UUID runId, List<String> engineNames) {
+        PlanningRun run = requireDraftRun(scope, runId);
+        Snapshot snapshot = snapshot(scope, run);
+        List<String> names = engineNames == null || engineNames.isEmpty()
+                ? engines.availableNames()
+                : engineNames.stream().map(String::trim).filter(name -> !name.isEmpty()).distinct().toList();
+
+        Map<String, PlanningKpis> measured = new LinkedHashMap<>();
+        for (String name : names) {
+            PlanningEngine engine = engines.select(name);
+            PlanningProposal proposal = engine.plan(snapshot.input());
+            measured.put(engine.name(), ProposalMeter.measure(snapshot.input(), proposal.trips(),
+                    proposal.unplanned().size() + snapshot.excludedByCalendar().size()));
+        }
+
+        String baseline = measured.containsKey(HeuristicPlanningEngine.NAME)
+                ? HeuristicPlanningEngine.NAME : measured.keySet().stream().findFirst().orElse(null);
+        java.math.BigDecimal baselineKm = baseline == null ? null : measured.get(baseline).totalDistanceKm();
+        List<AutoPlanComparisonView.Row> rows = new ArrayList<>();
+        measured.forEach((name, kpis) -> rows.add(new AutoPlanComparisonView.Row(name, kpis.trips(), kpis.vehicles(),
+                kpis.plannedOrders(), kpis.unplannedOrders(), kpis.lateOrders(), kpis.totalDistanceKm(),
+                kpis.totalDurationMinutes(), kpis.weightUtilizationPercent(), kpis.volumeUtilizationPercent(),
+                kpis.distanceEstimated(),
+                name.equals(baseline) || baselineKm == null || baselineKm.signum() == 0 ? null
+                        : baselineKm.subtract(kpis.totalDistanceKm()).multiply(java.math.BigDecimal.valueOf(100))
+                                .divide(baselineKm, 1, java.math.RoundingMode.HALF_UP))));
+        return new AutoPlanComparisonView(baseline, rows);
+    }
+
     // --- snapshot -------------------------------------------------------------------------
 
     /**
