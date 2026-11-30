@@ -1,7 +1,7 @@
 # Demo · TMS by EBIM frente a Drivin (2026-12-01)
 
 > En castellano porque lo usa el equipo comercial. Escrito el 2026-11-30 sobre la rama
-> `feature/tms-vs-drivin` (V77–V83 + lo de `origin/dev` del 23-11). Lo que dice **VIVO** existe y se
+> `feature/tms-vs-drivin` (V77–V89 + lo de `origin/dev` del 23-11). Lo que dice **VIVO** existe y se
 > muestra; lo que dice **CONFIG** necesita una variable de entorno en QAS; lo que dice **NO PROMETER**
 > no existe todavía.
 
@@ -47,8 +47,15 @@ integrado y una IA que lee, explica y redacta.
 | **IA: pedidos desde correo/WhatsApp/Excel** | — | Borradores resueltos contra los maestros; se crean solo al confirmar | VIVO · CONFIG (clave) |
 | **IA: asistente del conductor por voz** | "Asistente del conductor" (sin detalle) | Dicta el problema, la IA sugiere el motivo del catálogo | VIVO · CONFIG (clave) |
 | **IA: normalizar direcciones** | — | «Dirección normalizada por IA» antes de geocodificar | VIVO · CONFIG (clave + Nominatim) |
+| **IA: riesgo de retraso predictivo** | Sentinel (sin detalle público) | Aprende del historial propio, explica los factores y publica su calibración | VIVO · recalcular en Configuración |
+| Re-optimizar en ruta / pedido urgente | Asignación del mismo día por ubicación | Reordena lo pendiente desde la posición del camión; mejor viaje para un urgente | VIVO |
+| GPS de terceros | Sitrack, Geotab, Wisetrack… | Geotab, Wialon y webhook firmado para cualquier otro | VIVO · CONFIG por cliente |
+| Widget de seguimiento en la web del cliente | Sí | Fragmento para pegar; búsqueda por pedido + 4 dígitos del teléfono | VIVO |
+| Avisos por correo | — | Correo por MailHub además de WhatsApp/SMS | VIVO · CONFIG (plantillas MailHub) |
+| E-commerce y ERP | Shopify, WooCommerce, Jumpseller, Tiendanube, SAP B1, Dynamics, Odoo | Shopify, WooCommerce y Odoo | VIVO · CONFIG por cliente |
+| Push al conductor y video en POD | Sí | FCM para la app Android; video en entrega e incidencias | VIVO · CONFIG (FCM, bucket) |
 | Certificación ISO 27001 / SOC 1 | Sí | No | NO PROMETER |
-| Conectores Shopify/WooCommerce/SAP B1 listos | Sí | API publicada; conectores empaquetados en roadmap | NO PROMETER |
+| Conectores Jumpseller, Tiendanube, SAP B1, Dynamics | Sí | No construidos | NO PROMETER |
 
 ## 2 · Guion (≈ 20 min)
 
@@ -92,15 +99,15 @@ Nada de esto está encendido por defecto. Variables del backend en Render:
 | Geocodificación (opcional) | `TMS_GEOCODING_PROVIDER=NOMINATIM`, `TMS_GEOCODING_NOMINATIM_COUNTRY_CODES=pe,ec` |
 | Fotos del chat y de la carga | `tms.storage.evidence.mode` en `LOCAL` o `SUPABASE` (ADR-020) |
 
-Flyway debe llegar a **V83** en QAS.
+Flyway debe llegar a **V89** en QAS. Checklist completo: `docs/operations/DEPLOY_CHECKLIST_2026-12_TMS_VS_DRIVIN.md`.
 
 ## 4 · Qué NO decir
 
-- No decir que ya hay adaptador con Geotab/Sitrack/Wisetrack: hay contrato, no adaptador.
+- GPS: hay adaptador Geotab y Wialon; Sitrack/Wisetrack entran por el webhook firmado (puede requerir un intermediario).
 - No dar los % de ahorro como garantía: salen de escenarios de prueba con distancias estimadas.
 - No decir que la app Android está lista: la API sí; la app la construye otro equipo.
 - No decir que emitimos comprobantes: el TMS **recibe** guías y facturas, nunca las emite (ADR-028).
-- No mostrar ISO 27001/SOC 1 ni conectores de e-commerce empaquetados.
+- No mostrar ISO 27001/SOC 1 ni prometer Jumpseller, Tiendanube, SAP B1 o Dynamics.
 - El micrófono del conductor necesita HTTPS y Chrome/Edge/Safari.
 
 ## 5 · Preguntas para el cliente (discovery)
