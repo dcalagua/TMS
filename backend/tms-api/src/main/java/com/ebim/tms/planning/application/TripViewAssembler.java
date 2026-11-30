@@ -90,7 +90,7 @@ public class TripViewAssembler {
     private final OrderDeliveryLineQueries deliveryLineQueries;
     private final OrderReferencePort orderReferencePort;
 
-    /** V89: how many videos each incident carries - one grouped query, and none for a trip without problems. */
+    /** V88: how many videos each incident carries - one grouped query, and none for a trip without problems. */
     private final TripExceptionEvidenceStore exceptionEvidence;
 
     public TripViewAssembler(PlanningRunRepository planningRunRepository,

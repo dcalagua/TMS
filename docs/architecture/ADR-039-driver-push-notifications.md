@@ -1,6 +1,6 @@
 # ADR-039 - Push notifications to drivers (FCM HTTP v1, outbox, no vendor SDK)
 
-**Status:** Accepted. Implemented with migration V89 (renumbered by the integrator if needed).
+**Status:** Accepted. Implemented with migration V88 (renumbered by the integrator if needed).
 **Date:** 2026-11-30
 **Constrained by:** ADR-001 (React/app -> Spring Boot -> PostgreSQL), ADR-005 (tenant RLS), ADR-018
 (carrier portal, carrier-scope RLS, visibility after the warehouse dispatch), ADR-021 (tenant
@@ -19,7 +19,7 @@ being added by another workstream) - but no channel to the phone.
 
 ## Decision
 
-1. **Devices.** `tms.push_device` (V89): one row per app install registration - user, company, the
+1. **Devices.** `tms.push_device` (V88): one row per app install registration - user, company, the
    carrier the session acts for, platform (`ANDROID`, `WEB` reserved), the FCM registration token,
    app version, `last_seen_at`, `revoked_at` + reason (`LOGOUT`, `UNREGISTERED`, `REPLACED`). Never
    deleted. API on the carrier portal: `POST /portal/devices` (register or refresh, **idempotent on

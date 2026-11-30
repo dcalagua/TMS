@@ -124,12 +124,12 @@ class SchemaExposureIntegrationTest {
             // V80: customer notifications (ADR-032) and the delivery survey (ADR-029 addendum).
             "customer_notification_policy", "order_notification_contact", "customer_notification",
             "delivery_survey",
-            // V89: driver push (ADR-039) and the videos of an incident (ADR-020 addendum).
+            // V88: driver push (ADR-039) and the videos of an incident (ADR-020 addendum).
             "push_device", "driver_push", "trip_exception_evidence",
             // V85: GPS vendor connections and their device mapping (ADR-007 addendum). Configuration: the
             // full grant - a connection is removed, a mapping is replaced whole.
             "gps_provider_connection", "gps_device_mapping",
-            // V88: order connectors (ADR-038). Switched off, never deleted; events are updated, never deleted.
+            // V87: order connectors (ADR-038). Switched off, never deleted; events are updated, never deleted.
             "order_connector", "order_connector_event",
             // V86: the tracking widget and its per-order brute-force brake (ADR-029 addendum 2).
             "tracking_widget", "tracking_widget_lockout",
@@ -221,11 +221,11 @@ class SchemaExposureIntegrationTest {
             // V80: customer notifications and the delivery survey.
             "customer_notification_policy", "order_notification_contact", "customer_notification",
             "delivery_survey",
-            // V89: driver push devices and outbox, and the videos of an incident.
+            // V88: driver push devices and outbox, and the videos of an incident.
             "push_device", "driver_push", "trip_exception_evidence",
             // V85: GPS vendor connections (and a carrier session sees none of them).
             "gps_provider_connection", "gps_device_mapping",
-            // V88: order connectors (ADR-038).
+            // V87: order connectors (ADR-038).
             "order_connector", "order_connector_event",
             // V86: the tracking widget and its lockout.
             "tracking_widget", "tracking_widget_lockout");
@@ -437,7 +437,7 @@ class SchemaExposureIntegrationTest {
                                   'location_position_proposal',
                                   -- V81 (ADR-033): the portal writes the phone's position.
                                   'tracking_position',
-                                  -- V89: the portal registers phones and attaches incident videos.
+                                  -- V88: the portal registers phones and attaches incident videos.
                                   'push_device', 'trip_exception_evidence']) AS t(name)
                 WHERE NOT EXISTS (SELECT 1 FROM pg_policies p
                                    WHERE p.schemaname = 'tms' AND p.tablename = t.name
@@ -563,11 +563,11 @@ class SchemaExposureIntegrationTest {
         withheld.put("order_notification_contact", List.of("DELETE"));
         withheld.put("customer_notification", List.of("DELETE"));
         withheld.put("delivery_survey", List.of("UPDATE", "DELETE"));
-        // V89: a phone is revoked, never deleted; a push is history; an incident video is append-only.
+        // V88: a phone is revoked, never deleted; a push is history; an incident video is append-only.
         withheld.put("push_device", List.of("DELETE"));
         withheld.put("driver_push", List.of("DELETE"));
         withheld.put("trip_exception_evidence", List.of("UPDATE", "DELETE"));
-        // V88: a connector is switched off, never deleted; its events are processed and retried in place.
+        // V87: a connector is switched off, never deleted; its events are processed and retried in place.
         withheld.put("order_connector", List.of("DELETE"));
         withheld.put("order_connector_event", List.of("DELETE"));
         // V86: a widget is switched off, never deleted; a lockout row is reset by the next success.

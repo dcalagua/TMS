@@ -23,7 +23,7 @@ final class EvidenceKeys {
             "image/webp", "webp",
             "image/heic", "heic",
             "application/pdf", "pdf",
-            // V89: the three video containers EvidenceContentSniffer recognises.
+            // V88: the three video containers EvidenceContentSniffer recognises.
             "video/mp4", "mp4",
             "video/webm", "webm",
             "video/quicktime", "mov");

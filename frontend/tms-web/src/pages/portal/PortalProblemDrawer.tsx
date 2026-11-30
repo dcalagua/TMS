@@ -34,7 +34,7 @@ interface PortalProblemDrawerProps {
   mode: "incident" | "fail";
   /** La parada de la que se trata, o null para una incidencia del viaje entero. */
   stop: { id: string; label: string } | null;
-  /** V89: si este sistema guarda evidencias, se ofrece grabar un video del problema. */
+  /** V88: si este sistema guarda evidencias, se ofrece grabar un video del problema. */
   evidenceEnabled?: boolean;
   onClose: () => void;
   onSaved?: (outcome: ExecutionOutcome) => void;
@@ -57,7 +57,7 @@ export function PortalProblemDrawer({
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  // V89: un video del problema - la puerta cerrada, la carga dañada - con su error y su avance.
+  // V88: un video del problema - la puerta cerrada, la carga dañada - con su error y su avance.
   const [video, setVideo] = useState<File | null>(null);
   const [videoError, setVideoError] = useState<string | null>(null);
   const [progress, setProgress] = useState<number | null>(null);

@@ -16,7 +16,7 @@ interface VideoCaptureProps {
 }
 
 /**
- * «Grabar video» (V89): `accept="video/*"` con `capture="environment"` abre la cámara trasera del
+ * «Grabar video» (V88): `accept="video/*"` con `capture="environment"` abre la cámara trasera del
  * teléfono en modo video; en un ordenador deja elegir un archivo. Un video, sin recortar ni
  * recomprimir (el navegador no puede hacerlo bien): la vista previa es un object URL que se revoca
  * al quitarlo o al cerrar.

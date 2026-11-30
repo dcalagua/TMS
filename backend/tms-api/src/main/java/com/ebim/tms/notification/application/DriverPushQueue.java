@@ -23,7 +23,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The database half of the driver push worker (V89, ADR-039): claim, compose, record. Its own bean so
+ * The database half of the driver push worker (V88, ADR-039): claim, compose, record. Its own bean so
  * {@code @Transactional} works through the proxy, with the three-phase shape of
  * {@link CustomerNotificationQueue}: no transaction spans a call to Firebase.
  *

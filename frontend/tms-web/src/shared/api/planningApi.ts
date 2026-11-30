@@ -118,7 +118,7 @@ export const DELIVERY_RESULTS_NEEDING_TIME: DeliveryResult[] = ['DELIVERED', 'PA
  * digital signature in the legal sense - see `EvidenceType.java`. */
 export type EvidenceType = 'SIGNATURE' | 'PHOTO' | 'DOCUMENT' | 'VIDEO'
 
-/** V89: `VIDEO` is MP4, WebM or MOV; the server types it by its bytes and holds it to its own limit. */
+/** V88: `VIDEO` is MP4, WebM or MOV; the server types it by its bytes and holds it to its own limit. */
 export const EVIDENCE_TYPES: EvidenceType[] = ['SIGNATURE', 'PHOTO', 'DOCUMENT', 'VIDEO']
 
 /** Mirrors the backend's `TransportEventSource` enum: who or what reported the entry.
@@ -472,11 +472,11 @@ export interface TripExceptionView {
   notes: string | null
   resolvedAt: string | null
   resolutionNotes: string | null
-  /** V89: videos the carrier attached from the portal. Absent on an older response. */
+  /** V88: videos the carrier attached from the portal. Absent on an older response. */
   videoCount?: number
 }
 
-/** V89: one video of an incident, as the office lists it - no URL, no storage key. */
+/** V88: one video of an incident, as the office lists it - no URL, no storage key. */
 export interface IncidentEvidenceView {
   id: string
   evidenceType: 'VIDEO' | 'PHOTO'

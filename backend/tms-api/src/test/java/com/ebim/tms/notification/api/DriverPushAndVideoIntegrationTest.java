@@ -51,7 +51,7 @@ import org.springframework.test.web.servlet.request.AbstractMockHttpServletReque
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 
 /**
- * V89 end to end: phone registration for driver push (idempotent on the token, held to the carrier by the
+ * V88 end to end: phone registration for driver push (idempotent on the token, held to the carrier by the
  * service and by RLS), the pushes the office's chat and the warehouse dispatch queue, the worker that sends
  * them and revokes a dead token - and video as proof of delivery and of an incident.
  *

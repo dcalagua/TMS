@@ -5,7 +5,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * One fact a carrier's drivers should hear about on their phones (V89, ADR-039), composed where it
+ * One fact a carrier's drivers should hear about on their phones (V88, ADR-039), composed where it
  * happens and queued through {@link DriverPushPublisher}.
  *
  * <p>The words are Spanish and final here - the phone shows them as they are, even with the app closed.

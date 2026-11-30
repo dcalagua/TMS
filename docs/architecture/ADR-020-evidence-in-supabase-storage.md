@@ -44,9 +44,9 @@ carrier portal cannot report a document as delivered (the photo is mandatory, AD
 - `SupabaseEvidenceStorageLiveTest` verifies a real bucket on demand (skipped without its variables).
 - Local development keeps `LOCAL` (the local Supabase stack runs with `storage.enabled = false`).
 
-## Addendum (V89, 2026-11-30) - video evidence
+## Addendum (V88, 2026-11-30) - video evidence
 
-**Status:** Accepted. Implemented with migration V89 alongside ADR-039.
+**Status:** Accepted. Implemented with migration V88 alongside ADR-039.
 
 Drivin's proof of delivery takes a video; ours took images and PDF only. A short clip of the
 pallets left at the door, of the refused load or of the closed gate settles a dispute a photo does
@@ -61,7 +61,7 @@ not. Video is admitted under rules of its own, in both store modes (`LOCAL` and 
    allow-list for now.
 2. **Its own size limit**: `tms.storage.evidence.max-video-size`, 30 MB by default (about a minute of
    720p from a phone), clamped to 100 MB - the VIDEO branch of `ck_delivery_evidence_size` and the
-   ceiling of `ck_trip_exception_evidence_size` (V89). Photos keep 5 MB / 25 MB. **Duration is not
+   ceiling of `ck_trip_exception_evidence_size` (V88). Photos keep 5 MB / 25 MB. **Duration is not
    enforced server-side**: it cannot be known without decoding the container, which the backend does
    not do; the size is the limit and the portal asks for short clips.
 3. **Streaming.** The volume store already copied in 8 KB chunks. The Supabase store no longer holds

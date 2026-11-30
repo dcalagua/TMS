@@ -23,7 +23,7 @@ import java.util.List;
  *     no refused amounts, the kilos are derived from the products' unit weights
  * @param photos zero to five
  * @param signature optional
- * @param video optional, one short clip (V89): typed by its bytes, held to max-video-size
+ * @param video optional, one short clip (V88): typed by its bytes, held to max-video-size
  */
 public record PortalDeliveryCommand(DeliveryResult result, OffsetDateTime deliveredAt, String receiverName,
         String receiverDocument, String notes, BigDecimal refusedWeightKg, BigDecimal refusedVolumeM3,

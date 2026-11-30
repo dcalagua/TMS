@@ -13,7 +13,7 @@ import { PortalDeliveryDrawer } from "./PortalDeliveryDrawer";
 import { PortalProblemDrawer } from "./PortalProblemDrawer";
 
 /**
- * Video en la entrega y en la incidencia (V89, ADR-020 addendum), en un teléfono de 390 px: «Grabar
+ * Video en la entrega y en la incidencia (V88, ADR-020 addendum), en un teléfono de 390 px: «Grabar
  * video» abre la cámara trasera, la subida con señal va por XHR para enseñar su avance, y la cola sin
  * señal no guarda un video de más de 15 MB.
  */

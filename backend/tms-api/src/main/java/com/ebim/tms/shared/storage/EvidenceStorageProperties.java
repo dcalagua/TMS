@@ -30,7 +30,7 @@ import org.springframework.util.unit.DataSize;
  *     allow-list rather than a block-list, and deliberately short: images and PDFs are what a proof
  *     of delivery is, and every other type is something somebody is using the store for instead
  * @param supabase the coordinates {@link Mode#SUPABASE} needs (ADR-020); ignored by the other modes
- * @param maxVideoSize the largest video accepted (V89, ADR-020 addendum). 30 MB by default - about a
+ * @param maxVideoSize the largest video accepted (V88, ADR-020 addendum). 30 MB by default - about a
  *     minute of 720p from a phone - and never above {@link #ABSOLUTE_MAX_VIDEO_SIZE}, the schema's own
  *     ceiling for a VIDEO row. A video's duration cannot be enforced server-side without decoding it;
  *     the size is the limit, and the portal asks for short clips
@@ -84,7 +84,7 @@ public record EvidenceStorageProperties(
         this(mode, root, maxFileSize, allowedContentTypes, null);
     }
 
-    /** The five-setting form of before V89: video takes its defaults. */
+    /** The five-setting form of before V88: video takes its defaults. */
     public EvidenceStorageProperties(Mode mode, String root, DataSize maxFileSize, List<String> allowedContentTypes,
             Supabase supabase) {
         this(mode, root, maxFileSize, allowedContentTypes, supabase, null, null);
@@ -98,10 +98,10 @@ public record EvidenceStorageProperties(
     private static final List<String> DEFAULT_CONTENT_TYPES =
             List.of("image/jpeg", "image/png", "image/webp", "application/pdf");
 
-    /** V89: a phone's video - Android records MP4 or WebM, an iPhone QuickTime. */
+    /** V88: a phone's video - Android records MP4 or WebM, an iPhone QuickTime. */
     public static final DataSize DEFAULT_MAX_VIDEO_SIZE = DataSize.ofMegabytes(30);
 
-    /** Matches the VIDEO branch of {@code ck_delivery_evidence_size} (V89). */
+    /** Matches the VIDEO branch of {@code ck_delivery_evidence_size} (V88). */
     public static final DataSize ABSOLUTE_MAX_VIDEO_SIZE = DataSize.ofMegabytes(100);
 
     private static final List<String> DEFAULT_VIDEO_CONTENT_TYPES =

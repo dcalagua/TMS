@@ -1,4 +1,4 @@
-// ── Conectores de pedidos (ADR-038, V88): Shopify, WooCommerce y Odoo ──
+// ── Conectores de pedidos (ADR-038, V87): Shopify, WooCommerce y Odoo ──
 // La pestaña de Integraciones, el asistente de alta, el registro de eventos y el origen en el pedido.
 // Su propio mapa, fundido en `i18n.ts`. La clave sigue siendo el texto en español.
 export const EN_CONNECTORS: Record<string, string> = {

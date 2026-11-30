@@ -137,14 +137,14 @@ section 4 exists. Read the mode from `GET .../load-check` and gate the UI.
 | `refusedLines` | JSON text | `PARTIAL` with lines: `[{"orderLineId":"...","quantity":5,"notes":"caja rota"}]`. |
 | `photos` | file, 0..5 | JPEG/PNG/WebP. |
 | `signature` | file, 0..1 | The handwritten signature as an **image** (PNG recommended; the web portal draws it on a canvas and exports PNG). |
-| `video` | file, 0..1 | **V89.** A short clip: MP4, WebM or QuickTime (`.mov`), at most `30 MB` by default (deployment setting `tms.storage.evidence.max-video-size`). The type is **sniffed from the bytes**; the part's declared type may be `video/*` or `application/octet-stream`. Anything else, a fake video or an oversized one is a `400` and nothing is recorded. Duration is not checked by the server - keep clips short (≤ 60 s recommended). |
+| `video` | file, 0..1 | **V88.** A short clip: MP4, WebM or QuickTime (`.mov`), at most `30 MB` by default (deployment setting `tms.storage.evidence.max-video-size`). The type is **sniffed from the bytes**; the part's declared type may be `video/*` or `application/octet-stream`. Anything else, a fake video or an oversized one is a `400` and nothing is recorded. Duration is not checked by the server - keep clips short (≤ 60 s recommended). |
 
 The stop must have been reached (`arrive`) first (`409` otherwise). Files require
 `evidenceEnabled: true` on the trip; with it `false`, send the result without files (`400` otherwise).
 The answer is the portal trip; the order's `delivery` now has `result`, `receiverName`, `source:
 "CARRIER_PORTAL"` and `evidenceCount`. A replay with the same key changes nothing.
 
-**Video (V89):** the `video` part above. A rejected video rejects the whole request (the result is not
+**Video (V88):** the `video` part above. A rejected video rejects the whole request (the result is not
 recorded either), so the app can fix it and resend with the **same** key. Record at 720p or lower; a
 minute of 1080p does not fit in 30 MB.
 
@@ -514,7 +514,7 @@ address, the customer, the plate or any person's name (ADR-035 addendum). Each c
 
 ---
 
-## 7c. An incident or a failed stop with a video (V89)
+## 7c. An incident or a failed stop with a video (V88)
 
 The two JSON endpoints of V70 also accept `multipart/form-data`, same path, same permission
 (`portal.stop:execute`), same `Idempotency-Key` rules, with one optional `video` part (rules of 3.1):
@@ -539,7 +539,7 @@ as before when there is no video.
 | `GET /planning/trips/{tripId}/load-check`, `GET .../load-check/photo` | `planning.trip:read` |
 | `GET /masterdata/location-proposals?status=PENDING`, `POST .../{id}/approve|reject` `{"note"}` | `masterdata.location:read` / `:manage` |
 | `GET/PUT /admin/companies/current/driver-app` `{"loadCheckMode": "OFF|OPTIONAL|REQUIRED"}` | `iam.company:read` / `:manage` |
-| `GET /planning/trips/{tripId}/exceptions/{exceptionId}/evidence`, `GET .../evidence/{id}/content` (V89, incident videos) | `planning.trip:read` |
+| `GET /planning/trips/{tripId}/exceptions/{exceptionId}/evidence`, `GET .../evidence/{id}/content` (V88, incident videos) | `planning.trip:read` |
 
 A carrier user calling these gets `403`.
 
@@ -562,7 +562,7 @@ unknown JSON fields. Anything breaking gets a `v2` document.
 
 ---
 
-## 11. Push notifications (V89, ADR-039, new)
+## 11. Push notifications (V88, ADR-039, new)
 
 TMS rings the driver's phone through **Firebase Cloud Messaging (HTTP v1)**. The app registers its FCM
 registration token with TMS; TMS never talks to the app any other way. A push is a **nudge, not data**:

@@ -26,7 +26,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * A video of an incident (V89, ADR-020 addendum): the driver films the closed gate, the damaged pallet,
+ * A video of an incident (V88, ADR-020 addendum): the driver films the closed gate, the damaged pallet,
  * the refused load, and the office watches it beside the problem.
  *
  * <p>Attached by {@link PortalExecutionService} in the same transaction as the incident report (or the

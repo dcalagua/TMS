@@ -3,7 +3,7 @@ package com.ebim.tms.integration.connector.domain;
 import java.util.Locale;
 
 /**
- * The platforms an order connector speaks (V88 {@code ck_order_connector_type}, ADR-038).
+ * The platforms an order connector speaks (V87 {@code ck_order_connector_type}, ADR-038).
  *
  * <p>Two shapes. Shopify and WooCommerce <b>push</b>: the shop calls a webhook URL that TMS hands out,
  * and signs each delivery with a secret both sides know. Odoo is <b>pulled</b>: TMS calls its JSON-RPC

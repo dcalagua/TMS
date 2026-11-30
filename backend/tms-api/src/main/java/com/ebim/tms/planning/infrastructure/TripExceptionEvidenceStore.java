@@ -11,8 +11,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /**
- * {@code tms.trip_exception_evidence} (V89): the videos attached to a trip incident. Every statement
- * names the company; the carrier boundary is the caller's and the V89 RESTRICTIVE policy's, again.
+ * {@code tms.trip_exception_evidence} (V88): the videos attached to a trip incident. Every statement
+ * names the company; the carrier boundary is the caller's and the V88 RESTRICTIVE policy's, again.
  * Append-only - the database withholds UPDATE and DELETE.
  */
 @Repository

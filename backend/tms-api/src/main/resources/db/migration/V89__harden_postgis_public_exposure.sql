@@ -1,5 +1,5 @@
 -- ============================================================================
--- V90 - Close what the Supabase security advisor flags in the public schema
+-- V89 - Close what the Supabase security advisor flags in the public schema
 -- ============================================================================
 -- V1 enables PostGIS `WITH SCHEMA public` when the project does not already have it. On a hosted
 -- Supabase project the public schema is the one the Data API exposes, so two PostGIS objects end up

@@ -5,7 +5,7 @@ import java.util.Locale;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * {@code tms.push.*} (V89, ADR-039): push notifications to drivers' phones. Credentials come from the
+ * {@code tms.push.*} (V88, ADR-039): push notifications to drivers' phones. Credentials come from the
  * environment and are never logged: {@link Fcm#toString()} redacts them.
  *
  * @param provider {@code LOG} (default: records the push as sent, nothing leaves the system) or {@code FCM}

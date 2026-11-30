@@ -130,7 +130,7 @@ export function validateDelivery(values: DeliveryFormValues, loaded: Loaded): De
   return errors;
 }
 
-/** La frase de un video que no se puede enviar (V89). */
+/** La frase de un video que no se puede enviar (V88). */
 export function describeVideoProblem(problem: VideoProblem): string {
   switch (problem) {
     case "type": return t("El archivo no es un video. Graba uno con la cámara.");
@@ -169,7 +169,7 @@ export function usePortalExecution(companyId: string, tripId: string, shipmentNu
     reportedAt: string, options: { onUploadProgress?: (fraction: number) => void } = {}): Promise<ExecutionOutcome> => {
     const video = actionVideo(action);
     const queue = async (afterFailedSend = false): Promise<ExecutionOutcome> => {
-      // V89: la cola del teléfono (IndexedDB) no guarda videos grandes - ver MAX_OFFLINE_VIDEO_BYTES.
+      // V88: la cola del teléfono (IndexedDB) no guarda videos grandes - ver MAX_OFFLINE_VIDEO_BYTES.
       if (video && video.size > MAX_OFFLINE_VIDEO_BYTES) {
         throw new ExecutionRejectedError(afterFailedSend
           ? t("No se pudo enviar y el video pesa demasiado para guardarlo en el teléfono ({{max}} como máximo). Inténtalo con mejor señal o grábalo más corto.",

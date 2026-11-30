@@ -1,5 +1,5 @@
 -- ============================================================================
--- V89 - Driver push notifications (ADR-039) and video evidence (ADR-020 / ADR-006 addendum)
+-- V88 - Driver push notifications (ADR-039) and video evidence (ADR-020 / ADR-006 addendum)
 -- ============================================================================
 -- Two things the driver app needed to stand next to Drivin:
 --
@@ -81,7 +81,7 @@ CREATE INDEX ix_push_device_carrier_live ON tms.push_device (company_id, carrier
     WHERE revoked_at IS NULL;
 
 COMMENT ON TABLE tms.push_device IS
-    'Phones registered for push notifications (V89, ADR-039). registration_token is sensitive: never '
+    'Phones registered for push notifications (V88, ADR-039). registration_token is sensitive: never '
     'returned by the API, never logged. Revoked, never deleted.';
 
 ALTER TABLE tms.push_device ENABLE ROW LEVEL SECURITY;
@@ -156,7 +156,7 @@ CREATE INDEX ix_driver_push_due ON tms.driver_push (next_attempt_at) WHERE statu
 CREATE INDEX ix_driver_push_trip ON tms.driver_push (company_id, trip_id, created_at DESC);
 
 COMMENT ON TABLE tms.driver_push IS
-    'Outbox and history of push notifications to a carrier''s drivers (V89, ADR-039). Queued in the '
+    'Outbox and history of push notifications to a carrier''s drivers (V88, ADR-039). Queued in the '
     'business transaction, sent by the worker after the commit.';
 
 ALTER TABLE tms.driver_push ENABLE ROW LEVEL SECURITY;
@@ -230,7 +230,7 @@ CREATE INDEX ix_trip_exception_evidence_exception
     ON tms.trip_exception_evidence (company_id, trip_exception_id);
 
 COMMENT ON TABLE tms.trip_exception_evidence IS
-    'A video (or photo) attached to a trip incident from the carrier portal (V89). Bytes live behind '
+    'A video (or photo) attached to a trip incident from the carrier portal (V88). Bytes live behind '
     'EvidenceStoragePort (ADR-006/ADR-020); no URL, no content. Append-only.';
 
 ALTER TABLE tms.trip_exception_evidence ENABLE ROW LEVEL SECURITY;

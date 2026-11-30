@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The driver app's phone registration for push (V89, ADR-039). Carrier users only; {@code portal.trip:read}
+ * The driver app's phone registration for push (V88, ADR-039). Carrier users only; {@code portal.trip:read}
  * - every carrier user holds it - because registering a phone is part of reading one's trips, not a new
  * capability. Both routes are company-scoped, so a suspended tenant (ADR-021) answers 423 here too and the
  * app simply retries on its next start.

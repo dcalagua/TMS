@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The office's side of an incident's video (V89, ADR-020 addendum): which videos the carrier attached
+ * The office's side of an incident's video (V88, ADR-020 addendum): which videos the carrier attached
  * from the portal, and their bytes - authenticated, company-scoped, {@code attachment} and
  * {@code no-store}, like every other piece of evidence.
  */

@@ -37,8 +37,8 @@ import java.util.regex.Pattern;
  *
  * <p><b>Size, checksum and type are computed here</b>, from the bytes read, before the upload: the
  * file is spooled to a private temporary file up to the caller's ceiling (5 MB for a photo, 30 MB for
- * a video by default - V89), which is what lets an oversized upload be refused without sending it,
- * and the checksum be the one of the bytes actually stored. Since V89 nothing is held whole in memory:
+ * a video by default - V88), which is what lets an oversized upload be refused without sending it,
+ * and the checksum be the one of the bytes actually stored. Since V88 nothing is held whole in memory:
  * the upload streams from that file and a download streams from the response. The bucket's own size
  * and type limits are a second line.
  *
@@ -153,7 +153,7 @@ public class SupabaseEvidenceStorage implements EvidenceStoragePort {
             // Streamed: a 30 MB video goes from the bucket to the caller without sitting in the heap.
             return new StoredObjectContent(declared.getAsLong(), response.body());
         }
-        // A chunked answer declares no length, and the download needs one: read it, as before V89.
+        // A chunked answer declares no length, and the download needs one: read it, as before V88.
         try (InputStream body = response.body()) {
             byte[] bytes = body.readAllBytes();
             return new StoredObjectContent(bytes.length, new ByteArrayInputStream(bytes));

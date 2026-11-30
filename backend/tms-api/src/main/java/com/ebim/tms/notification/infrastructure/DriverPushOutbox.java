@@ -17,7 +17,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
- * The statements of the driver push outbox (V89, ADR-039) - deliberately JDBC, for the reasons
+ * The statements of the driver push outbox (V88, ADR-039) - deliberately JDBC, for the reasons
  * {@link CustomerNotificationOutbox} gives: an {@code INSERT ... ON CONFLICT DO NOTHING} inside the
  * business transaction and its savepoint (no JPA flush of the caller's context), a {@code FOR UPDATE
  * SKIP LOCKED} claim with a lease, and per-row records.

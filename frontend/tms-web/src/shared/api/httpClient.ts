@@ -198,7 +198,7 @@ export interface RequestOptions {
    */
   headers?: Record<string, string>;
   /**
-   * V89: el avance de la subida de un `formData`, de 0 a 1 - un video de 30 MB tarda en salir con
+   * V88: el avance de la subida de un `formData`, de 0 a 1 - un video de 30 MB tarda en salir con
    * poca señal y la persona tiene que ver que avanza. `fetch` no informa del avance de lo que
    * envía, así que con esta opción la petición va por `XMLHttpRequest`; el resto (cabeceras,
    * errores, el único reintento tras refrescar la sesión) es idéntico.

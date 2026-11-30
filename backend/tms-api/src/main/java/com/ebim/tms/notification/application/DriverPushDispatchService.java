@@ -23,7 +23,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
 /**
- * Drains the driver push outbox (V89, ADR-039): claim, then per company - bound to it - resolve the
+ * Drains the driver push outbox (V88, ADR-039): claim, then per company - bound to it - resolve the
  * carrier's live devices, send to each, record. The shape of {@link CustomerNotificationDispatchService}:
  *
  * <ul>

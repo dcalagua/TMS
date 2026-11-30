@@ -1,7 +1,7 @@
 package com.ebim.tms.integration.connector.domain;
 
 /**
- * What TMS did with one connector event (V88 {@code ck_order_connector_event_status}).
+ * What TMS did with one connector event (V87 {@code ck_order_connector_event_status}).
  *
  * <ul>
  *   <li>{@code RECEIVED} - stored, not processed yet (or being processed right now);</li>

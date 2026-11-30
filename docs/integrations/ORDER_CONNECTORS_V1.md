@@ -1,7 +1,7 @@
 # TMS by EBIM - Order connectors v1 (Shopify, WooCommerce, Odoo)
 
 For the deployment and implementation team. Decision record: `docs/architecture/ADR-038-commerce-and-erp-order-connectors.md`.
-Migration: `V88__order_connectors.sql`.
+Migration: `V87__order_connectors.sql`.
 
 An order connector makes a shop's or an Odoo database's orders appear in TMS on their own, through the
 same intake as the partner API (`INBOUND_API_V1.md` sections 5-6): same validation, same totals, same

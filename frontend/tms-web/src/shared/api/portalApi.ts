@@ -178,7 +178,7 @@ export interface PortalIncident {
   reportedAt: string
   notes: string | null
   resolvedAt: string | null
-  /** V89: videos attached from the portal. Absent on an older cached trip. */
+  /** V88: videos attached from the portal. Absent on an older cached trip. */
   videoCount?: number
 }
 
@@ -236,7 +236,7 @@ export interface PortalDeliveryInput {
   refusedLines?: { orderLineId: string; quantity: number; notes?: string | null }[] | null
   photos: Blob[]
   signature?: Blob | null
-  /** V89: one short clip (MP4, WebM or MOV - the server sniffs the bytes). */
+  /** V88: one short clip (MP4, WebM or MOV - the server sniffs the bytes). */
   video?: Blob | null
 }
 
@@ -249,15 +249,15 @@ export type PortalExecutionAction =
       notes?: string | null; exceptionType?: TripExceptionType | null;
       /** V75, «Llegué» only: where the phone was, when the browser allowed it. Both or neither. */
       latitude?: number | null; longitude?: number | null;
-      /** V89, «No se pudo atender» only: a video of what the driver found. */
+      /** V88, «No se pudo atender» only: a video of what the driver found. */
       video?: Blob | null }
   | { type: 'DELIVERY'; stopId: string; orderId: string; input: PortalDeliveryInput }
   | { type: 'INCIDENT'; tripStopId: string | null; exceptionType: TripExceptionType; occurredAt: string;
       notes?: string | null;
-      /** V89: a video of the problem, sent in the same request (multipart). */
+      /** V88: a video of the problem, sent in the same request (multipart). */
       video?: Blob | null }
 
-/** The video an action carries, if any (V89): the offline queue caps its size. */
+/** The video an action carries, if any (V88): the offline queue caps its size. */
 export function actionVideo(action: PortalExecutionAction): Blob | null {
   switch (action.type) {
     case 'DELIVERY': return action.input.video ?? null
@@ -359,7 +359,7 @@ function videoFileName(video: Blob): string {
 }
 
 /**
- * The multipart body of an incident or a failed stop with a video (V89). Exported for tests: the part
+ * The multipart body of an incident or a failed stop with a video (V88). Exported for tests: the part
  * names are the contract (`CARRIER_APP_API_V1.md` §7c).
  */
 export function buildProblemFormData(fields: {
@@ -384,7 +384,7 @@ export function sendPortalExecution(
   tripId: string,
   action: PortalExecutionAction,
   idempotencyKey: string,
-  /** V89: the upload's progress, 0..1, for an action that carries a video. */
+  /** V88: the upload's progress, 0..1, for an action that carries a video. */
   onUploadProgress?: (fraction: number) => void,
 ): Promise<PortalTripDetail> {
   const headers = { [IDEMPOTENCY_KEY_HEADER]: idempotencyKey }

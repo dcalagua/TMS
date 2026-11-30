@@ -13,7 +13,7 @@ import java.util.UUID;
 import org.hibernate.annotations.UuidGenerator;
 
 /**
- * One webhook delivery or one pulled record of an order connector, and what TMS did with it (V88).
+ * One webhook delivery or one pulled record of an order connector, and what TMS did with it (V87).
  *
  * <p>The payload is kept while the event is {@code RECEIVED} or {@code FAILED} - it is what a retry
  * re-reads - and dropped the moment the event reaches any other status

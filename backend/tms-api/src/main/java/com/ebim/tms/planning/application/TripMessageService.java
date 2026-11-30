@@ -70,7 +70,7 @@ public class TripMessageService {
     private final TripAlertPublisher alerts;
     private final AuditActorProvider actors;
     private final Clock clock;
-    /** V89 (ADR-039): an office message rings the carrier's phones. */
+    /** V88 (ADR-039): an office message rings the carrier's phones. */
     private final DriverPushTrigger driverPush;
 
     @SuppressWarnings("java:S107")

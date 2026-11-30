@@ -1,4 +1,4 @@
-// V89 - video as proof of delivery and of an incident (ADR-020 addendum); driver push (ADR-039) has
+// V88 - video as proof of delivery and of an incident (ADR-020 addendum); driver push (ADR-039) has
 // no web screen: the native app registers its phone. Spanish key -> English.
 export const EN_PUSH_VIDEO: Record<string, string> = {
   // Portal: recording

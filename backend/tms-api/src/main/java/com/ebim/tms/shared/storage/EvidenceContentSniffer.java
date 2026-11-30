@@ -7,7 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 
 /**
- * What a file really is, read from its first bytes (V89, ADR-020 addendum).
+ * What a file really is, read from its first bytes (V88, ADR-020 addendum).
  *
  * <p>A video is the one evidence type whose declared {@code Content-Type} is not trusted at all: a phone
  * may call a QuickTime file {@code video/mp4}, a browser may send {@code application/octet-stream}, and a

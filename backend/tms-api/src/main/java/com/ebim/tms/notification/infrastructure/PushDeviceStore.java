@@ -7,8 +7,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /**
- * {@code tms.push_device} (V89, ADR-039). Every statement names the company; a carrier session sees only
- * its own carrier's rows (V89 RESTRICTIVE policy). The registration token is written here and read only
+ * {@code tms.push_device} (V88, ADR-039). Every statement names the company; a carrier session sees only
+ * its own carrier's rows (V88 RESTRICTIVE policy). The registration token is written here and read only
  * by {@link DriverPushOutbox#liveDevices}; no row this class returns carries it.
  */
 @Repository

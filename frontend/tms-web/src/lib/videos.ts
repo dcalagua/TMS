@@ -1,5 +1,5 @@
 /**
- * Videos como evidencia (V89, ADR-020 addendum): los límites que el teléfono aplica antes de subir
+ * Videos como evidencia (V88, ADR-020 addendum): los límites que el teléfono aplica antes de subir
  * nada. El servidor manda - mira los primeros bytes y aplica `tms.storage.evidence.max-video-size` -,
  * pero enterarse en la puerta del cliente, antes de esperar a que suban 40 MB, es lo útil.
  */

@@ -1,5 +1,5 @@
 -- ============================================================================
--- V88 - Order connectors: Shopify, WooCommerce and Odoo (ADR-038)
+-- V87 - Order connectors: Shopify, WooCommerce and Odoo (ADR-038)
 -- ============================================================================
 -- Until now an order reached TMS from a person (screen, spreadsheet, AI intake) or from a partner
 -- system that had written code against the inbound API (INBOUND_API_V1.md). A shop on Shopify or
@@ -129,7 +129,7 @@ CREATE INDEX ix_order_connector_poll_due ON tms.order_connector (next_poll_at)
     WHERE connector_type = 'ODOO' AND enabled;
 
 COMMENT ON TABLE tms.order_connector IS
-    'An order source configured per company (V88, ADR-038): Shopify and WooCommerce by signed webhook, Odoo by '
+    'An order source configured per company (V87, ADR-038): Shopify and WooCommerce by signed webhook, Odoo by '
     'JSON-RPC pull. Writes only through the inbound order/location intake and the order hold port.';
 COMMENT ON COLUMN tms.order_connector.secret_ciphertext IS
     'AES-256-GCM, base64(iv || ciphertext+tag), key tms.integration.webhooks.secret-key (V35 vault). Never returned.';
@@ -190,7 +190,7 @@ CREATE INDEX ix_order_connector_event_external ON tms.order_connector_event (con
 CREATE INDEX ix_order_connector_event_order ON tms.order_connector_event (order_id) WHERE order_id IS NOT NULL;
 
 COMMENT ON TABLE tms.order_connector_event IS
-    'Every webhook delivery or pulled record of an order connector and its outcome (V88, ADR-038). Idempotent on '
+    'Every webhook delivery or pulled record of an order connector and its outcome (V87, ADR-038). Idempotent on '
     '(connector, topic, external id, payload hash).';
 
 -- ---------------------------------------------------------------------------

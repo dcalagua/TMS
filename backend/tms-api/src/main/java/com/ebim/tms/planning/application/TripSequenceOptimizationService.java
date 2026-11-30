@@ -105,7 +105,7 @@ public class TripSequenceOptimizationService {
     private final AuditActorProvider auditActorProvider;
     private final AuditRecorder auditRecorder;
     private final ShipmentEventPublisher events;
-    /** V89 (ADR-039): a new order on a trip the driver already sees rings their phone. */
+    /** V88 (ADR-039): a new order on a trip the driver already sees rings their phone. */
     private final DriverPushTrigger driverPush;
 
     public TripSequenceOptimizationService(TripRepository tripRepository,

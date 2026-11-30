@@ -51,7 +51,7 @@ spring:
       # here and to the evidence store's own ceiling.
       # 10 MB since IA-2 (ADR-035 addendum): a PDF or photo of a document to read; DocumentFile
       # enforces 10 MB itself, and every other upload keeps its own, smaller ceiling.
-      # 32 MB per file since V89 (ADR-020 addendum): a delivery or incident video, held to
+      # 32 MB per file since V88 (ADR-020 addendum): a delivery or incident video, held to
       # tms.storage.evidence.max-video-size (30 MB by default) by the store while it writes. The request
       # envelope carries that video beside five photos and a signature. Raise both together with the
       # video limit, never one alone.
@@ -283,7 +283,7 @@ tms:
       allow-insecure-targets: ${TMS_WEBHOOK_ALLOW_INSECURE_TARGETS:false}
       allow-private-network-targets: ${TMS_WEBHOOK_ALLOW_PRIVATE_TARGETS:false}
   connectors:
-    # Order connectors (migration V88, ADR-038, docs/integrations/ORDER_CONNECTORS_V1.md): Shopify and
+    # Order connectors (migration V87, ADR-038, docs/integrations/ORDER_CONNECTORS_V1.md): Shopify and
     # WooCommerce push signed webhooks, Odoo is pulled. Their secrets are sealed with
     # tms.integration.webhooks.secret-key above: without that key no connector can be given a secret.
     # The public origin of THIS API as a shop must reach it, e.g. https://tms-api.example.com - used only to
@@ -335,7 +335,7 @@ tms:
       # other type is somebody using the store for something else. Never read as "allow
       # everything" when empty - see EvidenceStorageProperties.
       allowed-content-types: image/jpeg,image/png,image/webp,application/pdf
-      # V89 (ADR-020 addendum): a short video of a delivery or an incident. Its own limit, because a
+      # V88 (ADR-020 addendum): a short video of a delivery or an incident. Its own limit, because a
       # minute of phone video is ~30 MB where a photo is 5. The schema refuses a VIDEO over 100 MB
       # regardless. The type is sniffed from the bytes (MP4, WebM, QuickTime), never taken from the
       # client; a duration cannot be enforced server-side without decoding, so size is the limit.
@@ -574,7 +574,7 @@ tms:
       whatsapp-from: ${TWILIO_WHATSAPP_FROM:}
       messaging-service-sid: ${TWILIO_MESSAGING_SERVICE_SID:}
   push:
-    # Push notifications to drivers' phones (migration V89, ADR-039). LOG (default) records each push
+    # Push notifications to drivers' phones (migration V88, ADR-039). LOG (default) records each push
     # as sent and lets nothing leave the system. FCM sends through Firebase Cloud Messaging (HTTP v1)
     # once a service account is set. A push never blocks a business change: it is queued in the
     # transaction and sent by this worker after the commit.

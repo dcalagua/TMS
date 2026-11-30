@@ -8,7 +8,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * The timer behind the driver push worker (V89, ADR-039). {@code fixedDelay}, so a slow provider makes
+ * The timer behind the driver push worker (V88, ADR-039). {@code fixedDelay}, so a slow provider makes
  * the passes rarer instead of overlapping. {@code tms.push.dispatch-enabled=false} stops it (the test
  * profile does, and drives the dispatcher by hand).
  */

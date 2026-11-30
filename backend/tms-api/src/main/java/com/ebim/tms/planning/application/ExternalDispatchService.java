@@ -103,7 +103,7 @@ public class ExternalDispatchService implements WarehouseExecutionPort {
     private final Clock clock;
     /** ADR-018: a dispatch is what makes a trip's documents visible to its carrier. */
     private final DocumentDeliveryTracker documentDeliveries;
-    /** V89 (ADR-039): the dispatch that makes the trip visible rings the carrier's phones, once. */
+    /** V88 (ADR-039): the dispatch that makes the trip visible rings the carrier's phones, once. */
     private final DriverPushTrigger driverPush;
 
     @SuppressWarnings("java:S107")

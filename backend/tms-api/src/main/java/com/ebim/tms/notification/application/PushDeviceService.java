@@ -24,7 +24,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The phones a carrier user registered for push (V89, ADR-039): {@code POST /portal/devices} and
+ * The phones a carrier user registered for push (V88, ADR-039): {@code POST /portal/devices} and
  * {@code DELETE /portal/devices/{id}}.
  *
  * <p><b>Idempotent on the token.</b> The app registers on every start and whenever FCM rotates its token;

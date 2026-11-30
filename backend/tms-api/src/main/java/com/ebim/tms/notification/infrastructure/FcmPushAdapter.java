@@ -24,7 +24,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Firebase Cloud Messaging, HTTP v1 API (V89, ADR-039):
+ * Firebase Cloud Messaging, HTTP v1 API (V88, ADR-039):
  * {@code POST {apiUrl}/v1/projects/{projectId}/messages:send} with an OAuth 2.0 access token.
  *
  * <p><b>The token.</b> Google's service-account flow, by hand and with the JDK only: a JWT

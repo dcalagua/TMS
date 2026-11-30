@@ -6,7 +6,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * {@code tms.push.provider=LOG} (default, V89): every push is recorded as sent and nothing leaves the
+ * {@code tms.push.provider=LOG} (default, V88): every push is recorded as sent and nothing leaves the
  * system - the whole flow, outbox to history, works in a demo with no Firebase project. Logs the type and
  * the trip, never the token.
  */

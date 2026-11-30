@@ -9,7 +9,7 @@ import java.util.Optional;
 import org.springframework.stereotype.Component;
 
 /**
- * The one door a video goes through before it reaches the evidence store (V89, ADR-020 addendum).
+ * The one door a video goes through before it reaches the evidence store (V88, ADR-020 addendum).
  *
  * <ol>
  *   <li>The declared type is only a hint: it must be a {@code video/*}, or the browser's

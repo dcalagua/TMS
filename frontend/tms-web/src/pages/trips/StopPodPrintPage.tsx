@@ -58,7 +58,7 @@ export function StopPodPrintPage() {
   const { selected } = useCompany();
   const companyId = selected?.id ?? "";
   const [printedAt] = useState(() => new Date());
-  /** V89: el video que se está viendo en pantalla. En papel solo queda la línea «Video adjunto». */
+  /** V88: el video que se está viendo en pantalla. En papel solo queda la línea «Video adjunto». */
   const [watching, setWatching] = useState<{ deliveryId: string; evidenceId: string; name: string } | null>(null);
   const tripQuery = useTripDetail(companyId, tripId);
   const eventsQuery = useQuery({

@@ -44,6 +44,10 @@ public class WebhookSecretVault implements CredentialSealPort {
         return requireCipher().encrypt(plaintext);
     }
 
+    /**
+     * The plaintext of a sealed secret, for the one call that needs it (verifying a webhook signature,
+     * opening an Odoo or GPS vendor session). Never logged, stored or put in a view.
+     */
     @Override
     public String open(String ciphertext) {
         return requireCipher().decrypt(ciphertext);
@@ -69,21 +73,13 @@ public class WebhookSecretVault implements CredentialSealPort {
 
     /**
      * Encrypts a secret a person typed - an order connector's shop signing secret or Odoo API key
-     * (V88, ADR-038). The same key and scheme as the webhook signing secrets: one place in the
+     * (V87, ADR-038). The same key and scheme as the webhook signing secrets: one place in the
      * application can decrypt either, and it is this class.
      */
-    public SealedSecret seal(String plaintext) {
+    public SealedSecret sealWithHint(String plaintext) {
         WebhookSecretCipher active = requireCipher();
         return new SealedSecret(active.encrypt(plaintext), WebhookSecretCipher.ALGORITHM,
                 WebhookSecrets.hint(plaintext));
-    }
-
-    /**
-     * The plaintext of a sealed secret, for the one call that needs it (verifying a webhook signature or
-     * opening an Odoo session). Never logged, stored or put in a view.
-     */
-    public String open(String ciphertext) {
-        return requireCipher().decrypt(ciphertext);
     }
 
     /** Refuses rather than pretends: a deployment with no key cannot hold a secret at all. */

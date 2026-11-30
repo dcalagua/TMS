@@ -141,7 +141,7 @@ public class PortalExecutionService {
     }
 
     /**
-     * The same, with a video of what the driver found (V89): attached to the incident the failure opens,
+     * The same, with a video of what the driver found (V88): attached to the incident the failure opens,
      * in the same transaction. The video is sniffed before anything is written.
      */
     @Transactional
@@ -163,7 +163,7 @@ public class PortalExecutionService {
         return reportIncident(scope, tripId, idempotencyKey, request, null);
     }
 
-    /** The same, with a video of the problem (V89), attached to the incident in the same transaction. */
+    /** The same, with a video of the problem (V88), attached to the incident in the same transaction. */
     @Transactional
     public PortalTripDetailView reportIncident(CompanyScope scope, UUID tripId, String idempotencyKey,
             TripExceptionRequest request, EvidenceUpload video) {

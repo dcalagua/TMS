@@ -332,7 +332,7 @@ public class OrderConnectorService {
         if (value.length() < MIN_SECRET_LENGTH) {
             throw new InvalidRequestException("La clave debe tener al menos " + MIN_SECRET_LENGTH + " caracteres.");
         }
-        WebhookSecretVault.SealedSecret sealed = vault.seal(value);
+        WebhookSecretVault.SealedSecret sealed = vault.sealWithHint(value);
         connector.replaceSecret(sealed.ciphertext(), sealed.algorithm(), sealed.hint(), actor);
     }
 

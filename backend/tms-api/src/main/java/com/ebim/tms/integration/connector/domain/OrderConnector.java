@@ -20,7 +20,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.annotations.UuidGenerator;
 
 /**
- * One order source of one company (V88, ADR-038): a Shopify shop, a WooCommerce shop or an Odoo
+ * One order source of one company (V87, ADR-038): a Shopify shop, a WooCommerce shop or an Odoo
  * database, the origin its orders ship from and how its fields map onto a transport order.
  *
  * <p>Holds ciphertext and never the key: the secret is sealed and opened by

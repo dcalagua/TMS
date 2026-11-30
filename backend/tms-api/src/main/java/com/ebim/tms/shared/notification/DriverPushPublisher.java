@@ -3,7 +3,7 @@ package com.ebim.tms.shared.notification;
 import com.ebim.tms.shared.security.CompanyScope;
 
 /**
- * The one way a business module rings a carrier's drivers (V89, ADR-039), without depending on
+ * The one way a business module rings a carrier's drivers (V88, ADR-039), without depending on
  * {@code com.ebim.tms.notification}. The shape of {@link CustomerNotificationPublisher}, and the same two
  * guarantees:
  *

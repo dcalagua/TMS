@@ -11,7 +11,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 /**
- * The connectors of a company (V88). Every finder names the company; RLS (ADR-005) filters the same
+ * The connectors of a company (V87). Every finder names the company; RLS (ADR-005) filters the same
  * rows again. The one cross-tenant read - which company a webhook URL belongs to - is
  * {@link OrderConnectorDirectory}, not here.
  */

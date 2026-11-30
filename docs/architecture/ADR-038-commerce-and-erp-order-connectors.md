@@ -1,12 +1,12 @@
 # ADR-038 - Order connectors: Shopify, WooCommerce and Odoo as order intake
 
-- **Status:** Accepted and implemented (V88, 2026-11-30)
+- **Status:** Accepted and implemented (V87, 2026-11-30)
 - **Date:** 2026-11-30
 - **Relates to:** ADR-001 (React -> Spring Boot -> PostgreSQL), ADR-003 / ADR-005 (company tenancy, RLS),
   ADR-012 / ADR-017 / ADR-021 (tenant gates), ADR-022 (material profile copied onto a line), ADR-025 D-03
   (a cancellation is a hold, never a cancel), ADR-029 / ADR-032 (tracking link, consignee phone),
   ADR-010 addendum (geocoding port), INBOUND_API_V1 (the intake every connector reuses).
-- **Migration:** `V88__order_connectors.sql` (number to be confirmed by the integrator)
+- **Migration:** `V87__order_connectors.sql` 
 - **Contract for the deployment team:** `docs/integrations/ORDER_CONNECTORS_V1.md`
 
 ## Context

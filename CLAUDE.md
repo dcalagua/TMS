@@ -157,7 +157,7 @@ Authoritative documents live under `docs/architecture/`:
   signatures) may live in a private Supabase Storage bucket (`tms-evidence`, no policies), written and
   read by the backend only with the `service_role` key, mode `SUPABASE` of `EvidenceStoragePort`.
   Same keys as the volume store, no URLs. Lifts the Storage deferral for evidence only.
-  Its V89 addendum admits **video** (POD `VIDEO` evidence and `tms.trip_exception_evidence` for incidents):
+  Its V88 addendum admits **video** (POD `VIDEO` evidence and `tms.trip_exception_evidence` for incidents):
   `video/mp4|webm|quicktime` **sniffed from the magic numbers** (never the declared type), its own
   limit `tms.storage.evidence.max-video-size` (30 MB, schema ceiling 100 MB; duration not enforceable
   server-side), streamed in both store modes (Supabase spools to a temp file), multipart envelope
@@ -302,7 +302,7 @@ Authoritative documents live under `docs/architecture/`:
   portal banner; customers via the ETA-moved trigger; no warehouse event once shipped) and **urgent
   order insertion** into today's DRAFT/CONFIRMED trips, or an IN_TRANSIT one only with goods on board.
   Proposes, a person applies. Amends ADR-034 §5 and ADR-013 §9.
-- `ADR-038-commerce-and-erp-order-connectors.md` - order connectors (V88, `com.ebim.tms.integration.connector`):
+- `ADR-038-commerce-and-erp-order-connectors.md` - order connectors (V87, `com.ebim.tms.integration.connector`):
   Shopify and WooCommerce push HMAC-signed webhooks to `/integration/v1/connectors/{id}/shopify|woocommerce`
   (a chain of its own, no bearer; signature over the raw bytes first, then ADR-021/ADR-017 in the service);
   Odoo is pulled over JSON-RPC (`stock.picking` outgoing, by `write_date`, SKIP LOCKED lease, polling off by

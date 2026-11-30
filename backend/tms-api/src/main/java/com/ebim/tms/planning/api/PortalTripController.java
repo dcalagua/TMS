@@ -199,7 +199,7 @@ public class PortalTripController {
     }
 
     /**
-     * The same failure with a video of what the driver found (V89): {@code multipart/form-data} with the
+     * The same failure with a video of what the driver found (V88): {@code multipart/form-data} with the
      * fields of {@link TripStopFailureRequest} and one {@code video} part (MP4, WebM or MOV, sniffed from
      * the bytes, up to {@code tms.storage.evidence.max-video-size}). One request, so the offline queue
      * holds one entry and one {@code Idempotency-Key}.
@@ -233,7 +233,7 @@ public class PortalTripController {
         return execution.reportIncident(scope, tripId, idempotencyKey, request);
     }
 
-    /** The same incident with a video of it (V89), as {@link #failWithVideo} does for a failed stop. */
+    /** The same incident with a video of it (V88), as {@link #failWithVideo} does for a failed stop. */
     @PostMapping(path = "/{tripId}/incidents", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAuthority('portal.stop:execute')")
     @Operation(summary = "Report an incident on my trip or one of its stops, with a video")

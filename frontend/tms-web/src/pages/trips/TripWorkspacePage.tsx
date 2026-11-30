@@ -184,7 +184,7 @@ export function TripWorkspacePage() {
   const [evidenceFor, setEvidenceFor] = useState<{
     deliveryId: string; orderNumber: string; stopLabel: string; result: OrderDeliveryView["result"];
   } | null>(null);
-  /** V89: el video de una entrega o de una incidencia que se está viendo. */
+  /** V88: el video de una entrega o de una incidencia que se está viendo. */
   const [video, setVideo] = useState<{
     title: string; fallbackName: string; load: (signal: AbortSignal) => Promise<DownloadedFile>;
   } | null>(null);

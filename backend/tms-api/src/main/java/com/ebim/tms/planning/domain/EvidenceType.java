@@ -24,7 +24,7 @@ public enum EvidenceType {
     DOCUMENT,
 
     /**
-     * A short video of the delivery (V89, ADR-020 addendum): MP4, WebM or QuickTime, sniffed from the
+     * A short video of the delivery (V88, ADR-020 addendum): MP4, WebM or QuickTime, sniffed from the
      * bytes, under its own size limit ({@code tms.storage.evidence.max-video-size}).
      */
     VIDEO

@@ -2,7 +2,7 @@ import { apiRequest } from './httpClient'
 import type { PageResponse } from './pageResponse'
 
 /**
- * Conectores de pedidos (ADR-038, V88): Shopify y WooCommerce empujan webhooks firmados, Odoo se lee
+ * Conectores de pedidos (ADR-038, V87): Shopify y WooCommerce empujan webhooks firmados, Odoo se lee
  * desde TMS. Todo pasa por el backend - la pantalla nunca llama a la tienda ni a Odoo - y el secreto
  * (clave de la app, del webhook o la clave API de Odoo) sólo viaja en la petición que lo guarda:
  * de vuelta llega una pista de cuatro caracteres.

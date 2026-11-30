@@ -15,7 +15,7 @@ interface VideoPlayerDialogProps {
 }
 
 /**
- * Ver un video de evidencia en la oficina (V89): la entrega grabada en la puerta o la incidencia.
+ * Ver un video de evidencia en la oficina (V88): la entrega grabada en la puerta o la incidencia.
  * Se descarga una vez por la API, se reproduce desde un object URL que se revoca al cerrar, y se
  * puede guardar. Nunca un enlace del almacén.
  */

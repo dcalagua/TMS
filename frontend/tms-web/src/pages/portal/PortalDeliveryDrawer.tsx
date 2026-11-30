@@ -90,7 +90,7 @@ export function PortalDeliveryDrawer({
   const [photos, setPhotos] = useState<PickedPhoto[]>([]);
   const [signature, setSignature] = useState<Blob | null>(null);
   const [signing, setSigning] = useState(false);
-  // V89: un video corto de la entrega, con su error y el avance de la subida.
+  // V88: un video corto de la entrega, con su error y el avance de la subida.
   const [video, setVideo] = useState<File | null>(null);
   const [videoError, setVideoError] = useState<string | null>(null);
   const [progress, setProgress] = useState<number | null>(null);

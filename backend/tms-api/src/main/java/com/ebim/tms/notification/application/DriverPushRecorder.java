@@ -10,7 +10,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
- * The only implementation of {@link DriverPushPublisher} (V89, ADR-039): one {@code INSERT ... ON CONFLICT
+ * The only implementation of {@link DriverPushPublisher} (V88, ADR-039): one {@code INSERT ... ON CONFLICT
  * DO NOTHING} into {@code tms.driver_push}, in the caller's transaction, inside a savepoint. Which phones,
  * and Firebase, are the worker's business after the commit.
  */

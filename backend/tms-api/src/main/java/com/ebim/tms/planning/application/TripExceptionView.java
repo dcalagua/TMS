@@ -16,7 +16,7 @@ import java.util.UUID;
  * @param notes what was reported, free text. Mandatory only for {@code OTHER}, which says nothing
  *     on its own
  * @param resolutionNotes what was done about it, null while the exception is open
- * @param videoCount how many videos the carrier attached from the portal (V89); the office lists them
+ * @param videoCount how many videos the carrier attached from the portal (V88); the office lists them
  *     through {@code GET .../exceptions/{id}/evidence}
  */
 public record TripExceptionView(

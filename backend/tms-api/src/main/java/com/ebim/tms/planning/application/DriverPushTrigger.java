@@ -12,7 +12,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /**
- * Where planning rings the driver (V89, ADR-039) - one place, so every trigger asks the same question
+ * Where planning rings the driver (V88, ADR-039) - one place, so every trigger asks the same question
  * first: <b>can the carrier see this trip?</b> A push that opens to "trip not found" is worse than none,
  * so a trip rings its carrier only once the portal shows it (ADR-018 section 3: not DRAFT or CANCELLED,
  * and a current warehouse dispatch on file).

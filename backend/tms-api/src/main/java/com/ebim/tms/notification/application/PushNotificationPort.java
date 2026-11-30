@@ -3,7 +3,7 @@ package com.ebim.tms.notification.application;
 import java.util.Map;
 
 /**
- * Delivers one notification to one phone (V89, ADR-039). Two implementations, one chosen by
+ * Delivers one notification to one phone (V88, ADR-039). Two implementations, one chosen by
  * {@code tms.push.provider}: {@code LOG} (default - records the push as sent and lets nothing leave the
  * system) and {@code FCM} (Firebase Cloud Messaging, HTTP v1). No vendor SDK: a JDK HTTP client.
  *

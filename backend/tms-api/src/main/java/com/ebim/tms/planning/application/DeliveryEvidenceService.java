@@ -90,7 +90,7 @@ public class DeliveryEvidenceService {
                 .orElseThrow(() -> new ResourceNotFoundException("Trip not found."));
         OrderDelivery delivery = deliveryService.requireDelivery(scope, tripId, deliveryId);
 
-        // V89: a video is typed by its bytes and held to its own limit; everything else by the allow-list.
+        // V88: a video is typed by its bytes and held to its own limit; everything else by the allow-list.
         EvidenceUpload accepted = evidenceType == EvidenceType.VIDEO ? videoGate.sniffed(upload) : upload;
         String contentType = evidenceType == EvidenceType.VIDEO ? accepted.contentType() : requireAcceptedType(upload);
         long maxBytes = evidenceType == EvidenceType.VIDEO ? videoGate.maxBytes() : properties.maxBytes();

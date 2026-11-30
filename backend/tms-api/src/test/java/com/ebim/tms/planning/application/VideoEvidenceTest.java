@@ -40,7 +40,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.util.unit.DataSize;
 
 /**
- * V89 (ADR-020 addendum): a video is typed by its magic numbers, never by what the client declared, and
+ * V88 (ADR-020 addendum): a video is typed by its magic numbers, never by what the client declared, and
  * held to its own size limit - through the volume store and through the Supabase store alike.
  */
 class VideoEvidenceTest {

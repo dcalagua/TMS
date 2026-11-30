@@ -13,7 +13,7 @@ import org.springframework.context.annotation.Configuration;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Picks the one {@link PushNotificationPort} from {@code tms.push.provider} (V89, ADR-039). An unknown
+ * Picks the one {@link PushNotificationPort} from {@code tms.push.provider} (V88, ADR-039). An unknown
  * name falls back to {@code LOG} with a warning, the rule of {@code CustomerMessagingConfig}: a typo must
  * not take the product down, and it must not send either. An {@code FCM} provider without usable
  * credentials boots and fails each push readably, so the history says why nothing rang.
