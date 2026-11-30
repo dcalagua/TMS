@@ -221,6 +221,18 @@ Authoritative documents live under `docs/architecture/`:
   of somebody with none and sends `registro-usuario` after the commit; «Reenviar invitación»
   (`POST /admin/users/{id}/resend-invitation`) sends it again. People who already have an account get
   no email.
+- `ADR-032-customer-notifications.md` - messages to the final customer (V80): per-company, per-event
+  policies (`tms.customer_notification_policy`, sparse = off; channel WHATSAPP/SMS, recipient rule,
+  Spanish template with `{{placeholders}}`), queued by planning through
+  `shared.notification.CustomerNotificationPublisher` in the business transaction (JDBC, inside a
+  savepoint - never fails the fact) into `tms.customer_notification` (outbox + history), sent by a
+  `SKIP LOCKED` worker through `CustomerMessagingPort` (`LOG` default - records as sent, nothing leaves;
+  `WHATSAPP_CLOUD`; `TWILIO`), with retries, and held while the tenant is suspended (ADR-021) or
+  commercially withdrawn (ADR-017). The tracking link is issued at send time
+  (`tracking_link.issued_for = CUSTOMER_NOTIFICATION`), so the token exists only in the message.
+  Events: dispatched, ETA moved past a threshold, driver nearby (previous stop resolved), arrived,
+  delivered / partial / failed. Its ADR-029 addendum adds the one anonymous write,
+  `POST /api/v1/public/tracking/{token}/survey` (`tms.delivery_survey`, one per order, immutable).
 
 Database and security detail lives in `docs/database/DATA_MODEL.md`,
 `docs/database/MIGRATION_STRATEGY.md` and `docs/security/RLS_STRATEGY.md`.

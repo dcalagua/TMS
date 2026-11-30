@@ -88,3 +88,44 @@ CDN/WAF in front of the deployment is the outer layer and is not this ADR's to c
   transport in the product. The link is shared by a person.
 - Live map position is not in the projection: positions inform the office (ADR-007) and the customer
   page would become a fleet tracker for anyone with the message.
+
+## Addendum (V80, 2026-11-30) - the delivery survey, the one anonymous write
+
+ADR-032 sends the link automatically, and the «entregado» message invites the customer to rate the
+delivery on the same page. That makes `${base}/public/**` carry its **first write**:
+`POST /api/v1/public/tracking/{token}/survey` with `{rating: 1..5, comment?: <=500}`. The read stays as
+it was; the projection gains one block, `survey: {available, submitted, rating}` - the stars on file,
+never the comment.
+
+### What changes in the chain
+
+`PublicTrackingSecurityConfig` permits exactly one more matcher, `POST ${base}/public/tracking/*/survey`
+(`PublicApiPaths.trackingSurvey()`). Every other method on that path, any deeper path and any other path
+under `/public` is still `denyAll()` and answers the same `404`. CSRF stays disabled because the chain is
+stateless and reads no cookie or bearer token - there is no ambient credential for a forged request to
+ride on; the token in the path is the whole credential, as for the read. `EndpointContractTest` lists
+`PublicTrackingController#survey` under `UNGUARDED_BY_DESIGN` with this addendum as the reason.
+
+### Threat model of the write
+
+| # | Threat | Control |
+|---|---|---|
+| S1 | **Writing without a link** (enumeration, forged ids) | The same resolution as the read: well-formed token -> hash -> `(link, company)` on the owner connection, then everything as `tms_app` bound to that company. The body carries no order id, no company, no name, no phone - the link decides which order is rated. |
+| S2 | **Rating someone else's order** | One link names one order (T4); RLS and the Java predicate both scope the insert to that company and order. A link for order A can only ever write A's survey. |
+| S3 | **Ballot stuffing / changing the rating** | One survey per order (`uq_delivery_survey_order`) and per link; the insert is `ON CONFLICT DO NOTHING`; a repeat answers `200` with what is on file (`alreadySubmitted: true`). `tms_app` holds `SELECT, INSERT` only - no `UPDATE`, no `DELETE`: a rating, once given, is the customer's word. |
+| S4 | **Rating before anything happened** | Only when the order reached a delivery outcome (delivered, partly, rejected, not delivered). Otherwise the same `404` as a dead link - the write is not an oracle for the order's state beyond what the read already shows. |
+| S5 | **A dead link writes** | Revoked, expired (hard cap or 7 days after closure), unknown or malformed tokens, inactive tenants, withdrawn commercial access (ADR-017) and a **suspended tenant (ADR-021 - no writes from anyone)** are all the same `404`; a suspended tenant's page shows `survey.available = false`. |
+| S6 | **Abuse of the free-text field** | `comment` is bounded (Bean Validation 500, CHECK 500, trimmed, blank = null), stored as text and rendered by React as text - never HTML. It is shown to the office only, in the satisfaction tile, never on the public page. |
+| S7 | **Flooding** | The read's limits apply to the write: per-address requests per minute, per-token requests, and every refusal counts as a miss towards the enumeration brake. One row per order bounds the storage whatever the traffic. |
+| S8 | **A carrier session reads the ratings** | `p_carrier_scope` restrictive policy on `tms.delivery_survey` (ADR-018 shape). |
+
+**Accepted risk, stated:** whoever holds the message can rate the delivery, once, as anyone holding it
+can already see it. The rating is a signal for the office, not a contractual record.
+
+### What the office reads
+
+`GET /api/v1/delivery-surveys/summary?from&to` (`orders.order:read`): count, average, distribution 1-5,
+an NPS-like score (5 promoters, 4 passive, 1-3 detractors) and the latest comments with their order
+numbers - the «Satisfacción de entrega» tile on the reports page.
+
+The consequence above that said notifications "stay out" is superseded by ADR-032.
