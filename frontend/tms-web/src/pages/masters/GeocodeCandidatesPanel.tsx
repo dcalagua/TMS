@@ -2,10 +2,15 @@ import { useState } from "react";
 import {
   Alert, Box, Button, Chip, List, ListItemButton, ListItemText, Paper, Typography,
 } from "@mui/material";
-import { CheckRounded, TravelExploreRounded } from "@mui/icons-material";
+import { AutoAwesomeRounded, CheckRounded, TravelExploreRounded } from "@mui/icons-material";
 import {
   geocodePreview, type GeocodeCandidate, type GeocodePreview, type GeocodePreviewRequest,
 } from "../../shared/api/geocodingApi";
+import {
+  aiGeocodePreview, type AddressNormalizationView, type AiGeocodePreview,
+} from "../../shared/api/intelligenceApi";
+import { AI_ACCENT, AiDisclaimer } from "../../shared/ui/AiInsightCard";
+import { useAiAssist } from "../../shared/ui/useAiAssist";
 import { isRoutablePrecision, precisionLabel } from "./geoProvenance";
 import { t } from "../../lib/i18n";
 
@@ -19,6 +24,11 @@ interface GeocodeCandidatesPanelProps {
   onPick: (candidate: GeocodeCandidate) => void;
   /** Los candidatos que hay que dibujar en el mapa del formulario (o ninguno). */
   onCandidatesChange: (candidates: GeocodeCandidate[]) => void;
+  /**
+   * IA-5: «Usar dirección normalizada» copia las partes al formulario. Sin él, la normalización
+   * solo se enseña. Nada se guarda hasta «Guardar».
+   */
+  onUseNormalized?: (normalization: AddressNormalizationView) => void;
 }
 
 /**
@@ -33,8 +43,10 @@ interface GeocodeCandidatesPanelProps {
  * persiste - con `geoSource: GEOCODED` y la precisión, para que la tabla diga de dónde salió.
  */
 export function GeocodeCandidatesPanel({
-  companyId, readAddress, chosen, onPick, onCandidatesChange,
+  companyId, readAddress, chosen, onPick, onCandidatesChange, onUseNormalized,
 }: GeocodeCandidatesPanelProps) {
+  const ai = useAiAssist();
+  const [aiResult, setAiResult] = useState<AiGeocodePreview | null>(null);
   const [loading, setLoading] = useState(false);
   const [preview, setPreview] = useState<GeocodePreview | null>(null);
   const [message, setMessage] = useState<{ severity: "info" | "warning" | "error"; text: string } | null>(null);
@@ -44,6 +56,7 @@ export function GeocodeCandidatesPanel({
     const hasSomething = [request.address, request.district, request.province, request.department]
       .some((part) => part && part.trim() !== "");
     setPreview(null);
+    setAiResult(null);
     onCandidatesChange([]);
     if (!hasSomething) {
       setMessage({ severity: "warning", text: t("Escribe al menos la dirección o el distrito para poder ubicarla.") });
@@ -52,7 +65,20 @@ export function GeocodeCandidatesPanel({
     setMessage(null);
     setLoading(true);
     try {
-      const result = await geocodePreview(companyId, request);
+      // IA-5: con la IA encendida, el servidor geocodifica la dirección tal cual y, si sale ambigua
+      // o sin resultado, también la normalizada. Si la IA falla, la búsqueda de siempre.
+      let result: GeocodePreview;
+      if (ai.enabled) {
+        try {
+          const assisted = await aiGeocodePreview(companyId, request);
+          setAiResult(assisted);
+          result = assisted.preview;
+        } catch {
+          result = await geocodePreview(companyId, request);
+        }
+      } else {
+        result = await geocodePreview(companyId, request);
+      }
       setPreview(result);
       if (result.status === "UNAVAILABLE") {
         setMessage({
@@ -100,6 +126,10 @@ export function GeocodeCandidatesPanel({
 
       {message && (
         <Alert severity={message.severity} sx={{ mt: 1.5 }} role="status">{message.text}</Alert>
+      )}
+
+      {aiResult?.normalization.aiStatus === "GENERATED" && aiResult.normalization.normalizedLine && (
+        <NormalizedAddress result={aiResult} onUse={onUseNormalized} />
       )}
 
       {candidates.length > 0 && (
@@ -153,6 +183,47 @@ export function GeocodeCandidatesPanel({
           </Paper>
         </>
       )}
+    </Box>
+  );
+}
+
+/** «Dirección normalizada por IA»: antes y después, la referencia aparte, y si ayudó a encontrarla. */
+function NormalizedAddress({ result, onUse }: {
+  result: AiGeocodePreview;
+  onUse?: (normalization: AddressNormalizationView) => void;
+}) {
+  const normalization = result.normalization;
+  return (
+    <Box
+      sx={{ mt: 1.5, p: 1.25, borderRadius: 1, bgcolor: `${AI_ACCENT}0F`, borderLeft: "3px solid", borderLeftColor: AI_ACCENT }}
+      aria-label={t("Dirección normalizada por IA")}
+    >
+      <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, mb: 0.5, flexWrap: "wrap" }}>
+        <AutoAwesomeRounded sx={{ fontSize: 16, color: AI_ACCENT }} aria-hidden />
+        <Typography variant="body2" sx={{ fontWeight: 700 }}>{t("Dirección normalizada por IA")}</Typography>
+        {result.usedNormalized && (
+          <Chip size="small" color="success" variant="outlined" sx={{ height: 20 }}
+            label={t("Encontrada gracias a la normalización")} />
+        )}
+      </Box>
+      <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
+        {t("Antes")}: {normalization.original}
+      </Typography>
+      <Typography variant="body2">
+        {t("Después")}: <strong>{normalization.normalizedLine}</strong>
+      </Typography>
+      {normalization.reference && (
+        <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
+          {t("Referencia")}: {normalization.reference}
+        </Typography>
+      )}
+      {onUse && (
+        <Button size="small" sx={{ mt: 0.5, color: AI_ACCENT }} onClick={() => onUse(normalization)}>
+          {t("Usar dirección normalizada")}
+        </Button>
+      )}
+      <AiDisclaimer model={normalization.aiModel} cached={normalization.aiCached}
+        text={t("Generado por IA · verifique antes de guardar")} />
     </Box>
   );
 }

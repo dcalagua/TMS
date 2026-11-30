@@ -83,14 +83,14 @@ export function AiInsightCard({
 }
 
 /** El aviso que acompaña a cada texto del modelo. Exportado para los textos sueltos de un hallazgo. */
-export function AiDisclaimer({ model, cached }: { model?: string | null; cached?: boolean }) {
+export function AiDisclaimer({ model, cached, text }: { model?: string | null; cached?: boolean; text?: string }) {
   return (
     <Typography
       variant="caption" color="text.secondary"
       sx={{ display: "flex", alignItems: "center", gap: 0.5, mt: 0.75 }}
     >
       <AutoAwesomeRounded sx={{ fontSize: 13, color: AI_ACCENT }} aria-hidden />
-      {t("Generado por IA · verifique antes de actuar")}
+      {text ?? t("Generado por IA · verifique antes de actuar")}
       {model ? ` · ${model}` : ""}
       {cached ? ` · ${t("en caché")}` : ""}
     </Typography>

@@ -3,6 +3,11 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { InvoiceFormDrawer } from "./InvoiceFormDrawer";
+
+// Sin empresa ni sesión en esta prueba: el botón de IA (ADR-035) no se ofrece.
+vi.mock("../../shared/company/CompanyContext", () => ({
+  useCompany: () => { throw new Error("no CompanyProvider in this test"); },
+}));
 import type { TaxRegimeView } from "../../shared/api/settlementApi";
 import type { PenaltySuggestion } from "../../shared/api/claimsApi";
 import { EC_PRIVATE_RUC, EC_REGIME, GENERIC_REGIME, PE_REGIME } from "../../test/fixtures/taxRegimes";

@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  Alert, Box, Button, LinearProgress, Paper, Table, TableBody, TableCell, TableContainer, TableHead,
-  TableRow, Typography,
+  Alert, Box, Button, FormControlLabel, LinearProgress, Paper, Switch, Table, TableBody, TableCell, TableContainer,
+  TableHead, TableRow, Tooltip, Typography,
 } from "@mui/material";
-import { TravelExploreRounded } from "@mui/icons-material";
+import { AutoAwesomeRounded, TravelExploreRounded } from "@mui/icons-material";
 import {
-  geocodeMissing, type GeocodeMissingItem, type GeocodeMissingReport, type GeocodeOutcome,
+  applyGeocode, geocodeMissing, type GeocodeMissingItem, type GeocodeMissingReport, type GeocodeOutcome,
 } from "../../shared/api/geocodingApi";
+import { aiLocationGeocodePreview, type AiGeocodePreview } from "../../shared/api/intelligenceApi";
+import { AI_ACCENT } from "../../shared/ui/AiInsightCard";
+import { useAiAssist } from "../../shared/ui/useAiAssist";
 import { FormDrawer, StatusChip } from "../../shared/ui/components";
 import type { StatusTone } from "../../theme";
 import { t } from "../../lib/i18n";
@@ -19,6 +22,21 @@ interface GeocodeMissingDrawerProps {
   onChanged: () => void;
   /** Abre una ubicación «para revisar» en su formulario, donde se ven los candidatos en el mapa. */
   onOpenLocation: (locationId: string) => void;
+}
+
+/** Cuántas filas reintenta la IA por pasada: cada una es una llamada al modelo y al geocodificador. */
+const AI_RETRY_LIMIT = 10;
+
+/** Lo que la IA propuso para una fila «para revisar»; se aplica solo con el clic de una persona. */
+interface AiProposal {
+  state: "loading" | "done" | "error" | "applied";
+  result?: AiGeocodePreview;
+}
+
+/** Las filas que merece la pena reintentar con la dirección normalizada. */
+export function aiRetryCandidates(items: GeocodeMissingItem[], done: Record<string, unknown>): GeocodeMissingItem[] {
+  return items.filter((item) => item.outcome !== "GEOCODED" && item.reason !== "PROVIDER_UNAVAILABLE"
+    && item.reason !== "NO_ADDRESS" && !(item.locationId in done)).slice(0, AI_RETRY_LIMIT);
 }
 
 const OUTCOME_TONE: Record<GeocodeOutcome, StatusTone> = {
@@ -42,6 +60,43 @@ export function GeocodeMissingDrawer({ companyId, onClose, onChanged, onOpenLoca
   const [report, setReport] = useState<GeocodeMissingReport | null>(null);
   const [items, setItems] = useState<GeocodeMissingItem[]>([]);
   const started = useRef(false);
+  const ai = useAiAssist();
+  const [aiRetry, setAiRetry] = useState(false);
+  const [proposals, setProposals] = useState<Record<string, AiProposal>>({});
+  const retrying = useRef(false);
+
+  // IA-5 (opt-in): las filas ambiguas o sin resultado se reintentan con la dirección normalizada,
+  // de a una y sin guardar nada: la propuesta espera el «Aplicar» de una persona.
+  useEffect(() => {
+    if (!aiRetry || running || retrying.current) return;
+    const pending = aiRetryCandidates(items, proposals);
+    if (pending.length === 0) return;
+    retrying.current = true;
+    void (async () => {
+      for (const item of pending) {
+        setProposals((previous) => ({ ...previous, [item.locationId]: { state: "loading" } }));
+        try {
+          const result = await aiLocationGeocodePreview(companyId, item.locationId);
+          setProposals((previous) => ({ ...previous, [item.locationId]: { state: "done", result } }));
+        } catch {
+          setProposals((previous) => ({ ...previous, [item.locationId]: { state: "error" } }));
+        }
+      }
+      retrying.current = false;
+    })();
+  }, [aiRetry, running, items, proposals, companyId]);
+
+  async function applyProposal(item: GeocodeMissingItem, proposal: AiProposal) {
+    const candidate = proposal.result?.preview.candidates[0];
+    if (!candidate) return;
+    try {
+      await applyGeocode(companyId, item.locationId, candidate);
+      setProposals((previous) => ({ ...previous, [item.locationId]: { ...proposal, state: "applied" } }));
+      onChanged();
+    } catch {
+      setError(t("No se pudo aplicar la ubicación. Inténtalo de nuevo."));
+    }
+  }
 
   async function run(afterCode: string | null) {
     setRunning(true);
@@ -110,6 +165,29 @@ export function GeocodeMissingDrawer({ companyId, onClose, onChanged, onOpenLoca
         <Alert severity="warning" sx={{ mb: 2 }}>{t("Servicio de geocodificación no disponible")}</Alert>
       )}
 
+      {items.length > 0 && ai.visible && (
+        <Box sx={{ mb: 1.5 }}>
+          <Tooltip title={ai.enabled ? "" : ai.reason ?? ""}>
+            <FormControlLabel
+              disabled={!ai.enabled}
+              control={<Switch checked={aiRetry} onChange={(event) => setAiRetry(event.target.checked)}
+                sx={{ "& .Mui-checked": { color: AI_ACCENT } }} />}
+              label={
+                <Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
+                  <AutoAwesomeRounded sx={{ fontSize: 16, color: AI_ACCENT }} aria-hidden />
+                  {t("Reintentar las ambiguas con la dirección normalizada por IA")}
+                </Box>
+              }
+            />
+          </Tooltip>
+          {aiRetry && (
+            <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
+              {t("La IA propone; nada se guarda hasta que pulse «Aplicar» en cada fila.")}
+            </Typography>
+          )}
+        </Box>
+      )}
+
       {items.length > 0 && (
         <>
           <Box sx={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 1.5, mb: 2 }}>
@@ -153,9 +231,17 @@ export function GeocodeMissingDrawer({ companyId, onClose, onChanged, onOpenLoca
                           {precisionLabel(item.candidate.precision)} · {item.candidate.label}
                         </Typography>
                       ) : "-"}
+                      <AiProposalLine proposal={proposals[item.locationId]} />
                     </TableCell>
                     <TableCell align="right">
-                      {item.outcome !== "GEOCODED" && (
+                      {proposals[item.locationId]?.state === "done"
+                        && (proposals[item.locationId].result?.preview.candidates.length ?? 0) > 0 && (
+                        <Button size="small" sx={{ color: AI_ACCENT }}
+                          onClick={() => void applyProposal(item, proposals[item.locationId])}>
+                          {t("Aplicar")}
+                        </Button>
+                      )}
+                      {item.outcome !== "GEOCODED" && proposals[item.locationId]?.state !== "applied" && (
                         <Button size="small" onClick={() => onOpenLocation(item.locationId)}>
                           {t("Abrir para ubicar")}
                         </Button>
@@ -177,5 +263,26 @@ export function GeocodeMissingDrawer({ companyId, onClose, onChanged, onOpenLoca
         </Typography>
       )}
     </FormDrawer>
+  );
+}
+
+/** Lo que propuso la IA para una fila, en una línea. */
+function AiProposalLine({ proposal }: { proposal: AiProposal | undefined }) {
+  if (!proposal) return null;
+  const caption = (text: string) => (
+    <Typography variant="caption" sx={{ display: "block", color: AI_ACCENT, maxWidth: 320 }}>{text}</Typography>
+  );
+  if (proposal.state === "loading") return caption(t("IA: normalizando la dirección..."));
+  if (proposal.state === "error") return caption(t("IA: no se pudo normalizar."));
+  if (proposal.state === "applied") return caption(t("IA: ubicación aplicada."));
+  const result = proposal.result;
+  const candidate = result?.preview.candidates[0];
+  if (!result || !candidate) return caption(t("IA: tampoco se encontró con la dirección normalizada."));
+  const line = result.normalization.normalizedLine;
+  return (
+    <>
+      {line && caption(t("IA: «{{line}}»", { line }))}
+      {caption(`${precisionLabel(candidate.precision)} · ${candidate.label}${result.usedNormalized ? "" : ` (${t("sin cambios")})`}`)}
+    </>
   );
 }

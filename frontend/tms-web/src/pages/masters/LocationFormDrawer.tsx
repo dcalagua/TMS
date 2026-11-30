@@ -500,6 +500,19 @@ export function LocationFormDrawer({ companyId, location, presetRole, onClose, o
             chosen={chosenCandidate}
             onPick={pickCandidate}
             onCandidatesChange={setCandidates}
+            onUseNormalized={(normalization) => {
+              // IA-5: las partes normalizadas al formulario; la referencia («frente al Jockey») va a
+              // su campo si estaba vacío. Se guarda con «Guardar», como cualquier edición.
+              const street = [normalization.street, normalization.number].filter(Boolean).join(" ");
+              const options = { shouldDirty: true, shouldValidate: true } as const;
+              if (street) setValue("address", street, options);
+              if (normalization.district) setValue("district", normalization.district, options);
+              if (normalization.city) setValue("province", normalization.city, options);
+              if (normalization.region) setValue("department", normalization.region, options);
+              if (normalization.reference && getValues("addressReference").trim() === "") {
+                setValue("addressReference", normalization.reference, options);
+              }
+            }}
           />
           <LocationPickerMap
             latitude={mapLatitude}
