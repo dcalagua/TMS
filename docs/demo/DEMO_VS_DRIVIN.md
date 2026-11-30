@@ -1,7 +1,7 @@
 # Demo · TMS by EBIM frente a Drivin (2026-12-01)
 
 > En castellano porque lo usa el equipo comercial. Escrito el 2026-11-30 sobre la rama
-> `feature/tms-vs-drivin` (V77–V82 + lo de `origin/dev` del 23-11). Lo que dice **VIVO** existe y se
+> `feature/tms-vs-drivin` (V77–V83 + lo de `origin/dev` del 23-11). Lo que dice **VIVO** existe y se
 > muestra; lo que dice **CONFIG** necesita una variable de entorno en QAS; lo que dice **NO PROMETER**
 > no existe todavía.
 
@@ -42,6 +42,11 @@ integrado y una IA que lee, explica y redacta.
 | **IA: copiloto de la torre** | Sentinel (sin detalle público) | Resumen del turno, riesgos y qué hacer primero; reglas deciden, IA explica | VIVO · CONFIG (clave) |
 | **IA: explicar una factura** | — | Causas probables y recomendación; la decisión es de la persona | VIVO · CONFIG (clave) |
 | **IA: optimizar paradas de una ruta maestra** | — | «Optimizar paradas» en Maestros › Rutas (ADR-030) | VIVO · CONFIG (clave) |
+| **IA: «Pregúntale al TMS»** | — | Preguntas en lenguaje natural sobre los datos propios, solo lectura, con «Herramientas consultadas» y enlaces a la fuente | VIVO · CONFIG (clave) |
+| **IA: lector de documentos con visión** | — | Foto de factura, guía o cargo → campos llenados + validaciones en Java (RUC, clave SRI mód. 11, placa del viaje) | VIVO · CONFIG (clave) |
+| **IA: pedidos desde correo/WhatsApp/Excel** | — | Borradores resueltos contra los maestros; se crean solo al confirmar | VIVO · CONFIG (clave) |
+| **IA: asistente del conductor por voz** | "Asistente del conductor" (sin detalle) | Dicta el problema, la IA sugiere el motivo del catálogo | VIVO · CONFIG (clave) |
+| **IA: normalizar direcciones** | — | «Dirección normalizada por IA» antes de geocodificar | VIVO · CONFIG (clave + Nominatim) |
 | Certificación ISO 27001 / SOC 1 | Sí | No | NO PROMETER |
 | Conectores Shopify/WooCommerce/SAP B1 listos | Sí | API publicada; conectores empaquetados en roadmap | NO PROMETER |
 
@@ -63,8 +68,16 @@ integrado y una IA que lee, explica y redacta.
 6. **El cliente final (2 min).** «Avisos enviados»: «Tu pedido salió», «El conductor llegó»,
    «Entregado». Abrir el enlace en un celular y calificar con 5 estrellas → Reportes › «Satisfacción».
 7. **Finanzas (2 min).** Factura del transportista conciliada con impuestos; costo por cliente; huella.
-8. **IA (2 min).** Torre de control › «Copiloto IA» → «Regenerar». Liquidación › diferencia → «Explicar
-   con IA». Cerrar con: la IA explica y recomienda, la persona decide; todo medido y con tope por empresa.
+8. **IA (5 min) — el diferenciador.**
+   - Torre de control › «Copiloto IA» → «Regenerar»: resumen del turno y qué hacer primero.
+   - ✨ «Pregúntale al TMS»: «¿Qué viajes están atrasados hoy y por qué?», «¿Qué transportista tuvo peor
+     puntualidad este mes?», «¿Cuánto nos costó atender a cada cliente?». Abrir «Herramientas consultadas».
+   - Pedidos › «Crear pedidos con IA»: pegar un correo con dos pedidos (uno con error de tipeo) y crearlos.
+   - Liquidación › «Registrar factura» › «Leer con IA» con la foto de una factura; luego «Explicar con IA»
+     en una diferencia.
+   - Viaje › Documentos › «Verificar guía con IA» con otra placa → alerta de placa.
+   - En el celular: «Contar el problema» con el micrófono → «Cliente cerrado».
+   - Cierre: la IA lee, explica y propone; la persona decide. Todo medido por empresa y con tope diario.
 
 ## 3 · Configuración para QAS (lo decide y aplica una persona)
 
@@ -72,14 +85,14 @@ Nada de esto está encendido por defecto. Variables del backend en Render:
 
 | Para | Variables |
 |---|---|
-| IA (copiloto, explicar factura, optimizar paradas) | `ANTHROPIC_API_KEY`, `TMS_AI_ENABLED=true`; luego, en la app, Configuración de la empresa › «Asistencia IA» |
+| IA (todas las funciones) | `ANTHROPIC_API_KEY`, `TMS_AI_ENABLED=true`, `TMS_AI_DAILY_TOKEN_BUDGET=2000000` (una pregunta usa varios turnos), `TMS_AI_REQUEST_TIMEOUT=120s`; luego, en la app, Configuración de la empresa › «Asistencia IA». **Probar con la clave real antes de la demo: ninguna prueba llamó a la API real.** |
 | Camiones que se mueven en el mapa | `SPRING_PROFILES_ACTIVE=prod,demo`, `TMS_DEMO_POSITION_SIMULATOR_ENABLED=true`, `TMS_DEMO_POSITION_SIMULATOR_ALLOW_ON_PRODUCTION_PROFILE=true` — **quitarlas después de la demo** |
 | Enlaces de los avisos | `TMS_PUBLIC_BASE_URL=<web-qas>` |
 | Distancias por carretera (opcional) | `TMS_ROUTING_PROVIDER=OSRM`, `TMS_ROUTING_OSRM_BASE_URL=<osrm>` (ver adenda de ADR-010) |
 | Geocodificación (opcional) | `TMS_GEOCODING_PROVIDER=NOMINATIM`, `TMS_GEOCODING_NOMINATIM_COUNTRY_CODES=pe,ec` |
 | Fotos del chat y de la carga | `tms.storage.evidence.mode` en `LOCAL` o `SUPABASE` (ADR-020) |
 
-Flyway debe llegar a **V82** en QAS (más las de la ola 2 si entran).
+Flyway debe llegar a **V83** en QAS.
 
 ## 4 · Qué NO decir
 
@@ -88,6 +101,7 @@ Flyway debe llegar a **V82** en QAS (más las de la ola 2 si entran).
 - No decir que la app Android está lista: la API sí; la app la construye otro equipo.
 - No decir que emitimos comprobantes: el TMS **recibe** guías y facturas, nunca las emite (ADR-028).
 - No mostrar ISO 27001/SOC 1 ni conectores de e-commerce empaquetados.
+- El micrófono del conductor necesita HTTPS y Chrome/Edge/Safari.
 
 ## 5 · Preguntas para el cliente (discovery)
 
