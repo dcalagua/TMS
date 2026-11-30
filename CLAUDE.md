@@ -155,6 +155,21 @@ Authoritative documents live under `docs/architecture/`:
   signatures) may live in a private Supabase Storage bucket (`tms-evidence`, no policies), written and
   read by the backend only with the `service_role` key, mode `SUPABASE` of `EvidenceStoragePort`.
   Same keys as the volume store, no URLs. Lifts the Storage deferral for evidence only.
+  Its V89 addendum admits **video** (POD `VIDEO` evidence and `tms.trip_exception_evidence` for incidents):
+  `video/mp4|webm|quicktime` **sniffed from the magic numbers** (never the declared type), its own
+  limit `tms.storage.evidence.max-video-size` (30 MB, schema ceiling 100 MB; duration not enforceable
+  server-side), streamed in both store modes (Supabase spools to a temp file), multipart envelope
+  32 MB/64 MB. The `tms-evidence` bucket must allow the video types (operator step). Videos are not
+  printed: the «Constancia de entrega» links to them.
+- `ADR-039-driver-push-notifications.md` - push to drivers' phones (Android plan F5): `tms.push_device`
+  (FCM registration token, sensitive - never returned or logged, idempotent on its SHA-256) behind
+  `POST|DELETE /portal/devices`, and the `tms.driver_push` outbox written through
+  `shared.notification.DriverPushPublisher` in a savepoint (never blocks a business change) and sent by
+  a SKIP LOCKED worker that honours tenant suspension. `PushNotificationPort`: `LOG` (default) and
+  `FCM` (HTTP v1, service-account JWT bearer grant with the JDK, no Firebase SDK); `UNREGISTERED`
+  revokes the device. Triggers (`DriverPushTrigger`, only for trips the portal shows): warehouse
+  dispatch, office chat message, stop re-sequence. Web Push for the PWA is out of scope.
+  Contract: `docs/integrations/CARRIER_APP_API_V1.md` §11.
 - `ADR-017-commercial-entitlements.md` - MasterAdmin pushes a versioned `ebim.entitlements/v1`
   snapshot to `/internal/platform-provisioning/tenants/{id}/entitlements` (scopes
   `tms:entitlements:write|read`); TMS stores it durably (V56) and enforces only `appActive`, from
