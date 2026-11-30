@@ -672,6 +672,115 @@ class RoutingServiceTest {
         }
     }
 
+    // --- a road provider behind the matrix (ADR-010 addendum) -----------------------
+
+    @Nested
+    @DisplayName("the matrix with a road provider")
+    class RoadMatrix {
+
+        private TravelEstimate road(String km, int minutes) {
+            return TravelEstimate.computed(new BigDecimal(km), Duration.ofMinutes(minutes), "OSRM_DRIVING",
+                    RoutingSource.PROVIDER, OffsetDateTime.ofInstant(NOW, ZoneOffset.UTC));
+        }
+
+        @Test
+        @DisplayName("the misses are asked of the provider in one table request, not leg by leg")
+        void oneTableRequest() {
+            RoutingProviderAdapter osrm = adapter("OSRM_DRIVING", true, Optional.empty());
+            when(osrm.matrix(any(), any())).thenReturn(Map.of(
+                    new RoutingPort.Leg(LIMA, CALLAO), road("11.200", 24),
+                    new RoutingPort.Leg(CALLAO, LIMA), road("11.900", 26)));
+            RoutingService service = serviceWith(osrm);
+
+            Map<RoutingPort.Leg, TravelEstimate> answers =
+                    service.matrix(COMPANY, List.of(LIMA, CALLAO), List.of(LIMA, CALLAO));
+
+            verify(osrm, times(1)).matrix(any(), any());
+            verify(osrm, never()).estimate(any(), any());
+            assertThat(answers).hasSize(2);
+            assertThat(answers.values()).allSatisfy(answer -> {
+                assertThat(answer.source()).isEqualTo(RoutingSource.PROVIDER);
+                assertThat(answer.isEstimated()).isFalse();
+            });
+            assertThat(answers.get(new RoutingPort.Leg(LIMA, CALLAO)).distanceKm()).isEqualByComparingTo("11.200");
+            verify(cache, times(2)).saveAndFlush(any(TravelEstimateRow.class));
+        }
+
+        @Test
+        @DisplayName("a leg the provider could not route is the local estimate, marked FALLBACK")
+        void partialTable() {
+            RoutingProviderAdapter osrm = adapter("OSRM_DRIVING", true, Optional.empty());
+            when(osrm.matrix(any(), any())).thenReturn(Map.of(new RoutingPort.Leg(LIMA, CALLAO), road("11.200", 24)));
+            RoutingService service = serviceWith(osrm);
+
+            Map<RoutingPort.Leg, TravelEstimate> answers =
+                    service.matrix(COMPANY, List.of(LIMA), List.of(CALLAO, AREQUIPA));
+
+            assertThat(answers.get(new RoutingPort.Leg(LIMA, CALLAO)).source()).isEqualTo(RoutingSource.PROVIDER);
+            TravelEstimate arequipa = answers.get(new RoutingPort.Leg(LIMA, AREQUIPA));
+            assertThat(arequipa.source()).isEqualTo(RoutingSource.FALLBACK);
+            assertThat(arequipa.provider()).isEqualTo(LocalGeodesicRoutingProvider.NAME);
+            // The caller's order survives the batching.
+            assertThat(answers.keySet()).containsExactly(
+                    new RoutingPort.Leg(LIMA, CALLAO), new RoutingPort.Leg(LIMA, AREQUIPA));
+        }
+
+        @Test
+        @DisplayName("a provider that blows up mid-matrix degrades the whole matrix to estimates, never an error")
+        void providerThrows() {
+            RoutingProviderAdapter osrm = adapter("OSRM_DRIVING", true, Optional.empty());
+            when(osrm.matrix(any(), any())).thenThrow(new IllegalStateException("connection reset"));
+            RoutingService service = serviceWith(osrm);
+
+            Map<RoutingPort.Leg, TravelEstimate> answers =
+                    service.matrix(COMPANY, List.of(LIMA, CALLAO, AREQUIPA), List.of(LIMA, CALLAO, AREQUIPA));
+
+            assertThat(answers).hasSize(6);
+            assertThat(answers.values()).allSatisfy(answer -> assertThat(answer.isEstimated()).isTrue());
+            assertThat(counter("tms.routing.provider.calls", "error")).isEqualTo(1);
+        }
+
+        @Test
+        @DisplayName("cached road legs are served without asking the provider at all")
+        void cacheHitsSkipTheProvider() {
+            RoutingProviderAdapter osrm = adapter("OSRM_DRIVING", true, Optional.empty());
+            TravelEstimateRow cachedRoad = new TravelEstimateRow(COMPANY, LIMA, CALLAO, road("11.200", 24),
+                    OffsetDateTime.ofInstant(NOW.plusSeconds(3600), ZoneOffset.UTC));
+            when(cache.findLeg(any(), org.mockito.ArgumentMatchers.eq("OSRM_DRIVING"), any(), any(), any(), any()))
+                    .thenReturn(Optional.of(cachedRoad));
+            RoutingService service = serviceWith(osrm);
+
+            Map<RoutingPort.Leg, TravelEstimate> answers = service.matrix(COMPANY, List.of(LIMA), List.of(CALLAO));
+
+            verify(osrm, never()).matrix(any(), any());
+            assertThat(answers.get(new RoutingPort.Leg(LIMA, CALLAO)).servedFromCache()).isTrue();
+            assertThat(answers.get(new RoutingPort.Leg(LIMA, CALLAO)).source()).isEqualTo(RoutingSource.PROVIDER);
+        }
+
+        /**
+         * The defect this guards: with a provider configured, a leg it cannot answer is stored under
+         * the local estimator's name. The next time, the lookup (under the provider's name) misses
+         * again, and a blind insert would hit uq_travel_estimate_leg - which in PostgreSQL aborts the
+         * caller's whole transaction. The existing fallback row must be found and refreshed instead.
+         */
+        @Test
+        @DisplayName("a fallback stored while a provider is configured refreshes its own row instead of colliding")
+        void fallbackRowIsRefreshedNotReinserted() {
+            RoutingProviderAdapter osrm = adapter("OSRM_DRIVING", true, Optional.empty());
+            TravelEstimateRow previousFallback = row(LIMA, CALLAO, "12.000", 30, NOW.plusSeconds(3600));
+            when(cache.findLeg(any(), org.mockito.ArgumentMatchers.eq(LocalGeodesicRoutingProvider.NAME),
+                    any(), any(), any(), any())).thenReturn(Optional.of(previousFallback));
+            RoutingService service = serviceWith(osrm);
+
+            TravelEstimate estimate = service.estimate(COMPANY, LIMA, CALLAO).orElseThrow();
+
+            assertThat(estimate.isEstimated()).isTrue();
+            ArgumentCaptor<TravelEstimateRow> saved = ArgumentCaptor.forClass(TravelEstimateRow.class);
+            verify(cache).saveAndFlush(saved.capture());
+            assertThat(saved.getValue()).isSameAs(previousFallback);
+        }
+    }
+
     // --- fixtures --------------------------------------------------------------------
 
     private static RoutingProviderAdapter adapter(String name, boolean available, Optional<TravelEstimate> answer) {

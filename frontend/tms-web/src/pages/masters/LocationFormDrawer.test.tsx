@@ -90,3 +90,53 @@ describe("el contacto de entrega (V75) es solo de un destino", () => {
     expect(screen.getByRole("textbox", { name: "Persona de contacto" })).toBeInTheDocument();
   });
 });
+
+describe("«Ubicar en el mapa» (V79)", () => {
+  it("elegir un candidato rellena las coordenadas y guarda la ubicación como geocodificada", async () => {
+    const calls: { url: string; method: string; body: unknown }[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      calls.push({ url, method, body: init?.body ? JSON.parse(String(init.body)) : null });
+      const json = (payload: unknown, status = 200) => new Response(JSON.stringify(payload), {
+        status, headers: { "content-type": "application/json" },
+      });
+      if (url.includes("/geocode-preview")) {
+        return json({
+          provider: "NOMINATIM", available: true, status: "FOUND", query: "Av. Javier Prado Este 4200",
+          candidates: [
+            { latitude: -12.0897, longitude: -76.9714, label: "Av. Javier Prado Este 4200, Surco",
+              precision: "ADDRESS", confidence: 0.8, provider: "NOMINATIM" },
+            { latitude: -12.145, longitude: -76.991, label: "Santiago de Surco",
+              precision: "LOCALITY", confidence: 0.47, provider: "NOMINATIM" },
+          ],
+        });
+      }
+      if (method === "POST" && url.endsWith("/masterdata/locations")) return json({ id: "new" }, 201);
+      return json({ content: [], page: 0, size: 200, totalElements: 0 });
+    }));
+    const user = userEvent.setup();
+    renderNew("DESTINATION");
+
+    await user.type(await screen.findByRole("textbox", { name: /Código/ }), "SURCO-1");
+    await user.type(screen.getByRole("textbox", { name: /Nombre/ }), "Tienda Surco");
+    await user.type(screen.getByRole("textbox", { name: "Dirección" }), "Av. Javier Prado Este 4200");
+    await user.click(screen.getByRole("button", { name: "Ubicar en el mapa" }));
+    await user.click(await screen.findByText("Av. Javier Prado Este 4200, Surco"));
+
+    expect(screen.getByRole("textbox", { name: "Latitud" })).toHaveValue("-12.089700");
+    expect(screen.getByRole("textbox", { name: "Longitud" })).toHaveValue("-76.971400");
+    expect(screen.getByText("Geocodificada · Dirección exacta")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Crear ubicación" }));
+
+    const created = await vi.waitFor(() => {
+      const call = calls.find((c) => c.method === "POST" && c.url.endsWith("/masterdata/locations"));
+      if (!call) throw new Error("not created yet");
+      return call;
+    });
+    expect(created.body).toMatchObject({
+      latitude: -12.0897, longitude: -76.9714, geoSource: "GEOCODED", geoPrecision: "ADDRESS",
+    });
+  });
+});

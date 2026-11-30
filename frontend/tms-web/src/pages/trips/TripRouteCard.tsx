@@ -1,5 +1,6 @@
-import { Alert, Box, Chip, Divider, Tooltip, Typography } from "@mui/material";
-import { RouteRounded, InfoOutlined } from "@mui/icons-material";
+import { Alert, Box, Divider, Typography } from "@mui/material";
+import { RouteRounded } from "@mui/icons-material";
+import { RoutingProvenanceBadge } from "../../shared/maps/RoutingProvenanceBadge";
 import { WorkspaceCard } from "./WorkspaceCard";
 import type { TripRouteMetrics } from "../../shared/api/planningApi";
 import { fmtDecimal } from "../../lib/locale";
@@ -28,13 +29,9 @@ export function TripRouteCard({ routing }: { routing: TripRouteMetrics }) {
       icon={<RouteRounded />}
       title={t("Recorrido")}
       actions={
-        routing.estimated ? (
-          <Tooltip title={t("Sin proveedor de rutas configurado: las distancias se estiman a partir de las coordenadas.")}>
-            <Chip size="small" color="warning" variant="outlined" label={t("Estimado")} icon={<InfoOutlined />} sx={{ fontWeight: 700 }} />
-          </Tooltip>
-        ) : routing.provider ? (
-          <Chip size="small" variant="outlined" label={routing.provider} />
-        ) : null
+        // ADR-010 adenda: «Distancia por carretera» cuando todos los tramos los midió un proveedor
+        // de rutas (OSRM), «Estimación en línea recta» en cuanto uno solo es una estimación.
+        hasLegs ? <RoutingProvenanceBadge estimated={routing.estimated} provider={routing.provider} /> : null
       }
     >
       {!hasLegs ? (
@@ -89,6 +86,8 @@ export function TripRouteCard({ routing }: { routing: TripRouteMetrics }) {
                   sx={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}
                 >
                   {fmtDecimal(leg.distanceKm)} {t("km")} · {formatMinutes(leg.travelMinutes)}
+                  {/* Con un proveedor configurado, un tramo que no pudo medir se estima: se dice aquí. */}
+                  {leg.estimated && routing.legs.some((l) => !l.estimated) ? ` · ${t("línea recta")}` : ""}
                 </Typography>
               </Box>
             ))}

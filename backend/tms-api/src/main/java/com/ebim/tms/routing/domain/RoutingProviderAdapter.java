@@ -1,7 +1,11 @@
 package com.ebim.tms.routing.domain;
 
 import com.ebim.tms.shared.reference.GeoPoint;
+import com.ebim.tms.shared.reference.RoutingPort;
 import com.ebim.tms.shared.reference.TravelEstimate;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -17,6 +21,11 @@ import java.util.Optional;
  * worth. What this interface guarantees is that writing it later changes this package and nothing
  * else: {@code RoutingService} already caches, times, counts and falls back around whatever sits
  * here.
+ *
+ * <p><b>ADR-010 addendum (2026-11-30):</b> one road adapter now ships, {@code OsrmRoutingProvider},
+ * selected by {@code tms.routing.provider=OSRM} and off by default. It talks to an OSRM server the
+ * deployment runs itself - no API key, no per-request cost - which is what removed the objection
+ * above. A Google or HERE adapter is one more subclass of {@code RemoteRoutingProviderSupport}.
  *
  * <p><b>Implementations must not throw.</b> A provider that is unreachable, slow or rate-limited
  * returns {@link Optional#empty()} and lets {@code RoutingService} fall back. Routing informs
@@ -40,4 +49,33 @@ public interface RoutingProviderAdapter {
 
     /** The leg, or empty if this adapter could not produce one. Never throws for a routing failure. */
     Optional<TravelEstimate> estimate(GeoPoint origin, GeoPoint destination);
+
+    /**
+     * Every origin against every destination in as few calls as the provider allows (ADR-010
+     * addendum). A road service answers an N x M table in one request where N x M route requests
+     * would cost N x M round trips - the difference between a route optimiser that runs and one
+     * that times out.
+     *
+     * <p>Same contract as {@link #estimate}: never throws; a pair the provider could not measure
+     * is simply absent, and {@code RoutingService} falls back to the local estimate for it. The
+     * diagonal (a point against itself) need not be answered. The default asks leg by leg, which
+     * is correct for any adapter and efficient for none; a road adapter overrides it.
+     */
+    default Map<RoutingPort.Leg, TravelEstimate> matrix(List<GeoPoint> origins, List<GeoPoint> destinations) {
+        Map<RoutingPort.Leg, TravelEstimate> answers = new LinkedHashMap<>();
+        for (GeoPoint origin : origins) {
+            for (GeoPoint destination : destinations) {
+                if (origin == null || destination == null || origin.sameAs(destination)) {
+                    continue;
+                }
+                try {
+                    estimate(origin, destination)
+                            .ifPresent(answer -> answers.put(new RoutingPort.Leg(origin, destination), answer));
+                } catch (RuntimeException failed) {
+                    // The contract says adapters do not throw; this default keeps it for one that does.
+                }
+            }
+        }
+        return answers;
+    }
 }

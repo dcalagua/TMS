@@ -7,11 +7,11 @@ import {
 import {
   AddRounded, UploadRounded, EditRounded, BlockRounded, CheckCircleRounded,
   PlaceRounded, TripOriginRounded, PinDropRounded, MyLocationRounded, MeetingRoomRounded,
-  CategoryRounded, CropFreeRounded, SwapHorizRounded, ToggleOnRounded,
+  CategoryRounded, CropFreeRounded, SwapHorizRounded, ToggleOnRounded, TravelExploreRounded,
 } from "@mui/icons-material";
 import type { ApiError } from "../../shared/api/httpClient";
 import {
-  activateLocation, deactivateLocation, fetchLocations, LOCATION_IMPORT_BASE_PATH,
+  activateLocation, deactivateLocation, fetchLocation, fetchLocations, LOCATION_IMPORT_BASE_PATH,
   LOCATION_ROLES, LOCATION_TYPES,
   type LocationImportPreview, type LocationRole, type LocationType, type LocationView,
 } from "../../shared/api/locationsApi";
@@ -32,6 +32,9 @@ import { t } from "../../lib/i18n";
 import { GeofenceDrawer } from "./GeofenceDrawer";
 import { LocationResourcesDrawer } from "../appointments/LocationResourcesDrawer";
 import { LocationFormDrawer } from "./LocationFormDrawer";
+import { GeocodeMissingDrawer } from "./GeocodeMissingDrawer";
+import { GeoSourceBadge } from "./geoProvenance";
+import { confirmDialog, notifyError } from "../../lib/ui";
 
 const DEFAULT_PAGE_SIZE = 25;
 
@@ -93,6 +96,7 @@ export function LocationsPage({ view }: LocationsPageProps = {}) {
   const [geofenceFor, setGeofenceFor] = useState<LocationView | null>(null);
   const [docksFor, setDocksFor] = useState<LocationView | null>(null);
   const [showImport, setShowImport] = useState(false);
+  const [showGeocodeMissing, setShowGeocodeMissing] = useState(false);
 
   const scope = view === "ORIGIN" ? "origins" : view === "DESTINATION" ? "destinations" : "locations";
   const COPY = {
@@ -159,6 +163,27 @@ export function LocationsPage({ view }: LocationsPageProps = {}) {
     void queryClient.invalidateQueries({ queryKey: ["destinations", companyId] });
   }
 
+  /** V79: confirma antes de lanzar un lote - consulta un servicio externo y escribe coordenadas. */
+  async function startGeocodeMissing() {
+    const confirmed = await confirmDialog({
+      title: t("¿Geocodificar las ubicaciones sin coordenadas?"),
+      text: t("Se buscarán hasta {{count}} ubicaciones activas sin coordenadas por su dirección. Solo se guardan las coincidencias claras a nivel de calle o mejor; el resto queda para revisar a mano.", { count: 25 }),
+      confirmLabel: t("Geocodificar"),
+    });
+    if (confirmed) setShowGeocodeMissing(true);
+  }
+
+  /** «Abrir para ubicar» desde el informe: el formulario es donde se ven los candidatos en el mapa. */
+  async function openLocationForGeocoding(locationId: string) {
+    try {
+      const location = await fetchLocation(companyId, locationId);
+      setShowGeocodeMissing(false);
+      setModal({ mode: "edit", location });
+    } catch (error) {
+      notifyError(describeApiError(error as ApiError));
+    }
+  }
+
   async function toggleActive(location: LocationView) {
     const changed = await toggleActiveRecord({
       name: location.name,
@@ -201,6 +226,9 @@ export function LocationsPage({ view }: LocationsPageProps = {}) {
         ),
     },
     { key: "zone", header: t("Zona"), render: (l) => l.zoneName ?? "-" },
+    // V79: de dónde salen las coordenadas y con qué precisión - lo que decide si una ruta medida
+    // sobre este punto merece confianza.
+    { key: "geo", header: t("Coordenadas"), render: (l) => <GeoSourceBadge location={l} /> },
     { key: "active", header: t("Estado"), render: (l) => <ActiveBadge active={l.active} /> },
   ];
 
@@ -259,6 +287,9 @@ export function LocationsPage({ view }: LocationsPageProps = {}) {
         refreshing={locationsQuery.isFetching}
         actions={canManage && (
           <>
+            <Button variant="outlined" startIcon={<TravelExploreRounded />} onClick={() => void startGeocodeMissing()}>
+              {t("Geocodificar sin coordenadas")}
+            </Button>
             <Button variant="outlined" startIcon={<UploadRounded />} onClick={() => setShowImport(true)}>
               {t("Importar")}
             </Button>
@@ -346,6 +377,15 @@ export function LocationsPage({ view }: LocationsPageProps = {}) {
           location={geofenceFor}
           onClose={() => setGeofenceFor(null)}
           onSaved={() => { setGeofenceFor(null); refresh(); }}
+        />
+      )}
+
+      {showGeocodeMissing && (
+        <GeocodeMissingDrawer
+          companyId={companyId}
+          onClose={() => setShowGeocodeMissing(false)}
+          onChanged={refresh}
+          onOpenLocation={(id) => void openLocationForGeocoding(id)}
         />
       )}
 

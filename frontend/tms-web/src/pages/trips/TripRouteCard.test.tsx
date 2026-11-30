@@ -26,17 +26,36 @@ const BASE: TripRouteMetrics = {
 };
 
 describe("la tarjeta de recorrido", () => {
-  it("dice que la distancia es estimada cuando no hay proveedor de rutas", () => {
+  it("dice que la distancia es una estimación en línea recta cuando no hay proveedor de rutas", () => {
     render(<TripRouteCard routing={BASE} />);
 
-    expect(screen.getByText("Estimado")).toBeInTheDocument();
+    expect(screen.getByText("Estimación en línea recta")).toBeInTheDocument();
+    expect(screen.queryByText("Distancia por carretera")).not.toBeInTheDocument();
   });
 
-  it("nombra al proveedor y no marca estimado cuando la ruta fue medida", () => {
-    render(<TripRouteCard routing={{ ...BASE, estimated: false, provider: "VENDOR_X" }} />);
+  it("dice «Distancia por carretera» cuando un proveedor de rutas midió todos los tramos", () => {
+    render(<TripRouteCard routing={{
+      ...BASE,
+      estimated: false,
+      provider: "OSRM_DRIVING",
+      legs: BASE.legs.map((leg) => ({ ...leg, estimated: false })),
+    }} />);
 
-    expect(screen.queryByText("Estimado")).not.toBeInTheDocument();
-    expect(screen.getByText("VENDOR_X")).toBeInTheDocument();
+    expect(screen.getByText("Distancia por carretera")).toBeInTheDocument();
+    expect(screen.queryByText("Estimación en línea recta")).not.toBeInTheDocument();
+    expect(screen.queryByText(/línea recta/)).not.toBeInTheDocument();
+  });
+
+  it("con carretera y estimación mezcladas, el total es estimado y el tramo estimado lo dice", () => {
+    render(<TripRouteCard routing={{
+      ...BASE,
+      estimated: true,
+      provider: "OSRM_DRIVING",
+      legs: [{ ...BASE.legs[0], estimated: false }, BASE.legs[1]],
+    }} />);
+
+    expect(screen.getByText("Estimación en línea recta")).toBeInTheDocument();
+    expect(screen.getAllByText(/· línea recta/)).toHaveLength(1);
   });
 
   it("muestra la distancia total y el tiempo en horas y minutos", () => {

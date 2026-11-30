@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Controller, useForm, useWatch, type Validate } from "react-hook-form";
 import {
   Alert, Autocomplete, Box, Button, MenuItem, TextField, Typography,
@@ -22,6 +22,9 @@ import { useCompany } from "../../shared/company/CompanyContext";
 import { t } from "../../lib/i18n";
 import { fmtDateTime } from "../../lib/locale";
 import { LocationFrequencyPanel } from "./LocationFrequencyPanel";
+import type { GeocodeCandidate, GeoPrecision, GeoSource } from "../../shared/api/geocodingApi";
+import { GeocodeCandidatesPanel } from "./GeocodeCandidatesPanel";
+import { GeoSourceBadge } from "./geoProvenance";
 
 const FORM_ID = "location-form";
 
@@ -106,6 +109,16 @@ const KNOWN_FIELDS = new Set<keyof LocationFormValues>([
 export function LocationFormDrawer({ companyId, location, presetRole, onClose, onSaved }: LocationFormDrawerProps) {
   const isEdit = location !== null;
   const [formError, setFormError] = useState<string | null>(null);
+  // V79: cómo se obtuvieron las coordenadas que hay ahora en el formulario. `null` es «no se
+  // tocaron»: no se envía nada y el backend conserva el origen que ya tenían.
+  const [geo, setGeo] = useState<{ source: GeoSource; precision: GeoPrecision | null } | null>(null);
+  const [chosenCandidate, setChosenCandidate] = useState<GeocodeCandidate | null>(null);
+  const [candidates, setCandidates] = useState<GeocodeCandidate[]>([]);
+  // Una referencia estable: el mapa redibuja y reencuadra cuando cambian, no en cada render.
+  const mapCandidates = useMemo(
+    () => candidates.map((c) => ({ lat: c.latitude, lng: c.longitude, label: c.label })),
+    [candidates],
+  );
   const { selected } = useCompany();
 
   const zonesQuery = useQuery({
@@ -115,7 +128,7 @@ export function LocationFormDrawer({ companyId, location, presetRole, onClose, o
   const zones = zonesQuery.data?.content ?? [];
 
   const {
-    register, control, handleSubmit, setError, setValue,
+    register, control, handleSubmit, setError, setValue, getValues,
     formState: { errors, isDirty, isSubmitting },
   } = useForm<LocationFormValues>({
     defaultValues: {
@@ -153,6 +166,19 @@ export function LocationFormDrawer({ companyId, location, presetRole, onClose, o
   const initialMapSearchValue = location
     ? [location.address, location.district, location.province, location.country].filter(Boolean).join(", ")
     : "";
+
+  /** Un punto puesto a mano (clic, arrastre, búsqueda libre o tecleado) es MANUAL. */
+  function markManual() {
+    setGeo({ source: "MANUAL", precision: null });
+    setChosenCandidate(null);
+  }
+
+  function pickCandidate(candidate: GeocodeCandidate) {
+    setValue("latitude", candidate.latitude.toFixed(6), { shouldDirty: true, shouldValidate: true });
+    setValue("longitude", candidate.longitude.toFixed(6), { shouldDirty: true, shouldValidate: true });
+    setGeo({ source: "GEOCODED", precision: candidate.precision });
+    setChosenCandidate(candidate);
+  }
 
   const validateLatitude: Validate<string, LocationFormValues> = (value, formValues) => {
     if (value.trim() === "") {
@@ -204,6 +230,7 @@ export function LocationFormDrawer({ companyId, location, presetRole, onClose, o
       contactName: destination ? values.contactName.trim() || null : null,
       contactPhone: destination ? values.contactPhone.trim() || null : null,
       deliveryInstructions: destination ? values.deliveryInstructions.trim() || null : null,
+      ...(geo ? { geoSource: geo.source, geoPrecision: geo.precision } : {}),
     };
 
     try {
@@ -451,25 +478,51 @@ export function LocationFormDrawer({ companyId, location, presetRole, onClose, o
         >
           {/* El mapa escribe en los mismos dos campos que se pueden teclear a mano: sin clave de
               API configurada desaparece y la entrada manual sigue intacta. */}
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1.5 }}>
+            <GeoSourceBadge location={{
+              latitude: mapLatitude,
+              longitude: mapLongitude,
+              geoSource: geo ? geo.source : location?.geoSource ?? null,
+              geoPrecision: geo ? geo.precision : location?.geoPrecision ?? null,
+            }} />
+          </Box>
+          {/* V79: el backend geocodifica la dirección del formulario y ofrece candidatos con su
+              precisión; elegir uno rellena las coordenadas y el mapa de abajo los muestra. */}
+          <GeocodeCandidatesPanel
+            companyId={companyId}
+            readAddress={() => {
+              const values = getValues();
+              return {
+                address: values.address, district: values.district, province: values.province,
+                department: values.department, country: values.country,
+              };
+            }}
+            chosen={chosenCandidate}
+            onPick={pickCandidate}
+            onCandidatesChange={setCandidates}
+          />
           <LocationPickerMap
             latitude={mapLatitude}
             longitude={mapLongitude}
             initialSearchValue={initialMapSearchValue}
+            candidates={mapCandidates}
+            onCandidateSelect={(index) => { if (candidates[index]) pickCandidate(candidates[index]); }}
             onChange={(lat, lng) => {
               setValue("latitude", lat.toFixed(6), { shouldDirty: true, shouldValidate: true });
               setValue("longitude", lng.toFixed(6), { shouldDirty: true, shouldValidate: true });
+              markManual();
             }}
           />
           <FormRow>
             <TextField
               label={t("Latitud")} size="small" fullWidth placeholder="-12.046374"
               error={Boolean(errors.latitude)} helperText={errors.latitude?.message}
-              {...register("latitude", { validate: validateLatitude })}
+              {...register("latitude", { validate: validateLatitude, onChange: markManual })}
             />
             <TextField
               label={t("Longitud")} size="small" fullWidth placeholder="-77.042793"
               error={Boolean(errors.longitude)} helperText={errors.longitude?.message}
-              {...register("longitude", { validate: validateLongitude })}
+              {...register("longitude", { validate: validateLongitude, onChange: markManual })}
             />
           </FormRow>
         </FormSection>
