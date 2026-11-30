@@ -15,6 +15,12 @@ public final class AiFeatures {
     /** IA-3: why a carrier invoice differs from what TMS expected. */
     public static final String SETTLEMENT_DISCREPANCY_EXPLANATION = "SETTLEMENT_DISCREPANCY_EXPLANATION";
 
+    /** IA-4: order drafts read from a pasted email, chat message or messy spreadsheet. */
+    public static final String ORDER_INTAKE = "ORDER_INTAKE";
+
+    /** IA-6: a driver's spoken or typed problem, classified into the portal's own catalogue. */
+    public static final String DRIVER_INCIDENT_ASSIST = "DRIVER_INCIDENT_ASSIST";
+
     /** Same shape as {@code ck_ai_usage_feature} (V77). */
     private static final Pattern SHAPE = Pattern.compile("^[A-Z][A-Z0-9_]{1,63}$");
 

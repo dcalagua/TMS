@@ -18,8 +18,17 @@ public interface AiUsageLedger {
     /**
      * @param appUserId who asked; {@code null} for a machine caller
      * @param durationMs wall time of the provider call; {@code null} when none was made
+     * @param carrierId the carrier a carrier-portal caller acts for (V84, IA-6); {@code null} for every
+     *     office caller. A carrier transaction writes and reads only its own carrier's rows (RLS), so
+     *     for a carrier the budget check counts that carrier's spend against the company ceiling.
      */
     record Entry(UUID companyId, String feature, String model, long inputTokens, long outputTokens,
-            AiOutcome outcome, UUID appUserId, Integer durationMs) {
+            AiOutcome outcome, UUID appUserId, Integer durationMs, UUID carrierId) {
+
+        /** An office caller's entry - every feature before IA-6. */
+        public Entry(UUID companyId, String feature, String model, long inputTokens, long outputTokens,
+                AiOutcome outcome, UUID appUserId, Integer durationMs) {
+            this(companyId, feature, model, inputTokens, outputTokens, outcome, appUserId, durationMs, null);
+        }
     }
 }
