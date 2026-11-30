@@ -1,4 +1,4 @@
-import { apiRequest } from './httpClient'
+import { apiRequest, apiUpload } from './httpClient'
 
 //
 // Asistencia IA (ADR-035). Toda respuesta trae primero lo determinista (hallazgos, cifras, una
@@ -170,5 +170,126 @@ export function explainDiscrepancy(companyId: string, discrepancyId: string): Pr
   return apiRequest<DiscrepancyExplanationView>(
     `${BASE}/settlement/discrepancies/${encodeURIComponent(discrepancyId)}/explanation`,
     { method: 'POST', companyId },
+  )
+}
+
+// --- IA-4: pedidos desde texto libre -----------------------------------------------------------
+
+export type OrderIntakeSource = 'EMAIL' | 'WHATSAPP' | 'SPREADSHEET' | 'TEXT'
+export type MasterMatchStatus = 'RESOLVED' | 'AMBIGUOUS' | 'UNKNOWN'
+export type AiConfidence = 'HIGH' | 'MEDIUM' | 'LOW'
+
+export interface MasterCandidate {
+  /** `null` para un material: se identifican por código. */
+  id: string | null
+  code: string
+  name: string
+  score: number
+}
+
+/** Cómo resolvió Java (no el modelo) una referencia del texto contra los maestros de la empresa. */
+export interface MasterMatch {
+  status: MasterMatchStatus
+  /** Lo que decía el texto. */
+  query: string
+  matchedBy: 'CODE' | 'NAME' | 'ONLY_ONE' | null
+  id: string | null
+  code: string | null
+  name: string | null
+  score: number
+  candidates: MasterCandidate[]
+}
+
+export interface DraftIssue {
+  field: string
+  severity: 'ERROR' | 'WARNING'
+  code: string
+  detail: string | null
+}
+
+export interface OrderDraftLine {
+  lineNumber: number
+  material: MasterMatch
+  materialCode: string | null
+  materialDescription: string | null
+  quantity: number | null
+  uom: string | null
+  confidence: AiConfidence
+}
+
+export interface OrderDraft {
+  index: number
+  origin: MasterMatch
+  destination: MasterMatch
+  customerName: string | null
+  customerReference: string | null
+  serviceDate: string | null
+  priority: 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT'
+  windowStart: string | null
+  windowEnd: string | null
+  declaredWeightKg: number | null
+  declaredPallets: number | null
+  lines: OrderDraftLine[]
+  /** origin, destination, customer, serviceDate, window, lines -> HIGH | MEDIUM | LOW */
+  confidence: Record<string, AiConfidence>
+  issues: DraftIssue[]
+  sourceExcerpt: string | null
+  ready: boolean
+}
+
+export interface OrderIntakeView {
+  aiStatus: AiNarrationStatus
+  aiModel: string | null
+  aiCached: boolean
+  source: OrderIntakeSource
+  drafts: OrderDraft[]
+  warnings: string[]
+  readyCount: number
+  generatedAt: string
+}
+
+/** Lee borradores de pedido de un texto pegado. No crea nada; 429 si se agotó el cupo del día. */
+export function readOrdersFromText(
+  companyId: string, request: { text: string; source: OrderIntakeSource; fileName?: string | null },
+): Promise<OrderIntakeView> {
+  return apiRequest<OrderIntakeView>(`${BASE}/orders/intake`, { method: 'POST', companyId, body: request })
+}
+
+/** Lo mismo desde un archivo .txt, .eml, .csv o .xlsx (máx. 2 MB). El archivo no se guarda. */
+export function readOrdersFromFile(
+  companyId: string, file: File, source?: OrderIntakeSource,
+): Promise<OrderIntakeView> {
+  const formData = new FormData()
+  formData.append('file', file)
+  if (source) formData.append('source', source)
+  return apiUpload<OrderIntakeView>(`${BASE}/orders/intake/file`, { companyId, formData })
+}
+
+// --- IA-6: asistente del conductor (portal) ----------------------------------------------------
+
+export type ProblemContext = 'INCIDENT' | 'STOP_FAILURE' | 'DELIVERY'
+
+export interface ProblemClassificationView {
+  aiStatus: AiNarrationStatus
+  aiModel: string | null
+  context: ProblemContext
+  /** Un valor de `allowed`: tipo de incidencia o resultado de entrega. `null` sin sugerencia. */
+  category: string | null
+  description: string | null
+  urgency: AiConfidence | null
+  confidence: AiConfidence | null
+  allowed: string[]
+  generatedAt: string
+}
+
+/** Sugiere categoría, descripción y urgencia. No registra nada: el conductor confirma y envía. */
+export function classifyPortalProblem(
+  companyId: string, tripId: string,
+  request: { context: ProblemContext; text: string; stopId?: string | null },
+  signal?: AbortSignal,
+): Promise<ProblemClassificationView> {
+  return apiRequest<ProblemClassificationView>(
+    `/portal/trips/${encodeURIComponent(tripId)}/assist/classify-problem`,
+    { method: 'POST', companyId, body: request, signal },
   )
 }

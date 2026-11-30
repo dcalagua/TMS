@@ -22,8 +22,8 @@ public class JdbcAiUsageLedger implements AiUsageLedger {
 
     private static final String INSERT_SQL = """
             INSERT INTO tms.ai_usage (company_id, feature, model, input_tokens, output_tokens, outcome,
-                                      app_user_id, duration_ms)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                                      app_user_id, duration_ms, carrier_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """;
 
     private final JdbcTemplate jdbc;
@@ -43,6 +43,7 @@ public class JdbcAiUsageLedger implements AiUsageLedger {
         String model = entry.model() == null || entry.model().isBlank() ? "unknown"
                 : entry.model().substring(0, Math.min(100, entry.model().length()));
         jdbc.update(INSERT_SQL, entry.companyId(), entry.feature(), model, Math.max(0, entry.inputTokens()),
-                Math.max(0, entry.outputTokens()), entry.outcome().name(), entry.appUserId(), entry.durationMs());
+                Math.max(0, entry.outputTokens()), entry.outcome().name(), entry.appUserId(), entry.durationMs(),
+                entry.carrierId());
     }
 }

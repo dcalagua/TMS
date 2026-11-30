@@ -33,6 +33,7 @@ import { EN_CUSTOMER_NOTIFICATIONS } from "./i18n.customerNotifications";
 import { EN_AI } from "./i18n.ai";
 import { EN_DRIVER_APP } from "./i18n.driverApp";
 import { EN_AI_ASK } from "./i18n.aiAsk";
+import { EN_AI_INTAKE } from "./i18n.aiIntake";
 
 const EN_CHROME: Record<string, string> = {
   "Citas de muelle": "Dock appointments",
@@ -2415,7 +2416,7 @@ const EN_DOCUMENT_DELIVERY: Record<string, string> = {
   "Reporte del transportista": "Carrier report", "Cargo recibido en oficina": "Signed copy returned to the office",
 };
 
-const EN: Record<string, string> = { ...EN_CHROME, ...EN_DATA, ...EN_APP, ...EN_SCHEDULING, ...EN_DOCUMENT_DELIVERY, ...EN_SHIPMENT_TRACKING, ...EN_PORTAL_OFFLINE, ...EN_TENANT_LIFECYCLE, ...EN_MATERIAL_PROFILES, ...EN_LOAD_GEOMETRY, ...EN_LOGISTICS_DOCUMENTS, ...EN_TAX_REGIMES, ...EN_DOCKS, ...EN_ROUTE_SHEET, ...EN_QUICK_WINS, ...EN_CARRIER_SCORECARD, ...EN_PORTAL_EXECUTION, ...EN_TRACKING_LINKS, ...EN_CLAIMS, ...EN_FLEET_COMPLIANCE, ...EN_DELIVERY_FOLLOW_UP, ...EN_GEO, ...EN_ROUTE_OPTIMIZATION, ...EN_LIVE_MAP, ...EN_AI_ASSISTANTS, ...EN_INTEGRATION_DOCS, ...EN_CUSTOMER_NOTIFICATIONS, ...EN_AI, ...EN_DRIVER_APP, ...EN_AI_ASK };
+const EN: Record<string, string> = { ...EN_CHROME, ...EN_DATA, ...EN_APP, ...EN_SCHEDULING, ...EN_DOCUMENT_DELIVERY, ...EN_SHIPMENT_TRACKING, ...EN_PORTAL_OFFLINE, ...EN_TENANT_LIFECYCLE, ...EN_MATERIAL_PROFILES, ...EN_LOAD_GEOMETRY, ...EN_LOGISTICS_DOCUMENTS, ...EN_TAX_REGIMES, ...EN_DOCKS, ...EN_ROUTE_SHEET, ...EN_QUICK_WINS, ...EN_CARRIER_SCORECARD, ...EN_PORTAL_EXECUTION, ...EN_TRACKING_LINKS, ...EN_CLAIMS, ...EN_FLEET_COMPLIANCE, ...EN_DELIVERY_FOLLOW_UP, ...EN_GEO, ...EN_ROUTE_OPTIMIZATION, ...EN_LIVE_MAP, ...EN_AI_ASSISTANTS, ...EN_INTEGRATION_DOCS, ...EN_CUSTOMER_NOTIFICATIONS, ...EN_AI, ...EN_DRIVER_APP, ...EN_AI_ASK, ...EN_AI_INTAKE };
 
 export type Lang = "es" | "en";
 

@@ -18,6 +18,12 @@ public final class AiFeatures {
     /** «Pregúntale al TMS»: read-only questions answered with tools (ADR-035 addendum). One ledger row per turn. */
     public static final String ASK_TMS = "ASK_TMS";
 
+    /** IA-4: order drafts read from a pasted email, chat message or messy spreadsheet. */
+    public static final String ORDER_INTAKE = "ORDER_INTAKE";
+
+    /** IA-6: a driver's spoken or typed problem, classified into the portal's own catalogue. */
+    public static final String DRIVER_INCIDENT_ASSIST = "DRIVER_INCIDENT_ASSIST";
+
     /** Same shape as {@code ck_ai_usage_feature} (V77). */
     private static final Pattern SHAPE = Pattern.compile("^[A-Z][A-Z0-9_]{1,63}$");
 

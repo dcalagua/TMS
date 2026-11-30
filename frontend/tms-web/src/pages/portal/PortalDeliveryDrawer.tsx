@@ -26,6 +26,7 @@ import {
   usePortalExecution, validateDelivery, type DeliveryErrors, type ExecutionOutcome,
 } from "./portalExecution";
 import { READABLE_INPUTS, SAFE_AREA, TOUCH_TARGET } from "./portalUi";
+import { ProblemAssistBox } from "./ProblemAssistBox";
 
 const FORM_ID = "portal-delivery-record";
 
@@ -238,6 +239,14 @@ export function PortalDeliveryDrawer({
             {t("Sin conexión. La entrega se guardará en el teléfono y se enviará al recuperar señal.")}
           </Alert>
         )}
+
+        <ProblemAssistBox
+          companyId={companyId} tripId={tripId} stopId={stopId} context="DELIVERY" options={PORTAL_DELIVERY_RESULTS}
+          onApply={(category, description) => {
+            choose(category as DeliveryResult);
+            if (description) setNotes(description.slice(0, 1000));
+          }}
+        />
 
         <Box>
           <Typography component="h3" id="delivery-result-label" sx={{ fontWeight: 800, fontSize: 17, mb: 1.25 }}>

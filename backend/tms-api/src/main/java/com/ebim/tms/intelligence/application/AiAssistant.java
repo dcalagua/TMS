@@ -90,7 +90,7 @@ public class AiAssistant {
 
         long budget = properties.dailyTokenBudget();
         if (budget > 0 && ledger.tokensSince(companyId, startOfUtcDay()) >= budget) {
-            record(companyId, request.feature(), port.model(), 0, 0, AiOutcome.BUDGET_EXHAUSTED, null);
+            record(scope, request.feature(), port.model(), 0, 0, AiOutcome.BUDGET_EXHAUSTED, null);
             log.info("AI budget exhausted: company={} feature={}", companyId, request.feature());
             throw new AiBudgetExhaustedException();
         }
@@ -107,7 +107,7 @@ public class AiAssistant {
         int durationMs = (int) Math.min(Integer.MAX_VALUE, (System.nanoTime() - started) / 1_000_000);
 
         if (result.outcome() != AiOutcome.DISABLED) {
-            record(companyId, request.feature(), result.model() == null ? port.model() : result.model(),
+            record(scope, request.feature(), result.model() == null ? port.model() : result.model(),
                     result.inputTokens(), result.outputTokens(), result.outcome(), durationMs);
         }
         log.info("AI call: company={} feature={} outcome={} in={} out={} ms={}", companyId, request.feature(),
@@ -133,7 +133,7 @@ public class AiAssistant {
         UUID companyId = scope.companyId();
         long budget = properties.dailyTokenBudget();
         if (budget > 0 && ledger.tokensSince(companyId, startOfUtcDay()) >= budget) {
-            record(companyId, request.feature(), port.model(), 0, 0, AiOutcome.BUDGET_EXHAUSTED, null);
+            record(scope, request.feature(), port.model(), 0, 0, AiOutcome.BUDGET_EXHAUSTED, null);
             log.info("AI budget exhausted: company={} feature={}", companyId, request.feature());
             throw new AiBudgetExhaustedException();
         }
@@ -151,7 +151,7 @@ public class AiAssistant {
         }
         int durationMs = (int) Math.min(Integer.MAX_VALUE, (System.nanoTime() - started) / 1_000_000);
         if (turn.outcome() != AiOutcome.DISABLED) {
-            record(companyId, request.feature(), turn.model() == null ? port.model() : turn.model(),
+            record(scope, request.feature(), turn.model() == null ? port.model() : turn.model(),
                     turn.inputTokens(), turn.outputTokens(), turn.outcome(), durationMs);
         }
         log.info("AI turn: company={} feature={} outcome={} toolCalls={} in={} out={} ms={}", companyId,
@@ -165,11 +165,15 @@ public class AiAssistant {
         cache.evictCompany(companyId);
     }
 
-    private void record(UUID companyId, String feature, String model, long in, long out, AiOutcome outcome,
+    private void record(CompanyScope scope, String feature, String model, long in, long out, AiOutcome outcome,
             Integer durationMs) {
+        UUID companyId = scope.companyId();
         try {
             UUID appUserId = actorProvider.current().map(AuditActor::appUserId).orElse(null);
-            ledger.record(new AiUsageLedger.Entry(companyId, feature, model, in, out, outcome, appUserId, durationMs));
+            // A carrier-portal caller's row carries its carrier (V84): RLS lets a carrier transaction
+            // write and read only its own carrier's metering.
+            ledger.record(new AiUsageLedger.Entry(companyId, feature, model, in, out, outcome, appUserId, durationMs,
+                    scope.carrierId()));
         } catch (RuntimeException failed) {
             // Metering never breaks the answer: the tokens are spent either way, and the next budget
             // check reads whatever did get written.
