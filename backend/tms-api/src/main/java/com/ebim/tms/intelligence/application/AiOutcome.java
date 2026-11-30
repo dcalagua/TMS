@@ -12,7 +12,7 @@ public enum AiOutcome {
     /** The model declined (stop_reason {@code refusal}), after any server-side fallback. */
     REFUSED,
     /** The answer hit the output ceiling (stop_reason {@code max_tokens}) and is not trusted. */
-    TRUNCATED,
+    CUT_OFF,
     /** The provider failed, timed out, or answered something unusable. */
     FAILED,
     /** The company's daily token budget is spent; resets at 00:00 UTC. */

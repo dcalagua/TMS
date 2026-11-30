@@ -40,6 +40,7 @@ either direction — it caught two wrong names in the first version of this docu
 | `tms.routing.provider.calls` | `outcome`, `provider` | Calls that actually left the process |
 | `tms.routing.provider.duration` | `provider` | Timer. Latency here becomes planning latency |
 | `tms.routing.matrix.duration` | | Timer. One planning run's whole distance resolution |
+| `tms.routing.provider.matrix.duration` | `provider` | Timer. One provider table call (OSRM `/table`) for a matrix; slow here = slow optimisation |
 | `tms.tracking.positions` | `outcome` | Positions accepted or rejected. **Zero is normal** — ADR-007 ships no vendor adapter |
 | `tms.tender.waterfall` | | Waterfalls started and ended |
 | `tms.tender.waterfall.advances` | | Steps to the next carrier. Zero while waterfalls run means none are advancing — see debt D4, there is no automatic advance |

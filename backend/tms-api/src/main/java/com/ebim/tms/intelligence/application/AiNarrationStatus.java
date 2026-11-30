@@ -20,7 +20,7 @@ public enum AiNarrationStatus {
         return switch (result.outcome()) {
             case OK -> GENERATED;
             case REFUSED -> REFUSED;
-            case TRUNCATED -> TRUNCATED;
+            case CUT_OFF -> TRUNCATED;
             case FAILED -> FAILED;
             case BUDGET_EXHAUSTED -> BUDGET_EXHAUSTED;
             case DISABLED -> of(result.reason());

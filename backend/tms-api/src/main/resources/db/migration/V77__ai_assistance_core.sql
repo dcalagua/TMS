@@ -43,7 +43,7 @@ CREATE TABLE tms.ai_usage (
     model          text        NOT NULL,
     input_tokens   bigint      NOT NULL DEFAULT 0,
     output_tokens  bigint      NOT NULL DEFAULT 0,
-    -- OK, REFUSED, TRUNCATED, FAILED, BUDGET_EXHAUSTED.
+    -- OK, REFUSED, CUT_OFF (stopped at max_tokens), FAILED, BUDGET_EXHAUSTED.
     outcome        text        NOT NULL,
     -- Who asked. Nullable: a scheduled job may one day ask on nobody's behalf.
     app_user_id    uuid,
@@ -57,7 +57,7 @@ CREATE TABLE tms.ai_usage (
     CONSTRAINT ck_ai_usage_feature CHECK (feature ~ '^[A-Z][A-Z0-9_]{1,63}$'),
     CONSTRAINT ck_ai_usage_model_not_blank CHECK (btrim(model) <> '' AND length(model) <= 100),
     CONSTRAINT ck_ai_usage_outcome CHECK (outcome IN (
-        'OK', 'REFUSED', 'TRUNCATED', 'FAILED', 'BUDGET_EXHAUSTED')),
+        'OK', 'REFUSED', 'CUT_OFF', 'FAILED', 'BUDGET_EXHAUSTED')),
     CONSTRAINT ck_ai_usage_tokens CHECK (input_tokens >= 0 AND output_tokens >= 0),
     CONSTRAINT ck_ai_usage_duration CHECK (duration_ms IS NULL OR duration_ms >= 0)
 );

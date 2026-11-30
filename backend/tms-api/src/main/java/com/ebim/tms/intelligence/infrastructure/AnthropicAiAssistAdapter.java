@@ -72,7 +72,7 @@ import org.springframework.stereotype.Component;
  *
  * <h2>What is checked before content is read</h2>
  * The stop reason: {@code refusal} becomes {@link AiOutcome#REFUSED}, {@code max_tokens} becomes
- * {@link AiOutcome#TRUNCATED} (a half JSON is not an answer), anything unexpected {@link AiOutcome#FAILED}.
+ * {@link AiOutcome#CUT_OFF} (a half JSON is not an answer), anything unexpected {@link AiOutcome#FAILED}.
  *
  * <h2>What is never logged</h2>
  * The prompt, the response, and the key. A failure logs the exception's class name only - an
@@ -301,7 +301,7 @@ public class AnthropicAiAssistAdapter implements AiAssistPort {
                 return AiResult.notOk(AiOutcome.REFUSED, model, in, out, "refusal");
             }
             if (BetaStopReason.MAX_TOKENS.equals(reason) || BetaStopReason.MODEL_CONTEXT_WINDOW_EXCEEDED.equals(reason)) {
-                return AiResult.notOk(AiOutcome.TRUNCATED, model, in, out, reason.asString());
+                return AiResult.notOk(AiOutcome.CUT_OFF, model, in, out, reason.asString());
             }
             if (!BetaStopReason.END_TURN.equals(reason) && !BetaStopReason.STOP_SEQUENCE.equals(reason)) {
                 return AiResult.notOk(AiOutcome.FAILED, model, in, out, "unexpected stop: " + reason.asString());

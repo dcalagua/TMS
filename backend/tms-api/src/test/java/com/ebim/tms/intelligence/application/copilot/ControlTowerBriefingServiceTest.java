@@ -86,7 +86,7 @@ class ControlTowerBriefingServiceTest {
         when(assistant.complete(eq(SCOPE), any())).thenReturn(AiResult.ok("not json", "m", 1, 1));
         assertThat(service.briefing(SCOPE, CopilotFixtures.DAY).aiStatus()).isEqualTo(AiNarrationStatus.FAILED);
 
-        when(assistant.complete(eq(SCOPE), any())).thenReturn(AiResult.notOk(AiOutcome.TRUNCATED, "m", 1, 1, "max"));
+        when(assistant.complete(eq(SCOPE), any())).thenReturn(AiResult.notOk(AiOutcome.CUT_OFF, "m", 1, 1, "max"));
         BriefingView view = service.briefing(SCOPE, CopilotFixtures.DAY);
         assertThat(view.aiStatus()).isEqualTo(AiNarrationStatus.TRUNCATED);
         assertThat(view.findings()).hasSize(3);
