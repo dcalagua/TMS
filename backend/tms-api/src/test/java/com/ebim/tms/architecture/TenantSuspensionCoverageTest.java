@@ -51,8 +51,14 @@ class TenantSuspensionCoverageTest {
      * <p>{@code /auth/password-reset} (ADR-031): anonymous, so it has no company to be scoped to, and
      * it must keep working while a tenant is suspended - asking for a new password is part of signing
      * in, which the lifecycle contract keeps allowed. It writes no tenant data.
+     *
+     * <p>{@code /public/tracking/{token}/survey} (V80, ADR-029 addendum): anonymous - the token is the
+     * credential and the tenant comes from its hash, not from a header - so the filter cannot see it.
+     * {@code PublicTrackingService.survey} applies the lifecycle itself: a suspended tenant gets the
+     * same 404 as a dead link.
      */
-    private static final Set<String> UNSCOPED_API_WRITES = Set.of(API + "/auth/password-reset");
+    private static final Set<String> UNSCOPED_API_WRITES = Set.of(API + "/auth/password-reset",
+            API + "/public/tracking/{token}/survey");
 
     /**
      * Anonymous authentication writes the API does have, on purpose. Unscoped (above), so the

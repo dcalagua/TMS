@@ -141,7 +141,7 @@ class AnthropicAiAssistAdapterTest {
     void truncated() {
         AiResult result = AnthropicAiAssistAdapter.interpret(message(BetaStopReason.MAX_TOKENS, "{\"summ"),
                 "claude-opus-5-5");
-        assertThat(result.outcome()).isEqualTo(AiOutcome.TRUNCATED);
+        assertThat(result.outcome()).isEqualTo(AiOutcome.CUT_OFF);
         assertThat(result.text()).isNull();
     }
 
