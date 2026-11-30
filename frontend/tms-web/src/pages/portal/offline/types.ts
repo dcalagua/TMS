@@ -1,5 +1,6 @@
 import type { DocumentDeliveryReason } from "../../../shared/api/documentDeliveriesApi";
 import type { PortalExecutionAction } from "../../../shared/api/portalApi";
+import type { DriverAppAction } from "../driverAppOutbox";
 import type { ReportStatus } from "../portalReport";
 
 /**
@@ -79,11 +80,28 @@ export interface ExecutionOutboxEntry extends OutboxEntryBase {
   reportedAt: string;
 }
 
-export type OutboxEntry = DocumentOutboxEntry | ExecutionOutboxEntry;
+/**
+ * Un mensaje del chat, la confirmación de carga o una ubicación propuesta (V82), hecho sin red.
+ * Sale en la misma fila que las acciones de parada del viaje: la carga confirmada llega antes que
+ * la llegada a la primera parada.
+ */
+export interface DriverOutboxEntry extends OutboxEntryBase {
+  kind: "DRIVER";
+  action: DriverAppAction;
+  title: string;
+  reportedAt: string;
+}
+
+export type OutboxEntry = DocumentOutboxEntry | ExecutionOutboxEntry | DriverOutboxEntry;
 
 /** Un reporte de documento (incluidas las entradas sin `kind` de antes de V70). */
 export function isDocumentEntry(entry: OutboxEntry): entry is DocumentOutboxEntry {
-  return entry.kind !== "EXECUTION";
+  return entry.kind !== "EXECUTION" && entry.kind !== "DRIVER";
+}
+
+/** Una acción del conductor de V82: chat, carga o ubicación. */
+export function isDriverEntry(entry: OutboxEntry): entry is DriverOutboxEntry {
+  return entry.kind === "DRIVER";
 }
 
 /**

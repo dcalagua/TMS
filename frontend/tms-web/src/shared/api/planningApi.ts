@@ -135,6 +135,8 @@ export type TripExceptionType =
   | 'ADDRESS_NOT_FOUND'
   | 'DELIVERY_FAILED'
   | 'OTHER'
+  /** V82: opened by the driver's load check, not offered in the pickers. */
+  | 'LOAD_DISCREPANCY'
 
 /** The order a picker offers them in: journey problems first, then delivery ones, then OTHER. */
 export const TRIP_EXCEPTION_TYPES: TripExceptionType[] = [

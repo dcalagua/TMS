@@ -25,7 +25,7 @@ import {
   OwnFleetCostProfilesPage,
   FleetDocumentsPage,
   WorkAssignmentsPage,
-  PlanningRunsPage, RateCardsPage, ReportsPage, RoutesPage, SchedulingReleasePage, TripRouteSheetPage, TripWorkspacePage, TripsPage, CarrierScorecardPage,
+  PlanningRunsPage, RateCardsPage, ReportsPage, RoutesPage, SchedulingReleasePage, TripRouteSheetPage, StopPodPrintPage, LocationProposalsPage, TripWorkspacePage, TripsPage, CarrierScorecardPage,
   UsersPage, VehicleTypesPage, VehiclesPage, ZonesPage,
   DeliveryTrackingPage, ShipmentTrackingPage,
   DocumentDeliveriesPage, PortalTripPage, PortalTripsPage, PortalInvoicePage, PortalInvoicesPage,
@@ -82,6 +82,10 @@ export default function App() {
                   <Route path="trips/:tripId/print" element={
                     <Suspense fallback={<LoadingState minHeight="50vh" />}><TripRouteSheetPage /></Suspense>
                   } />
+                  {/* V82: la constancia de entrega de una parada, imprimible como la hoja de ruta. */}
+                  <Route path="trips/:tripId/stops/:stopId/pod" element={
+                    <Suspense fallback={<LoadingState minHeight="50vh" />}><StopPodPrintPage /></Suspense>
+                  } />
                 </Route>
                 <Route element={<AppLayout />}>
                   <Route index element={<DashboardPage />} />
@@ -99,6 +103,7 @@ export default function App() {
                     <Route path="reporting/carriers" element={<CarrierScorecardPage />} />
 
                     <Route path="masters/locations" element={<LocationsPage />} />
+                    <Route path="masters/location-proposals" element={<LocationProposalsPage />} />
                     <Route path="masters/origins" element={<OriginsPage />} />
                     <Route path="masters/destinations" element={<DestinationsPage />} />
                     <Route path="masters/zones" element={<ZonesPage />} />

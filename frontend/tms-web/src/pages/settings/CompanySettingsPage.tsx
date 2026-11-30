@@ -23,6 +23,7 @@ import { t } from "../../lib/i18n";
 import { CompanyCreateDrawer } from "./CompanyCreateDrawer";
 import { LoadGeometrySettingsCard } from "./LoadGeometrySettingsCard";
 import { FiscalRegimeCard } from "./FiscalRegimeCard";
+import { DriverAppSettingsCard } from "./DriverAppSettingsCard";
 import { CAPABILITY } from "../../shared/api/meApi";
 
 const FORM_ID = "company-profile-form";
@@ -76,7 +77,7 @@ const DISPATCH_MODE_HELP: Record<DispatchConfirmationMode, string> = {
  * navegador antes de mandarla.
  */
 export function CompanySettingsPage() {
-  const { selected, refetch: refetchCompanies, hasCapability } = useCompany();
+  const { selected, refetch: refetchCompanies, hasCapability, hasPermission } = useCompany();
   // ADR-027: el régimen fiscal lo ve quien lee facturas y lo edita quien gestiona el régimen.
   const canManageTax = hasCapability(CAPABILITY.TAX_REGIME_MANAGE);
   const canSeeTax = canManageTax || hasCapability(CAPABILITY.SETTLEMENT_VIEW);
@@ -375,6 +376,9 @@ export function CompanySettingsPage() {
           </AppCard>
 
           <LoadGeometrySettingsCard companyId={companyId} />
+
+          {/* V82: la confirmación de carga del portal del conductor. Se guarda aparte. */}
+          <DriverAppSettingsCard companyId={companyId} canManage={hasPermission("iam.company:manage")} />
         </Box>
       </Box>
 

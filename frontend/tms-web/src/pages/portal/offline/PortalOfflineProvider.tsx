@@ -7,7 +7,8 @@ import { defaultOfflineStore } from "./defaultStore";
 import { isOnline } from "./network";
 import { createOutboxEngine, entryToReport, type OutboxEngine } from "./outboxEngine";
 import { PortalOfflineContext, type PortalOfflineValue } from "./offlineContext";
-import { isDocumentEntry, type OfflineStore, type OutboxEntry } from "./types";
+import { isDocumentEntry, isDriverEntry, type OfflineStore, type OutboxEntry } from "./types";
+import { driverQueryKeys, sendDriverAction } from "../driverAppOutbox";
 
 /**
  * El estado sin señal del portal (ADR-019 §1) para toda la app del transportista: si hay red,
@@ -38,6 +39,7 @@ interface PortalOfflineProviderProps {
 }
 
 function defaultSend(entry: OutboxEntry): Promise<unknown> {
+  if (isDriverEntry(entry)) return sendDriverAction(entry.companyId, entry.tripId, entry.action, entry.idempotencyKey);
   if (!isDocumentEntry(entry)) {
     return sendPortalExecution(entry.companyId, entry.tripId, entry.action, entry.idempotencyKey);
   }
@@ -68,6 +70,9 @@ export function PortalOfflineProvider({ userId, children, store: injectedStore, 
       onSent: (entry) => {
         void queryClient.invalidateQueries({ queryKey: portalTripsKey(entry.companyId) });
         void queryClient.invalidateQueries({ queryKey: portalTripKey(entry.companyId, entry.tripId) });
+        if (isDriverEntry(entry)) {
+          for (const key of driverQueryKeys(entry.companyId, entry.tripId)) void queryClient.invalidateQueries({ queryKey: key });
+        }
       },
     });
   }, [store, userId, queryClient, hooks]);
