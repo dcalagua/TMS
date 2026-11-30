@@ -374,6 +374,23 @@ tms:
     refresh-interval: ${TMS_LIVE_FLEET_REFRESH_INTERVAL:25s}
     max-vehicles: ${TMS_LIVE_FLEET_MAX_VEHICLES:1000}
     track-points: ${TMS_LIVE_FLEET_TRACK_POINTS:120}
+  delay-risk:
+    # Predictive delay risk (ADR-036, GET /intelligence/delay-risk/trips). A transparent model fitted
+    # from the company's own served stops; below min-samples the deterministic rule answers. Informs
+    # people only: it never moves a lifecycle and never notifies a customer.
+    min-samples: ${TMS_DELAY_RISK_MIN_SAMPLES:30}
+    factor-min-support: ${TMS_DELAY_RISK_FACTOR_MIN_SUPPORT:5}
+    prior-strength: ${TMS_DELAY_RISK_PRIOR_STRENGTH:8}
+    medium-from: ${TMS_DELAY_RISK_MEDIUM_FROM:0.30}
+    high-from: ${TMS_DELAY_RISK_HIGH_FROM:0.60}
+    max-trips: ${TMS_DELAY_RISK_MAX_TRIPS:500}
+    fit:
+      # The nightly refit of every company with recent trips. OFF by default: POST
+      # /intelligence/delay-risk/fit refits one company on request either way.
+      enabled: ${TMS_DELAY_RISK_FIT_ENABLED:false}
+      cron: ${TMS_DELAY_RISK_FIT_CRON:0 30 3 * * *}
+      lookback-days: ${TMS_DELAY_RISK_FIT_LOOKBACK_DAYS:120}
+      max-observations: ${TMS_DELAY_RISK_FIT_MAX_OBSERVATIONS:50000}
   demo:
     position-simulator:
       # DEMO ONLY (ADR-033 section 6). Simulated positions for trips on the road, labelled

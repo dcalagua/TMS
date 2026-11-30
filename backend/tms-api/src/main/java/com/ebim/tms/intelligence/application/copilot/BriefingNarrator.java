@@ -31,7 +31,7 @@ import tools.jackson.databind.ObjectMapper;
 public class BriefingNarrator {
 
     /** Bumped whenever the prompt changes, so cached prose written for an old prompt is not served. */
-    static final String PROMPT_VERSION = "copilot-briefing-v1";
+    static final String PROMPT_VERSION = "copilot-briefing-v2";
 
     static final String SYSTEM_PROMPT = """
             You are the shift copilot of a transport control tower in a TMS (transport management \
@@ -54,6 +54,12 @@ public class BriefingNarrator {
             control and what to keep an eye on.
             - For each finding code: "whyItMatters" is ONE sentence on the operational or customer \
             impact; "whatToDo" is one or two imperative sentences with the concrete next step.
+            - DELAY_RISK is a prediction, not a fact: say "riesgo" or "probabilidad", never that a stop \
+            is late. When its examples carry "factors", explain in plain Spanish the one or two that \
+            weigh most (for example, that the trip's carrier has arrived late in that zone in 40 % of \
+            past stops, or that legs into that destination run 25 % slower than planned), using only \
+            the numbers given. The prediction never contacts a customer by itself; if warning the \
+            customer is advisable, recommend that a person does it.
             - Keep it short: dispatchers read this between phone calls.""";
 
     private final ObjectMapper objectMapper;
@@ -102,6 +108,9 @@ public class BriefingNarrator {
                 putIfPresent(example, "metric", item.metric());
                 putIfPresent(example, "amount", item.amount());
                 putIfPresent(example, "currency", item.currency());
+                if (!item.factors().isEmpty()) {
+                    example.put("factors", item.factors());
+                }
                 examples.add(example);
             }
             if (!examples.isEmpty()) {
@@ -112,6 +121,7 @@ public class BriefingNarrator {
         payload.put("findings", rows);
         payload.put("metricUnits", Map.of(
                 "STOPS_PAST_WINDOW", "minutes past the service window",
+                "DELAY_RISK", "predicted probability (%) of arriving after the window closes",
                 "FLEET_DOCUMENTS_EXPIRED", "days to expiry (negative = already expired)",
                 "FLEET_DOCUMENTS_EXPIRING", "days to expiry"));
         return "Findings for this shift (JSON):\n" + objectMapper.writeValueAsString(payload);
