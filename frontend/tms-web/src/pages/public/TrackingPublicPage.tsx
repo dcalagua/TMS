@@ -163,7 +163,8 @@ function TrackingError({ error }: { error: unknown }) {
   );
 }
 
-function TrackingCard({ view }: { view: PublicTrackingView }) {
+/** La tarjeta del pedido. También la usa el widget de seguimiento (`/w/:widgetKey`), sin el aviso de vencimiento. */
+export function TrackingCard({ view, showExpiry = true }: { view: PublicTrackingView; showExpiry?: boolean }) {
   const copy = STATUS_COPY[view.status];
   const zone = view.timeZone;
 
@@ -212,8 +213,12 @@ function TrackingCard({ view }: { view: PublicTrackingView }) {
 
       <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 2 }}>
         {t("Actualizado a las {{time}} · horas de {{zone}}", { time: formatTime(view.generatedAt, zone), zone })}
-        <br />
-        {t("Este enlace vence el {{date}}.", { date: formatDateTime(view.expiresAt, zone) })}
+        {showExpiry && (
+          <>
+            <br />
+            {t("Este enlace vence el {{date}}.", { date: formatDateTime(view.expiresAt, zone) })}
+          </>
+        )}
       </Typography>
     </Paper>
   );

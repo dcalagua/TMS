@@ -17,6 +17,9 @@ import { fmtDateTime } from "../../lib/locale";
 import { notifyError, notifySuccess } from "../../lib/ui";
 import { channelLabel, eventLabel, skipReasonLabel, statusLabel, statusTone } from "../settings/customerNotifications";
 
+/** La misma forma que acepta el backend (V86): algo@algo.dominio, sin espacios. */
+const EMAIL_SHAPE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
 /**
  * «Avisos al cliente» de un pedido (ADR-032): el teléfono al que se le escribe (o, si falta, el del
  * contacto del destino) con la opción de no enviarle nada, y la línea de tiempo de lo que ya se le
@@ -61,7 +64,7 @@ export function OrderCustomerNotificationsPanel({ companyId, orderId }: { compan
         <Alert severity="warning" sx={{ mb: 1.5 }}>{describeApiError(contactQuery.error as ApiError)}</Alert>
       ) : contact && (
         <ContactForm
-          key={`${contact.version ?? "new"}-${contact.phone ?? ""}-${contact.optedOut}`}
+          key={`${contact.version ?? "new"}-${contact.phone ?? ""}-${contact.contactEmail ?? ""}-${contact.optedOut}`}
           companyId={companyId} contact={contact} canEdit={canEdit}
           onSaved={(saved) => queryClient.setQueryData(contactKey, saved)}
         />
@@ -121,11 +124,14 @@ function ContactForm({ companyId, contact, canEdit, onSaved }: {
   onSaved: (saved: OrderNotificationContact) => void;
 }) {
   const [phone, setPhone] = useState(contact.phone ?? "");
+  const [email, setEmail] = useState(contact.contactEmail ?? "");
   const [optedOut, setOptedOut] = useState(contact.optedOut);
+  const emailInvalid = email.trim() !== "" && !EMAIL_SHAPE.test(email.trim());
 
   const save = useMutation({
     mutationFn: () => saveOrderNotificationContact(companyId, contact.orderId, {
       phone: phone.trim() === "" ? null : phone.trim(),
+      contactEmail: email.trim() === "" ? null : email.trim(),
       optedOut,
       version: contact.version,
     }),
@@ -136,7 +142,8 @@ function ContactForm({ companyId, contact, canEdit, onSaved }: {
     onError: (error) => notifyError(t("No se pudo guardar el contacto"), describeApiError(error as ApiError)),
   });
 
-  const dirty = (contact.phone ?? "") !== phone.trim() || contact.optedOut !== optedOut;
+  const dirty = (contact.phone ?? "") !== phone.trim() || (contact.contactEmail ?? "") !== email.trim()
+    || contact.optedOut !== optedOut;
 
   return (
     <Box sx={{ display: "grid", gap: 1, mb: 2 }}>
@@ -152,9 +159,20 @@ function ContactForm({ companyId, contact, canEdit, onSaved }: {
             })
             : t("El destino no tiene teléfono de contacto.")}
         />
+        <TextField
+          size="small" type="email" label={t("Correo para avisos")} value={email} disabled={!canEdit}
+          onChange={(e) => setEmail(e.target.value)} sx={{ minWidth: 220, flex: 1 }}
+          placeholder="cliente@correo.pe" error={emailInvalid}
+          slotProps={{ htmlInput: { maxLength: 254, inputMode: "email" } }}
+          helperText={emailInvalid
+            ? t("No parece un correo válido.")
+            : contact.destinationContactEmail
+              ? t("Si lo dejas vacío se usa el del destino: {{email}}", { email: contact.destinationContactEmail })
+              : t("El destino no tiene correo de contacto.")}
+        />
         {canEdit && (
           <Button size="small" variant="outlined" startIcon={<SaveRounded />} sx={{ mt: 0.5 }}
-            disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
+            disabled={!dirty || emailInvalid || save.isPending} onClick={() => save.mutate()}>
             {t("Guardar")}
           </Button>
         )}

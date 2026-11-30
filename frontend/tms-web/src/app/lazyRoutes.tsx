@@ -139,3 +139,8 @@ export const LocationProposalsPage = lazy(() =>
 // propio <Suspense> en App.tsx porque no vive bajo AppLayout.
 export const TrackingPublicPage = lazy(() =>
   import("../pages/public/TrackingPublicPage").then((m) => ({ default: m.TrackingPublicPage })));
+// V86, addendum 2 de ADR-029: el widget de seguimiento dentro del iframe de la web del cliente.
+export const TrackingWidgetPage = lazy(() =>
+  import("../pages/public/TrackingWidgetPage").then((m) => ({ default: m.TrackingWidgetPage })));
+export const TrackingWidgetSettingsPage = lazy(() =>
+  import("../pages/settings/TrackingWidgetSettingsPage").then((m) => ({ default: m.TrackingWidgetSettingsPage })));

@@ -19,6 +19,7 @@ import { OrderCustomerNotificationsPanel } from "./OrderCustomerNotificationsPan
 const CONTACT = {
   orderId: "order-1", phone: null, optedOut: false, version: null,
   destinationContactName: "Rosa Díaz", destinationContactPhone: "+51 987 654 321",
+  contactEmail: null, destinationContactEmail: "recepcion@tienda.pe",
 };
 
 const SENT = {
@@ -85,7 +86,28 @@ describe("OrderCustomerNotificationsPanel", () => {
     await waitFor(() => {
       const put = fetchMock.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === "PUT");
       expect(put).toBeDefined();
-      expect(JSON.parse(String((put![1] as RequestInit).body))).toEqual({ phone: "+51 999 111 222", optedOut: true, version: null });
+      expect(JSON.parse(String((put![1] as RequestInit).body))).toEqual({
+        phone: "+51 999 111 222", contactEmail: null, optedOut: true, version: null,
+      });
+    });
+  });
+
+  it("saves an email for notices (V86), refusing one that is not an address", async () => {
+    renderPanel();
+    expect(await screen.findByText("Si lo dejas vacío se usa el del destino: recepcion@tienda.pe")).toBeInTheDocument();
+    const email = screen.getByRole("textbox", { name: "Correo para avisos" });
+    fireEvent.change(email, { target: { value: "no es correo" } });
+    expect(screen.getByText("No parece un correo válido.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Guardar" })).toBeDisabled();
+
+    fireEvent.change(email, { target: { value: " cliente@correo.pe " } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => {
+      const put = fetchMock.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === "PUT");
+      expect(put).toBeDefined();
+      expect(JSON.parse(String((put![1] as RequestInit).body))).toEqual({
+        phone: null, contactEmail: "cliente@correo.pe", optedOut: false, version: null,
+      });
     });
   });
 

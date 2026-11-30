@@ -1,5 +1,6 @@
+import { CUSTOMER_NOTIFICATION_CHANNELS } from "../../shared/api/customerNotificationsApi";
 import type {
-  CustomerNotificationChannel, CustomerNotificationEvent, CustomerNotificationProvider,
+  CustomerEmailProvider, CustomerNotificationChannel, CustomerNotificationEvent, CustomerNotificationProvider,
   CustomerNotificationRecipientRule, CustomerNotificationSkipReason, CustomerNotificationStatus,
   TemplatePlaceholder,
 } from "../../shared/api/customerNotificationsApi";
@@ -76,12 +77,12 @@ const EVENT_TRIGGER: Record<CustomerNotificationEvent, string> = {
   DELIVERY_FAILED: "Cuando la entrega se rechaza o no se pudo hacer.",
 };
 
-const CHANNEL_LABEL: Record<CustomerNotificationChannel, string> = { WHATSAPP: "WhatsApp", SMS: "SMS" };
+const CHANNEL_LABEL: Record<CustomerNotificationChannel, string> = { WHATSAPP: "WhatsApp", SMS: "SMS", EMAIL: "Correo" };
 
 const RULE_LABEL: Record<CustomerNotificationRecipientRule, string> = {
-  ORDER_THEN_DESTINATION: "Teléfono del pedido; si falta, el del destino",
+  ORDER_THEN_DESTINATION: "Contacto del pedido; si falta, el del destino",
   DESTINATION_CONTACT: "Contacto del destino",
-  ORDER_CONTACT: "Teléfono del pedido",
+  ORDER_CONTACT: "Contacto del pedido",
 };
 
 const STATUS_LABEL: Record<CustomerNotificationStatus, string> = {
@@ -99,16 +100,23 @@ const STATUS_TONE: Record<CustomerNotificationStatus, StatusTone> = {
 };
 
 const SKIP_LABEL: Record<CustomerNotificationSkipReason, string> = {
-  NO_RECIPIENT: "Sin teléfono de destinatario",
+  NO_RECIPIENT: "Sin teléfono ni correo de destinatario",
   INVALID_PHONE: "Teléfono no válido",
+  INVALID_EMAIL: "Correo no válido",
   OPTED_OUT: "El cliente no quiere avisos",
   CHANNEL_NOT_SUPPORTED: "El proveedor no admite este canal",
+  POLICY_DISABLED: "El aviso se apagó antes de enviarse",
 };
 
 const PROVIDER_LABEL: Record<CustomerNotificationProvider, string> = {
   LOG: "Modo demostración: los mensajes se registran sin enviarse",
   WHATSAPP_CLOUD: "WhatsApp Business (Meta)",
   TWILIO: "Twilio (SMS y WhatsApp)",
+};
+
+const EMAIL_PROVIDER_LABEL: Record<CustomerEmailProvider, string> = {
+  LOG: "Correo en modo demostración: se registra sin enviarse",
+  MAILHUB: "Correo por EBIM MailHub",
 };
 
 const PLACEHOLDER_LABEL: Record<string, string> = {
@@ -138,6 +146,25 @@ export const statusLabel = (value: CustomerNotificationStatus | null | undefined
 export const statusTone = (value: CustomerNotificationStatus): StatusTone => STATUS_TONE[value] ?? "neutral";
 export const skipReasonLabel = (value: CustomerNotificationSkipReason | null | undefined) => lookup(SKIP_LABEL, value);
 export const providerLabel = (value: CustomerNotificationProvider) => lookup(PROVIDER_LABEL, value);
+export const emailProviderLabel = (value: CustomerEmailProvider) => lookup(EMAIL_PROVIDER_LABEL, value);
+
+/** Los canales de un aviso; un backend anterior a V86 solo manda `channel`. */
+export function policyChannels(policy: { channel: CustomerNotificationChannel; channels?: CustomerNotificationChannel[] | null }):
+  CustomerNotificationChannel[] {
+  return policy.channels && policy.channels.length > 0 ? policy.channels : [policy.channel];
+}
+
+/**
+ * Los canales elegidos tras pulsar uno: se añade o se quita, sin dejar la lista vacía, y en el orden
+ * del catálogo (WhatsApp, SMS, correo) para que el primero - el que el backend V80 lee - sea estable.
+ */
+export function toggleChannel(
+  current: readonly CustomerNotificationChannel[], channel: CustomerNotificationChannel,
+): CustomerNotificationChannel[] {
+  const next = current.includes(channel) ? current.filter((value) => value !== channel) : [...current, channel];
+  if (next.length === 0) return [...current];
+  return CUSTOMER_NOTIFICATION_CHANNELS.filter((value) => next.includes(value));
+}
 export const placeholderLabel = (key: string) => (PLACEHOLDER_LABEL[key] ? t(PLACEHOLDER_LABEL[key]) : key);
 
 /** «+42» / «−10» / «0»: el signo es parte de la cifra de un puntaje tipo NPS. */

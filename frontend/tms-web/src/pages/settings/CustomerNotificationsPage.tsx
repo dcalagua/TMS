@@ -17,7 +17,10 @@ import { fmtDateTime } from "../../lib/locale";
 import { notifyError, notifySuccess } from "../../lib/ui";
 import { CustomerNotificationPolicyDrawer } from "./CustomerNotificationPolicyDrawer";
 import { CustomerNotificationHistory } from "./CustomerNotificationHistory";
-import { channelLabel, eventLabel, eventTrigger, providerLabel, recipientRuleLabel, renderTemplate } from "./customerNotifications";
+import {
+  channelLabel, emailProviderLabel, eventLabel, eventTrigger, policyChannels, providerLabel, recipientRuleLabel,
+  renderTemplate,
+} from "./customerNotifications";
 
 type TabKey = "policies" | "history";
 
@@ -54,7 +57,7 @@ export function CustomerNotificationsPage() {
       <PageHeader
         icon={<ForumRounded />}
         title={t("Avisos al cliente")}
-        subtitle={t("Mensajes automáticos por WhatsApp o SMS cuando el pedido sale, se acerca, llega y se entrega.")}
+        subtitle={t("Mensajes automáticos por WhatsApp, SMS o correo cuando el pedido sale, se acerca, llega y se entrega.")}
       />
       <Tabs value={tab} onChange={(_, value: TabKey) => setTab(value)} sx={{ mb: 2, borderBottom: 1, borderColor: "divider" }}>
         <Tab value="policies" label={t("Avisos")} />
@@ -105,6 +108,7 @@ function PoliciesTab({ companyId, canManage }: { companyId: string; canManage: b
       request: {
         enabled,
         channel: policy.channel,
+        channels: policyChannels(policy),
         recipientRule: policy.recipientRule,
         templateBody: policy.templateBody,
         templateKey: policy.templateKey,
@@ -142,7 +146,16 @@ function PoliciesTab({ companyId, canManage }: { companyId: string; canManage: b
         </Box>
       ),
     },
-    { key: "channel", header: t("Canal"), render: (policy) => channelLabel(policy.channel) },
+    {
+      key: "channel", header: t("Canales"), minWidth: 140,
+      render: (policy) => (
+        <Box sx={{ display: "flex", gap: 0.5, flexWrap: "wrap" }}>
+          {policyChannels(policy).map((channel) => (
+            <Chip key={channel} size="small" variant="outlined" label={channelLabel(channel)} />
+          ))}
+        </Box>
+      ),
+    },
     { key: "recipient", header: t("Destinatario"), minWidth: 180, render: (policy) => recipientRuleLabel(policy.recipientRule) },
     {
       key: "template", header: t("Mensaje"), minWidth: 260,
@@ -182,6 +195,13 @@ function PoliciesTab({ companyId, canManage }: { companyId: string; canManage: b
         />
         {settings.provider !== "LOG" && !settings.providerReady && (
           <Typography variant="caption" color="error">{t("El proveedor no está configurado: los avisos quedarán fallidos.")}</Typography>
+        )}
+        <StatusChip
+          label={emailProviderLabel(settings.emailProvider ?? "LOG")}
+          tone={(settings.emailProvider ?? "LOG") === "LOG" ? "inProgress" : settings.emailProviderReady ? "done" : "overdue"}
+        />
+        {settings.emailProvider === "MAILHUB" && !settings.emailProviderReady && (
+          <Typography variant="caption" color="error">{t("MailHub no está configurado: los avisos por correo quedarán fallidos.")}</Typography>
         )}
         {!settings.dispatchEnabled && (
           <StatusChip label={t("Envío en pausa en este servidor")} tone="neutral" />

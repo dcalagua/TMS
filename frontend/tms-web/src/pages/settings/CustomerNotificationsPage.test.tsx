@@ -26,6 +26,7 @@ function policy(eventType: CustomerNotificationPolicy["eventType"], overrides: P
     eventType, configured: false, enabled: false, channel: "WHATSAPP", recipientRule: "ORDER_THEN_DESTINATION",
     templateBody: body, defaultTemplateBody: body, templateKey: null, includeTrackingLink: true,
     etaThresholdMinutes: eventType === "ETA_UPDATED" ? 30 : null, version: null, updatedAt: null,
+    channels: ["WHATSAPP"], suggestedTemplateKey: "tms_pedido_despachado", emailTemplateKey: "tms-aviso-despachado",
     ...overrides,
   };
 }
@@ -34,6 +35,8 @@ const SETTINGS: CustomerNotificationSettings = {
   provider: "LOG",
   providerReady: true,
   dispatchEnabled: true,
+  emailProvider: "MAILHUB",
+  emailProviderReady: true,
   placeholders: [
     { key: "cliente", sample: "María" },
     { key: "pedido", sample: "SO-10045" },
@@ -113,6 +116,39 @@ describe("CustomerNotificationsPage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Restaurar texto sugerido" }));
     expect(screen.getByRole("button", { name: "Guardar" })).toBeEnabled();
+  });
+
+  it("sends a policy through several channels: chips toggle, the email template is named, the pack is one click", async () => {
+    renderPage();
+    expect(await screen.findByText("Correo por EBIM MailHub")).toBeInTheDocument();
+    fireEvent.click((await screen.findAllByRole("button", { name: "Editar" }))[0]);
+
+    const channels = await screen.findByRole("group", { name: "Canales" });
+    const email = within(channels).getByRole("button", { name: "Correo" });
+    expect(email).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(email);
+    expect(email).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText(/Por correo sale la plantilla «tms-aviso-despachado» de MailHub/)).toBeInTheDocument();
+    // The last channel cannot be taken away.
+    fireEvent.click(within(channels).getByRole("button", { name: "WhatsApp" }));
+    fireEvent.click(email);
+    expect(email).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(within(channels).getByRole("button", { name: "WhatsApp" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Usar la plantilla del paquete: tms_pedido_despachado" }));
+    expect(screen.getByRole("textbox", { name: /Plantilla aprobada de WhatsApp/ })).toHaveValue("tms_pedido_despachado");
+
+    fetchMock.mockImplementationOnce(async (_url: string, init?: RequestInit) => json({
+      ...SETTINGS.policies[0], ...JSON.parse(String(init?.body)), configured: true, version: 1,
+    }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    await vi.waitFor(() => expect(fetchMock.mock.calls.some(([, init]) => (init as RequestInit | undefined)?.method === "PUT")).toBe(true));
+    const put = fetchMock.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === "PUT") as [string, RequestInit];
+    expect(put[0]).toMatch(/\/customer-notifications\/policies\/TRIP_DISPATCHED$/);
+    const body = JSON.parse(String(put[1].body));
+    expect(body.channels).toEqual(["WHATSAPP", "EMAIL"]);
+    expect(body.channel).toBe("WHATSAPP");
+    expect(body.templateKey).toBe("tms_pedido_despachado");
   });
 
   it("is read-only for someone who can only view", async () => {
