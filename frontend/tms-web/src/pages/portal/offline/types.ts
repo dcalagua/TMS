@@ -79,11 +79,40 @@ export interface ExecutionOutboxEntry extends OutboxEntryBase {
   reportedAt: string;
 }
 
-export type OutboxEntry = DocumentOutboxEntry | ExecutionOutboxEntry;
+/**
+ * Una ubicación del teléfono tomada mientras el viaje está en ruta (ADR-033). Va por la misma cola
+ * y el mismo `Idempotency-Key` que lo demás, pero no es un reporte de la persona: no se enseña en
+ * la hoja de sincronización, no cuenta en «pendientes», y si el servidor la rechaza se descarta
+ * sola (la siguiente ubicación la sustituye).
+ */
+export interface PositionOutboxEntry extends OutboxEntryBase {
+  kind: "POSITION";
+  /** ISO-8601: cuándo la midió el teléfono. */
+  recordedAt: string;
+  latitude: number;
+  longitude: number;
+  accuracyM: number | null;
+  speedKph: number | null;
+  headingDegrees: number | null;
+}
+
+export type OutboxEntry = DocumentOutboxEntry | ExecutionOutboxEntry | PositionOutboxEntry;
+
+/** Lo que la persona reportó y ve en la cola: todo menos las ubicaciones. */
+export type VisibleOutboxEntry = DocumentOutboxEntry | ExecutionOutboxEntry;
 
 /** Un reporte de documento (incluidas las entradas sin `kind` de antes de V70). */
 export function isDocumentEntry(entry: OutboxEntry): entry is DocumentOutboxEntry {
-  return entry.kind !== "EXECUTION";
+  return entry.kind === undefined || entry.kind === "DOCUMENT_REPORT";
+}
+
+/** Una ubicación compartida (ADR-033). */
+export function isPositionEntry(entry: OutboxEntry): entry is PositionOutboxEntry {
+  return entry.kind === "POSITION";
+}
+
+export function isVisibleEntry(entry: OutboxEntry): entry is VisibleOutboxEntry {
+  return entry.kind !== "POSITION";
 }
 
 /**

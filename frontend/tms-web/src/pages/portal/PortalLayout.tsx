@@ -20,6 +20,7 @@ import { usePortalOffline } from "./offline/offlineContext";
 import { PortalOfflineProvider } from "./offline/PortalOfflineProvider";
 import { PORTAL_BAR_HEIGHT, READABLE_INPUTS, SAFE_AREA } from "./portalUi";
 import { SyncSheet, SyncStatusChip } from "./SyncStatus";
+import { PositionSharingChip, PositionSharingProvider } from "./PositionSharing";
 
 /**
  * El armazón del portal de transportistas (ADR-018 §7, ADR-019 §1): una barra con el
@@ -51,7 +52,10 @@ export function PortalLayout() {
 
   return (
     <PortalOfflineProvider userId={user?.id ?? null}>
-      <PortalShell allowed={allowed} />
+      {/* ADR-033: la ubicación del teléfono mientras un viaje está en ruta, por la misma cola. */}
+      <PositionSharingProvider>
+        <PortalShell allowed={allowed} />
+      </PositionSharingProvider>
     </PortalOfflineProvider>
   );
 }
@@ -150,6 +154,7 @@ function PortalShell({ allowed }: { allowed: boolean }) {
               {selected?.name ?? ""}
             </Typography>
           </Box>
+          <PositionSharingChip />
           <SyncStatusChip onOpen={() => setSyncOpen(true)} />
           <IconButton onClick={(e) => setAnchor(e.currentTarget)} aria-label={t("Cuenta")} sx={{ width: 48, height: 48 }}>
             <MoreVertRounded />

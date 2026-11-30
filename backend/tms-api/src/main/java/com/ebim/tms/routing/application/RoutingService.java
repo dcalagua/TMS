@@ -131,6 +131,16 @@ public class RoutingService implements RoutingPort {
      * an N x N the surviving prefix is the origin's whole row first, which is the half a caller
      * sequencing from an origin needs most.
      */
+    /** The local geodesic estimate, never cached and never sent to a vendor (ADR-033). */
+    @Override
+    public Optional<TravelEstimate> quickEstimate(GeoPoint origin, GeoPoint destination) {
+        if (origin == null || destination == null) {
+            return Optional.empty();
+        }
+        count(LOOKUP_METRIC, "quick");
+        return fallback.estimate(origin, destination);
+    }
+
     @Override
     @Transactional
     public Map<Leg, TravelEstimate> matrix(UUID companyId, List<GeoPoint> origins, List<GeoPoint> destinations) {

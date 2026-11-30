@@ -433,3 +433,41 @@ export function fetchPortalInvoices(companyId: string, signal?: AbortSignal): Pr
 export function fetchPortalInvoice(companyId: string, invoiceId: string, signal?: AbortSignal): Promise<PortalInvoiceDetail> {
   return apiRequest<PortalInvoiceDetail>(`/portal/invoices/${invoiceId}`, { companyId, signal })
 }
+
+// --- ubicación compartida (ADR-033) ----------------------------------------------------------
+
+/** Una ubicación del teléfono, tal como la midió `watchPosition`. */
+export interface PortalPositionInput {
+  /** ISO-8601: cuándo la midió el teléfono, no cuándo se envía. */
+  recordedAt: string
+  latitude: number
+  longitude: number
+  accuracyM?: number | null
+  speedKph?: number | null
+  headingDegrees?: number | null
+}
+
+/** Mirrors `PortalPositionResult`: guardadas, omitidas (repetidas, muy seguidas o imprecisas) y rechazadas. */
+export interface PortalPositionResult {
+  recorded: number
+  skipped: number
+  refused: number
+}
+
+/**
+ * `portal.stop:execute`. Solo con el viaje en ruta (409 si no). El mismo endpoint que usa la app
+ * Android del conductor (`docs/integrations/CARRIER_APP_API_V1.md`), con `source: PORTAL_WEB`.
+ */
+export function reportPortalPositions(
+  companyId: string,
+  tripId: string,
+  positions: PortalPositionInput[],
+  idempotencyKey: string,
+): Promise<PortalPositionResult> {
+  return apiRequest<PortalPositionResult>(`/portal/trips/${tripId}/positions`, {
+    method: 'POST',
+    companyId,
+    headers: { [IDEMPOTENCY_KEY_HEADER]: idempotencyKey },
+    body: { source: 'PORTAL_WEB', positions },
+  })
+}

@@ -26,6 +26,7 @@ import { EN_FLEET_COMPLIANCE } from "./i18n.fleetCompliance";
 import { EN_DELIVERY_FOLLOW_UP } from "./i18n.deliveryFollowUp";
 import { EN_GEO } from "./i18n.geo";
 import { EN_ROUTE_OPTIMIZATION } from "./i18n.routeOptimization";
+import { EN_LIVE_MAP } from "./i18n.liveMap";
 
 const EN_CHROME: Record<string, string> = {
   "Citas de muelle": "Dock appointments",
@@ -2405,7 +2406,7 @@ const EN_DOCUMENT_DELIVERY: Record<string, string> = {
   "Reporte del transportista": "Carrier report", "Cargo recibido en oficina": "Signed copy returned to the office",
 };
 
-const EN: Record<string, string> = { ...EN_CHROME, ...EN_DATA, ...EN_APP, ...EN_SCHEDULING, ...EN_DOCUMENT_DELIVERY, ...EN_SHIPMENT_TRACKING, ...EN_PORTAL_OFFLINE, ...EN_TENANT_LIFECYCLE, ...EN_MATERIAL_PROFILES, ...EN_LOAD_GEOMETRY, ...EN_LOGISTICS_DOCUMENTS, ...EN_TAX_REGIMES, ...EN_DOCKS, ...EN_ROUTE_SHEET, ...EN_QUICK_WINS, ...EN_CARRIER_SCORECARD, ...EN_PORTAL_EXECUTION, ...EN_TRACKING_LINKS, ...EN_CLAIMS, ...EN_FLEET_COMPLIANCE, ...EN_DELIVERY_FOLLOW_UP, ...EN_GEO, ...EN_ROUTE_OPTIMIZATION };
+const EN: Record<string, string> = { ...EN_CHROME, ...EN_DATA, ...EN_APP, ...EN_SCHEDULING, ...EN_DOCUMENT_DELIVERY, ...EN_SHIPMENT_TRACKING, ...EN_PORTAL_OFFLINE, ...EN_TENANT_LIFECYCLE, ...EN_MATERIAL_PROFILES, ...EN_LOAD_GEOMETRY, ...EN_LOGISTICS_DOCUMENTS, ...EN_TAX_REGIMES, ...EN_DOCKS, ...EN_ROUTE_SHEET, ...EN_QUICK_WINS, ...EN_CARRIER_SCORECARD, ...EN_PORTAL_EXECUTION, ...EN_TRACKING_LINKS, ...EN_CLAIMS, ...EN_FLEET_COMPLIANCE, ...EN_DELIVERY_FOLLOW_UP, ...EN_GEO, ...EN_ROUTE_OPTIMIZATION, ...EN_LIVE_MAP };
 
 export type Lang = "es" | "en";
 

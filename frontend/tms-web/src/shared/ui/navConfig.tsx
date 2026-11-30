@@ -22,6 +22,7 @@ import {
   GavelRounded,
   ReportProblemRounded,
   VerifiedUserRounded,
+  SatelliteAltRounded,
 } from "@mui/icons-material";
 
 /** Una hoja del menú: una pantalla concreta. */
@@ -75,6 +76,7 @@ export interface NavSection {
 export const ICON_TINTS: Record<string, string> = {
   "/": "#42A5F5",
   "/control-tower": "#FF5C5C",
+  "/live-map": "#00BFA5",
   "/reporting": "#26C6DA",
   "/reporting/carriers": "#26A69A",
   "/orders": "#29B6F6",
@@ -130,6 +132,8 @@ export const DEFAULT_TINT = "#4FC3F7";
 export const OVERVIEW_NAV: NavLeaf[] = [
   { to: "/", label: "Inicio", icon: <SpeedRounded /> },
   { to: "/control-tower", label: "Torre de control", icon: <BroadcastOnPersonalRounded />, capability: "TRANSPORT_MONITOR_VIEW" },
+  // ADR-033: la flota en ruta sobre el mapa, junto a la torre de control y con su mismo permiso.
+  { to: "/live-map", label: "Mapa en vivo", icon: <SatelliteAltRounded />, capability: "TRANSPORT_MONITOR_VIEW" },
   { to: "/reporting", label: "Reportes y KPIs", icon: <BarChartRounded />, capability: "TRANSPORT_MONITOR_VIEW" },
 ];
 

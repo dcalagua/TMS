@@ -98,6 +98,9 @@ export const DeliveryTrackingPage = lazy(() =>
 // ADR-019 §2: los envíos que el almacén despachó, con su mapa. Junto al seguimiento de reparto, sin tocarlo.
 export const ShipmentTrackingPage = lazy(() =>
   import("../pages/shipment-tracking/ShipmentTrackingPage").then((m) => ({ default: m.ShipmentTrackingPage })));
+// ADR-033: la flota en ruta en vivo, sobre el mapa.
+export const LiveMapPage = lazy(() =>
+  import("../pages/live-map/LiveMapPage").then((m) => ({ default: m.LiveMapPage })));
 
 // ADR-018: el monitor de oficina y las dos pantallas del portal de transportistas. El portal es
 // su propio trozo: un transportista nunca descarga una pantalla de oficina, ni al revés.

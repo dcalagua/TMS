@@ -214,6 +214,16 @@ Authoritative documents live under `docs/architecture/`:
   `GET /planning/runs/{id}/auto-plan/comparison`. Proposes, a human applies, only before dispatch;
   V78 records `trip.sequence_source` and km before/after. Amends ADR-013 §9 (stop order may change on
   a committed plan, announced as `SHIPMENT_CHANGED`).
+- `ADR-033-live-fleet-map.md` - the live fleet map (V81) lifted from "Deferred" for a prospect migrating
+  from Drivin: `GET /api/v1/monitoring/live-fleet[/{tripId}]` (`monitoring.transport:read`) lists the
+  `IN_TRANSIT` trips with last position, signal, next stop, ETA (`StopScheduleEngine` over the uncached
+  `RoutingPort.quickEstimate`) and an informative state (`ON_TIME`/`AT_RISK`/`LATE`/`NO_SIGNAL`), polled
+  by `/live-map` every 25 s - no Realtime. Device positions arrive through one client-agnostic batch
+  intake, `POST /api/v1/portal/trips/{tripId}/positions` (`source` `PORTAL_WEB`|`ANDROID_APP`|provider,
+  `Idempotency-Key`, out-of-order backfill via `TrackingIntakePort.recordTolerant`), only while the trip
+  is on the road; the portal shares via `watchPosition` and the offline outbox. ADR-007's rule is intact.
+  A demo position simulator exists only under profile `demo` + `tms.demo.position-simulator.enabled`.
+  Contract: `docs/integrations/CARRIER_APP_API_V1.md`.
 
 Database and security detail lives in `docs/database/DATA_MODEL.md`,
 `docs/database/MIGRATION_STRATEGY.md` and `docs/security/RLS_STRATEGY.md`.
@@ -228,7 +238,7 @@ Read these before changing schema, security or module boundaries. If an implemen
 
 ## Deferred by decision (do not introduce early)
 
-ERP integration, Kafka/microservices/event sourcing, Supabase Realtime, Storage (except evidence, ADR-020), and live fleet map tracking. Add them only when a concrete requirement and an ADR justify them.
+ERP integration, Kafka/microservices/event sourcing, Supabase Realtime and Storage (except evidence, ADR-020). Add them only when a concrete requirement and an ADR justify them.
 
 Route optimisation has left this list under ADR-031, on a concrete requirement (a prospect migrating
 from Drivin): sequence and multi-vehicle VRPTW behind `RouteSequenceOptimizer`, on jsprit. It
@@ -241,9 +251,12 @@ and `docs/integrations/WAREHOUSE_EXECUTION_V1.md` - signed webhook + plan pull t
 foreign key, no warehouse state in `TripStatus`. Extending it needs the contract doc updated, not a
 new ADR, unless a principle of ADR-013 changes.
 
-A map is not live tracking: `/shipment-tracking` (ADR-019) draws on Leaflet the shipments the
-warehouse actually dispatched, with their stops and documents, and the trip screens draw stored
-positions. A live fleet map that follows vehicles in real time is what stays deferred.
+Live fleet map tracking has left this list under ADR-033 (2026-11-30), on a concrete requirement (a
+prospect migrating from Drivin's control tower). It is a **polled** map (`/live-map`, every 25 s) of the
+trips on the road, fed by the carrier's device (portal PWA, the Android driver app) and any
+`TrackingIntakePort` feed. What stays deferred around it: Supabase Realtime (no push channel), live
+re-optimisation of trips in execution, automatic arrival detection, and any lifecycle moved by a position - ADR-007's rule is
+unchanged. `/shipment-tracking` (ADR-019) remains a report of what the warehouse dispatched, not a live map.
 
 GPS/telematics has left this list under ADR-007, and only as far as the ADR goes: TMS owns a
 normalised position contract, its storage and its sampling policy, and ships **no vendor adapter**.

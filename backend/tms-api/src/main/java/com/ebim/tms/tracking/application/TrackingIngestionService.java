@@ -12,6 +12,7 @@ import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -19,6 +20,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
@@ -127,6 +129,24 @@ public class TrackingIngestionService {
      */
     @Transactional
     public List<TrackingIntakeResult> record(CompanyScope scope, List<TrackingReport> reports) {
+        return record(scope, reports, false);
+    }
+
+    /**
+     * As {@link #record(CompanyScope, List)}, but a point older than the newest stored one is
+     * <b>backfilled</b> rather than declared {@code STALE} (ADR-033 section 3). A phone or a driver
+     * app that was offline sends its backlog after it has already sent a live point, so its late
+     * batches are the normal case, not a misconfiguration. The sampling floor still holds: a late
+     * point is stored unless a stored or kept point of the same feed lies within
+     * {@code min-interval} of it ({@code THINNED}), or one exists at the same instant
+     * ({@code DUPLICATE}).
+     */
+    @Transactional
+    public List<TrackingIntakeResult> recordTolerant(CompanyScope scope, List<TrackingReport> reports) {
+        return record(scope, reports, true);
+    }
+
+    private List<TrackingIntakeResult> record(CompanyScope scope, List<TrackingReport> reports, boolean tolerant) {
         if (reports.isEmpty()) {
             return List.of();
         }
@@ -158,7 +178,7 @@ public class TrackingIngestionService {
             }
         }
 
-        results.addAll(sampleAndStore(scope, attachable));
+        results.addAll(tolerant ? backfillAndStore(scope, attachable) : sampleAndStore(scope, attachable));
         results.sort((left, right) -> Integer.compare(left.index(), right.index()));
         results.forEach(result -> count(result.outcome()));
         return List.copyOf(results);
@@ -221,6 +241,58 @@ public class TrackingIngestionService {
      * rather than inlined into the loop because it is the rule that decides how large this table
      * gets: it should be readable on its own, next to the enum whose values it returns.
      */
+    /**
+     * The out-of-order tolerant sampling rule: every candidate is judged against its neighbours in
+     * time - the stored points of its feed around it and the points of this batch kept before it -
+     * rather than against the newest stored point only.
+     */
+    private List<TrackingIntakeResult> backfillAndStore(CompanyScope scope, List<Candidate> candidates) {
+        if (candidates.isEmpty()) {
+            return List.of();
+        }
+        Duration interval = properties.minInterval();
+        Map<FeedKey, List<Candidate>> byFeed = new HashMap<>();
+        for (Candidate candidate : candidates) {
+            byFeed.computeIfAbsent(new FeedKey(candidate.tripId(), candidate.provider()), key -> new ArrayList<>())
+                    .add(candidate);
+        }
+
+        List<TrackingIntakeResult> results = new ArrayList<>();
+        List<Candidate> kept = new ArrayList<>();
+        for (Map.Entry<FeedKey, List<Candidate>> feed : byFeed.entrySet()) {
+            List<Candidate> ordered = new ArrayList<>(feed.getValue());
+            ordered.sort((left, right) -> left.occurredAt().compareTo(right.occurredAt()));
+            OffsetDateTime from = ordered.getFirst().occurredAt().minus(interval);
+            OffsetDateTime to = ordered.getLast().occurredAt().plus(interval);
+            TreeSet<OffsetDateTime> neighbours = new TreeSet<>(positionRepository.findInstantsBetween(
+                    scope.companyId(), feed.getKey().tripId(), feed.getKey().provider(), from, to));
+            for (Candidate candidate : ordered) {
+                OffsetDateTime at = candidate.occurredAt();
+                if (neighbours.stream().anyMatch(existing -> existing.isEqual(at))) {
+                    results.add(TrackingIntakeResult.skipped(candidate.index(), TrackingIntakeOutcome.DUPLICATE));
+                    continue;
+                }
+                OffsetDateTime before = neighbours.lower(at);
+                OffsetDateTime after = neighbours.higher(at);
+                boolean crowded = (before != null && at.isBefore(before.plus(interval)))
+                        || (after != null && after.isBefore(at.plus(interval)));
+                if (crowded) {
+                    results.add(TrackingIntakeResult.skipped(candidate.index(), TrackingIntakeOutcome.THINNED));
+                } else {
+                    neighbours.add(at);
+                    kept.add(candidate);
+                }
+            }
+        }
+
+        List<TrackingPosition> saved = positionRepository.saveAll(
+                kept.stream().map(candidate -> candidate.toPosition(scope.companyId())).toList());
+        for (int i = 0; i < kept.size(); i++) {
+            results.add(TrackingIntakeResult.recorded(kept.get(i).index(), saved.get(i).id()));
+        }
+        return results;
+    }
+
     private TrackingIntakeOutcome decide(OffsetDateTime occurredAt, OffsetDateTime lastKept) {
         if (lastKept == null) {
             return TrackingIntakeOutcome.RECORDED;
