@@ -75,6 +75,8 @@ class TrackingWidgetRulesTest {
         assertThat(TrackingWidgetLookupService.originAllowed(SHOP, TMS, "https://shop.example.pe", null)).isTrue();
         assertThat(TrackingWidgetLookupService.originAllowed(SHOP, TMS, "https://evil.example.com", null)).isFalse();
         assertThat(TrackingWidgetLookupService.originAllowed(List.of(), TMS, null, null)).isTrue();
+        // Framed by an origin the widget page could not establish: it reports "null", which never passes.
+        assertThat(TrackingWidgetLookupService.originAllowed(SHOP, TMS, "https://tms.example.com", "null")).isFalse();
         assertThat(TrackingWidgetLookupService.originAllowed(List.of(), TMS, null, SHOP.getFirst())).isFalse();
     }
 
