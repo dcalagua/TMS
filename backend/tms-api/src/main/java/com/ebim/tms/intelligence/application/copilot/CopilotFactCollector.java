@@ -3,6 +3,10 @@ package com.ebim.tms.intelligence.application.copilot;
 import com.ebim.tms.fleet.application.FleetDocumentFilter;
 import com.ebim.tms.fleet.application.FleetDocumentService;
 import com.ebim.tms.fleet.application.FleetDocumentView;
+import com.ebim.tms.intelligence.application.delayrisk.DelayRiskFactorText;
+import com.ebim.tms.intelligence.application.delayrisk.DelayRiskService;
+import com.ebim.tms.intelligence.application.delayrisk.DelayRiskViews;
+import com.ebim.tms.intelligence.application.delayrisk.RiskBand;
 import com.ebim.tms.planning.application.ControlTowerFilter;
 import com.ebim.tms.planning.application.ControlTowerService;
 import com.ebim.tms.planning.application.ControlTowerView;
@@ -13,6 +17,8 @@ import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.security.Permission;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -36,10 +42,13 @@ public class CopilotFactCollector {
 
     private final ControlTowerService controlTowerService;
     private final FleetDocumentService fleetDocumentService;
+    private final DelayRiskService delayRiskService;
 
-    public CopilotFactCollector(ControlTowerService controlTowerService, FleetDocumentService fleetDocumentService) {
+    public CopilotFactCollector(ControlTowerService controlTowerService, FleetDocumentService fleetDocumentService,
+            DelayRiskService delayRiskService) {
         this.controlTowerService = controlTowerService;
         this.fleetDocumentService = fleetDocumentService;
+        this.delayRiskService = delayRiskService;
     }
 
     public CopilotFacts collect(CompanyScope scope, LocalDate date) {
@@ -64,9 +73,42 @@ public class CopilotFactCollector {
                 log.warn("Copilot could not read fleet documents: {}", failed.getClass().getSimpleName());
             }
         }
+        // ADR-036: the predicted delay risk reads the same trips the tower does, so the same permission.
+        List<CopilotFacts.PredictedRisk> predicted = List.of();
+        if (scope.has(Permission.MONITORING_TRANSPORT_READ)) {
+            try {
+                predicted = predictions(delayRiskService.trips(scope, day));
+            } catch (RuntimeException failed) {
+                log.warn("Copilot could not read the delay risk: {}", failed.getClass().getSimpleName());
+            }
+        }
         return new CopilotFacts(day, now, tower,
                 facts(expired), expired == null ? 0 : expired.totalElements(),
-                facts(expiring), expiring == null ? 0 : expiring.totalElements());
+                facts(expiring), expiring == null ? 0 : expiring.totalElements(), predicted);
+    }
+
+    /** The MEDIUM and HIGH stops, riskiest first, minimised to a reference and the reasons' numbers. */
+    static List<CopilotFacts.PredictedRisk> predictions(DelayRiskViews.TripsView view) {
+        List<CopilotFacts.PredictedRisk> risks = new ArrayList<>();
+        for (DelayRiskViews.TripRisk trip : view.trips()) {
+            for (DelayRiskViews.StopRisk stop : trip.stops()) {
+                if (stop.probability() == null || stop.band() == null || stop.band() == RiskBand.LOW) {
+                    continue;
+                }
+                StringBuilder reference = new StringBuilder(trip.shipmentNumber() == null ? "?" : trip.shipmentNumber());
+                reference.append(" #").append(stop.sequence());
+                if (stop.destinationCode() != null) {
+                    reference.append(' ').append(stop.destinationCode());
+                }
+                risks.add(new CopilotFacts.PredictedRisk(trip.tripId(), stop.stopId(), reference.toString(),
+                        Math.round(stop.probability() * 100), stop.band().name(),
+                        stop.provenance() == null ? null : stop.provenance().name(), stop.expectedDelayMinutes(),
+                        stop.factors().stream().map(DelayRiskFactorText::forModel).toList()));
+            }
+        }
+        risks.sort(Comparator.comparingLong(CopilotFacts.PredictedRisk::probabilityPercent).reversed()
+                .thenComparing(CopilotFacts.PredictedRisk::reference));
+        return risks;
     }
 
     private PageResponse<FleetDocumentView> documents(CompanyScope scope, FleetDocumentStatus status) {

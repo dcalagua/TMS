@@ -100,6 +100,11 @@ export function itemLabel(code: string, item: FindingItem): string {
   switch (code) {
     case "STOPS_PAST_WINDOW":
       return item.metric != null ? `${reference} · ${t("{{m}} fuera de ventana", { m: fmtMinutes(item.metric) })}` : reference;
+    case "DELAY_RISK":
+      // ADR-036: un riesgo predicho trae su probabilidad; el de la regla, solo la referencia.
+      return item.metric != null && item.kind?.startsWith("PREDICTED_")
+        ? `${reference} · ${t("Riesgo de retraso {{pct}} %", { pct: item.metric })}`
+        : reference;
     case "OPEN_EXCEPTIONS":
       return item.kind ? `${reference} · ${enumLabel("tripExceptionType", item.kind)}` : reference;
     case "DISPATCH_BLOCKED":

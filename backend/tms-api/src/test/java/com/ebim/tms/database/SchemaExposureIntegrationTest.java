@@ -102,6 +102,8 @@ class SchemaExposureIntegrationTest {
             "tracking_link",
             // V77: the AI usage ledger (ADR-035). Append-only: SELECT and INSERT only.
             "ai_usage",
+            // V84: the fitted delay-risk model (ADR-036). One row per company, replaced by each fit.
+            "delay_risk_model",
             // V55: the documents that travel with orders (ADR-015).
             "logistics_document", "logistics_document_order",
             // V69: the destinatarios of a guide (ADR-028).
@@ -188,6 +190,8 @@ class SchemaExposureIntegrationTest {
             "tracking_link",
             // V77: the AI usage ledger (ADR-035).
             "ai_usage",
+            // V84: the fitted delay-risk model (ADR-036).
+            "delay_risk_model",
             // V55: the documents that travel with orders (ADR-015).
             "logistics_document", "logistics_document_order",
             // V69: the destinatarios of a guide (ADR-028).
@@ -505,6 +509,8 @@ class SchemaExposureIntegrationTest {
         withheld.put("tracking_link", List.of("UPDATE", "DELETE"));
         // V77: the AI usage ledger is append-only - a metered call is never edited or erased.
         withheld.put("ai_usage", List.of("UPDATE", "DELETE"));
+        // V84: a company's fitted model is replaced by the next fit, never deleted.
+        withheld.put("delay_risk_model", List.of("DELETE"));
         // V55: a document is replaced, never deleted; its order links are rewritten whole.
         withheld.put("logistics_document", List.of("DELETE"));
         withheld.put("logistics_document_order", List.of("UPDATE"));

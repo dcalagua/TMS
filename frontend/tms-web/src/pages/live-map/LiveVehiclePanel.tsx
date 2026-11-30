@@ -8,6 +8,9 @@ import {
   ArrowBackRounded, FlagRounded, GpsFixedRounded, GpsOffRounded, OpenInNewRounded, ReportProblemRounded, ShareRounded,
 } from "@mui/icons-material";
 import type { LiveOrderRef, LiveTripDetail, LiveVehicle } from "../../shared/api/liveFleetApi";
+import type { DelayRiskTrip } from "../../shared/api/delayRiskApi";
+import { DelayRiskBadge } from "../../shared/ui/DelayRiskBadge";
+import { provenanceText, riskSummary } from "../../shared/ui/delayRisk";
 import { t, tp } from "../../lib/i18n";
 import { fmtDateTime, fmtTime } from "../../lib/locale";
 import { enumLabel } from "../../lib/enums";
@@ -20,13 +23,15 @@ import { LIVE_STATE_COLOR, LIVE_STATE_LABEL, formatAge, secondsSince, sourceLabe
  * acciones que llevan a otro sitio (el viaje con su línea de tiempo, compartir el seguimiento con
  * el cliente - ADR-029). Ninguna acción aquí cambia el viaje: el mapa observa.
  */
-export function LiveVehiclePanel({ vehicle, detail, loading, companyId, now, onBack }: {
+export function LiveVehiclePanel({ vehicle, detail, loading, companyId, now, onBack, risk }: {
   vehicle: LiveVehicle;
   detail: LiveTripDetail | undefined;
   loading: boolean;
   companyId: string;
   now: number;
   onBack: () => void;
+  /** ADR-036: el riesgo de retraso predicho del viaje, si la persona puede leerlo. */
+  risk?: DelayRiskTrip;
 }) {
   const [shareAnchor, setShareAnchor] = useState<HTMLElement | null>(null);
   const [sharing, setSharing] = useState<LiveOrderRef | null>(null);
@@ -110,6 +115,29 @@ export function LiveVehiclePanel({ vehicle, detail, loading, companyId, now, onB
           <Typography variant="body2" color="text.secondary">{t("Sin paradas pendientes")}</Typography>
         )}
       </Box>
+
+      {risk && risk.probability != null && risk.band && (
+        <Box aria-label={t("Riesgo de retraso")} role="group">
+          <Stack direction="row" spacing={1} sx={{ alignItems: "center", mb: 0.5 }}>
+            <Typography variant="overline" color="text.secondary">{t("Riesgo de retraso")}</Typography>
+            <DelayRiskBadge probability={risk.probability} band={risk.band} provenance={risk.provenance}
+              sampleSize={risk.sampleSize} factors={risk.factors} expectedDelayMinutes={risk.expectedDelayMinutes} />
+          </Stack>
+          <Typography variant="body2" data-testid="delay-risk-summary">
+            {riskSummary(risk.probability, risk.factors)}
+          </Typography>
+          {risk.worstStopSequence != null && (
+            <Typography variant="caption" color="text.secondary" component="div">
+              {t("Parada")} {risk.worstStopSequence}. {risk.worstStopName ?? "-"}
+              {risk.expectedDelayMinutes != null && risk.expectedDelayMinutes > 0
+                && ` · ${t("Retraso esperado: {{m}} min", { m: risk.expectedDelayMinutes })}`}
+            </Typography>
+          )}
+          <Typography variant="caption" color="text.secondary" component="div">
+            {provenanceText(risk.provenance, risk.sampleSize)}
+          </Typography>
+        </Box>
+      )}
 
       <Box>
         <Typography variant="body2" sx={{ mb: 0.5 }}>

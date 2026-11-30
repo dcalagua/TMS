@@ -24,6 +24,8 @@ import { CompanyCreateDrawer } from "./CompanyCreateDrawer";
 import { LoadGeometrySettingsCard } from "./LoadGeometrySettingsCard";
 import { FiscalRegimeCard } from "./FiscalRegimeCard";
 import { AiSettingsCard } from "./AiSettingsCard";
+import { DelayRiskCard } from "./DelayRiskCard";
+import { canReadDelayRisk } from "../../shared/ui/useDelayRisk";
 import { DriverAppSettingsCard } from "./DriverAppSettingsCard";
 import { CAPABILITY } from "../../shared/api/meApi";
 
@@ -394,6 +396,13 @@ export function CompanySettingsPage() {
       {(hasCapability(CAPABILITY.AI_SETTINGS_MANAGE) || hasCapability(CAPABILITY.AI_COPILOT_VIEW)) && (
         <Box sx={{ mt: 3 }}>
           <AiSettingsCard companyId={companyId} canManage={hasCapability(CAPABILITY.AI_SETTINGS_MANAGE)} />
+        </Box>
+      )}
+
+      {/* IA-8 (ADR-036): de dónde salen las predicciones de riesgo de retraso y su calibración. */}
+      {canReadDelayRisk(hasPermission) && (
+        <Box sx={{ mt: 3 }}>
+          <DelayRiskCard companyId={companyId} canManage={hasCapability(CAPABILITY.AI_SETTINGS_MANAGE)} />
         </Box>
       )}
 

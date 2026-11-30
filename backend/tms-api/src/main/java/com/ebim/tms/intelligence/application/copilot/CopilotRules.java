@@ -40,10 +40,9 @@ public final class CopilotRules {
     public static List<Finding> evaluate(CopilotFacts facts) {
         List<Finding> findings = new ArrayList<>();
         ControlTowerView tower = facts.tower();
+        delayRisk(facts).ifPresent(findings::add);
         if (tower != null) {
             stopsPastWindow(tower).ifPresent(findings::add);
-            advisories(tower, AdvisoryType.STOP_ETA_MISSES_WINDOW, FindingCode.DELAY_RISK, FindingSeverity.HIGH)
-                    .ifPresent(findings::add);
             openExceptions(tower).ifPresent(findings::add);
             blockers(tower).ifPresent(findings::add);
             summaryCounts(tower.summary(), findings);
@@ -75,6 +74,39 @@ public final class CopilotRules {
         return java.util.Optional.of(new Finding(FindingCode.STOPS_PAST_WINDOW,
                 critical ? FindingSeverity.CRITICAL : FindingSeverity.HIGH, late.size(),
                 tripLink(late.get(0).tripId()), items));
+    }
+
+    /**
+     * DELAY_RISK (ADR-036): the stops the delay model predicts at MEDIUM or HIGH risk, riskiest first,
+     * each with its reasons; then the tower's {@code STOP_ETA_MISSES_WINDOW} advisories for any stop the
+     * prediction did not already cover - so the deterministic rule is augmented, never lost. HIGH when
+     * a stop is HIGH or the rule fires; MEDIUM when only MEDIUM predictions remain.
+     */
+    static java.util.Optional<Finding> delayRisk(CopilotFacts facts) {
+        List<CopilotFacts.PredictedRisk> predicted = facts.predictedRisks();
+        Set<java.util.UUID> covered = new java.util.HashSet<>();
+        List<FindingItem> items = new ArrayList<>();
+        boolean high = false;
+        for (CopilotFacts.PredictedRisk risk : predicted) {
+            covered.add(risk.stopId());
+            high |= "HIGH".equals(risk.band());
+            items.add(new FindingItem(risk.reference(), "PREDICTED_" + risk.provenance(), risk.probabilityPercent(),
+                    null, null, tripLink(risk.tripId()), risk.factors()));
+        }
+        List<ControlTowerAdvisoryView> ruleOnly = facts.tower() == null ? List.of() : facts.tower().advisories()
+                .stream()
+                .filter(advisory -> advisory.type() == AdvisoryType.STOP_ETA_MISSES_WINDOW)
+                .filter(advisory -> advisory.sourceId() == null || !covered.contains(advisory.sourceId()))
+                .toList();
+        if (items.isEmpty() && ruleOnly.isEmpty()) {
+            return java.util.Optional.empty();
+        }
+        high |= !ruleOnly.isEmpty();
+        items.addAll(advisoryItems(ruleOnly));
+        String link = items.get(0).link() == null ? "/control-tower" : items.get(0).link();
+        return java.util.Optional.of(new Finding(FindingCode.DELAY_RISK,
+                high ? FindingSeverity.HIGH : FindingSeverity.MEDIUM, items.size(), link,
+                items.stream().limit(MAX_ITEMS).toList()));
     }
 
     private static java.util.Optional<Finding> openExceptions(ControlTowerView tower) {

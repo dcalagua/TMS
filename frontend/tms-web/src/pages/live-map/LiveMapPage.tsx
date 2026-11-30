@@ -12,6 +12,9 @@ import { describeApiError } from "../../shared/api/problemMessages";
 import type { ApiError } from "../../shared/api/httpClient";
 import { useCompany } from "../../shared/company/CompanyContext";
 import { LiveFleetMap } from "../../shared/maps/LiveFleetMap";
+import type { DelayRiskTrip } from "../../shared/api/delayRiskApi";
+import { DelayRiskBadge } from "../../shared/ui/DelayRiskBadge";
+import { canReadDelayRisk, useDelayRisk } from "../../shared/ui/useDelayRisk";
 import { EmptyState, ErrorState, PageHeader } from "../../shared/ui/components";
 import { t, tp } from "../../lib/i18n";
 import { fmtTime } from "../../lib/locale";
@@ -40,7 +43,7 @@ export function useNow(intervalMs = 1000): number {
  * acceso al viaje y a «Compartir seguimiento», y su ruta planificada y recorrida en el mapa.
  */
 export function LiveMapPage() {
-  const { selected } = useCompany();
+  const { selected, hasPermission } = useCompany();
   const companyId = selected?.id ?? "";
   const [paused, setPaused] = useState(false);
   const [filters, setFilters] = useState<LiveFilters>(EMPTY_LIVE_FILTERS);
@@ -62,11 +65,15 @@ export function LiveMapPage() {
     refetchInterval: paused ? false : (fleetQuery.data?.refreshSeconds ?? DEFAULT_REFRESH_SECONDS) * 1000,
   });
 
+  // ADR-036: el riesgo de retraso predicho por viaje. Informa; nunca cambia el viaje ni avisa al cliente.
+  const risk = useDelayRisk(companyId, null, typeof hasPermission === "function" && canReadDelayRisk(hasPermission),
+    paused ? false : 60_000);
+
   const vehicles = useMemo(() => fleetQuery.data?.vehicles ?? [], [fleetQuery.data]);
   const visible = useMemo(() => sortVehicles(filterVehicles(vehicles, filters)), [vehicles, filters]);
   const counts = useMemo(() => countByState(vehicles), [vehicles]);
   const carriers = useMemo(() => carriersOf(vehicles), [vehicles]);
-  const mapVehicles = useMemo(() => toMapVehicles(visible), [visible]);
+  const mapVehicles = useMemo(() => toMapVehicles(visible, risk.byTrip), [visible, risk.byTrip]);
   const openVehicle = selectedId ? vehicles.find((vehicle) => vehicle.tripId === selectedId) ?? null : null;
   const detail = selectedId && tripQuery.data?.vehicle.tripId === selectedId ? tripQuery.data : undefined;
   const route = useMemo(() => toMapRoute(detail), [detail]);
@@ -135,7 +142,8 @@ export function LiveMapPage() {
           {openVehicle ? (
             <Box sx={{ overflowY: "auto", minHeight: 0 }}>
               <LiveVehiclePanel vehicle={openVehicle} detail={detail} loading={tripQuery.isFetching && !detail}
-                companyId={companyId} now={now} onBack={() => setSelectedId(null)} />
+                companyId={companyId} now={now} onBack={() => setSelectedId(null)}
+                risk={risk.byTrip.get(openVehicle.tripId)} />
             </Box>
           ) : (
             <>
@@ -170,7 +178,8 @@ export function LiveMapPage() {
                   <Typography variant="body2" color="text.secondary">{t("Ningún vehículo coincide con los filtros.")}</Typography>
                 ) : visible.map((vehicle) => (
                   <Box component="li" key={vehicle.tripId}>
-                    <VehicleRow vehicle={vehicle} now={now} onOpen={() => setSelectedId(vehicle.tripId)} />
+                    <VehicleRow vehicle={vehicle} now={now} risk={risk.byTrip.get(vehicle.tripId)}
+                      onOpen={() => setSelectedId(vehicle.tripId)} />
                   </Box>
                 ))}
               </Box>
@@ -200,7 +209,9 @@ function StateChip({ state, count, active, onClick }: { state: LiveMarkerState; 
   );
 }
 
-function VehicleRow({ vehicle, now, onOpen }: { vehicle: LiveVehicle; now: number; onOpen: () => void }) {
+function VehicleRow({ vehicle, now, risk, onOpen }: {
+  vehicle: LiveVehicle; now: number; risk: DelayRiskTrip | undefined; onOpen: () => void;
+}) {
   const color = LIVE_STATE_COLOR[vehicle.state];
   const next = vehicle.nextStop;
   return (
@@ -211,7 +222,14 @@ function VehicleRow({ vehicle, now, onOpen }: { vehicle: LiveVehicle; now: numbe
     }}>
       <Stack sx={{ justifyContent: "space-between" }} direction="row" spacing={1}>
         <Typography variant="body2" sx={{ fontWeight: 800 }} noWrap>{vehicle.vehiclePlate ?? vehicle.shipmentNumber}</Typography>
-        <Typography variant="caption" sx={{ color, fontWeight: 800 }} noWrap>{t(LIVE_STATE_LABEL[vehicle.state])}</Typography>
+        <Stack direction="row" spacing={0.75} sx={{ alignItems: "center", minWidth: 0 }}>
+          {risk && (
+            <DelayRiskBadge probability={risk.probability} band={risk.band} provenance={risk.provenance}
+              sampleSize={risk.sampleSize}
+              factors={risk.factors} expectedDelayMinutes={risk.expectedDelayMinutes} />
+          )}
+          <Typography variant="caption" sx={{ color, fontWeight: 800 }} noWrap>{t(LIVE_STATE_LABEL[vehicle.state])}</Typography>
+        </Stack>
       </Stack>
       <Typography variant="caption" color="text.secondary" component="div" noWrap>
         {[vehicle.shipmentNumber, vehicle.carrierName, vehicle.driverName].filter(Boolean).join(" · ")}

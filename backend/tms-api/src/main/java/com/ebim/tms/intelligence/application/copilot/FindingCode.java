@@ -10,8 +10,11 @@ package com.ebim.tms.intelligence.application.copilot;
  */
 public enum FindingCode {
     STOPS_PAST_WINDOW("Stops still not served whose service window has already closed."),
-    DELAY_RISK("Stops whose computed arrival estimate (route, service time) falls outside their service window: "
-            + "nobody is late yet, but will be."),
+    DELAY_RISK("Stops not yet served that are predicted to arrive after their service window closes. Kind "
+            + "PREDICTED_HISTORY: a statistical model learned from this company's own past stops gives the "
+            + "probability (metric, %) and the factors that raise it; PREDICTED_RULE: too little history, so a rule "
+            + "on the planned arrival estimate decided it; STOP_ETA_MISSES_WINDOW: the planned arrival estimate "
+            + "already falls outside the window. Nobody is late yet - it is a prediction, not a fact."),
     TRIPS_OVERDUE("Trips that should have departed already and have not."),
     TRIPS_DEPARTED_LATE("Trips that departed after their planned departure time."),
     OPEN_EXCEPTIONS("Open trip incidents (breakdown, customer closed, delivery rejected, ...)."),
