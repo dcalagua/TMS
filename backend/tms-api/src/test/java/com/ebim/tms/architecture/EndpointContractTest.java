@@ -109,7 +109,12 @@ class EndpointContractTest {
             "PublicTrackingController#view",
             // V80, ADR-029 addendum: the delivery survey - the same chain, token and limits as #view; it
             // writes one immutable rating of the link's own order, once, and every refusal is the same 404.
-            "PublicTrackingController#survey");
+            "PublicTrackingController#survey",
+            // V86, ADR-029 addendum 2: the tracking widget lookup - the same chain; the widget key is a public
+            // identifier, the order number and the consignee's last four phone digits are the proof, every
+            // refusal is the same 404 after the same minimum time, and it is limited per address, per key
+            // and per order (lockout).
+            "PublicTrackingController#widgetLookup");
 
     /**
      * Every permission-guarded user-facing handler declares the scope its permission is evaluated

@@ -76,6 +76,8 @@ public class TrackingLinkService implements TrackingLinkIssuerPort {
         OffsetDateTime closedAt = closedAt(order);
         OffsetDateTime now = now();
         return links.findByOrderIdAndCompanyIdOrderByCreatedAtDesc(orderId, scope.companyId()).stream()
+                // A widget lookup's link (V86) lives minutes and belongs to whoever looked: not the office's list.
+                .filter(link -> !TrackingLink.ISSUED_FOR_WIDGET.equals(link.issuedFor()))
                 .map(link -> TrackingLinkView.of(link, link.effectiveExpiry(closedAt, properties.afterClosure()), now))
                 .toList();
     }
@@ -128,6 +130,22 @@ public class TrackingLinkService implements TrackingLinkIssuerPort {
         TrackingToken token = TrackingToken.generate();
         TrackingLink saved = links.saveAndFlush(TrackingLink.issueForNotification(companyId, orderId, token, now,
                 now.plus(properties.maxLifetime())));
+        return Optional.of(new IssuedLink(saved.id(), PUBLIC_PATH_PREFIX + token.value()));
+    }
+
+    /**
+     * A short-lived link for a successful tracking widget lookup (V86, ADR-029 addendum 2). Runs in the
+     * caller's transaction, bound to the widget's company; the order is checked in that company again.
+     */
+    @Transactional
+    public Optional<IssuedLink> issueForWidget(UUID companyId, UUID orderId, java.time.Duration lifetime) {
+        if (orders.findByIdAndCompanyId(orderId, companyId).isEmpty()) {
+            return Optional.empty();
+        }
+        OffsetDateTime now = now();
+        TrackingToken token = TrackingToken.generate();
+        TrackingLink saved = links.saveAndFlush(TrackingLink.issueForWidget(companyId, orderId, token, now,
+                now.plus(lifetime)));
         return Optional.of(new IssuedLink(saved.id(), PUBLIC_PATH_PREFIX + token.value()));
     }
 

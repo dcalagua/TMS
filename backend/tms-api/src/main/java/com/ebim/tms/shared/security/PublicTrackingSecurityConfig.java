@@ -2,6 +2,7 @@ package com.ebim.tms.shared.security;
 
 import com.ebim.tms.shared.api.ApiExceptionResponder;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
@@ -38,7 +39,8 @@ import org.springframework.web.cors.CorsConfigurationSource;
  * <h2>Exactly one route</h2>
  *
  * <p>{@code GET} of {@link PublicApiPaths#trackingLink()} is permitted, and - since V80 (ADR-029 addendum) -
- * {@code POST} of {@link PublicApiPaths#trackingSurvey()}, the customer's rating; everything else under the prefix
+ * {@code POST} of {@link PublicApiPaths#trackingSurvey()}, the customer's rating, and - since V86 (ADR-029
+ * addendum 2) - {@code POST} of {@link PublicApiPaths#trackingWidgetLookup()}; everything else under the prefix
  * - another method, another path, a deeper path - is {@code denyAll()} and answers the same
  * {@code 404 resource-not-found} an unknown token gets. A controller added under {@code /public} without a
  * line here is refused, not published.
@@ -57,7 +59,9 @@ public class PublicTrackingSecurityConfig {
             HttpSecurity http,
             PublicApiPaths publicApiPaths,
             ApiExceptionResponder apiExceptionResponder,
-            CorsConfigurationSource corsConfigurationSource) throws Exception {
+            CorsConfigurationSource corsConfigurationSource,
+            TmsSecurityProperties securityProperties,
+            ObjectProvider<WidgetCorsOrigins> widgetCorsOrigins) throws Exception {
 
         // Whatever is refused in this area looks exactly like an unknown token: no 401 that would
         // invite a credential, no 403 that would confirm something exists.
@@ -66,7 +70,14 @@ public class PublicTrackingSecurityConfig {
         http
                 .securityMatcher(publicApiPaths.publicArea())
                 .csrf(csrf -> csrf.disable())
-                .cors(cors -> cors.configurationSource(corsConfigurationSource))
+                // V86: the widget lookup also admits the origins its key lists; the rest is the app's CORS.
+                .cors(cors -> cors.configurationSource(new WidgetAwareCorsConfigurationSource(
+                        corsConfigurationSource, publicApiPaths.trackingWidgetLookup(),
+                        securityProperties.cors().allowedOrigins(),
+                        widgetKey -> {
+                            WidgetCorsOrigins origins = widgetCorsOrigins.getIfAvailable();
+                            return origins == null ? java.util.List.of() : origins.allowedOrigins(widgetKey);
+                        })))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .formLogin(form -> form.disable())
                 .httpBasic(basic -> basic.disable())
@@ -76,6 +87,9 @@ public class PublicTrackingSecurityConfig {
                         .requestMatchers(HttpMethod.GET, publicApiPaths.trackingLink()).permitAll()
                         // V80, ADR-029 addendum: the one write - a rating of the link's own order.
                         .requestMatchers(HttpMethod.POST, publicApiPaths.trackingSurvey()).permitAll()
+                        // V86, ADR-029 addendum 2: the tracking widget lookup - a public key, an order number
+                        // and four digits; the same 404 for every refusal.
+                        .requestMatchers(HttpMethod.POST, publicApiPaths.trackingWidgetLookup()).permitAll()
                         .anyRequest().denyAll())
                 .exceptionHandling(handling -> handling
                         .authenticationEntryPoint(notFound)

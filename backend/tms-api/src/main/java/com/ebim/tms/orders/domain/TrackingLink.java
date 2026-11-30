@@ -48,7 +48,7 @@ public class TrackingLink {
     @Column(name = "created_at", updatable = false, nullable = false)
     private OffsetDateTime createdAt;
 
-    /** Null exactly when {@link #issuedFor} is {@link #ISSUED_FOR_NOTIFICATION} (V80). */
+    /** Null exactly when {@link #issuedFor} is not {@link #ISSUED_FOR_OFFICE} (V80, V86). */
     @Column(name = "created_by", updatable = false)
     private UUID createdBy;
 
@@ -81,6 +81,7 @@ public class TrackingLink {
 
     public static final String ISSUED_FOR_OFFICE = "OFFICE";
     public static final String ISSUED_FOR_NOTIFICATION = "CUSTOMER_NOTIFICATION";
+    public static final String ISSUED_FOR_WIDGET = "WIDGET";
 
     protected TrackingLink() {
         // JPA
@@ -127,6 +128,18 @@ public class TrackingLink {
         link.createdAt = createdAt;
         link.expiresAt = expiresAt;
         link.issuedFor = ISSUED_FOR_NOTIFICATION;
+        return link;
+    }
+
+    /**
+     * A link for one successful tracking widget lookup (V86, ADR-029 addendum 2): minutes long, handed to
+     * the browser that proved it knows the order and the consignee's phone. No person is behind it, it is
+     * not listed in the office's drawer and it does not count towards the per-order cap.
+     */
+    public static TrackingLink issueForWidget(UUID companyId, UUID orderId, TrackingToken token,
+            OffsetDateTime createdAt, OffsetDateTime expiresAt) {
+        TrackingLink link = issueForNotification(companyId, orderId, token, createdAt, expiresAt);
+        link.issuedFor = ISSUED_FOR_WIDGET;
         return link;
     }
 

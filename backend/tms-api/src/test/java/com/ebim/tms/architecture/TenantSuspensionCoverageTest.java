@@ -56,9 +56,15 @@ class TenantSuspensionCoverageTest {
      * credential and the tenant comes from its hash, not from a header - so the filter cannot see it.
      * {@code PublicTrackingService.survey} applies the lifecycle itself: a suspended tenant gets the
      * same 404 as a dead link.
+     *
+     * <p>{@code /public/tracking/widget/{widgetKey}/lookup} (V86, ADR-029 addendum 2): anonymous - the widget
+     * key is a public identifier and the tenant comes from it, not from a header - so the filter cannot see
+     * it. It writes (a short-lived tracking link, a lockout count), so {@code TrackingWidgetLookupService}
+     * applies the lifecycle itself, like the survey: a suspended tenant gets the same 404 as a wrong number.
      */
     private static final Set<String> UNSCOPED_API_WRITES = Set.of(API + "/auth/password-reset",
-            API + "/public/tracking/{token}/survey");
+            API + "/public/tracking/{token}/survey",
+            API + "/public/tracking/widget/{widgetKey}/lookup");
 
     /**
      * Anonymous authentication writes the API does have, on purpose. Unscoped (above), so the
