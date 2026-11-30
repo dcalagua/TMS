@@ -4,6 +4,7 @@ import com.ebim.tms.integration.domain.WebhookSecretCipher;
 import com.ebim.tms.integration.domain.WebhookSecrets;
 import com.ebim.tms.integration.domain.WebhookSubscription;
 import com.ebim.tms.shared.api.FeatureNotConfiguredException;
+import com.ebim.tms.shared.reference.CredentialSealPort;
 import org.springframework.stereotype.Component;
 
 /**
@@ -21,7 +22,7 @@ import org.springframework.stereotype.Component;
  * classes that touch this feature all conditional.
  */
 @Component
-public class WebhookSecretVault {
+public class WebhookSecretVault implements CredentialSealPort {
 
     private final WebhookSecretCipher cipher;
 
@@ -29,8 +30,23 @@ public class WebhookSecretVault {
         this.cipher = properties.configured() ? buildCipher(properties.secretKey()) : null;
     }
 
+    @Override
     public boolean configured() {
         return cipher != null;
+    }
+
+    /**
+     * Seals another module's recoverable credential with the same key and scheme (V85: GPS vendor
+     * accounts). One key, one cipher, one class that can decrypt - see {@link CredentialSealPort}.
+     */
+    @Override
+    public String seal(String plaintext) {
+        return requireCipher().encrypt(plaintext);
+    }
+
+    @Override
+    public String open(String ciphertext) {
+        return requireCipher().decrypt(ciphertext);
     }
 
     /** Generates a signing secret and returns it with the ciphertext and hint to persist. */

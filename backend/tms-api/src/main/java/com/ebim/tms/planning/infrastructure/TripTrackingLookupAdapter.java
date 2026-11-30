@@ -6,6 +6,7 @@ import com.ebim.tms.shared.reference.TrackedTrip;
 import com.ebim.tms.shared.reference.TripTrackingLookupPort;
 import com.ebim.tms.shared.reference.VehicleCapacityReference;
 import com.ebim.tms.shared.reference.VehicleLookupPort;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -81,6 +82,35 @@ public class TripTrackingLookupAdapter implements TripTrackingLookupPort {
      * One batched call for the whole run rather than one per trip - the N+1 discipline
      * {@code TripViewAssembler} established, and the reason this port is batch-shaped at all.
      */
+    @Override
+    @Transactional(readOnly = true)
+    public Map<UUID, TrackedTrip> findOnRoadByVehicleIds(UUID companyId, Collection<UUID> vehicleIds) {
+        if (vehicleIds.isEmpty()) {
+            return Map.of();
+        }
+        List<Trip> trips = tripRepository.findByCompanyIdAndStatusAndVehicleIdIn(companyId, TripStatus.IN_TRANSIT,
+                Set.copyOf(vehicleIds));
+        Map<UUID, VehicleCapacityReference> vehicles = vehiclesOf(trips, companyId);
+        Map<UUID, Trip> latestByVehicle = new HashMap<>();
+        for (Trip trip : trips) {
+            latestByVehicle.merge(trip.vehicleId(), trip, TripTrackingLookupAdapter::departedLast);
+        }
+        Map<UUID, TrackedTrip> byVehicle = new LinkedHashMap<>();
+        latestByVehicle.forEach((vehicleId, trip) -> byVehicle.put(vehicleId,
+                toReference(trip, vehicles.get(vehicleId))));
+        return byVehicle;
+    }
+
+    private static Trip departedLast(Trip left, Trip right) {
+        if (left.actualDepartureAt() == null) {
+            return right;
+        }
+        if (right.actualDepartureAt() == null) {
+            return left;
+        }
+        return right.actualDepartureAt().isAfter(left.actualDepartureAt()) ? right : left;
+    }
+
     private Map<UUID, VehicleCapacityReference> vehiclesOf(List<Trip> trips, UUID companyId) {
         Set<UUID> vehicleIds = new HashSet<>();
         for (Trip trip : trips) {

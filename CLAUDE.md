@@ -107,7 +107,9 @@ Authoritative documents live under `docs/architecture/`:
 - `ADR-007-tracking-provider-port.md` - vehicle tracking is a normalised contract behind two ports
   (`TrackingIntakePort` for feeds that push, `TrackingProviderPort` for those that poll), with no
   vendor adapter in V1. Positions inform people and never move a lifecycle, so losing them costs a
-  map and no business fact.
+  map and no business fact. Its 2026-11-30 addendum (V85) adds the Geotab and Wialon adapters
+  (fleet-shaped `GpsProviderClient`, polled per company connection, SKIP LOCKED, circuit breaker) and
+  the signed generic GPS webhook `POST /integration/v1/gps/{connectionId}/positions`.
 - `ADR-008-frontend-design-system-mui.md` - MUI is the frontend design system of record. The
   earlier Bootstrap + SweetAlert2 rule is withdrawn; the frontend has carried neither dependency
   for some time and 91 source files import MUI.
@@ -324,9 +326,17 @@ trips on the road, fed by the carrier's device (portal PWA, the Android driver a
 re-optimisation of trips in execution, automatic arrival detection, and any lifecycle moved by a position - ADR-007's rule is
 unchanged. `/shipment-tracking` (ADR-019) remains a report of what the warehouse dispatched, not a live map.
 
-GPS/telematics has left this list under ADR-007, and only as far as the ADR goes: TMS owns a
-normalised position contract, its storage and its sampling policy, and ships **no vendor adapter**.
-Writing one against a specific telematics provider still needs a concrete customer requirement.
+GPS/telematics has left this list under ADR-007: TMS owns a normalised position contract, its
+storage and its sampling policy. The ADR-007 addendum (2026-11-30, V85, requirement: a prospect
+migrating from Drivin) ships the first vendor adapters - **Geotab** (MyGeotab JSON-RPC, polled),
+**Wialon** (Gurtam Remote API, polled; what most LatAm GPS resellers run) and a **signed generic
+webhook** for any other vendor (Sitrack, Wisetrack, Tracktec...) - as per-company connections in
+«Configuración › Proveedores GPS» (`tms.gps_provider_connection`, `tms.gps_device_mapping`). Vendor
+credentials are sealed with the V35 key (`TMS_WEBHOOK_SECRET_KEY`) and never returned; polling is off
+unless `tms.gps.polling.enabled`. Every vendor position goes through `TrackingIntakePort` (strict
+sampling), only for a vehicle whose trip is `IN_TRANSIT`, and still never moves a lifecycle. Another
+vendor-specific adapter still needs a concrete customer requirement; the generic webhook is the default
+answer. Contract: `docs/integrations/GPS_PROVIDERS_V1.md`.
 
 Stop ETA has left this list under ADR-011, because the objection to it expired rather than being
 overruled: V27 refused per-stop planned times on the grounds that "there is nothing to put in

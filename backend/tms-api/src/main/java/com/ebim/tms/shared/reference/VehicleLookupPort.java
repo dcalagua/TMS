@@ -44,4 +44,10 @@ public interface VehicleLookupPort {
      * what order the database happened to return rows in.
      */
     List<VehicleCapacityReference> findAssignableInCompany(UUID companyId);
+
+    /**
+     * Every active vehicle of this company, available or not, ordered by code - the choices when a
+     * GPS device is mapped to a vehicle (V85): a truck in the workshop still carries its tracker.
+     */
+    List<VehicleCapacityReference> findActiveInCompany(UUID companyId);
 }

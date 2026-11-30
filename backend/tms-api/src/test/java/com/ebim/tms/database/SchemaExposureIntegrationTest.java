@@ -126,6 +126,9 @@ class SchemaExposureIntegrationTest {
             "delivery_survey",
             // V89: driver push (ADR-039) and the videos of an incident (ADR-020 addendum).
             "push_device", "driver_push", "trip_exception_evidence",
+            // V85: GPS vendor connections and their device mapping (ADR-007 addendum). Configuration: the
+            // full grant - a connection is removed, a mapping is replaced whole.
+            "gps_provider_connection", "gps_device_mapping",
             // V56: MasterAdmin commercial entitlements. Same posture as V51 - owner only, tms_app holds
             // no grant and a deny-all policy; the scoped read goes through a SECURITY DEFINER function.
             "platform_entitlement_applied", "platform_entitlement_audit", "platform_entitlement_jti",
@@ -215,7 +218,9 @@ class SchemaExposureIntegrationTest {
             "customer_notification_policy", "order_notification_contact", "customer_notification",
             "delivery_survey",
             // V89: driver push devices and outbox, and the videos of an incident.
-            "push_device", "driver_push", "trip_exception_evidence");
+            "push_device", "driver_push", "trip_exception_evidence",
+            // V85: GPS vendor connections (and a carrier session sees none of them).
+            "gps_provider_connection", "gps_device_mapping");
 
     /**
      * The only tables allowed to carry a {@code company_id} and <em>not</em> the tenant policy.

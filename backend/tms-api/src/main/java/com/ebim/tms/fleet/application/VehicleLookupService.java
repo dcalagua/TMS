@@ -74,6 +74,18 @@ public class VehicleLookupService implements VehicleLookupPort {
      */
     @Override
     @Transactional(readOnly = true)
+    public List<VehicleCapacityReference> findActiveInCompany(UUID companyId) {
+        List<Vehicle> vehicles = vehicleRepository.findByCompanyIdAndActiveTrue(companyId);
+        if (vehicles.isEmpty()) {
+            return List.of();
+        }
+        return toReferences(vehicles, companyId).values().stream()
+                .sorted(Comparator.comparing(VehicleCapacityReference::code))
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<VehicleCapacityReference> findAssignableInCompany(UUID companyId) {
         List<Vehicle> vehicles = vehicleRepository.findByCompanyIdAndActiveTrueAndAvailabilityStatus(
                 companyId, VehicleAvailabilityStatus.AVAILABLE);

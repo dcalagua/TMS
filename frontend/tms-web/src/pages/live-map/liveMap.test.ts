@@ -54,7 +54,12 @@ describe("liveMap", () => {
   it("nombra la fuente: celular, simulación o GPS del proveedor", () => {
     expect(sourceLabel("carrier-portal").text).toBe("Celular del conductor");
     expect(sourceLabel("demo-simulator").text).toBe("Simulación (demo)");
-    expect(sourceLabel("geotab")).toEqual({ text: "GPS {{provider}}", provider: "geotab" });
+    expect(sourceLabel("geotab")).toEqual({ text: "GPS {{provider}}", provider: "Geotab" });
+    // V85: el nombre comercial del proveedor; un slug desconocido se muestra tal cual.
+    expect(sourceLabel("wialon").provider).toBe("Wialon");
+    expect(sourceLabel("sitrack").provider).toBe("Sitrack");
+    expect(sourceLabel("acme-gps").provider).toBe("acme-gps");
+    expect(sourceLabel("carrier-app").text).toBe("App del conductor");
   });
 
   it("solo pone en el mapa lo que tiene posición, con el color de su estado", () => {
