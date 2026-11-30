@@ -17,6 +17,10 @@
  * <ul>
  *   <li><b>Off unless configured.</b> With no {@code tms.ai.anthropic.api-key} the ports report
  *       themselves unavailable and the endpoints answer {@code 503 feature-not-configured}.</li>
+ *   <li><b>Gated and metered elsewhere.</b> This module knows no company. The installation and
+ *       company switches, the daily token budget and the {@code tms.ai_usage} row of every call are
+ *       applied in front of it by {@code intelligence.infrastructure.MeteredStopSequenceAdvisor}
+ *       (ADR-035); here a call only reports the tokens it cost.</li>
  *   <li><b>Advice, not decisions.</b> An answer is shown to a person, who applies it or not. No
  *       assistant writes to the database.</li>
  *   <li><b>Least data out.</b> A question carries what the model needs to answer it and no more -

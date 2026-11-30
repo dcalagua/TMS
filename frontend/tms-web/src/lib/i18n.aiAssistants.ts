@@ -22,6 +22,8 @@ export const EN_AI_ASSISTANTS: Record<string, string> = {
   "Distancias estimadas a partir de las coordenadas; el recorrido real por carretera puede variar.":
     "Distances estimated from coordinates; the real road distance may differ.",
   "Descartar": "Discard",
+  "IA desactivada para esta empresa o sin configurar en esta instalación. Un administrador puede activarla en Configuración de la empresa.":
+    "AI turned off for this company or not configured in this installation. An administrator can turn it on in Company settings.",
   // Invitación de usuarios por correo (ADR-031)
   "Reenviar invitación": "Resend invitation",
   "Invitación reenviada": "Invitation resent",

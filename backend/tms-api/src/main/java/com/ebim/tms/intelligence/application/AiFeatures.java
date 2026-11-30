@@ -30,6 +30,12 @@ public final class AiFeatures {
     /** IA-6: a driver's spoken or typed problem, classified into the portal's own catalogue. */
     public static final String DRIVER_INCIDENT_ASSIST = "DRIVER_INCIDENT_ASSIST";
 
+    /**
+     * ADR-030: «Optimizar paradas» on the route master. The call is made by the ADR-030 provider, not
+     * through {@link AiAssistPort}; {@code MeteredStopSequenceAdvisor} gates and meters it here.
+     */
+    public static final String ROUTE_STOP_SEQUENCE = "ROUTE_STOP_SEQUENCE";
+
     /** Same shape as {@code ck_ai_usage_feature} (V77). */
     private static final Pattern SHAPE = Pattern.compile("^[A-Z][A-Z0-9_]{1,63}$");
 

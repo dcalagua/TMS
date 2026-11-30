@@ -148,13 +148,21 @@ and was renumbered from 030 to 035 when both met. They coexist:
 
 - **One key.** Both read `tms.ai.anthropic.api-key`, bound to `ANTHROPIC_API_KEY` (the older
   `TMS_AI_ANTHROPIC_API_KEY` is still accepted as a fallback in `application.yml`).
-- **Two switches here, none there.** ADR-030's route assistant is on whenever the key is set; the
-  copilot and explainer of this ADR additionally need `tms.ai.enabled` and the company's
-  `company_settings.ai_enabled`.
+- **The same switches for both.** At integration ADR-030's route assistant was on whenever the key
+  was set. Since the follow-up below it also needs `tms.ai.enabled` and the company's
+  `company_settings.ai_enabled`, like the copilot and explainer of this ADR.
 - **SDK boundary.** `ModuleBoundaryTest.anthropic_sdk_stays_inside_the_ai_module` admits both
   `com.ebim.tms.ai` and `com.ebim.tms.intelligence.infrastructure`.
-- **Follow-up.** ADR-030's `StopSequenceAdvisorPort` adapter should move onto `AiAssistPort` so that its
-  calls are metered in `tms.ai_usage` and count against the daily budget. Not done tonight.
+- **Follow-up - done (2026-11-30).** ADR-030's route assistant is metered and gated. It did not move
+  onto `AiAssistPort` - its structured-output call stays in `com.ebim.tms.ai` - but goes through
+  `AiAssistant`'s gates: `intelligence.infrastructure.MeteredStopSequenceAdvisor`, the `@Primary`
+  `StopSequenceAdvisorPort`, checks the installation switch, the key and the company switch
+  (`503 feature-not-configured` naming which), checks the daily budget with
+  `AiAssistant.requireBudget` (`429 rate-limited`, metered `BUDGET_EXHAUSTED`), delegates to the
+  ADR-030 provider (`StopSequenceAdvisorPort.PROVIDER_BEAN`) with the caller's `CompanyScope`, and
+  records the call with `AiAssistant.recordCall` under feature code `ROUTE_STOP_SEQUENCE` with the
+  tokens the SDK reported and the real outcome. No migration (`ck_ai_usage_feature` checks the
+  shape only), no new permission. Details in ADR-030's addendum.
 
 ## Addendum - IA-2 document reader and IA-5 address normalisation (2026-11-30)
 
