@@ -190,6 +190,19 @@ export interface PortalTripDetail {
   stops: PortalStop[]
   /** V70. Absent on a trip cached by an older version of the portal. */
   incidents?: PortalIncident[]
+  /**
+   * ADR-037: the office changed the stop order after departure (re-optimised on the road, or added an
+   * urgent stop). `stops` already come in the new order; this is what the banner says. Null otherwise.
+   */
+  routeChange?: PortalRouteChange | null
+}
+
+/** Mirrors `PortalTripDetailView.RouteChange`. */
+export interface PortalRouteChange {
+  changedAt: string
+  source: 'OPTIMIZED' | 'MANUAL'
+  baselineKm: number | null
+  resultKm: number | null
 }
 
 /** The stop moves a carrier makes from the portal (V70). Skipping a stop is the office's decision. */

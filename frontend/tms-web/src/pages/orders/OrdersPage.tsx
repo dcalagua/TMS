@@ -4,7 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { Box, Button, Tooltip, Typography } from "@mui/material";
 import {
   AddRounded, UploadRounded, AssignmentTurnedInRounded, EditRounded, VisibilityRounded,
-  CheckCircleRounded, CancelRounded, ReplayRounded, AutoAwesomeRounded,
+  CheckCircleRounded, CancelRounded, ReplayRounded, AutoAwesomeRounded, BoltRounded,
 } from "@mui/icons-material";
 import { fetchDestinations } from "../../shared/api/destinationsApi";
 import type { ApiError } from "../../shared/api/httpClient";
@@ -25,7 +25,8 @@ import { confirmDialog, notifyError, notifySuccess, promptDialog } from "../../l
 import { enumLabel } from "../../lib/enums";
 import { T, type StatusTone } from "../../theme";
 import { t } from "../../lib/i18n";
-import { fmtDate, fmtDecimal, fmtQuantity, fmtVolumeM3, fmtWeightKg } from "../../lib/locale";
+import { fmtDate, fmtDecimal, fmtQuantity, fmtVolumeM3, fmtWeightKg, today } from "../../lib/locale";
+import { UrgentInsertionDrawer } from "../trips/dynamicPlanning/UrgentInsertionDrawer";
 import { OrderFormDrawer } from "./OrderFormDrawer";
 import { isPartlyPlanned } from "../../shared/api/ordersApi";
 import { OrderImportDrawer } from "./OrderImportDrawer";
@@ -57,7 +58,8 @@ const STATUS_TONE: Record<OrderStatus, StatusTone> = {
   CANCELLED: "cancelled",
 };
 
-type ModalState = { mode: "create" } | { mode: "edit"; orderId: string } | { mode: "import" } | { mode: "ai" } | null;
+type ModalState = { mode: "create" } | { mode: "edit"; orderId: string } | { mode: "import" } | { mode: "ai" }
+  | { mode: "urgent"; orderId: string; orderNumber: string } | null;
 
 /** Totales de las filas que están en pantalla. Deliberadamente no se presentan como una cifra de
  * toda la empresa: el backend pagina, así que lo que hay más allá de esta página simplemente no
@@ -148,6 +150,8 @@ export function OrdersPage() {
   const canManage = hasPermission("orders.order:manage");
   // IA-4: leer pedidos de un correo o un WhatsApp. Solo quien puede crearlos, y con el copiloto.
   const canUseAiIntake = canManage && hasPermission("intelligence.copilot:read");
+  // ADR-037: «Insertar como urgente» - un pedido liberado para hoy, en un viaje de hoy.
+  const canInsertUrgent = hasPermission("planning.trip:read");
   const queryClient = useQueryClient();
 
   const [searchParams] = useSearchParams();
@@ -411,6 +415,14 @@ export function OrdersPage() {
                     onSelect: () => void markReady(order),
                   }]
                 : []),
+              ...(canInsertUrgent && order.status === "READY_FOR_PLANNING" && order.serviceDate === today()
+                ? [{
+                    key: "urgent",
+                    label: t("Insertar como urgente"),
+                    icon: <BoltRounded />,
+                    onSelect: () => setModal({ mode: "urgent", orderId: order.id, orderNumber: order.orderNumber }),
+                  }]
+                : []),
               ...(reopenable
                 ? [{
                     key: "reopen",
@@ -522,6 +534,11 @@ export function OrdersPage() {
             refresh();
           }}
         />
+      )}
+
+      {modal?.mode === "urgent" && (
+        <UrgentInsertionDrawer companyId={companyId} orderId={modal.orderId} orderNumber={modal.orderNumber}
+          canApply={hasPermission("planning.trip:manage")} onClose={() => setModal(null)} onApplied={refresh} />
       )}
 
       {modal?.mode === "ai" && (

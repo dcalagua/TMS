@@ -1,13 +1,16 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   Alert, Box, Button, Chip, Divider, IconButton, LinearProgress, List, ListItemButton, ListItemText, Menu, Stack,
   Tooltip, Typography,
 } from "@mui/material";
 import {
-  ArrowBackRounded, FlagRounded, GpsFixedRounded, GpsOffRounded, OpenInNewRounded, ReportProblemRounded, ShareRounded,
+  AltRouteRounded, ArrowBackRounded, FlagRounded, GpsFixedRounded, GpsOffRounded, OpenInNewRounded, ReportProblemRounded, ShareRounded,
 } from "@mui/icons-material";
-import type { LiveOrderRef, LiveTripDetail, LiveVehicle } from "../../shared/api/liveFleetApi";
+import { liveFleetKey, type LiveOrderRef, type LiveTripDetail, type LiveVehicle } from "../../shared/api/liveFleetApi";
+import { useCompany } from "../../shared/company/CompanyContext";
+import { EnRouteOptimizationDrawer } from "../trips/dynamicPlanning/EnRouteOptimizationDrawer";
 import { t, tp } from "../../lib/i18n";
 import { fmtDateTime, fmtTime } from "../../lib/locale";
 import { enumLabel } from "../../lib/enums";
@@ -18,7 +21,8 @@ import { LIVE_STATE_COLOR, LIVE_STATE_LABEL, formatAge, secondsSince, sourceLabe
  * El panel lateral de un vehículo del mapa en vivo (ADR-033): quién es, dónde está y desde cuándo,
  * su próxima parada con la hora estimada y de dónde sale esa hora, el avance de paradas y las
  * acciones que llevan a otro sitio (el viaje con su línea de tiempo, compartir el seguimiento con
- * el cliente - ADR-029). Ninguna acción aquí cambia el viaje: el mapa observa.
+ * el cliente - ADR-029). El mapa observa: lo único que cambia el viaje es «Reoptimizar en ruta»
+ * (ADR-037), que abre una propuesta y la aplica una persona, nunca la posición.
  */
 export function LiveVehiclePanel({ vehicle, detail, loading, companyId, now, onBack }: {
   vehicle: LiveVehicle;
@@ -30,6 +34,11 @@ export function LiveVehiclePanel({ vehicle, detail, loading, companyId, now, onB
 }) {
   const [shareAnchor, setShareAnchor] = useState<HTMLElement | null>(null);
   const [sharing, setSharing] = useState<LiveOrderRef | null>(null);
+  const [reoptimizing, setReoptimizing] = useState(false);
+  const { hasPermission } = useCompany();
+  const queryClient = useQueryClient();
+  const pendingStops = detail?.stops.filter((stop) => stop.executionStatus === "PENDING").length ?? 0;
+  const canReoptimize = hasPermission("planning.trip:read") && pendingStops >= 2;
   const color = LIVE_STATE_COLOR[vehicle.state];
   const next = vehicle.nextStop;
   const orders = detail?.nextStopOrders ?? [];
@@ -130,6 +139,11 @@ export function LiveVehiclePanel({ vehicle, detail, loading, companyId, now, onB
         <Button variant="outlined" size="small" startIcon={<ShareRounded />} disabled={orders.length === 0} onClick={share}>
           {t("Compartir seguimiento")}
         </Button>
+        {canReoptimize && (
+          <Button variant="outlined" size="small" startIcon={<AltRouteRounded />} onClick={() => setReoptimizing(true)}>
+            {t("Reoptimizar en ruta")}
+          </Button>
+        )}
         <Menu anchorEl={shareAnchor} open={shareAnchor !== null} onClose={() => setShareAnchor(null)}>
           {orders.map((order) => (
             <ListItemButton key={order.orderId} onClick={() => { setShareAnchor(null); setSharing(order); }}>
@@ -159,6 +173,11 @@ export function LiveVehiclePanel({ vehicle, detail, loading, companyId, now, onB
         </Box>
       )}
 
+      {reoptimizing && (
+        <EnRouteOptimizationDrawer companyId={companyId} tripId={vehicle.tripId}
+          canApply={hasPermission("planning.trip:manage")} onClose={() => setReoptimizing(false)}
+          onApplied={() => { void queryClient.invalidateQueries({ queryKey: liveFleetKey(companyId) }); }} />
+      )}
       {sharing && (
         <ShareTrackingDrawer companyId={companyId} orderId={sharing.orderId} orderNumber={sharing.orderNumber}
           stopLabel={next ? `${t("Parada")} ${next.sequence} ${next.name ?? ""}` : vehicle.shipmentNumber}
