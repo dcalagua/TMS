@@ -125,6 +125,9 @@ export const IntegrationsPage = lazy(() =>
 // ADR-032: «Avisos al cliente» — políticas por evento e historial de lo enviado.
 export const CustomerNotificationsPage = lazy(() =>
   import("../pages/settings/CustomerNotificationsPage").then((m) => ({ default: m.CustomerNotificationsPage })));
+// V85 (adenda de ADR-007): «Proveedores GPS» — Geotab, Wialon y el webhook genérico.
+export const GpsProvidersPage = lazy(() =>
+  import("../pages/settings/GpsProvidersPage").then((m) => ({ default: m.GpsProvidersPage })));
 export const AuditPage = lazy(() =>
   import("../pages/security/AuditPage").then((m) => ({ default: m.AuditPage })));
 

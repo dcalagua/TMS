@@ -30,7 +30,7 @@ import {
   DeliveryTrackingPage, ShipmentTrackingPage, LiveMapPage,
   DocumentDeliveriesPage, PortalTripPage, PortalTripsPage, PortalInvoicePage, PortalInvoicesPage,
   TrackingPublicPage,
-  CustomerNotificationsPage,
+  CustomerNotificationsPage, GpsProvidersPage,
 } from "./app/lazyRoutes";
 
 /**
@@ -158,6 +158,7 @@ export default function App() {
                     <Route path="settings/users" element={<UsersPage />} />
                     <Route path="settings/integrations" element={<IntegrationsPage />} />
                     <Route path="settings/customer-notifications" element={<CustomerNotificationsPage />} />
+                    <Route path="settings/gps-providers" element={<GpsProvidersPage />} />
 
                     {/* El histórico de auditoría, al lado de la administración de usuarios que en
                         buena parte explica. Solo lectura y tras su propio permiso: quién hizo qué

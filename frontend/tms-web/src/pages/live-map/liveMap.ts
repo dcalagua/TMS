@@ -89,11 +89,27 @@ export function secondsSince(iso: string | number | null | undefined, now: numbe
   return Number.isFinite(at) ? Math.max(0, (now - at) / 1000) : 0;
 }
 
-/** Quién dijo dónde está: el celular del portal, la simulación de demo o un GPS. */
+/**
+ * Los proveedores GPS por su nombre comercial (V85). La fuente es el slug que guardó la conexión:
+ * `geotab` y `wialon` para los adaptadores, y el que eligió la empresa para un webhook genérico.
+ */
+const GPS_VENDOR_NAMES: Record<string, string> = {
+  geotab: "Geotab",
+  wialon: "Wialon",
+  sitrack: "Sitrack",
+  wisetrack: "Wisetrack",
+  tracktec: "Tracktec",
+  drivetech: "Drivetech",
+  "gps-webhook": "webhook",
+};
+
+/** Quién dijo dónde está: el celular del portal, la app del conductor, la simulación de demo o un GPS. */
 export function sourceLabel(source: string | null | undefined): { text: string; provider?: string } {
   if (source === "carrier-portal") return { text: "Celular del conductor" };
+  if (source === "carrier-app") return { text: "App del conductor" };
   if (source === "demo-simulator") return { text: "Simulación (demo)" };
-  return { text: "GPS {{provider}}", provider: source ?? "" };
+  const slug = source ?? "";
+  return { text: "GPS {{provider}}", provider: GPS_VENDOR_NAMES[slug] ?? slug };
 }
 
 /** "HH:mm" de una ventana "HH:mm:ss". */

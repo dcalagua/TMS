@@ -5,7 +5,7 @@ import {
   PlaceRounded, EditLocationAltRounded, TripOriginRounded, PinDropRounded, CropFreeRounded, CalendarViewWeekRounded, AltRouteRounded,
   BusinessRounded, AccountTreeRounded, LocalShippingRounded, BadgeRounded,
   PaidRounded,
-  ApartmentRounded, GroupsRounded, PowerRounded, HistoryRounded, ForumRounded,
+  ApartmentRounded, GroupsRounded, PowerRounded, HistoryRounded, ForumRounded, GpsFixedRounded,
   EventAvailableRounded,
   ReceiptLongRounded,
   EventNoteRounded,
@@ -114,6 +114,7 @@ export const ICON_TINTS: Record<string, string> = {
   "/settings/users": "#42A5F5",
   "/settings/integrations": "#26C6DA",
   "/settings/customer-notifications": "#66BB6A",
+  "/settings/gps-providers": "#5C6BC0",
   "/security/audit": "#FF8A65",
   "/account": "#B0BEC5",
 };
@@ -299,6 +300,9 @@ export const NAV_SECTIONS: NavSection[] = [
       // ADR-032: qué mensajes recibe el cliente final. Su propia capability: escribir a clientes es una
       // decisión distinta de administrar personas.
       { to: "/settings/customer-notifications", label: "Avisos al cliente", icon: <ForumRounded />, capability: "CUSTOMER_NOTIFICATIONS_VIEW" },
+      // V85: las cuentas GPS de la empresa. Una credencial de proveedor es una credencial de máquina:
+      // la misma capability que el hub de integraciones.
+      { to: "/settings/gps-providers", label: "Proveedores GPS", icon: <GpsFixedRounded />, capability: "INTEGRATION_VIEW" },
       // También la suya, y por una razón más afilada que la del hub de integraciones: el
       // rastro de auditoría nombra a colegas. Un PLANNER pasa el filtro IAM_VIEW del grupo,
       // pero `audit.log:read` solo se concede a los dos roles de administración.
