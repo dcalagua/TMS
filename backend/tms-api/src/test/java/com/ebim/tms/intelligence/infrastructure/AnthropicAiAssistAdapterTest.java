@@ -185,4 +185,17 @@ class AnthropicAiAssistAdapterTest {
     void factoryWithoutKey() {
         assertThat(new AnthropicClientFactory().create(AiProperties.defaults())).isNull();
     }
+
+    @Test
+    @DisplayName("the real factory builds the SDK client on this classpath (Jackson/OkHttp versions agree), offline")
+    void factoryWithKey() {
+        AnthropicClient built = new AnthropicClientFactory().create(PROPERTIES);
+        assertThat(built).isNotNull();
+        // Building a request against the real client exercises the SDK's serialisation without a call.
+        AnthropicAiAssistAdapter real = new AnthropicAiAssistAdapter(PROPERTIES, new AnthropicClientFactory());
+        assertThat(real.availability()).isEqualTo(AiAvailability.ENABLED);
+        assertThat(real.params(AiRequest.structured(AiFeatures.CONTROL_TOWER_BRIEFING, "s", "u", SCHEMA, null))
+                .outputConfig()).isPresent();
+        built.close();
+    }
 }
