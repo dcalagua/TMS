@@ -169,8 +169,14 @@ public class PortalTripService {
                         exception.stopSequence(), exception.exceptionType(), exception.status(),
                         exception.reportedAt(), exception.notes(), exception.resolvedAt()))
                 .toList();
+        // ADR-037: a stop order the office changed after departure is news to the driver.
+        PortalTripDetailView.RouteChange routeChange = trip.sequenceChangedAt() != null
+                && trip.actualDepartureAt() != null && trip.sequenceChangedAt().isAfter(trip.actualDepartureAt())
+                ? new PortalTripDetailView.RouteChange(trip.sequenceChangedAt(), trip.sequenceSource(),
+                        trip.sequenceBaselineKm(), trip.sequenceResultKm())
+                : null;
         return new PortalTripDetailView(summaries(scope, List.of(row)).get(0), evidenceStore.isEnabled(), stops,
-                incidents);
+                incidents, routeChange);
     }
 
     /**

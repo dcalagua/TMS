@@ -130,6 +130,20 @@ public class TripMessageService {
         return send(scope, tripId, key, command, MessageAuthorSide.OFFICE);
     }
 
+    /**
+     * A message the office sends because of something it just did to the trip (ADR-037: the stops were
+     * reordered, an urgent stop was added). Written as the person who did it, on the OFFICE side, so the
+     * driver reads it in the chat like any other and its unread badge lights up. Idempotent by
+     * {@code idempotencyKey}; a body longer than a message may be is cut, never refused - the change it
+     * describes has already been made.
+     */
+    @Transactional
+    public void officeNotice(CompanyScope scope, UUID tripId, String idempotencyKey, String body) {
+        requireOffice(scope);
+        String text = body.length() <= MAX_BODY ? body : body.substring(0, MAX_BODY - 1) + "…";
+        send(scope, tripId, idempotencyKey, new SendCommand(text, null, null), MessageAuthorSide.OFFICE);
+    }
+
     /** Somebody in the office opened the chat: the carrier's messages are read and the bell is answered. */
     @Transactional
     public TripMessageThreadView officeMarkRead(CompanyScope scope, UUID tripId) {
