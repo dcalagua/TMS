@@ -69,6 +69,8 @@ export interface FindingItem {
   amount: number | null
   currency: string | null
   link: string | null
+  /** ADR-036: en un riesgo de retraso predicho, los motivos (para el modelo, sin nombres). */
+  factors?: string[]
 }
 
 export interface BriefingFindingView {

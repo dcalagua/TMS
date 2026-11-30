@@ -59,6 +59,8 @@ import { ShareTrackingDrawer } from "./ShareTrackingDrawer";
 import { TripChatButton } from "./TripChatDrawer";
 import { TripLoadCheckCard } from "./TripLoadCheckCard";
 import { useCanShareTracking } from "../orders/trackingLinks";
+import { DelayRiskBadge } from "../../shared/ui/DelayRiskBadge";
+import { canReadDelayRisk, useDelayRisk } from "../../shared/ui/useDelayRisk";
 import { R, STATUS, neutralSoft, type StatusTone } from "../../theme";
 
 function formatServiceWindow(start: string | null, end: string | null): string | null {
@@ -222,6 +224,17 @@ export function TripWorkspacePage() {
       label: tracking.vehicleLicensePlate ?? tracking.vehicleCode ?? tracking.shipmentNumber,
     };
   }, [trackingQuery.data]);
+
+  /** ADR-036: el riesgo de retraso predicho de cada parada pendiente. Solo para un viaje que todavía
+   * va a salir o está en ruta, y solo si la persona puede leer el copiloto y el monitoreo. Informa:
+   * no cambia el viaje ni avisa al cliente. */
+  const riskEligible = !!detail && ["CONFIRMED", "READY_FOR_DISPATCH", "IN_TRANSIT"].includes(detail.trip.status)
+    && canReadDelayRisk(hasPermission);
+  const delayRisk = useDelayRisk(companyId, detail?.trip.planningDate ?? null, riskEligible);
+  const stopRisks = useMemo(() => {
+    const tripRisk = detail ? delayRisk.byTrip.get(detail.trip.id) : undefined;
+    return new Map((tripRisk?.stops ?? []).map((stop) => [stop.stopId, stop] as const));
+  }, [delayRisk.byTrip, detail]);
 
   function refresh() {
     void queryClient.invalidateQueries({ queryKey });
@@ -793,6 +806,14 @@ export function TripWorkspacePage() {
                               </Typography>
                             )}
                           </Box>
+                          {stopRisks.get(stop.id)?.probability != null && (() => {
+                            const risk = stopRisks.get(stop.id)!;
+                            return (
+                              <DelayRiskBadge probability={risk.probability} band={risk.band}
+                                provenance={risk.provenance} sampleSize={risk.sampleSize} factors={risk.factors}
+                                expectedDelayMinutes={risk.expectedDelayMinutes} />
+                            );
+                          })()}
                           <StatusChip
                             label={enumLabel("stopExecutionStatus", stop.executionStatus)}
                             tone={STOP_EXECUTION_TONE[stop.executionStatus]}

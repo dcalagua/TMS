@@ -165,7 +165,7 @@ public class DelayRiskService {
         return new TripRisk(first.tripId(), first.shipmentNumber(), first.tripStatus(), first.carrierName(),
                 worst == null ? null : worst.probability(), worst == null ? null : worst.band(),
                 worst == null ? null : worst.expectedDelayMinutes(), worst == null ? null : worst.provenance(),
-                worst == null ? null : worst.stopId(), worst == null ? null : worst.sequence(),
+                worst == null ? null : worst.sampleSize(), worst == null ? null : worst.stopId(), worst == null ? null : worst.sequence(),
                 worst == null ? null : worst.destinationName(), worst == null ? List.of() : worst.factors(),
                 runningDelay, liveDelay != null, views);
     }

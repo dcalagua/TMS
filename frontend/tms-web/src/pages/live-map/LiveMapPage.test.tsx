@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import type { LiveFleet, LiveTripDetail, LiveVehicle } from "../../shared/api/liveFleetApi";
+import type { DelayRiskTrips } from "../../shared/api/delayRiskApi";
 
 /**
  * «Mapa en vivo» (ADR-033) con la API simulada: la lista ordenada por urgencia con los contadores
@@ -57,6 +58,31 @@ vi.mock("../../shared/api/liveFleetApi", async (importOriginal) => ({
   fetchLiveFleetTrip: () => fetchLiveFleetTrip(),
 }));
 
+// ADR-036: el riesgo de retraso predicho del viaje atrasado.
+const RISK: DelayRiskTrips = {
+  date: "2026-12-01", generatedAt: new Date().toISOString(),
+  model: { provenance: "HISTORY", sampleSize: 240, lateCount: 60, baseRate: 0.25, fittedAt: null, windowFrom: null,
+    windowTo: null, minSamples: 30 },
+  trips: [{
+    tripId: "trip-2", shipmentNumber: "SH-00000002", tripStatus: "IN_TRANSIT", carrierName: "Transportes Andinos",
+    probability: 0.72, band: "HIGH", expectedDelayMinutes: 18, provenance: "HISTORY", sampleSize: 240,
+    worstStopId: "s-1",
+    worstStopSequence: 1, worstStopName: "Bodega San Martín", runningDelayMinutes: 12, liveEstimate: true,
+    factors: [
+      { code: "CARRIER_ZONE", value: "x", label: "Zona Norte", secondaryLabel: "Transportes Andinos", lateRate: 0.4,
+        sampleSize: 25, weight: 0.9, minutes: null, ratio: null },
+      { code: "LEG_SLOWNESS", value: "SLOWER", label: "Bodega San Martín", secondaryLabel: null, lateRate: 0.35,
+        sampleSize: 40, weight: 0.4, minutes: null, ratio: 1.25 },
+    ],
+    stops: [],
+  }],
+};
+const fetchDelayRiskTrips = vi.fn(async () => RISK);
+vi.mock("../../shared/api/delayRiskApi", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../shared/api/delayRiskApi")>()),
+  fetchDelayRiskTrips: () => fetchDelayRiskTrips(),
+}));
+
 import { LiveMapPage } from "./LiveMapPage";
 
 function renderPage() {
@@ -98,6 +124,23 @@ describe("LiveMapPage", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: /Compartir seguimiento/ })).toBeEnabled());
     await user.click(screen.getByRole("button", { name: "Volver a la lista" }));
     expect(await screen.findByRole("list", { name: "Vehículos en ruta" })).toBeInTheDocument();
+  });
+
+  it("pinta la insignia de riesgo del camión y explica los factores en su panel (ADR-036)", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const list = await screen.findByRole("list", { name: "Vehículos en ruta" });
+    const badge = await within(list).findByLabelText("Riesgo de retraso 72 % · Riesgo alto");
+    expect(badge).toHaveTextContent("72 %");
+    expect(badge).toHaveAttribute("data-band", "HIGH");
+    // El camión sin predicción no lleva insignia.
+    expect(within(list).getAllByLabelText(/Riesgo de retraso/)).toHaveLength(1);
+
+    await user.click(within(list).getByRole("button", { name: /XYZ-987/ }));
+    expect(await screen.findByTestId("delay-risk-summary")).toHaveTextContent(
+      "Riesgo de retraso 72 % · factores: Transportes Andinos llega tarde a Zona Norte el 40 % de las veces; "
+        + "tramo 25 % más lento que lo planificado");
+    expect(screen.getByText(/Aprendido de 240 paradas/)).toBeInTheDocument();
   });
 
   it("pausa y reanuda la actualización automática", async () => {

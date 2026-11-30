@@ -39,11 +39,12 @@ public final class DelayRiskViews {
      * @param probability          of the worst pending stop arriving after its window; null when no
      *                             pending stop has a window
      * @param runningDelayMinutes  how late the trip runs against its plan now (negative = ahead)
+     * @param sampleSize           served stops behind the worst stop's prediction (the model's; 0 under RULE)
      * @param liveEstimate         the running delay comes from the vehicle's last position (ADR-033)
      */
     public record TripRisk(UUID tripId, String shipmentNumber, String tripStatus, String carrierName,
             Double probability, RiskBand band, Long expectedDelayMinutes, RiskProvenance provenance,
-            UUID worstStopId, Integer worstStopSequence, String worstStopName, List<Factor> factors,
+            Integer sampleSize, UUID worstStopId, Integer worstStopSequence, String worstStopName, List<Factor> factors,
             Long runningDelayMinutes, boolean liveEstimate, List<StopRisk> stops) {
 
         public TripRisk {

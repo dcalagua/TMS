@@ -86,7 +86,7 @@ class CopilotDelayRiskTest {
         DelayRiskViews.StopRisk high = stop(STOP_A, 2, 0.72, RiskBand.HIGH, List.of(factor));
         DelayRiskViews.StopRisk medium = stop(STOP_B, 3, 0.45, RiskBand.MEDIUM, List.of());
         DelayRiskViews.TripRisk trip = new DelayRiskViews.TripRisk(TRIP, "SH-1", "IN_TRANSIT", "Transportes Lentos",
-                0.72, RiskBand.HIGH, 12L, RiskProvenance.HISTORY, STOP_A, 2, "Bodega", List.of(factor), 10L, false,
+                0.72, RiskBand.HIGH, 12L, RiskProvenance.HISTORY, 200, STOP_A, 2, "Bodega", List.of(factor), 10L, false,
                 List.of(low, high, medium));
         DelayRiskViews.TripsView view = new DelayRiskViews.TripsView(DAY, NOW,
                 new DelayRiskViews.ModelInfo(RiskProvenance.HISTORY, 200, 40, 0.2, NOW, DAY, DAY, 30), List.of(trip));

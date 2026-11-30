@@ -1,5 +1,7 @@
 import type { LiveMarkerState, LiveTripDetail, LiveVehicle } from "../../shared/api/liveFleetApi";
 import type { LiveMapRoute, LiveMapVehicle } from "../../shared/maps/LiveFleetMap";
+import type { DelayRiskTrip } from "../../shared/api/delayRiskApi";
+import { riskPercent } from "../../shared/ui/delayRisk";
 import { t } from "../../lib/i18n";
 
 /**
@@ -108,16 +110,24 @@ export function mappable(vehicles: LiveVehicle[]): (LiveVehicle & { position: No
 }
 
 /** El mapa necesita forma de marcador; la API da forma de viaje. */
-export function toMapVehicles(vehicles: LiveVehicle[]): LiveMapVehicle[] {
-  return mappable(vehicles).map((vehicle) => ({
-    id: vehicle.tripId,
-    latitude: vehicle.position.latitude,
-    longitude: vehicle.position.longitude,
-    color: LIVE_STATE_COLOR[vehicle.state],
-    heading: vehicle.position.headingDegrees,
-    label: vehicle.vehiclePlate ?? vehicle.shipmentNumber,
-    title: `${vehicle.vehiclePlate ?? vehicle.shipmentNumber} · ${t(LIVE_STATE_LABEL[vehicle.state])}`,
-  }));
+export function toMapVehicles(vehicles: LiveVehicle[], risks?: Map<string, DelayRiskTrip>): LiveMapVehicle[] {
+  return mappable(vehicles).map((vehicle) => {
+    const name = vehicle.vehiclePlate ?? vehicle.shipmentNumber;
+    const risk = risks?.get(vehicle.tripId);
+    // ADR-036: la etiqueta del camión lleva su riesgo cuando es medio o alto; el bajo no grita.
+    const showsRisk = risk?.probability != null && (risk.band === "MEDIUM" || risk.band === "HIGH");
+    const riskTag = showsRisk ? ` · ${riskPercent(risk.probability!)} %` : "";
+    return {
+      id: vehicle.tripId,
+      latitude: vehicle.position.latitude,
+      longitude: vehicle.position.longitude,
+      color: LIVE_STATE_COLOR[vehicle.state],
+      heading: vehicle.position.headingDegrees,
+      label: `${name}${riskTag}`,
+      title: `${name} · ${t(LIVE_STATE_LABEL[vehicle.state])}`
+        + (risk?.probability != null ? ` · ${t("Riesgo de retraso {{pct}} %", { pct: riskPercent(risk.probability) })}` : ""),
+    };
+  });
 }
 
 /** La ruta del vehículo abierto: paradas con coordenadas, hechas y pendientes, y su rastro. */
