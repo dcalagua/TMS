@@ -21,5 +21,11 @@ public enum EvidenceType {
     PHOTO,
 
     /** A signed delivery note, a returns slip, a customs stamp - anything document-shaped. */
-    DOCUMENT
+    DOCUMENT,
+
+    /**
+     * A short video of the delivery (V89, ADR-020 addendum): MP4, WebM or QuickTime, sniffed from the
+     * bytes, under its own size limit ({@code tms.storage.evidence.max-video-size}).
+     */
+    VIDEO
 }

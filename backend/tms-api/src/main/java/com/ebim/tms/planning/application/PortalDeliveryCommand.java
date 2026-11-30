@@ -23,11 +23,12 @@ import java.util.List;
  *     no refused amounts, the kilos are derived from the products' unit weights
  * @param photos zero to five
  * @param signature optional
+ * @param video optional, one short clip (V89): typed by its bytes, held to max-video-size
  */
 public record PortalDeliveryCommand(DeliveryResult result, OffsetDateTime deliveredAt, String receiverName,
         String receiverDocument, String notes, BigDecimal refusedWeightKg, BigDecimal refusedVolumeM3,
         BigDecimal refusedPallets, List<DeliveryResultRequest.RefusedLineRequest> refusedLines,
-        List<EvidenceUpload> photos, EvidenceUpload signature) {
+        List<EvidenceUpload> photos, EvidenceUpload signature, EvidenceUpload video) {
 
     public PortalDeliveryCommand {
         photos = photos == null ? List.of() : List.copyOf(photos);
@@ -43,7 +44,13 @@ public record PortalDeliveryCommand(DeliveryResult result, OffsetDateTime delive
         return new OrderAmounts(refusedWeightKg, refusedVolumeM3, refusedPallets);
     }
 
+    /** The same command with its video replaced - by the sniffed one, typed by its bytes. */
+    public PortalDeliveryCommand withVideo(EvidenceUpload checked) {
+        return new PortalDeliveryCommand(result, deliveredAt, receiverName, receiverDocument, notes, refusedWeightKg,
+                refusedVolumeM3, refusedPallets, refusedLines, photos, signature, checked);
+    }
+
     public boolean hasEvidence() {
-        return !photos.isEmpty() || signature != null;
+        return !photos.isEmpty() || signature != null || video != null;
     }
 }

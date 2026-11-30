@@ -124,6 +124,8 @@ class SchemaExposureIntegrationTest {
             // V80: customer notifications (ADR-032) and the delivery survey (ADR-029 addendum).
             "customer_notification_policy", "order_notification_contact", "customer_notification",
             "delivery_survey",
+            // V89: driver push (ADR-039) and the videos of an incident (ADR-020 addendum).
+            "push_device", "driver_push", "trip_exception_evidence",
             // V56: MasterAdmin commercial entitlements. Same posture as V51 - owner only, tms_app holds
             // no grant and a deny-all policy; the scoped read goes through a SECURITY DEFINER function.
             "platform_entitlement_applied", "platform_entitlement_audit", "platform_entitlement_jti",
@@ -211,7 +213,9 @@ class SchemaExposureIntegrationTest {
             "fleet_document", "fleet_document_policy", "fleet_compliance_settings",
             // V80: customer notifications and the delivery survey.
             "customer_notification_policy", "order_notification_contact", "customer_notification",
-            "delivery_survey");
+            "delivery_survey",
+            // V89: driver push devices and outbox, and the videos of an incident.
+            "push_device", "driver_push", "trip_exception_evidence");
 
     /**
      * The only tables allowed to carry a {@code company_id} and <em>not</em> the tenant policy.
@@ -419,7 +423,9 @@ class SchemaExposureIntegrationTest {
                                   'trip_load_check', 'trip_load_check_line',
                                   'location_position_proposal',
                                   -- V81 (ADR-033): the portal writes the phone's position.
-                                  'tracking_position']) AS t(name)
+                                  'tracking_position',
+                                  -- V89: the portal registers phones and attaches incident videos.
+                                  'push_device', 'trip_exception_evidence']) AS t(name)
                 WHERE NOT EXISTS (SELECT 1 FROM pg_policies p
                                    WHERE p.schemaname = 'tms' AND p.tablename = t.name
                                      AND p.policyname = 'p_carrier_scope' AND p.permissive = 'RESTRICTIVE')
@@ -544,6 +550,10 @@ class SchemaExposureIntegrationTest {
         withheld.put("order_notification_contact", List.of("DELETE"));
         withheld.put("customer_notification", List.of("DELETE"));
         withheld.put("delivery_survey", List.of("UPDATE", "DELETE"));
+        // V89: a phone is revoked, never deleted; a push is history; an incident video is append-only.
+        withheld.put("push_device", List.of("DELETE"));
+        withheld.put("driver_push", List.of("DELETE"));
+        withheld.put("trip_exception_evidence", List.of("UPDATE", "DELETE"));
         // Canonical location replaced these; they are read-only projections now (V23).
         withheld.put("origin", List.of("INSERT", "UPDATE", "DELETE"));
         withheld.put("destination", List.of("INSERT", "UPDATE", "DELETE"));

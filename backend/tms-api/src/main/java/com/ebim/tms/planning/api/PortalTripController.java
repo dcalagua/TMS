@@ -21,6 +21,7 @@ import com.ebim.tms.planning.application.TripStopFailureRequest;
 import com.ebim.tms.planning.domain.DeliveryResult;
 import com.ebim.tms.planning.domain.DocumentDeliveryReason;
 import com.ebim.tms.planning.domain.DocumentDeliveryStatus;
+import com.ebim.tms.planning.domain.TripExceptionType;
 import com.ebim.tms.shared.api.ApiHeaders;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.security.CompanyScope;
@@ -197,6 +198,30 @@ public class PortalTripController {
         return execution.fail(scope, tripId, stopId, idempotencyKey, request);
     }
 
+    /**
+     * The same failure with a video of what the driver found (V89): {@code multipart/form-data} with the
+     * fields of {@link TripStopFailureRequest} and one {@code video} part (MP4, WebM or MOV, sniffed from
+     * the bytes, up to {@code tms.storage.evidence.max-video-size}). One request, so the offline queue
+     * holds one entry and one {@code Idempotency-Key}.
+     */
+    @PostMapping(path = "/{tripId}/stops/{stopId}/fail", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('portal.stop:execute')")
+    @Operation(summary = "I could not serve a stop of my trip, with the reason and a video")
+    @Parameter(name = "X-Company-Id", in = ParameterIn.HEADER, required = true,
+            description = "Id of a company the caller is a member of")
+    public PortalTripDetailView failWithVideo(CompanyScope scope, @PathVariable UUID tripId,
+            @PathVariable UUID stopId,
+            @RequestHeader(name = ApiHeaders.IDEMPOTENCY_KEY, required = false) String idempotencyKey,
+            @RequestParam("exceptionType") TripExceptionType exceptionType,
+            @RequestParam(name = "occurredAt", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime occurredAt,
+            @RequestParam(name = "notes", required = false) String notes,
+            @RequestParam(name = "video", required = false) MultipartFile video) {
+        requireLength("notes", notes, 500);
+        return execution.fail(scope, tripId, stopId, idempotencyKey,
+                new TripStopFailureRequest(occurredAt, exceptionType, notes), uploadOrNull(video));
+    }
+
     @PostMapping("/{tripId}/incidents")
     @PreAuthorize("hasAuthority('portal.stop:execute')")
     @Operation(summary = "Report an incident on my trip or one of its stops")
@@ -206,6 +231,25 @@ public class PortalTripController {
             @RequestHeader(name = ApiHeaders.IDEMPOTENCY_KEY, required = false) String idempotencyKey,
             @Valid @RequestBody TripExceptionRequest request) {
         return execution.reportIncident(scope, tripId, idempotencyKey, request);
+    }
+
+    /** The same incident with a video of it (V89), as {@link #failWithVideo} does for a failed stop. */
+    @PostMapping(path = "/{tripId}/incidents", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('portal.stop:execute')")
+    @Operation(summary = "Report an incident on my trip or one of its stops, with a video")
+    @Parameter(name = "X-Company-Id", in = ParameterIn.HEADER, required = true,
+            description = "Id of a company the caller is a member of")
+    public PortalTripDetailView reportIncidentWithVideo(CompanyScope scope, @PathVariable UUID tripId,
+            @RequestHeader(name = ApiHeaders.IDEMPOTENCY_KEY, required = false) String idempotencyKey,
+            @RequestParam(name = "tripStopId", required = false) UUID tripStopId,
+            @RequestParam("exceptionType") TripExceptionType exceptionType,
+            @RequestParam(name = "occurredAt", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime occurredAt,
+            @RequestParam(name = "notes", required = false) String notes,
+            @RequestParam(name = "video", required = false) MultipartFile video) {
+        requireLength("notes", notes, 1000);
+        return execution.reportIncident(scope, tripId, idempotencyKey,
+                new TripExceptionRequest(tripStopId, exceptionType, occurredAt, notes), uploadOrNull(video));
     }
 
     /**
@@ -251,7 +295,8 @@ public class PortalTripController {
             @RequestParam(name = "refusedPallets", required = false) BigDecimal refusedPallets,
             @RequestParam(name = "refusedLines", required = false) String refusedLines,
             @RequestParam(name = "photos", required = false) List<MultipartFile> photos,
-            @RequestParam(name = "signature", required = false) MultipartFile signature) {
+            @RequestParam(name = "signature", required = false) MultipartFile signature,
+            @RequestParam(name = "video", required = false) MultipartFile video) {
         requireLength("receiverName", receiverName, 120);
         requireLength("receiverDocument", receiverDocument, 60);
         requireLength("notes", notes, 1000);
@@ -264,7 +309,7 @@ public class PortalTripController {
         return execution.recordDelivery(scope, tripId, stopId, orderId, idempotencyKey,
                 new PortalDeliveryCommand(result, deliveredAt, receiverName, receiverDocument, notes,
                         refusedWeightKg, refusedVolumeM3, refusedPallets, refusedLinesOf(refusedLines), uploads,
-                        signatureUpload));
+                        signatureUpload, uploadOrNull(video)));
     }
 
     /**
@@ -300,6 +345,10 @@ public class PortalTripController {
         if (value != null && value.length() > max) {
             throw new InvalidRequestException(field + " must be at most " + max + " characters.");
         }
+    }
+
+    private static EvidenceUpload uploadOrNull(MultipartFile file) {
+        return file == null || file.isEmpty() ? null : toUpload(file);
     }
 
     /** As {@code TripDeliveryController.toUpload}: the bare file name, never a path. */

@@ -122,7 +122,7 @@ export function DeliveryEvidenceDrawer({ orderNumber, stopLabel, status, onClose
             <Button component="label" variant="outlined" startIcon={<UploadFileRounded />} fullWidth
               sx={{ justifyContent: "flex-start", borderStyle: "dashed", py: 1.25, textTransform: "none" }}>
               {file ? file.name : t("Elegir fichero")}
-              <input type="file" hidden accept="image/*,application/pdf" onChange={pickFile} />
+              <input type="file" hidden accept="image/*,application/pdf,video/mp4,video/webm,video/quicktime" onChange={pickFile} />
             </Button>
           </Box>
 

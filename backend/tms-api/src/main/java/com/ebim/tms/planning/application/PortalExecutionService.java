@@ -82,13 +82,18 @@ public class PortalExecutionService {
     private final AuditActorProvider actors;
     private final Clock clock;
     private final TripLoadCheckService loadChecks;
+    private final IncidentEvidenceService incidentEvidence;
+    private final VideoEvidenceGate videoGate;
 
     @SuppressWarnings("java:S107")
     public PortalExecutionService(PortalTripService portal, TripRepository trips,
             PortalActionReceiptRepository receipts, TripStopExecutionService stopExecution,
             TripDeliveryService deliveries, DeliveryEvidenceService evidence, TripExceptionService exceptions,
             TripOrderAssignmentRepository assignments, OrderDeliveryRepository orderDeliveries,
-            AuditActorProvider actors, Clock clock, TripLoadCheckService loadChecks) {
+            AuditActorProvider actors, Clock clock, TripLoadCheckService loadChecks,
+            IncidentEvidenceService incidentEvidence, VideoEvidenceGate videoGate) {
+        this.incidentEvidence = incidentEvidence;
+        this.videoGate = videoGate;
         this.portal = portal;
         this.trips = trips;
         this.receipts = receipts;
@@ -132,16 +137,45 @@ public class PortalExecutionService {
     @Transactional
     public PortalTripDetailView fail(CompanyScope scope, UUID tripId, UUID stopId, String idempotencyKey,
             TripStopFailureRequest request) {
-        return execute(scope, tripId, stopId, null, PortalAction.STOP_FAIL, idempotencyKey,
-                () -> stopExecution.fail(scope, tripId, stopId, request));
+        return fail(scope, tripId, stopId, idempotencyKey, request, null);
+    }
+
+    /**
+     * The same, with a video of what the driver found (V89): attached to the incident the failure opens,
+     * in the same transaction. The video is sniffed before anything is written.
+     */
+    @Transactional
+    public PortalTripDetailView fail(CompanyScope scope, UUID tripId, UUID stopId, String idempotencyKey,
+            TripStopFailureRequest request, EvidenceUpload video) {
+        return execute(scope, tripId, stopId, null, PortalAction.STOP_FAIL, idempotencyKey, () -> {
+            EvidenceUpload checked = video == null ? null : incidentEvidence.requireVideo(video);
+            stopExecution.fail(scope, tripId, stopId, request);
+            if (checked != null && request.exceptionType() != null) {
+                incidentEvidence.attachToOpenIncident(scope, tripId, stopId, request.exceptionType(), checked);
+            }
+        });
     }
 
     /** A problem on the trip or one of its stops. */
     @Transactional
     public PortalTripDetailView reportIncident(CompanyScope scope, UUID tripId, String idempotencyKey,
             TripExceptionRequest request) {
+        return reportIncident(scope, tripId, idempotencyKey, request, null);
+    }
+
+    /** The same, with a video of the problem (V89), attached to the incident in the same transaction. */
+    @Transactional
+    public PortalTripDetailView reportIncident(CompanyScope scope, UUID tripId, String idempotencyKey,
+            TripExceptionRequest request, EvidenceUpload video) {
         return execute(scope, tripId, request.tripStopId(), null, PortalAction.INCIDENT_REPORT, idempotencyKey,
-                () -> exceptions.report(scope, tripId, request));
+                () -> {
+                    EvidenceUpload checked = video == null ? null : incidentEvidence.requireVideo(video);
+                    exceptions.report(scope, tripId, request);
+                    if (checked != null) {
+                        incidentEvidence.attachToOpenIncident(scope, tripId, request.tripStopId(),
+                                request.exceptionType(), checked);
+                    }
+                });
     }
 
     /**
@@ -155,8 +189,8 @@ public class PortalExecutionService {
     public PortalTripDetailView recordDelivery(CompanyScope scope, UUID tripId, UUID stopId, UUID orderId,
             String idempotencyKey, PortalDeliveryCommand command) {
         return execute(scope, tripId, stopId, orderId, PortalAction.DELIVERY_RECORD, idempotencyKey, () -> {
-            requireEvidenceAcceptable(command);
-            DeliveryResultRequest request = toRequest(scope, tripId, orderId, command);
+            PortalDeliveryCommand checked = requireEvidenceAcceptable(command);
+            DeliveryResultRequest request = toRequest(scope, tripId, orderId, checked);
             deliveries.record(scope, tripId, stopId, orderId, request);
             if (command.hasEvidence()) {
                 OrderDelivery delivery = orderDeliveries
@@ -167,6 +201,9 @@ public class PortalExecutionService {
                 }
                 if (command.signature() != null) {
                     evidence.attach(scope, tripId, delivery.id(), EvidenceType.SIGNATURE, null, command.signature());
+                }
+                if (checked.video() != null) {
+                    evidence.attach(scope, tripId, delivery.id(), EvidenceType.VIDEO, null, checked.video());
                 }
             }
         });
@@ -219,9 +256,10 @@ public class PortalExecutionService {
         return portal.detail(scope, tripId);
     }
 
-    private void requireEvidenceAcceptable(PortalDeliveryCommand command) {
+    /** @return the command, its video (if any) typed by its bytes: sniffed here, before anything is written */
+    private PortalDeliveryCommand requireEvidenceAcceptable(PortalDeliveryCommand command) {
         if (!command.hasEvidence()) {
-            return;
+            return command;
         }
         if (!evidence.isEnabled()) {
             // 400 and not 503: no retry will help, and the offline queue must show it rather than
@@ -236,6 +274,7 @@ public class PortalExecutionService {
         if (command.signature() != null) {
             evidence.requireAcceptable(EvidenceType.SIGNATURE, command.signature());
         }
+        return command.video() == null ? command : command.withVideo(videoGate.sniffed(command.video()));
     }
 
     /**

@@ -60,6 +60,9 @@ tms:
   customer-notifications:
     # Same reason (V80): tests drive CustomerNotificationDispatchService.dispatchDue() by hand.
     dispatch-enabled: false
+  push:
+    # Same reason (V89): tests drive DriverPushDispatchService.dispatchDue() by hand.
+    dispatch-enabled: false
 
 logging:
   level:

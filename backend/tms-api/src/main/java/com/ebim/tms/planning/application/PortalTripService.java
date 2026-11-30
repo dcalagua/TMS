@@ -167,7 +167,7 @@ public class PortalTripService {
         List<PortalIncidentView> incidents = plan.exceptions().stream()
                 .map(exception -> new PortalIncidentView(exception.id(), exception.tripStopId(),
                         exception.stopSequence(), exception.exceptionType(), exception.status(),
-                        exception.reportedAt(), exception.notes(), exception.resolvedAt()))
+                        exception.reportedAt(), exception.notes(), exception.resolvedAt(), exception.videoCount()))
                 .toList();
         // ADR-037: a stop order the office changed after departure is news to the driver.
         PortalTripDetailView.RouteChange routeChange = trip.sequenceChangedAt() != null

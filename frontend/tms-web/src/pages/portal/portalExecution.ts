@@ -5,10 +5,11 @@ import {
   type DeliveryResult, type StopExecutionStatus, type TripExceptionType,
 } from "../../shared/api/planningApi";
 import {
-  MAX_REPORT_PHOTOS, sendPortalExecution,
+  MAX_REPORT_PHOTOS, actionVideo, sendPortalExecution,
   type PortalExecutionAction, type PortalStopTransition, type PortalTripDetail,
 } from "../../shared/api/portalApi";
 import { photoProblem } from "../../lib/images";
+import { MAX_OFFLINE_VIDEO_BYTES, MAX_VIDEO_BYTES, fmtMegabytes, videoProblem, type VideoProblem } from "../../lib/videos";
 import { t } from "../../lib/i18n";
 import { usePortalOffline } from "./offline/offlineContext";
 import { classifySendError } from "./offline/network";
@@ -129,6 +130,17 @@ export function validateDelivery(values: DeliveryFormValues, loaded: Loaded): De
   return errors;
 }
 
+/** La frase de un video que no se puede enviar (V89). */
+export function describeVideoProblem(problem: VideoProblem): string {
+  switch (problem) {
+    case "type": return t("El archivo no es un video. Graba uno con la cámara.");
+    case "size": return t("El video pesa más de {{max}}. Grábalo más corto.", { max: fmtMegabytes(MAX_VIDEO_BYTES) });
+    case "offlineSize":
+      return t("Sin señal solo se guardan videos de hasta {{max}}. Grábalo más corto o espera a tener señal.",
+        { max: fmtMegabytes(MAX_OFFLINE_VIDEO_BYTES) });
+  }
+}
+
 /** Cómo terminó un envío: el servidor lo tiene, o espera en la cola del teléfono. */
 export type ExecutionOutcome = "sent" | "queued";
 
@@ -154,8 +166,16 @@ export function usePortalExecution(companyId: string, tripId: string, shipmentNu
   const offline = usePortalOffline();
 
   return useCallback(async (action: PortalExecutionAction, title: string, idempotencyKey: string,
-    reportedAt: string): Promise<ExecutionOutcome> => {
-    const queue = async (): Promise<ExecutionOutcome> => {
+    reportedAt: string, options: { onUploadProgress?: (fraction: number) => void } = {}): Promise<ExecutionOutcome> => {
+    const video = actionVideo(action);
+    const queue = async (afterFailedSend = false): Promise<ExecutionOutcome> => {
+      // V89: la cola del teléfono (IndexedDB) no guarda videos grandes - ver MAX_OFFLINE_VIDEO_BYTES.
+      if (video && video.size > MAX_OFFLINE_VIDEO_BYTES) {
+        throw new ExecutionRejectedError(afterFailedSend
+          ? t("No se pudo enviar y el video pesa demasiado para guardarlo en el teléfono ({{max}} como máximo). Inténtalo con mejor señal o grábalo más corto.",
+            { max: fmtMegabytes(MAX_OFFLINE_VIDEO_BYTES) })
+          : describeVideoProblem("offlineSize"));
+      }
       try {
         await offline.enqueue({
           kind: "EXECUTION", companyId, tripId, idempotencyKey, action, title, reportedAt, shipmentNumber,
@@ -167,9 +187,14 @@ export function usePortalExecution(companyId: string, tripId: string, shipmentNu
       return "queued";
     };
 
+    if (video) {
+      const problem = videoProblem(video, false);
+      if (problem) throw new ExecutionRejectedError(describeVideoProblem(problem));
+    }
     if (!offline.online || offline.hasQueuedExecution(tripId)) return queue();
     try {
-      const detail = await sendPortalExecution(companyId, tripId, action, idempotencyKey);
+      const detail = await sendPortalExecution(companyId, tripId, action, idempotencyKey,
+        video ? options.onUploadProgress : undefined);
       queryClient.setQueryData<Served<PortalTripDetail>>(portalTripKey(companyId, tripId),
         () => ({ data: detail, savedAt: null }));
       void queryClient.invalidateQueries({ queryKey: portalTripsKey(companyId) });
@@ -177,7 +202,7 @@ export function usePortalExecution(companyId: string, tripId: string, shipmentNu
       return "sent";
     } catch (error) {
       const failure = classifySendError(error);
-      if (failure === "network" || failure === "server") return queue();
+      if (failure === "network" || failure === "server") return queue(true);
       throw new ExecutionRejectedError(describeReportError(error));
     }
   }, [companyId, tripId, shipmentNumber, offline, queryClient]);

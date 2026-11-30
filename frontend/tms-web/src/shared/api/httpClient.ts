@@ -197,6 +197,55 @@ export interface RequestOptions {
    * pone siempre este cliente.
    */
   headers?: Record<string, string>;
+  /**
+   * V89: el avance de la subida de un `formData`, de 0 a 1 - un video de 30 MB tarda en salir con
+   * poca señal y la persona tiene que ver que avanza. `fetch` no informa del avance de lo que
+   * envía, así que con esta opción la petición va por `XMLHttpRequest`; el resto (cabeceras,
+   * errores, el único reintento tras refrescar la sesión) es idéntico.
+   */
+  onUploadProgress?: (fraction: number) => void;
+}
+
+/**
+ * Una subida por `XMLHttpRequest`, devuelta como un `Response` para que el resto del cliente no
+ * distinga por qué camino salió. Solo se usa con `onUploadProgress`.
+ */
+function sendWithProgress(url: string, method: string, headers: Record<string, string>, formData: FormData,
+  signal: AbortSignal | undefined, onProgress: (fraction: number) => void): Promise<Response> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open(method, url);
+    // Texto: una subida con avance responde JSON (el viaje, o un Problem Details), nunca un fichero.
+    xhr.responseType = "text";
+    for (const [name, value] of Object.entries(headers)) xhr.setRequestHeader(name, value);
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0) onProgress(Math.min(1, event.loaded / event.total));
+    };
+    xhr.onload = () => {
+      try {
+        const responseHeaders = new Headers();
+        xhr.getAllResponseHeaders().trim().split(/[\r\n]+/).forEach((line) => {
+          const separator = line.indexOf(":");
+          if (separator > 0) responseHeaders.append(line.slice(0, separator).trim(), line.slice(separator + 1).trim());
+        });
+        onProgress(1);
+        const empty = xhr.status === 204 || xhr.status === 205 || xhr.status === 304;
+        const text = typeof xhr.response === "string" ? xhr.response : String(xhr.responseText ?? "");
+        resolve(new Response(empty ? null : text, { status: xhr.status, headers: responseHeaders }));
+      } catch (failure) {
+        reject(failure);
+      }
+    };
+    // Como `fetch`: sin respuesta es un TypeError, que la cola del portal lee como «sin red».
+    xhr.onerror = () => reject(new TypeError("Network request failed"));
+    xhr.ontimeout = () => reject(new TypeError("Network request timed out"));
+    xhr.onabort = () => reject(new DOMException("Aborted", "AbortError"));
+    if (signal) {
+      if (signal.aborted) { xhr.abort(); return; }
+      signal.addEventListener("abort", () => xhr.abort(), { once: true });
+    }
+    xhr.send(formData);
+  });
 }
 
 function buildUrl(path: string, query?: RequestOptions["query"]): string {
@@ -283,14 +332,16 @@ async function sendRequest(path: string, options: RequestOptions, token: string 
     headers[COMPANY_ID_HEADER] = companyId;
   }
 
-  const response = await fetch(buildUrl(path, query), {
-    method,
-    headers,
-    signal,
-    // `Content-Type` se omite deliberadamente con FormData: fetch lo añade junto con el
-    // boundary del multipart, y ponerlo a mano produce un cuerpo que el servidor no sabe partir.
-    body: formData ?? (body === undefined ? undefined : JSON.stringify(body)),
-  });
+  const response = formData && options.onUploadProgress && typeof XMLHttpRequest !== "undefined"
+    ? await sendWithProgress(buildUrl(path, query), method, headers, formData, signal, options.onUploadProgress)
+    : await fetch(buildUrl(path, query), {
+      method,
+      headers,
+      signal,
+      // `Content-Type` se omite deliberadamente con FormData: fetch lo añade junto con el
+      // boundary del multipart, y ponerlo a mano produce un cuerpo que el servidor no sabe partir.
+      body: formData ?? (body === undefined ? undefined : JSON.stringify(body)),
+    });
 
   const payload = await parseBody(response, responseType);
 
@@ -352,7 +403,10 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
  */
 export function apiUpload<T>(
   path: string,
-  options: { companyId?: string; formData: FormData; signal?: AbortSignal; headers?: Record<string, string> },
+  options: {
+    companyId?: string; formData: FormData; signal?: AbortSignal; headers?: Record<string, string>;
+    onUploadProgress?: (fraction: number) => void;
+  },
 ): Promise<T> {
   return apiRequest<T>(path, { method: "POST", ...options });
 }

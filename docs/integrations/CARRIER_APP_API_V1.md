@@ -137,13 +137,16 @@ section 4 exists. Read the mode from `GET .../load-check` and gate the UI.
 | `refusedLines` | JSON text | `PARTIAL` with lines: `[{"orderLineId":"...","quantity":5,"notes":"caja rota"}]`. |
 | `photos` | file, 0..5 | JPEG/PNG/WebP. |
 | `signature` | file, 0..1 | The handwritten signature as an **image** (PNG recommended; the web portal draws it on a canvas and exports PNG). |
+| `video` | file, 0..1 | **V89.** A short clip: MP4, WebM or QuickTime (`.mov`), at most `30 MB` by default (deployment setting `tms.storage.evidence.max-video-size`). The type is **sniffed from the bytes**; the part's declared type may be `video/*` or `application/octet-stream`. Anything else, a fake video or an oversized one is a `400` and nothing is recorded. Duration is not checked by the server - keep clips short (≤ 60 s recommended). |
 
 The stop must have been reached (`arrive`) first (`409` otherwise). Files require
 `evidenceEnabled: true` on the trip; with it `false`, send the result without files (`400` otherwise).
 The answer is the portal trip; the order's `delivery` now has `result`, `receiverName`, `source:
 "CARRIER_PORTAL"` and `evidenceCount`. A replay with the same key changes nothing.
 
-**Video:** not supported in v1 (the evidence store accepts images and PDF only).
+**Video (V89):** the `video` part above. A rejected video rejects the whole request (the result is not
+recorded either), so the app can fix it and resend with the **same** key. Record at 720p or lower; a
+minute of 1080p does not fit in 30 MB.
 
 ### 3.2 Printable "Constancia de entrega"
 
@@ -511,6 +514,22 @@ address, the customer, the plate or any person's name (ADR-035 addendum). Each c
 
 ---
 
+## 7c. An incident or a failed stop with a video (V89)
+
+The two JSON endpoints of V70 also accept `multipart/form-data`, same path, same permission
+(`portal.stop:execute`), same `Idempotency-Key` rules, with one optional `video` part (rules of 3.1):
+
+* `POST /portal/trips/{tripId}/incidents` - parts `exceptionType` (required), `tripStopId`,
+  `occurredAt`, `notes` (≤1000), `video`.
+* `POST /portal/trips/{tripId}/stops/{stopId}/fail` - parts `exceptionType` (required), `occurredAt`,
+  `notes` (≤500), `video`.
+
+The video is attached to the incident the request opens (or to the open one it restates) in the same
+transaction. The answer is the portal trip; each `incidents[]` item now carries `videoCount`. Send JSON
+as before when there is no video.
+
+---
+
 ## 8. What the office does with it (for context; not callable by a carrier)
 
 | Office endpoint | Permission |
@@ -520,6 +539,7 @@ address, the customer, the plate or any person's name (ADR-035 addendum). Each c
 | `GET /planning/trips/{tripId}/load-check`, `GET .../load-check/photo` | `planning.trip:read` |
 | `GET /masterdata/location-proposals?status=PENDING`, `POST .../{id}/approve|reject` `{"note"}` | `masterdata.location:read` / `:manage` |
 | `GET/PUT /admin/companies/current/driver-app` `{"loadCheckMode": "OFF|OPTIONAL|REQUIRED"}` | `iam.company:read` / `:manage` |
+| `GET /planning/trips/{tripId}/exceptions/{exceptionId}/evidence`, `GET .../evidence/{id}/content` (V89, incident videos) | `planning.trip:read` |
 
 A carrier user calling these gets `403`.
 
@@ -539,3 +559,72 @@ A carrier user calling these gets `403`.
 
 Additive changes (new optional fields in responses, new endpoints) may happen without notice; ignore
 unknown JSON fields. Anything breaking gets a `v2` document.
+
+---
+
+## 11. Push notifications (V89, ADR-039, new)
+
+TMS rings the driver's phone through **Firebase Cloud Messaging (HTTP v1)**. The app registers its FCM
+registration token with TMS; TMS never talks to the app any other way. A push is a **nudge, not data**:
+on receiving one, re-read the trip (`GET /portal/trips/{tripId}`) or the chat. Delivery is best effort
+and at least once.
+
+### 11.1 Register (or refresh) this phone
+
+`POST /portal/devices` - JSON, permission `portal.trip:read` (every carrier user), header `X-Company-Id`.
+No `Idempotency-Key` needed: the call is **idempotent on the token**.
+
+```json
+{ "platform": "ANDROID", "registrationToken": "<FCM registration token>", "appVersion": "1.4.0" }
+```
+
+| Field | Rule |
+|---|---|
+| `platform` | `ANDROID` (the app). `WEB` is accepted but never targeted (Web Push is out of scope). |
+| `registrationToken` | Required, ≤4096 characters. **Sensitive**: never echoed, never logged by TMS. |
+| `appVersion` | Optional, ≤40 characters. |
+
+`200 OK`:
+
+```json
+{ "id": "3f0c…", "platform": "ANDROID", "appVersion": "1.4.0",
+  "lastSeenAt": "2026-11-30T13:05:00Z", "createdAt": "2026-11-30T08:00:00Z" }
+```
+
+Call it **after every sign-in, on every app start, and in `FirebaseMessagingService.onNewToken`**. The
+same token by the same user returns the same `id` (refreshes `lastSeenAt`/`appVersion`). Keep the `id`
+for logout. The same token registered by another user of the company (a shared phone) moves the
+registration to the new user. Errors: `400` (bad platform / empty token), `403` (not a carrier user),
+`409` (the token is still registered for **another carrier** of the company - log out there first),
+`423` (tenant suspended - retry on the next start).
+
+### 11.2 Logout
+
+`DELETE /portal/devices/{id}` - `204 No Content`, also when already logged out. `404` when the id is not
+one of the caller's own devices. Call it **before** clearing the session on sign-out, so the phone stops
+ringing for this user.
+
+A token FCM reports as `UNREGISTERED` (app uninstalled, data cleared) is revoked by TMS automatically;
+the next `onNewToken` + register brings the phone back.
+
+### 11.3 What arrives
+
+An FCM message with a `notification` (title/body in Spanish, ready to show) and `data`:
+
+| `data.type` | When | Other `data` keys | Suggested action on tap |
+|---|---|---|---|
+| `TRIP_DISPATCHED` | The warehouse dispatched a trip of your carrier; it is now in the portal. Once per trip. | `tripId`, `pushId` | Open the trip |
+| `CHAT_MESSAGE` | The office wrote in the trip chat. Body = the message (cut at 140 chars) or «Te enviaron una foto.» | `tripId`, `pushId` | Open the chat (section 5) |
+| `STOPS_RESEQUENCED` | The office changed the order of the stops of a trip you already see. | `tripId`, `stopId` (the next outstanding stop, when known), `pushId` | Re-read the trip, show the next stop |
+
+Android specifics: `android.priority = HIGH`, `android.notification.channel_id = "tms_driver"` (create
+that channel at startup, importance HIGH), `collapse_key = <type>-<tripId>` (a newer push of the same
+kind for the same trip replaces the older one). All `data` values are strings. Treat unknown `type`
+values as "open the trip list" - new types may be added.
+
+### 11.4 Who receives
+
+Every phone registered by an active user of the trip's carrier in that company. There is no per-driver
+targeting yet (TMS has no link from a fleet driver to an app user): a carrier with several drivers
+receives pushes for all its trips. A trip rings only once the portal can show it (dispatched by the
+warehouse), so a tap never lands on "trip not found".

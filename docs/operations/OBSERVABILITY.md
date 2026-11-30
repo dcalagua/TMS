@@ -48,6 +48,9 @@ either direction — it caught two wrong names in the first version of this docu
 | **`tms.costing.own_fleet.quotes`** | `outcome` = `costed` / `incomplete` / `no_profile` / `no_vehicle` / `not_own_fleet` | **JOB 24.** A *configuration* signal. `no_profile` climbing after a fleet expansion is somebody having added trucks and not their rates |
 | **`tms.planning.en_route.optimizations`** | `outcome` = `proposed_improved` / `proposed_unchanged` / `applied` / `conflict` | **ADR-037.** Re-optimising trips on the road. `conflict` climbing = dispatchers deciding on stale proposals (drivers closing stops while they read) - shorten the time between proposing and applying. `applied` at zero while proposals are improved = nobody trusts the figures |
 | **`tms.planning.urgent_insertions`** | `outcome` = `evaluated` / `no_option` / `not_eligible` / `applied_draft` / `applied_confirmed` / `applied_on_road` | **ADR-037.** Same-day urgent orders. `no_option` climbing = today's fleet is full or loaded before urgent orders arrive; `applied_on_road` is the share inserted with goods declared on board |
+| `tms.driver_push.queued` / `tms.driver_push.queue_failed` | | **V89, ADR-039.** Pushes to drivers queued in the business transaction. `queue_failed` above zero means the outbox insert is failing (the business change still stood) |
+| `tms.driver_push.sent` / `tms.driver_push.failed` | | A push that reached at least one phone / ran out of attempts. `failed` climbing with `provider=FCM` = credentials or project wrong |
+| `tms.driver_push.device_revoked` | | Phones FCM said are gone (`UNREGISTERED`). A burst after an app release means the app stopped refreshing its token |
 
 ### Reading `tms.costing.own_fleet.quotes`
 

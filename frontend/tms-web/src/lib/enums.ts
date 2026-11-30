@@ -674,6 +674,7 @@ export const ENUM_LABELS = {
     DOCUMENT: "Documento",
     PHOTO: "Foto",
     SIGNATURE: "Firma",
+    VIDEO: "Video",
   },
   locationRole: {
     DESTINATION: "Destino",
