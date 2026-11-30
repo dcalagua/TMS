@@ -226,3 +226,93 @@ stops now carry `executionStatus`, `allowedExecutionTransitions`, the actual tim
 A login per driver, automatic arrival from positions (ADR-011), resolving an incident from the portal,
 and per-line delivery quantities from the portal (the office and the integration API own
 `order_delivery_line`).
+
+## Addendum (V82, 2026-11-30) - driver app parity: chat, load check, field location, POD print
+
+**Status:** Implemented with V82 on `feat/driver-app-parity`. Amends section 2 (four more tables under
+the carrier boundary) and section 6 (the portal API). Contract for the native Android client:
+`docs/integrations/CARRIER_APP_API_V1.md`. No new permission: the portal reuses `portal.trip:read`
+and `portal.stop:execute`; the office reuses `planning.trip:read|execute`,
+`masterdata.location:read|manage` and `iam.company:read|manage`.
+
+### Decision
+
+- **Trip chat (`tms.trip_message`).** One thread per trip between the carrier and the office: text up
+  to 1000 characters and/or one photo in the evidence store (ADR-006/ADR-020, never a URL), the
+  author's app user and side (`CARRIER`|`OFFICE`), the phone's `sent_at`, and one read marker per row
+  set by the other side. The message carries its own `Idempotency-Key` (unique per company, author
+  and key), so the offline outbox replays it safely. A carrier message raises
+  `TRIP_MESSAGE_RECEIVED` keyed on the trip **and the first unread carrier message**, so a burst rings
+  once and the office opening the chat resolves it; the next message after that rings again. Both
+  sides poll (Realtime stays deferred). The office side is a drawer in the trip workspace with the
+  unread count on its button. The author is recorded as the app user (the scope does not carry a
+  membership id; app user + company identify the membership).
+- **Load check before the first stop (`tms.trip_load_check`, `_line`).** The driver confirms the
+  orders of the trip with their quantities and products, optionally with a photo of the loaded truck,
+  and notes each discrepancy (`MISSING`|`EXTRA`|`DAMAGED`, per order or per order line, quantity
+  optional, reason required). **A check, not a dispatch:** it moves no trip and no order (ADR-009);
+  the warehouse dispatch remains the dispatch source (ADR-013). With discrepancies it opens a trip
+  exception of the new type `LOAD_DISCREPANCY` through `TripExceptionService` - the office's own door,
+  with its timeline entry and `EXCEPTION_OPENED` bell - and links it on the check. One check per trip,
+  written once. Per company, `company_settings.load_check_mode`: `OFF`, `OPTIONAL` (default),
+  `REQUIRED`. `REQUIRED` makes `PortalExecutionService` refuse the portal's stop actions (`409`) until
+  the check exists; the office is never blocked. For claims, `LOAD_DISCREPANCY` suggests `SHORTAGE`.
+- **Customer location from the field (`tms.location_position_proposal`).** At a stop the driver sends
+  the phone's fresh position and accuracy (and a note) as a **proposal**, with the location's
+  coordinates at that moment for comparison. Nothing changes until an office user with
+  `masterdata.location:manage` approves it in "Ubicaciones propuestas por conductores" (a map compares
+  current vs proposed); approval writes `tms.location` through the new
+  `LocationCoordinatesPort` (implemented by masterdata, audited as an `UPDATE` of the location naming
+  the proposal). ADR-007/ADR-011 hold: a position informs a person and moves no lifecycle.
+- **POD signature.** Already in place since V70: the portal's delivery sheet captures a handwritten
+  signature on a canvas (`SignaturePad`) and sends it as the `signature` part, stored as
+  `EvidenceType.SIGNATURE`. Short video is **not** added: the evidence store accepts images and PDF,
+  and widening it is not trivial (size, transcoding, preview).
+- **Printable proof of delivery.** `/trips/{tripId}/stops/{stopId}/pod` ("Constancia de entrega"), a
+  print-styled office page like the route sheet: each order's result, receiver, times, the arrival's
+  distance to the destination, photos and signature; browser print-to-PDF.
+- **Catalogue values without clobbering siblings.** V82 extends `ck_notification_type` and
+  `ck_trip_exception_type` from their **current** definition (`pg_get_constraintdef`) instead of
+  re-typing the list, so a value added by a sibling migration of the same release is kept.
+
+### RLS (V82)
+
+`p_tenant_company_scope` on the four tables, and RESTRICTIVE `p_carrier_scope`: `trip_message`,
+`trip_load_check` and `location_position_proposal` defer to `tms.trip`; `trip_load_check_line` to its
+check. Grants: messages, checks and lines are append-only (only `trip_message.read_at` is updatable,
+by column grant); proposals are updated once by the review and never deleted.
+`DriverAppParityIntegrationTest` proves carrier B can neither read nor write carrier A's rows as the
+runtime role, and gets one `404` through the API.
+
+### API (portal; `Idempotency-Key` on every write)
+
+| Method | Path | Permission |
+|---|---|---|
+| GET | `/api/v1/portal/trips/{tripId}/messages` | `portal.trip:read` |
+| POST (multipart `body`, `sentAt`, `photo`) | `/api/v1/portal/trips/{tripId}/messages` | `portal.stop:execute` |
+| POST | `/api/v1/portal/trips/{tripId}/messages/read` | `portal.trip:read` |
+| GET | `/api/v1/portal/trips/{tripId}/messages/{messageId}/photo` | `portal.trip:read` |
+| GET | `/api/v1/portal/trips/{tripId}/load-check` | `portal.trip:read` |
+| POST (multipart `checkedAt`, `notes`, `discrepancies` JSON, `photo`) | `/api/v1/portal/trips/{tripId}/load-check` | `portal.stop:execute` |
+| GET | `/api/v1/portal/trips/{tripId}/load-check/photo` | `portal.trip:read` |
+| GET | `/api/v1/portal/trips/{tripId}/location-proposals` | `portal.trip:read` |
+| POST `{latitude, longitude, accuracyM?, note?, capturedAt?}` | `/api/v1/portal/trips/{tripId}/stops/{stopId}/location-proposal` | `portal.stop:execute` |
+
+Office: `GET|POST /api/v1/planning/trips/{tripId}/messages`, `POST .../messages/read`,
+`GET .../messages/{id}/photo`, `GET /api/v1/planning/trip-messages/unread`,
+`GET /api/v1/planning/trips/{tripId}/load-check[/photo]`,
+`GET /api/v1/masterdata/location-proposals?status=`, `POST .../{id}/approve|reject`,
+`GET|PUT /api/v1/admin/companies/current/driver-app`.
+
+### Offline (ADR-019 section 1)
+
+The outbox gains a third kind of entry, `DRIVER` (message, load check, location proposal, files as
+blobs). It shares the per-trip lane with the `EXECUTION` entries, so a load check made offline is sent
+before the arrival that depends on it.
+
+### Still deferred
+
+Push notifications to the phone and live chat (Realtime), video evidence, re-doing a load check,
+automatic application of proposals, and a `geo_source` stamp on the location when a proposal is
+applied (a sibling branch adds `geo_source` columns in V79; the integrator can set it to a
+`DRIVER_PROPOSAL` value in `LocationCoordinatesAdapter`).
