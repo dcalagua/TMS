@@ -10,6 +10,7 @@ import com.ebim.tms.planning.application.optimization.VrpProblem;
 import com.ebim.tms.planning.application.optimization.VrpSolution;
 import com.ebim.tms.planning.domain.EtaSource;
 import com.ebim.tms.planning.domain.PlanningRun;
+import com.ebim.tms.planning.domain.ShipmentEventType;
 import com.ebim.tms.planning.domain.StopSchedule;
 import com.ebim.tms.planning.domain.StopScheduleEngine;
 import com.ebim.tms.planning.domain.Trip;
@@ -103,13 +104,15 @@ public class TripSequenceOptimizationService {
     private final TripService tripService;
     private final AuditActorProvider auditActorProvider;
     private final AuditRecorder auditRecorder;
+    private final ShipmentEventPublisher events;
 
     public TripSequenceOptimizationService(TripRepository tripRepository,
             PlanningRunRepository planningRunRepository, RoutingPort routingPort, StopServicePort stopServicePort,
             LocationTimeZonePort timeZonePort, OriginLookupPort originLookupPort,
             DestinationLookupPort destinationLookupPort, RouteSequenceOptimizer optimizer,
             RouteOptimizationProperties properties, StopEtaService stopEtaService, TripService tripService,
-            AuditActorProvider auditActorProvider, AuditRecorder auditRecorder) {
+            AuditActorProvider auditActorProvider, AuditRecorder auditRecorder, ShipmentEventPublisher events) {
+        this.events = events;
         this.tripRepository = tripRepository;
         this.planningRunRepository = planningRunRepository;
         this.routingPort = routingPort;
@@ -194,6 +197,16 @@ public class TripSequenceOptimizationService {
         metadata.put("windowViolationsBefore", before.windowViolations());
         metadata.put("windowViolationsAfter", after.windowViolations());
         auditRecorder.record(scope, AuditAggregateType.TRIP, trip.id(), AuditAction.UPDATE, metadata);
+
+        // A committed plan has been seen outside (ADR-013): the warehouse learns its stop order changed
+        // through the same SHIPMENT_CHANGED (TRANSPORT_PLAN_UPDATED) a driver change emits. A draft is
+        // nobody else's business yet.
+        if (trip.confirmedAt() != null) {
+            Map<String, Object> change = new LinkedHashMap<>();
+            change.put("change", "STOP_SEQUENCE");
+            change.put("source", source);
+            events.publish(scope, trip, ShipmentEventType.SHIPMENT_CHANGED, OffsetDateTime.now(), change);
+        }
 
         if (trip.plannedDepartureAt() != null) {
             stopEtaService.recompute(scope, trip.id());
