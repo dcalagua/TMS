@@ -101,6 +101,14 @@ public enum NotificationType {
      * failure somebody has since sorted out is worse than no bell.
      */
     DELIVERY_FAILED(NotificationSeverity.CRITICAL, NotificationEntityType.TRIP,
+            Permission.MONITORING_TRANSPORT_READ),
+
+    /**
+     * The carrier on a shipment wrote to the office in the trip chat (migration V82). One alert per
+     * unread burst - keyed on the trip and the first message nobody in the office has read yet - and
+     * resolved when somebody here opens the chat, so ten messages in a row ring once.
+     */
+    TRIP_MESSAGE_RECEIVED(NotificationSeverity.INFO, NotificationEntityType.TRIP,
             Permission.MONITORING_TRANSPORT_READ);
 
     private final NotificationSeverity severity;

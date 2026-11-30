@@ -129,7 +129,8 @@ class NotificationServiceTest {
                             NotificationType.EXCEPTION_OPENED,
                             NotificationType.DELIVERY_FAILED,
                             NotificationType.TRIP_DISPATCHED,
-                            NotificationType.TRIP_READY_TO_CLOSE);
+                            NotificationType.TRIP_READY_TO_CLOSE,
+                            NotificationType.TRIP_MESSAGE_RECEIVED);
         }
 
         @Test

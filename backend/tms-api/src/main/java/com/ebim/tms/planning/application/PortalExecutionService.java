@@ -23,7 +23,9 @@ import com.ebim.tms.shared.reference.OrderAmounts;
 import com.ebim.tms.shared.security.CompanyScope;
 import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.util.EnumSet;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -64,6 +66,9 @@ public class PortalExecutionService {
 
     static final int MAX_KEY = 128;
     static final int MAX_PHOTOS = 5;
+    /** The actions the V82 load check gates when the company requires it. */
+    private static final Set<PortalAction> STOP_ACTIONS = EnumSet.of(PortalAction.STOP_ARRIVE,
+            PortalAction.STOP_START_SERVICE, PortalAction.STOP_COMPLETE, PortalAction.STOP_FAIL);
 
     private final PortalTripService portal;
     private final TripRepository trips;
@@ -76,13 +81,14 @@ public class PortalExecutionService {
     private final OrderDeliveryRepository orderDeliveries;
     private final AuditActorProvider actors;
     private final Clock clock;
+    private final TripLoadCheckService loadChecks;
 
     @SuppressWarnings("java:S107")
     public PortalExecutionService(PortalTripService portal, TripRepository trips,
             PortalActionReceiptRepository receipts, TripStopExecutionService stopExecution,
             TripDeliveryService deliveries, DeliveryEvidenceService evidence, TripExceptionService exceptions,
             TripOrderAssignmentRepository assignments, OrderDeliveryRepository orderDeliveries,
-            AuditActorProvider actors, Clock clock) {
+            AuditActorProvider actors, Clock clock, TripLoadCheckService loadChecks) {
         this.portal = portal;
         this.trips = trips;
         this.receipts = receipts;
@@ -94,6 +100,7 @@ public class PortalExecutionService {
         this.orderDeliveries = orderDeliveries;
         this.actors = actors;
         this.clock = clock;
+        this.loadChecks = loadChecks;
     }
 
     /** The vehicle is at the stop, with the phone's position when the browser gave one (V75). */
@@ -192,6 +199,10 @@ public class PortalExecutionService {
             throw new ConflictException("Trip " + trip.shipmentNumber() + " is " + trip.status()
                     + ": the portal records stops and deliveries only while it is on the road. Ask the office"
                     + " to correct it.");
+        }
+        if (STOP_ACTIONS.contains(action)) {
+            // V82: with the company's load check REQUIRED, the driver confirms the load first.
+            loadChecks.requireBeforeStopAction(scope, trip);
         }
 
         work.run();

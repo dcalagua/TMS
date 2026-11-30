@@ -55,7 +55,7 @@ public class IncidentCentreService {
      * planning's enum; {@code IncidentCentreServiceTest} holds the two lists together.
      */
     static final Set<String> EXCEPTION_TYPES = Set.of("TRAFFIC_DELAY", "VEHICLE_BREAKDOWN", "CUSTOMER_CLOSED",
-            "DELIVERY_REJECTED", "ADDRESS_NOT_FOUND", "DELIVERY_FAILED", "OTHER");
+            "DELIVERY_REJECTED", "ADDRESS_NOT_FOUND", "DELIVERY_FAILED", "OTHER", "LOAD_DISCREPANCY");
 
     private static final Set<ClaimStatus> FILED = EnumSet.of(ClaimStatus.CLOSED, ClaimStatus.CANCELLED);
 
