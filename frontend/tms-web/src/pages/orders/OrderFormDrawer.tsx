@@ -32,6 +32,7 @@ import { useCanShareTracking } from "./trackingLinks";
 import { OrderCustomerNotificationsPanel } from "./OrderCustomerNotificationsPanel";
 import { useCanSeeCustomerNotifications } from "./customerNotificationAccess";
 import { OrderGeometrySection } from "./OrderGeometrySection";
+import { OrderSourceConnector } from "./OrderSourceConnector";
 
 const FORM_ID = "order-form";
 
@@ -667,6 +668,9 @@ function OrderForm({
             </Box>
           </Disclosure>
         </Step>
+
+        {/* ADR-038: la tienda u Odoo de la que llegó, si la trajo un conector. */}
+        {isEdit && <OrderSourceConnector companyId={companyId} orderId={order.id} />}
 
         {/* ADR-022 §10: lo que el pedido ocupa por geometría, tal como quedó guardado. */}
         {isEdit && <OrderGeometrySection order={order} />}
