@@ -21,10 +21,25 @@ public interface AiAssistPort {
     String model();
 
     /**
-     * Sends the request. Gives the model <b>no tools</b>.
+     * Sends a single-shot request. Gives the model <b>no tools</b>.
      *
      * <p>Never throws for a provider problem: a timeout, an HTTP error, a refusal or a truncated
      * answer comes back as the matching {@link AiOutcome}, with whatever usage the provider reported.
      */
     AiResult complete(AiRequest request);
+
+    /**
+     * One turn of a tool-using conversation (ADR-035 addendum, "Pregúntale al TMS"): the model sees
+     * the given <b>read-only</b> tools and either answers or asks for some of them to be run. The port
+     * runs nothing itself; the caller executes the tools under the caller's own permissions and sends
+     * the results back in the next turn.
+     *
+     * <p>Same promise as {@link #complete}: never throws for a provider problem. The default answers
+     * {@code DISABLED}, so an adapter that offers no tool use (and every test double written before
+     * this method existed) stays valid.
+     */
+    default AiTurn converse(AiConversationRequest request) {
+        return AiTurn.disabled(availability() == AiAvailability.ENABLED
+                ? AiAvailability.NOT_CONFIGURED.name() : availability().name());
+    }
 }

@@ -15,6 +15,9 @@ public final class AiFeatures {
     /** IA-3: why a carrier invoice differs from what TMS expected. */
     public static final String SETTLEMENT_DISCREPANCY_EXPLANATION = "SETTLEMENT_DISCREPANCY_EXPLANATION";
 
+    /** «Pregúntale al TMS»: read-only questions answered with tools (ADR-035 addendum). One ledger row per turn. */
+    public static final String ASK_TMS = "ASK_TMS";
+
     /** Same shape as {@code ck_ai_usage_feature} (V77). */
     private static final Pattern SHAPE = Pattern.compile("^[A-Z][A-Z0-9_]{1,63}$");
 

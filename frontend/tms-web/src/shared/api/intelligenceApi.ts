@@ -121,6 +121,50 @@ export interface DiscrepancyExplanationView {
   generatedAt: string
 }
 
+// --- «Pregúntale al TMS»: preguntas con herramientas de solo lectura (ADR-035, adenda) ----------
+
+/** Un turno anterior de la conversación. La conversación vive solo en el cliente. */
+export interface AskTurn {
+  role: 'user' | 'assistant'
+  content: string
+}
+
+export interface AskToolUse {
+  /** Nombre técnico de la herramienta (`trips_status`, `carrier_scorecard`...). */
+  name: string
+  /** Los argumentos que pasó el modelo, ya acotados por el servidor. Nunca la empresa. */
+  params: Record<string, unknown>
+  rowCount: number
+  /** Por qué se rechazó o falló la lectura; `null` si fue bien. */
+  error: string | null
+}
+
+/** Una pantalla que muestra los datos de la respuesta. La decide el servidor, no el modelo. */
+export interface AskLink {
+  label: string
+  path: string
+}
+
+export interface AskView {
+  /** Markdown en español redactado por el modelo; `null` salvo con `aiStatus` GENERATED. */
+  answer: string | null
+  toolsUsed: AskToolUse[]
+  links: AskLink[]
+  aiStatus: AiNarrationStatus
+  aiModel: string | null
+  generatedAt: string
+}
+
+/** Máximo de mensajes de historial que acepta el servidor (seis intercambios). */
+export const ASK_MAX_HISTORY = 12
+
+/** POST porque gasta tokens. Solo lee; 429 si se agotó el cupo diario de IA de la empresa. */
+export function askTms(companyId: string, question: string, history: AskTurn[]): Promise<AskView> {
+  return apiRequest<AskView>(`${BASE}/ask`, {
+    method: 'POST', companyId, body: { question, history: history.slice(-ASK_MAX_HISTORY) },
+  })
+}
+
 /** POST porque puede gastar tokens. Recomienda y no cambia nada; 429 si se agotó el cupo del día. */
 export function explainDiscrepancy(companyId: string, discrepancyId: string): Promise<DiscrepancyExplanationView> {
   return apiRequest<DiscrepancyExplanationView>(
