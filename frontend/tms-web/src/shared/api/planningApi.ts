@@ -116,9 +116,10 @@ export const DELIVERY_RESULTS_NEEDING_TIME: DeliveryResult[] = ['DELIVERED', 'PA
 
 /** Mirrors the backend's `EvidenceType` enum. `SIGNATURE` is a captured signature image, never a
  * digital signature in the legal sense - see `EvidenceType.java`. */
-export type EvidenceType = 'SIGNATURE' | 'PHOTO' | 'DOCUMENT'
+export type EvidenceType = 'SIGNATURE' | 'PHOTO' | 'DOCUMENT' | 'VIDEO'
 
-export const EVIDENCE_TYPES: EvidenceType[] = ['SIGNATURE', 'PHOTO', 'DOCUMENT']
+/** V89: `VIDEO` is MP4, WebM or MOV; the server types it by its bytes and holds it to its own limit. */
+export const EVIDENCE_TYPES: EvidenceType[] = ['SIGNATURE', 'PHOTO', 'DOCUMENT', 'VIDEO']
 
 /** Mirrors the backend's `TransportEventSource` enum: who or what reported the entry.
  * `CARRIER_PORTAL` (V70) is a user of the carrier, recording it from the carrier portal. */
@@ -471,6 +472,35 @@ export interface TripExceptionView {
   notes: string | null
   resolvedAt: string | null
   resolutionNotes: string | null
+  /** V89: videos the carrier attached from the portal. Absent on an older response. */
+  videoCount?: number
+}
+
+/** V89: one video of an incident, as the office lists it - no URL, no storage key. */
+export interface IncidentEvidenceView {
+  id: string
+  evidenceType: 'VIDEO' | 'PHOTO'
+  contentType: string
+  sizeBytes: number
+  checksumSha256: string
+  originalFilename: string | null
+  uploadedAt: string
+}
+
+/** `planning.trip:read`. */
+export function fetchIncidentEvidence(
+  companyId: string, tripId: string, exceptionId: string, signal?: AbortSignal,
+): Promise<IncidentEvidenceView[]> {
+  return apiRequest<IncidentEvidenceView[]>(`/planning/trips/${tripId}/exceptions/${exceptionId}/evidence`,
+    { companyId, signal })
+}
+
+/** `planning.trip:read`. */
+export function downloadIncidentEvidence(
+  companyId: string, tripId: string, exceptionId: string, evidenceId: string, signal?: AbortSignal,
+): Promise<DownloadedFile> {
+  return apiDownload(`/planning/trips/${tripId}/exceptions/${exceptionId}/evidence/${evidenceId}/content`,
+    { companyId, signal })
 }
 
 /** Mirrors the backend's `DeliveryEvidenceView` record - one proof-of-delivery artefact.

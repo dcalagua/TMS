@@ -10,13 +10,15 @@ import {
   PlaceRounded, BuildRounded, CheckRounded, SkipNextRounded, ReportProblemRounded,
   InventoryRounded, AttachFileRounded, DownloadRounded, BadgeRounded, EditRounded,
   HourglassTopRounded, LocalShippingOutlined, MapOutlined, PlaceOutlined, ReportProblemOutlined,
-  HistoryRounded, Inventory2Outlined, PrintRounded, ShareRounded, GavelRounded,
+  HistoryRounded, Inventory2Outlined, PrintRounded, ShareRounded, GavelRounded, PlayCircleRounded,
 } from "@mui/icons-material";
-import type { ApiError } from "../../shared/api/httpClient";
+import type { ApiError, DownloadedFile } from "../../shared/api/httpClient";
+import { VideoPlayerDialog } from "../../shared/ui/VideoPlayerDialog";
 import {
   arriveAtStop, cancelTrip, completeStop, completeTrip, dispatchTrip, failStop,
   fetchTripEvents, markTripReady, recordDelivery, reportTripException, resolveTripException,
   skipStop, startStopService, uploadDeliveryEvidence, downloadDeliveryEvidence,
+  downloadIncidentEvidence, fetchIncidentEvidence,
   type DeliveryEvidenceView, type OrderDeliveryView, type TripDetailView, type TripExceptionView,
   type TripStopView,
 } from "../../shared/api/planningApi";
@@ -179,6 +181,10 @@ export function TripWorkspacePage() {
   } | null>(null);
   const [evidenceFor, setEvidenceFor] = useState<{
     deliveryId: string; orderNumber: string; stopLabel: string; result: OrderDeliveryView["result"];
+  } | null>(null);
+  /** V89: el video de una entrega o de una incidencia que se está viendo. */
+  const [video, setVideo] = useState<{
+    title: string; fallbackName: string; load: (signal: AbortSignal) => Promise<DownloadedFile>;
   } | null>(null);
   /** ADR-029: el pedido de una parada cuyo enlace de seguimiento se está compartiendo. */
   const [shareFor, setShareFor] = useState<{ orderId: string; orderNumber: string; stopLabel: string } | null>(null);
@@ -880,7 +886,24 @@ export function TripWorkspacePage() {
                                         sx={{ fontWeight: recorded.source === "CARRIER_PORTAL" ? 700 : 400 }}>
                                         {[enumLabel("transportEventSource", recorded.source), recorded.recordedByName].filter(Boolean).join(" · ")}
                                       </Typography>
-                                      {recorded.evidence.map((evidence) => (
+                                      {recorded.evidence.map((evidence) => evidence.evidenceType === "VIDEO" ? (
+                                        <Tooltip key={evidence.id} title={t("Ver video")}>
+                                          <IconButton
+                                            size="small" color="primary"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              setVideo({
+                                                title: `${t("Video de la entrega")} · ${assignment.orderNumber}`,
+                                                fallbackName: evidence.originalFilename ?? `video-${evidence.id}`,
+                                                load: () => downloadDeliveryEvidence(companyId, trip.id, recorded.id, evidence.id),
+                                              });
+                                            }}
+                                            aria-label={t("Ver video")}
+                                          >
+                                            <PlayCircleRounded fontSize="small" />
+                                          </IconButton>
+                                        </Tooltip>
+                                      ) : (
                                         <Tooltip key={evidence.id} title={evidence.originalFilename ?? enumLabel("evidenceType", evidence.evidenceType)}>
                                           <IconButton
                                             size="small"
@@ -1025,6 +1048,28 @@ export function TripWorkspacePage() {
                         tone={exception.status === "OPEN" ? "overdue" : "done"}
                       />
                       <Box sx={{ flex: 1 }} />
+                      {(exception.videoCount ?? 0) > 0 && (
+                        <Button
+                          size="small" variant="outlined" color="inherit" sx={QUIET_OUTLINE}
+                          startIcon={<PlayCircleRounded />}
+                          aria-label={`${t("Ver video")} · ${enumLabel("tripExceptionType", exception.exceptionType)}`}
+                          onClick={() => setVideo({
+                            title: `${t("Video de la incidencia")} · ${enumLabel("tripExceptionType", exception.exceptionType)}`,
+                            fallbackName: `incidencia-${exception.id}`,
+                            // El más reciente: el transportista graba uno por reporte.
+                            load: async (signal) => {
+                              const videos = await fetchIncidentEvidence(companyId, trip.id, exception.id, signal);
+                              const latest = videos.filter((item) => item.evidenceType === "VIDEO").at(-1);
+                              if (!latest) throw new Error("no video");
+                              return downloadIncidentEvidence(companyId, trip.id, exception.id, latest.id, signal);
+                            },
+                          })}
+                        >
+                          {(exception.videoCount ?? 0) > 1
+                            ? t("{{n}} video(s) adjunto(s)", { n: exception.videoCount ?? 0 })
+                            : t("Ver video")}
+                        </Button>
+                      )}
                       {canClaim && trip.carrierId !== null && (
                         <Button
                           size="small" variant="outlined" color="inherit" sx={QUIET_OUTLINE}
@@ -1151,6 +1196,11 @@ export function TripWorkspacePage() {
           onClose={() => setDelivery(null)}
           onSubmit={submitDelivery}
         />
+      )}
+
+      {video && (
+        <VideoPlayerDialog title={video.title} load={video.load} fallbackName={video.fallbackName}
+          onClose={() => setVideo(null)} />
       )}
 
       {evidenceFor && (

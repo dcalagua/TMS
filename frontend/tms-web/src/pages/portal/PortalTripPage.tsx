@@ -359,6 +359,7 @@ export function PortalTripPage() {
           mode={problem.mode}
           stop={problem.stop}
           onClose={() => setProblem(null)}
+          evidenceEnabled={detail.evidenceEnabled}
           onSaved={(outcome) => executed(outcome, problem.mode === "fail" ? t("Parada actualizada") : t("Incidencia reportada"))}
         />
       )}

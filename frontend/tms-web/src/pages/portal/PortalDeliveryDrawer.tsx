@@ -11,6 +11,8 @@ import type { DeliveryResult } from "../../shared/api/planningApi";
 import { MAX_REPORT_PHOTOS, type PortalDeliveryInput } from "../../shared/api/portalApi";
 import { PhotoPicker, type PickedPhoto } from "../../shared/ui/PhotoPicker";
 import { SignaturePad } from "../../shared/ui/SignaturePad";
+import { VideoCapture } from "../../shared/ui/VideoCapture";
+import { videoProblem } from "../../lib/videos";
 import { StatusChip } from "../../shared/ui/components";
 import { DELIVERY_RESULT_TONE } from "../../shared/ui/statusTones";
 import { enumLabel } from "../../lib/enums";
@@ -22,8 +24,8 @@ import { usePortalOffline } from "./offline/offlineContext";
 import { haptic } from "./offline/network";
 import type { ShownOrder } from "./offline/overlay";
 import {
-  ExecutionRejectedError, PORTAL_DELIVERY_RESULTS, allowsReceiver, needsNotes, parseAmount, takesEvidence,
-  usePortalExecution, validateDelivery, type DeliveryErrors, type ExecutionOutcome,
+  ExecutionRejectedError, PORTAL_DELIVERY_RESULTS, allowsReceiver, describeVideoProblem, needsNotes, parseAmount,
+  takesEvidence, usePortalExecution, validateDelivery, type DeliveryErrors, type ExecutionOutcome,
 } from "./portalExecution";
 import { READABLE_INPUTS, SAFE_AREA, TOUCH_TARGET } from "./portalUi";
 import { ProblemAssistBox } from "./ProblemAssistBox";
@@ -88,6 +90,10 @@ export function PortalDeliveryDrawer({
   const [photos, setPhotos] = useState<PickedPhoto[]>([]);
   const [signature, setSignature] = useState<Blob | null>(null);
   const [signing, setSigning] = useState(false);
+  // V89: un video corto de la entrega, con su error y el avance de la subida.
+  const [video, setVideo] = useState<File | null>(null);
+  const [videoError, setVideoError] = useState<string | null>(null);
+  const [progress, setProgress] = useState<number | null>(null);
   const [errors, setErrors] = useState<DeliveryErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -100,7 +106,7 @@ export function PortalDeliveryDrawer({
     const units = parseAmount(refusedByLine[line.orderLineId] ?? "");
     return line.unitWeightKg !== null && units !== null && !Number.isNaN(units) ? sum + units * line.unitWeightKg : sum;
   }, 0);
-  const dirty = result !== (existing?.result ?? null) || photos.length > 0 || signature !== null
+  const dirty = result !== (existing?.result ?? null) || photos.length > 0 || signature !== null || video !== null
     || receiverName !== (existing?.receiverName ?? "") || notes !== (existing?.notes ?? "");
 
   function requestClose() {
@@ -121,7 +127,21 @@ export function PortalDeliveryDrawer({
     setResult(next);
     setErrors({});
     if (!allowsReceiver(next)) { setReceiverName(""); setReceiverDocument(""); setSigning(false); setSignature(null); }
-    if (!takesEvidence(next)) setPhotos([]);
+    if (!takesEvidence(next)) { setPhotos([]); setVideo(null); setVideoError(null); }
+  }
+
+  /** Se comprueba al elegirlo: sin señal la cola del teléfono solo guarda videos pequeños. */
+  function pickVideo(next: File | null) {
+    setVideoError(null);
+    if (next === null) { setVideo(null); return; }
+    const problem = videoProblem(next, !offline.online || offline.hasQueuedExecution(tripId));
+    if (problem) {
+      setVideo(null);
+      setVideoError(describeVideoProblem(problem));
+      haptic([80, 50, 80]);
+      return;
+    }
+    setVideo(next);
   }
 
   async function submit() {
@@ -154,14 +174,16 @@ export function PortalDeliveryDrawer({
         : null,
       photos: evidenceEnabled && takesEvidence(result) ? values.photos : [],
       signature: evidenceEnabled && allowsReceiver(result) ? signature : null,
+      video: evidenceEnabled && takesEvidence(result) ? video : null,
     };
 
     setSubmitting(true);
+    if (input.video) setProgress(0);
     try {
       const outcome = await run(
         { type: "DELIVERY", stopId, orderId: order.orderId, input },
         `${t("Entrega")} · ${order.orderNumber} · ${enumLabel("deliveryResult", result)}`,
-        idempotencyKey, happenedAt.current,
+        idempotencyKey, happenedAt.current, { onUploadProgress: setProgress },
       );
       haptic([30, 40, 30]);
       onSaved?.(outcome);
@@ -171,6 +193,7 @@ export function PortalDeliveryDrawer({
       setSubmitError(error instanceof ExecutionRejectedError ? error.message : t("No se pudo guardar."));
     } finally {
       setSubmitting(false);
+      setProgress(null);
     }
   }
 
@@ -378,6 +401,10 @@ export function PortalDeliveryDrawer({
                 disabled={submitting}
                 error={errors.photos}
               />
+            </Box>
+            <Box>
+              <Typography component="h3" sx={{ fontWeight: 800, fontSize: 17, mb: 1 }}>{t("Video (opcional)")}</Typography>
+              <VideoCapture value={video} onChange={pickVideo} disabled={submitting} error={videoError} progress={progress} />
             </Box>
             {allowsReceiver(result) && (
               !signing ? (

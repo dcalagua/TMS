@@ -178,6 +178,8 @@ export interface PortalIncident {
   reportedAt: string
   notes: string | null
   resolvedAt: string | null
+  /** V89: videos attached from the portal. Absent on an older cached trip. */
+  videoCount?: number
 }
 
 export interface PortalTripDetail {
@@ -221,6 +223,8 @@ export interface PortalDeliveryInput {
   refusedLines?: { orderLineId: string; quantity: number; notes?: string | null }[] | null
   photos: Blob[]
   signature?: Blob | null
+  /** V89: one short clip (MP4, WebM or MOV - the server sniffs the bytes). */
+  video?: Blob | null
 }
 
 /**
@@ -231,10 +235,23 @@ export type PortalExecutionAction =
   | { type: 'STOP'; stopId: string; transition: PortalStopTransition; occurredAt: string;
       notes?: string | null; exceptionType?: TripExceptionType | null;
       /** V75, «Llegué» only: where the phone was, when the browser allowed it. Both or neither. */
-      latitude?: number | null; longitude?: number | null }
+      latitude?: number | null; longitude?: number | null;
+      /** V89, «No se pudo atender» only: a video of what the driver found. */
+      video?: Blob | null }
   | { type: 'DELIVERY'; stopId: string; orderId: string; input: PortalDeliveryInput }
   | { type: 'INCIDENT'; tripStopId: string | null; exceptionType: TripExceptionType; occurredAt: string;
-      notes?: string | null }
+      notes?: string | null;
+      /** V89: a video of the problem, sent in the same request (multipart). */
+      video?: Blob | null }
+
+/** The video an action carries, if any (V89): the offline queue caps its size. */
+export function actionVideo(action: PortalExecutionAction): Blob | null {
+  switch (action.type) {
+    case 'DELIVERY': return action.input.video ?? null
+    case 'STOP': return action.transition === 'fail' ? action.video ?? null : null
+    case 'INCIDENT': return action.video ?? null
+  }
+}
 
 export interface PortalReportInput {
   status: DocumentDeliveryStatus
@@ -318,6 +335,30 @@ export function buildDeliveryFormData(input: PortalDeliveryInput): FormData {
     formData.append('photos', photo, fileNameOf(photo, `foto-${index + 1}.jpg`))
   })
   if (input.signature) formData.append('signature', input.signature, 'firma.png')
+  if (input.video) formData.append('video', input.video, fileNameOf(input.video, videoFileName(input.video)))
+  return formData
+}
+
+/** A name with the extension of the recorded type; the server sniffs the bytes anyway. */
+function videoFileName(video: Blob): string {
+  const type = video.type.toLowerCase()
+  return type.includes('webm') ? 'video.webm' : type.includes('quicktime') ? 'video.mov' : 'video.mp4'
+}
+
+/**
+ * The multipart body of an incident or a failed stop with a video (V89). Exported for tests: the part
+ * names are the contract (`CARRIER_APP_API_V1.md` §7c).
+ */
+export function buildProblemFormData(fields: {
+  exceptionType: TripExceptionType | null | undefined; occurredAt: string; notes?: string | null;
+  tripStopId?: string | null; video: Blob
+}): FormData {
+  const formData = new FormData()
+  if (fields.exceptionType) formData.append('exceptionType', fields.exceptionType)
+  formData.append('occurredAt', fields.occurredAt)
+  if (fields.notes) formData.append('notes', fields.notes)
+  if (fields.tripStopId) formData.append('tripStopId', fields.tripStopId)
+  formData.append('video', fields.video, fileNameOf(fields.video, videoFileName(fields.video)))
   return formData
 }
 
@@ -330,10 +371,21 @@ export function sendPortalExecution(
   tripId: string,
   action: PortalExecutionAction,
   idempotencyKey: string,
+  /** V89: the upload's progress, 0..1, for an action that carries a video. */
+  onUploadProgress?: (fraction: number) => void,
 ): Promise<PortalTripDetail> {
   const headers = { [IDEMPOTENCY_KEY_HEADER]: idempotencyKey }
   switch (action.type) {
     case 'STOP':
+      if (action.transition === 'fail' && action.video) {
+        return apiUpload<PortalTripDetail>(`/portal/trips/${tripId}/stops/${action.stopId}/fail`, {
+          companyId, headers, onUploadProgress,
+          formData: buildProblemFormData({
+            exceptionType: action.exceptionType, occurredAt: action.occurredAt, notes: action.notes,
+            video: action.video,
+          }),
+        })
+      }
       return apiRequest<PortalTripDetail>(`/portal/trips/${tripId}/stops/${action.stopId}/${action.transition}`, {
         method: 'POST',
         companyId,
@@ -350,9 +402,18 @@ export function sendPortalExecution(
     case 'DELIVERY':
       return apiUpload<PortalTripDetail>(
         `/portal/trips/${tripId}/stops/${action.stopId}/orders/${action.orderId}/delivery`,
-        { companyId, headers, formData: buildDeliveryFormData(action.input) },
+        { companyId, headers, formData: buildDeliveryFormData(action.input), onUploadProgress },
       )
     case 'INCIDENT':
+      if (action.video) {
+        return apiUpload<PortalTripDetail>(`/portal/trips/${tripId}/incidents`, {
+          companyId, headers, onUploadProgress,
+          formData: buildProblemFormData({
+            exceptionType: action.exceptionType, occurredAt: action.occurredAt, notes: action.notes,
+            tripStopId: action.tripStopId, video: action.video,
+          }),
+        })
+      }
       return apiRequest<PortalTripDetail>(`/portal/trips/${tripId}/incidents`, {
         method: 'POST',
         companyId,

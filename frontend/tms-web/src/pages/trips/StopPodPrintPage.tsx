@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { Box, Button, Typography } from "@mui/material";
-import { ArrowBackRounded, PrintRounded } from "@mui/icons-material";
+import { ArrowBackRounded, PlayCircleRounded, PrintRounded } from "@mui/icons-material";
 import type { ApiError } from "../../shared/api/httpClient";
 import {
   downloadDeliveryEvidence, fetchTripEvents, type OrderDeliveryView, type TransportEventView,
@@ -10,6 +10,7 @@ import {
 import { describeApiError } from "../../shared/api/problemMessages";
 import { useCompany } from "../../shared/company/CompanyContext";
 import { ErrorState, LoadingState } from "../../shared/ui/components";
+import { VideoPlayerDialog } from "../../shared/ui/VideoPlayerDialog";
 import { enumLabel } from "../../lib/enums";
 import { t } from "../../lib/i18n";
 import { fmtDateTime, fmtNumber, fmtQuantity } from "../../lib/locale";
@@ -57,6 +58,8 @@ export function StopPodPrintPage() {
   const { selected } = useCompany();
   const companyId = selected?.id ?? "";
   const [printedAt] = useState(() => new Date());
+  /** V89: el video que se está viendo en pantalla. En papel solo queda la línea «Video adjunto». */
+  const [watching, setWatching] = useState<{ deliveryId: string; evidenceId: string; name: string } | null>(null);
   const tripQuery = useTripDetail(companyId, tripId);
   const eventsQuery = useQuery({
     queryKey: ["trip-events", companyId, tripId],
@@ -142,6 +145,7 @@ export function StopPodPrintPage() {
         ) : deliveries.map((delivery) => {
           const photos = delivery.evidence.filter((evidence) => evidence.evidenceType === "PHOTO");
           const signature = delivery.evidence.find((evidence) => evidence.evidenceType === "SIGNATURE");
+          const videos = delivery.evidence.filter((evidence) => evidence.evidenceType === "VIDEO");
           return (
             <Box key={delivery.id} sx={{ border: "1px solid #999", p: 1.5, mb: 2, breakInside: "avoid" }}>
               <Box sx={{ display: "flex", justifyContent: "space-between", mb: 1 }}>
@@ -177,6 +181,20 @@ export function StopPodPrintPage() {
                   ) : null)}
                 </Box>
               )}
+              {videos.map((video) => (
+                <Box key={video.id} sx={{ mt: 1, display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
+                  <Typography sx={{ fontSize: 12 }}>
+                    <Box component="span" sx={{ fontWeight: 800 }}>{t("Video adjunto")}</Box>
+                    {` · ${video.originalFilename ?? video.contentType} · ${fmtDateTime(video.uploadedAt)} · `}
+                    {t("Video adjunto: no se imprime. Míralo en TMS desde el viaje.")}
+                  </Typography>
+                  <Button size="small" startIcon={<PlayCircleRounded />} sx={{ "@media print": { display: "none" } }}
+                    onClick={() => setWatching({ deliveryId: delivery.id, evidenceId: video.id,
+                      name: video.originalFilename ?? `video-${video.id}` })}>
+                    {t("Ver video")}
+                  </Button>
+                </Box>
+              ))}
               <Box sx={{ mt: 1.5, display: "flex", gap: 2, alignItems: "flex-end" }}>
                 <Box sx={{ width: "70mm", borderBottom: "1px solid #111", minHeight: "25mm", display: "grid", placeItems: "end center" }}>
                   {signature && images[signature.id]
@@ -196,6 +214,12 @@ export function StopPodPrintPage() {
           {t("Impreso el {{when}} desde TMS by EBIM. Las fotos y la firma son las registradas en el sistema.", { when: fmtDateTime(printedAt) })}
         </Typography>
       </Box>
+      {watching && (
+        <VideoPlayerDialog
+          title={t("Video de la entrega")} fallbackName={watching.name} onClose={() => setWatching(null)}
+          load={() => downloadDeliveryEvidence(companyId, tripId, watching.deliveryId, watching.evidenceId)}
+        />
+      )}
     </Box>
   );
 }
