@@ -259,6 +259,16 @@ Authoritative documents live under `docs/architecture/`:
   V77), metered in the append-only `tms.ai_usage` with a daily per-company token budget (429), cached by
   situation, facts minimised (no names, phones, addresses). Copilot briefing and discrepancy explainer.
   Extends ADR-030 (same `ANTHROPIC_API_KEY`; the SDK may live in `ai` and `intelligence.infrastructure`).
+- `ADR-036-predictive-delay-risk.md` - IA-8, predictive delay risk learned from the company's own served
+  stops (`intelligence.application.delayrisk`): a transparent, smoothed weight-of-evidence model (carrier,
+  carrier x zone, destination, route, vehicle type, weekday, window hour, plan slack, running delay,
+  open incidents, leg slowness) with a leave-one-out-fitted scale, no ML infrastructure. Per company in
+  `tms.delay_risk_model` (V84, RLS); below `tms.delay-risk.min-samples` the deterministic ETA rule answers
+  (`RULE`). `GET /intelligence/delay-risk/trips|backtest` (`intelligence.copilot:read` +
+  `monitoring.transport:read`), `POST /fit` (`intelligence.settings:manage`); nightly fit OFF by default.
+  Feeds the copilot's `DELAY_RISK`, the live map and the trip workspace. Facts come from planning through
+  `StopPunctualityService`. A prediction informs a person: it never moves a lifecycle (ADR-007's spirit)
+  and never notifies a customer (ADR-032).
 
 Database and security detail lives in `docs/database/DATA_MODEL.md`,
 `docs/database/MIGRATION_STRATEGY.md` and `docs/security/RLS_STRATEGY.md`.
