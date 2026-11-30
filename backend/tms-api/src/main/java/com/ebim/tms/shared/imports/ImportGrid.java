@@ -10,6 +10,7 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import org.apache.poi.openxml4j.util.ZipSecureFile;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.DateUtil;
@@ -31,7 +32,65 @@ public final class ImportGrid {
 
     private static final DateTimeFormatter ISO_TIME = DateTimeFormatter.ofPattern("HH:mm");
 
+    /**
+     * The largest uncompressed part of a workbook POI will inflate (security review 2026-11-30, NS-05). An
+     * upload is at most 2 MB, but POI's defaults admit a 100:1 inflation and 4 GB entries, and the whole
+     * sheet becomes an in-memory DOM: a crafted 2 MB file could take the heap every tenant shares. A real
+     * 5 000-row order sheet is a few MB of XML. JVM-wide by POI's design; these two packages are POI's only
+     * readers.
+     */
+    public static final long MAX_PART_BYTES = 24L * 1024 * 1024;
+    /** Rows read from a sheet, blanks included; a row with content past it refuses the file (NS-05). */
+    public static final int MAX_GRID_ROWS = 20_000;
+    /** Columns read from a row; anything past it is ignored - no template is a tenth as wide (NS-05). */
+    public static final int MAX_COLUMNS = 200;
+
+    static {
+        ZipSecureFile.setMaxEntrySize(MAX_PART_BYTES);
+    }
+
     private ImportGrid() {}
+
+    /** An .xlsx opened under {@link #MAX_PART_BYTES}: the one way this codebase opens an uploaded workbook. */
+    public static XSSFWorkbook openWorkbook(byte[] content) throws IOException {
+        return new XSSFWorkbook(new ByteArrayInputStream(content));
+    }
+
+    /**
+     * The last row index worth reading: the sheet's own, capped at {@link #MAX_GRID_ROWS} past the first.
+     * Spreadsheets often carry formatted but empty rows down to the bottom of the sheet; those are ignored.
+     * A row with content past the cap refuses the file.
+     */
+    public static int lastRowToRead(Sheet sheet) {
+        int first = Math.max(0, sheet.getFirstRowNum());
+        int last = sheet.getLastRowNum();
+        int cap = first + MAX_GRID_ROWS - 1;
+        if (last <= cap) {
+            return last;
+        }
+        for (Row row : sheet) {
+            if (row.getRowNum() > cap && hasContent(row)) {
+                throw new InvalidRequestException("The file has more than " + MAX_GRID_ROWS
+                        + " rows. Split it into smaller files.");
+            }
+        }
+        return cap;
+    }
+
+    /** The number of cells worth reading in a row, at most {@link #MAX_COLUMNS}. */
+    public static int lastCellToRead(Row row) {
+        return Math.min(row.getLastCellNum(), MAX_COLUMNS);
+    }
+
+    private static boolean hasContent(Row row) {
+        for (Cell cell : row) {
+            CellType type = cell.getCellType();
+            if (type != CellType.BLANK && !(type == CellType.STRING && cell.getStringCellValue().isBlank())) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     public static List<List<String>> read(byte[] content, ImportFormat format) {
         return switch (format) {
@@ -46,13 +105,13 @@ public final class ImportGrid {
      * naming rather than about data.
      */
     private static List<List<String>> readWorkbook(byte[] content) {
-        try (var workbook = new XSSFWorkbook(new ByteArrayInputStream(content))) {
+        try (var workbook = openWorkbook(content)) {
             if (workbook.getNumberOfSheets() == 0) {
                 throw new InvalidRequestException("The workbook has no sheets.");
             }
             Sheet sheet = workbook.getSheetAt(0);
             List<List<String>> grid = new ArrayList<>();
-            int lastRow = sheet.getLastRowNum();
+            int lastRow = lastRowToRead(sheet);
             for (int rowIndex = sheet.getFirstRowNum(); rowIndex <= lastRow; rowIndex++) {
                 Row row = sheet.getRow(rowIndex);
                 grid.add(row == null ? List.of() : readRow(row));
@@ -71,7 +130,8 @@ public final class ImportGrid {
 
     private static List<String> readRow(Row row) {
         List<String> cells = new ArrayList<>();
-        for (int cellIndex = 0; cellIndex < row.getLastCellNum(); cellIndex++) {
+        int lastCell = lastCellToRead(row);
+        for (int cellIndex = 0; cellIndex < lastCell; cellIndex++) {
             cells.add(readCell(row.getCell(cellIndex)));
         }
         return cells;
