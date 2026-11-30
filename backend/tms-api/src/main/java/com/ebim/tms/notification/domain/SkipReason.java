@@ -6,6 +6,8 @@ public enum SkipReason {
     NO_RECIPIENT,
     /** The phone on file cannot be turned into an international number. */
     INVALID_PHONE,
+    /** The email address on file is not one a notice can be sent to (V86). */
+    INVALID_EMAIL,
     /** The customer asked not to be messaged about this order. */
     OPTED_OUT,
     /** The configured provider cannot carry the policy's channel (e.g. SMS through WhatsApp Cloud). */

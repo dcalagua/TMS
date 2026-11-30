@@ -74,7 +74,7 @@ class MessagingAdaptersTest {
         return new CustomerNotificationProperties("WHATSAPP_CLOUD", null, null, null, null, null, null, null, null,
                 new CustomerNotificationProperties.WhatsAppCloud(base() + "/v21.0", "wa-token", "1234567890", "es"),
                 new CustomerNotificationProperties.Twilio(base(), "AC123", "tw-secret", "+15550001111",
-                        "+15550002222", null));
+                        "+15550002222", null), null);
     }
 
     @Test
@@ -144,7 +144,7 @@ class MessagingAdaptersTest {
     @DisplayName("an unconfigured provider refuses permanently without a request; LOG sends nothing and reports sent")
     void unconfiguredAndLog() {
         CustomerNotificationProperties empty = new CustomerNotificationProperties(null, null, null, null, null, null,
-                null, null, null, null, null);
+                null, null, null, null, null, null);
         assertThat(empty.provider()).isEqualTo("LOG");
         assertThat(new WhatsAppCloudMessagingAdapter(empty, JSON).isReady()).isFalse();
         assertThat(new WhatsAppCloudMessagingAdapter(empty, JSON).send(message(MessageChannel.WHATSAPP, null)).outcome())

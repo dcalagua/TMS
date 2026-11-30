@@ -61,6 +61,19 @@ public final class CustomerMessageComposer {
         return "durante el día";
     }
 
+    /**
+     * The service window alone, for an email that lays it out on its own (V86): «hoy de 14:00 a 15:00».
+     * Null without both ends - the caller then falls back to {@link #eta}.
+     */
+    public static String window(OffsetDateTime from, OffsetDateTime to, ZoneId zone, LocalDate today) {
+        if (from == null || to == null) {
+            return null;
+        }
+        var localFrom = from.atZoneSameInstant(zone);
+        var localTo = to.atZoneSameInstant(zone);
+        return day(localFrom.toLocalDate(), today) + " de " + TIME.format(localFrom) + " a " + TIME.format(localTo);
+    }
+
     private static String day(LocalDate date, LocalDate today) {
         if (date.equals(today)) {
             return "hoy";

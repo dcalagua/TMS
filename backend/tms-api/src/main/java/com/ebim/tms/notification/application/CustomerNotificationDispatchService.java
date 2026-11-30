@@ -107,7 +107,8 @@ public class CustomerNotificationDispatchService {
                     if (prepared.isEmpty()) {
                         continue;
                     }
-                    queue.record(scope, id, messaging.provider(), send(prepared.get()));
+                    queue.record(scope, id, messaging.providerFor(prepared.get().message().channel()),
+                            send(prepared.get()));
                     sent++;
                 } catch (RuntimeException failure) {
                     log.error("Customer notification {} could not be processed; the lease returns it", id, failure);
@@ -123,7 +124,7 @@ public class CustomerNotificationDispatchService {
         } catch (RuntimeException unexpected) {
             // An adapter defect is not the customer's problem to lose a message over: try again later.
             return SendResult.retryable("Unexpected " + unexpected.getClass().getSimpleName() + " from "
-                    + messaging.provider());
+                    + messaging.providerFor(prepared.message().channel()));
         }
     }
 

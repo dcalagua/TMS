@@ -30,6 +30,10 @@ public class OrderNotificationContact {
     @Column(name = "phone")
     private String phone;
 
+    /** The consignee's email for notices (V86, ADR-032 addendum), already normalised by the caller. */
+    @Column(name = "contact_email")
+    private String contactEmail;
+
     @Column(name = "opted_out", nullable = false)
     private boolean optedOut;
 
@@ -53,7 +57,12 @@ public class OrderNotificationContact {
     }
 
     public void update(String phone, boolean optedOut, UUID actorId, OffsetDateTime at) {
+        update(phone, contactEmail, optedOut, actorId, at);
+    }
+
+    public void update(String phone, String contactEmail, boolean optedOut, UUID actorId, OffsetDateTime at) {
         this.phone = phone == null || phone.isBlank() ? null : phone.trim();
+        this.contactEmail = contactEmail == null || contactEmail.isBlank() ? null : contactEmail.trim();
         this.optedOut = optedOut;
         this.updatedBy = actorId;
         this.updatedAt = at;
@@ -69,6 +78,10 @@ public class OrderNotificationContact {
 
     public String phone() {
         return phone;
+    }
+
+    public String contactEmail() {
+        return contactEmail;
     }
 
     public boolean optedOut() {

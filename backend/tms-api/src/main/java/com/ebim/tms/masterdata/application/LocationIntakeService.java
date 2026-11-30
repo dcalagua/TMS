@@ -137,7 +137,11 @@ public class LocationIntakeService implements LocationIntakePort {
                 // through - a partner syncing addresses must not erase who receives at the dock.
                 existing != null ? existing.contactName() : null,
                 existing != null ? existing.contactPhone() : null,
-                existing != null ? existing.deliveryInstructions() : null);
+                existing != null ? existing.deliveryInstructions() : null,
+                null,
+                null,
+                // V86: the notice email is office-maintained too.
+                existing != null ? existing.contactEmail() : null);
     }
 
     /**

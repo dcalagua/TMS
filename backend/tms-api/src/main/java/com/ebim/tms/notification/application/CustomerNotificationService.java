@@ -13,8 +13,11 @@ import com.ebim.tms.notification.domain.CustomerMessageTemplates;
 import com.ebim.tms.notification.domain.CustomerNotification;
 import com.ebim.tms.notification.domain.CustomerNotificationPolicy;
 import com.ebim.tms.notification.domain.CustomerNotificationStatus;
+import com.ebim.tms.notification.domain.EmailAddresses;
+import com.ebim.tms.notification.domain.MessageChannel;
 import com.ebim.tms.notification.domain.OrderNotificationContact;
 import com.ebim.tms.notification.domain.PhoneNumbers;
+import com.ebim.tms.notification.domain.WhatsAppTemplatePack;
 import com.ebim.tms.notification.infrastructure.CustomerNotificationPolicyRepository;
 import com.ebim.tms.notification.infrastructure.CustomerNotificationRepository;
 import com.ebim.tms.notification.infrastructure.OrderNotificationContactRepository;
@@ -100,7 +103,7 @@ public class CustomerNotificationService {
                 .map(entry -> new Placeholder(entry.getKey(), entry.getValue()))
                 .toList();
         return new SettingsView(messaging.provider(), messaging.isReady(), properties.dispatchEnabled(), placeholders,
-                views);
+                views, messaging.providerFor(MessageChannel.EMAIL), messaging.isReadyFor(MessageChannel.EMAIL));
     }
 
     @Transactional
@@ -110,6 +113,18 @@ public class CustomerNotificationService {
             throw new InvalidRequestException("The template uses placeholders that do not exist: "
                     + unknown.stream().map(name -> "{{" + name + "}}").collect(Collectors.joining(", "))
                     + ". Available: " + String.join(", ", CustomerMessageTemplates.PLACEHOLDERS.keySet()) + ".");
+        }
+        List<MessageChannel> channels = request.requestedChannels().stream().distinct().toList();
+        if (channels.isEmpty() || channels.contains(null)) {
+            throw new InvalidRequestException("Choose at least one channel: WHATSAPP, SMS or EMAIL.");
+        }
+        String requestedKey = request.templateKey() == null || request.templateKey().isBlank() ? null
+                : request.templateKey().trim();
+        boolean linkOn = request.includeTrackingLink() == null || request.includeTrackingLink();
+        if (!linkOn && channels.contains(MessageChannel.WHATSAPP) && WhatsAppTemplatePack.byName(requestedKey)
+                .map(WhatsAppTemplatePack.Template::trackingButton).orElse(false)) {
+            throw new InvalidRequestException("The WhatsApp template '" + requestedKey + "' carries the tracking "
+                    + "button, so the tracking link must stay included. Turn the link on or use another template.");
         }
         UUID actorId = actors.requireAppUserId();
         OffsetDateTime now = now();
@@ -121,11 +136,8 @@ public class CustomerNotificationService {
         if (policy == null) {
             policy = new CustomerNotificationPolicy(scope.companyId(), type, actorId, now);
         }
-        String templateKey = request.templateKey() == null || request.templateKey().isBlank() ? null
-                : request.templateKey().trim();
-        policy.configure(request.enabled(), request.channel(), request.recipientRule(), request.templateBody().strip(),
-                templateKey, request.includeTrackingLink() == null || request.includeTrackingLink(),
-                request.etaThresholdMinutes(), actorId, now);
+        policy.configure(request.enabled(), channels, request.recipientRule(), request.templateBody().strip(),
+                requestedKey, linkOn, request.etaThresholdMinutes(), actorId, now);
         try {
             return PolicyView.of(policies.saveAndFlush(policy));
         } catch (ObjectOptimisticLockingFailureException raced) {
@@ -189,6 +201,11 @@ public class CustomerNotificationService {
             throw new InvalidRequestException("'" + phone + "' is not a phone a message can be sent to. Use the "
                     + "international form, e.g. +51 987 654 321.");
         }
+        String email = null;
+        if (request.contactEmail() != null && !request.contactEmail().isBlank()) {
+            email = EmailAddresses.normalize(request.contactEmail()).orElseThrow(() -> new InvalidRequestException("'"
+                    + request.contactEmail().trim() + "' is not an email address a notice can be sent to."));
+        }
         OrderNotificationContact contact = contacts.findByOrderIdAndCompanyId(orderId, scope.companyId())
                 .orElse(null);
         if (contact != null && request.version() != null && request.version() != contact.version()) {
@@ -197,7 +214,7 @@ public class CustomerNotificationService {
         if (contact == null) {
             contact = new OrderNotificationContact(orderId, scope.companyId());
         }
-        contact.update(phone, Boolean.TRUE.equals(request.optedOut()), actors.requireAppUserId(), now());
+        contact.update(phone, email, Boolean.TRUE.equals(request.optedOut()), actors.requireAppUserId(), now());
         try {
             return contactView(scope, order, contacts.saveAndFlush(contact));
         } catch (ObjectOptimisticLockingFailureException raced) {
@@ -212,7 +229,9 @@ public class CustomerNotificationService {
         return new ContactView(order.orderId(), contact == null ? null : contact.phone(),
                 contact != null && contact.optedOut(), contact == null ? null : contact.version(),
                 destination == null ? null : destination.contactName(),
-                destination == null ? null : destination.contactPhone());
+                destination == null ? null : destination.contactPhone(),
+                contact == null ? null : contact.contactEmail(),
+                destination == null ? null : destination.contactEmail());
     }
 
     private OrderCostReference requireOrder(CompanyScope scope, UUID orderId) {

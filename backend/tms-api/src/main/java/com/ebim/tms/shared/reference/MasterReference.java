@@ -28,14 +28,21 @@ import java.util.UUID;
  * @param contactName who receives at the place (V75), or null - only a location carries one
  * @param contactPhone how to reach them (V75), or null
  * @param deliveryInstructions what a driver must know on arrival (V75), or null
+ * @param contactEmail where the receiver gets customer notices by email (V86), or null
  */
 public record MasterReference(UUID id, String code, String name, BigDecimal latitude, BigDecimal longitude,
-        String address, String contactName, String contactPhone, String deliveryInstructions) {
+        String address, String contactName, String contactPhone, String deliveryInstructions, String contactEmail) {
 
     /** A reference with no delivery contact: every master but a location, and a location without one. */
     public MasterReference(UUID id, String code, String name, BigDecimal latitude, BigDecimal longitude,
             String address) {
-        this(id, code, name, latitude, longitude, address, null, null, null);
+        this(id, code, name, latitude, longitude, address, null, null, null, null);
+    }
+
+    /** A location's reference without an email (the V75 shape). */
+    public MasterReference(UUID id, String code, String name, BigDecimal latitude, BigDecimal longitude,
+            String address, String contactName, String contactPhone, String deliveryInstructions) {
+        this(id, code, name, latitude, longitude, address, contactName, contactPhone, deliveryInstructions, null);
     }
 
     /** A reference with no coordinates and no address - for a master that has neither, and for tests. */

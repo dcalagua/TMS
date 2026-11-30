@@ -1,6 +1,7 @@
 package com.ebim.tms.notification.infrastructure;
 
 import com.ebim.tms.notification.application.CustomerMessagingPort;
+import com.ebim.tms.notification.domain.EmailAddresses;
 import com.ebim.tms.notification.domain.MessageChannel;
 import com.ebim.tms.notification.domain.PhoneNumbers;
 import org.slf4j.Logger;
@@ -35,7 +36,8 @@ public class LogMessagingAdapter implements CustomerMessagingPort {
     @Override
     public SendResult send(OutboundMessage message) {
         log.info("Customer notification recorded without sending (provider LOG): channel={}, to={}, key={}",
-                message.channel(), PhoneNumbers.mask(message.to()), message.idempotencyKey());
+                message.channel(), message.channel() == MessageChannel.EMAIL ? EmailAddresses.mask(message.to())
+                        : PhoneNumbers.mask(message.to()), message.idempotencyKey());
         return SendResult.sent("log-" + message.idempotencyKey());
     }
 }

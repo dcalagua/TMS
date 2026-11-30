@@ -105,8 +105,18 @@ public class WhatsAppCloudMessagingAdapter implements CustomerMessagingPort {
             Map<String, Object> template = new LinkedHashMap<>();
             template.put("name", message.templateKey());
             template.put("language", Map.of("code", languageCode));
+            List<Map<String, Object>> components = new ArrayList<>();
             if (!parameters.isEmpty()) {
-                template.put("components", List.of(Map.of("type", "body", "parameters", parameters)));
+                components.add(Map.of("type", "body", "parameters", parameters));
+            }
+            // The template pack's tracking button (V86): a URL button whose dynamic suffix is the token,
+            // appended by Meta to the base URL the template was approved with (<public-base-url>/t/{{1}}).
+            if (message.buttonUrlParameter() != null && !message.buttonUrlParameter().isBlank()) {
+                components.add(Map.of("type", "button", "sub_type", "url", "index", "0",
+                        "parameters", List.of(Map.of("type", "text", "text", message.buttonUrlParameter()))));
+            }
+            if (!components.isEmpty()) {
+                template.put("components", components);
             }
             body.put("type", "template");
             body.put("template", template);

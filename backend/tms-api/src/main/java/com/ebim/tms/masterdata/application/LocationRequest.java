@@ -28,6 +28,8 @@ import java.util.UUID;
  * <p>{@code contactName}, {@code contactPhone} and {@code deliveryInstructions} (V75) are what the
  * carrier reads on the portal at this stop.
  *
+ * <p>{@code contactEmail} (V86) is where the receiver gets customer notices by email (ADR-032 addendum).
+ *
  * <p>{@code geoSource}/{@code geoPrecision} (V79) are optional and only say how the coordinates in
  * this request were obtained - a candidate chosen from the geocoder, say. Omitted, a point that moved
  * is recorded as MANUAL and an unchanged point keeps its provenance. Like every field here they are replaced by an update,
@@ -59,7 +61,9 @@ public record LocationRequest(
                 message = "only digits, spaces, +, -, ( and )") String contactPhone,
         @Size(max = 500) String deliveryInstructions,
         GeoSource geoSource,
-        GeoPrecision geoPrecision) {
+        GeoPrecision geoPrecision,
+        @Size(max = 254) @Pattern(regexp = "^$|^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+                message = "must be an email address, e.g. recepcion@cliente.pe") String contactEmail) {
 
     /**
      * The same request without saying how the coordinates were obtained (V79) - the shape every
@@ -72,6 +76,6 @@ public record LocationRequest(
             String deliveryInstructions) {
         this(code, name, type, roles, address, addressReference, district, province, department, country, timeZone,
                 latitude, longitude, zoneId, serviceTimeMinutes, externalSystem, externalReference, contactName,
-                contactPhone, deliveryInstructions, null, null);
+                contactPhone, deliveryInstructions, null, null, null);
     }
 }
