@@ -100,6 +100,48 @@ class TrackingIngestionServiceTest {
     }
 
     @Nested
+    @DisplayName("the out-of-order tolerant intake (ADR-033: phone and driver-app backlogs)")
+    class Backfill {
+
+        private List<TrackingIntakeOutcome> tolerantOutcomesOf(List<TrackingReport> reports) {
+            return service.recordTolerant(SCOPE, reports).stream().map(TrackingIntakeResult::outcome).toList();
+        }
+
+        @Test
+        void stores_a_late_backlog_older_than_the_newest_point_instead_of_calling_it_stale() {
+            // A live point was stored at NOW-1m; the backlog of the tunnel before it arrives after.
+            when(positionRepository.findInstantsBetween(eq(COMPANY), eq(TRIP), eq(PROVIDER), any(), any()))
+                    .thenReturn(List.of(NOW.minusMinutes(1)));
+
+            List<TrackingIntakeOutcome> outcomes = tolerantOutcomesOf(List.of(
+                    at(NOW.minusMinutes(10)),
+                    at(NOW.minusMinutes(9)),
+                    at(NOW.minusMinutes(9).plusSeconds(30))));
+
+            assertThat(outcomes).containsExactly(
+                    TrackingIntakeOutcome.RECORDED,
+                    TrackingIntakeOutcome.RECORDED,
+                    TrackingIntakeOutcome.THINNED);
+        }
+
+        @Test
+        void a_replayed_point_is_a_duplicate_and_one_next_to_a_stored_point_is_thinned() {
+            when(positionRepository.findInstantsBetween(eq(COMPANY), eq(TRIP), eq(PROVIDER), any(), any()))
+                    .thenReturn(List.of(NOW.minusMinutes(5)));
+
+            List<TrackingIntakeOutcome> outcomes = tolerantOutcomesOf(List.of(
+                    at(NOW.minusMinutes(5)),
+                    at(NOW.minusMinutes(5).minusSeconds(20)),
+                    at(NOW.minusMinutes(3))));
+
+            assertThat(outcomes).containsExactly(
+                    TrackingIntakeOutcome.DUPLICATE,
+                    TrackingIntakeOutcome.THINNED,
+                    TrackingIntakeOutcome.RECORDED);
+        }
+    }
+
+    @Nested
     @DisplayName("the sampling rule")
     class Sampling {
 

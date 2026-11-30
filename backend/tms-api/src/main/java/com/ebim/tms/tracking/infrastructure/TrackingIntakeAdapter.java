@@ -31,4 +31,9 @@ class TrackingIntakeAdapter implements TrackingIntakePort {
     public List<TrackingIntakeResult> record(CompanyScope scope, List<TrackingReport> reports) {
         return ingestionService.record(scope, reports);
     }
+
+    @Override
+    public List<TrackingIntakeResult> recordTolerant(CompanyScope scope, List<TrackingReport> reports) {
+        return ingestionService.recordTolerant(scope, reports);
+    }
 }

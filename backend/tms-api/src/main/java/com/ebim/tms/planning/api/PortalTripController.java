@@ -9,6 +9,9 @@ import com.ebim.tms.planning.application.PortalArrivalRequest;
 import com.ebim.tms.planning.application.PortalDeliveryCommand;
 import com.ebim.tms.planning.application.PortalDocumentView;
 import com.ebim.tms.planning.application.PortalExecutionService;
+import com.ebim.tms.planning.application.PortalPositionRequest;
+import com.ebim.tms.planning.application.PortalPositionResult;
+import com.ebim.tms.planning.application.PortalPositionService;
 import com.ebim.tms.planning.application.PortalTripDetailView;
 import com.ebim.tms.planning.application.PortalTripService;
 import com.ebim.tms.planning.application.PortalTripSummaryView;
@@ -75,13 +78,15 @@ public class PortalTripController {
     private final PortalTripService portal;
     private final DocumentReportService reports;
     private final PortalExecutionService execution;
+    private final PortalPositionService positions;
     private final ObjectMapper objectMapper;
 
     public PortalTripController(PortalTripService portal, DocumentReportService reports,
-            PortalExecutionService execution, ObjectMapper objectMapper) {
+            PortalExecutionService execution, PortalPositionService positions, ObjectMapper objectMapper) {
         this.portal = portal;
         this.reports = reports;
         this.execution = execution;
+        this.positions = positions;
         this.objectMapper = objectMapper;
     }
 
@@ -201,6 +206,24 @@ public class PortalTripController {
             @RequestHeader(name = ApiHeaders.IDEMPOTENCY_KEY, required = false) String idempotencyKey,
             @Valid @RequestBody TripExceptionRequest request) {
         return execution.reportIncident(scope, tripId, idempotencyKey, request);
+    }
+
+    /**
+     * Where my phone is while my trip is on the road (ADR-033): one to fifty positions, oldest
+     * first, written through the tracking intake. Requires {@code Idempotency-Key}; a replay stores
+     * nothing twice. A position informs the office's map and never moves the trip or a stop.
+     */
+    @PostMapping("/{tripId}/positions")
+    @PreAuthorize("hasAuthority('portal.stop:execute')")
+    @Operation(summary = "Share my phone's position while my trip is on the road",
+            description = "Only while the trip is IN_TRANSIT (409 otherwise). Points inside the sampling interval, "
+                    + "replays and imprecise fixes are skipped, never refused.")
+    @Parameter(name = "X-Company-Id", in = ParameterIn.HEADER, required = true,
+            description = "Id of a company the caller is a member of")
+    public PortalPositionResult reportPositions(CompanyScope scope, @PathVariable UUID tripId,
+            @RequestHeader(name = ApiHeaders.IDEMPOTENCY_KEY, required = false) String idempotencyKey,
+            @Valid @RequestBody PortalPositionRequest request) {
+        return positions.report(scope, tripId, idempotencyKey, request);
     }
 
     /**

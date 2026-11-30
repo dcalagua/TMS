@@ -363,6 +363,25 @@ tms:
     # The most positions one read returns. The map draws a recent trail, not a forensic
     # reconstruction; the application clamps this to 2000 whatever is configured.
     track-limit: ${TMS_TRACKING_TRACK_LIMIT:200}
+  live-fleet:
+    # The live fleet map (ADR-033, GET /monitoring/live-fleet). Polled by the screen; no push
+    # channel. A position older than stale-after is "sin señal"; an ETA this close to the window's
+    # end is "en riesgo".
+    stale-after: ${TMS_LIVE_FLEET_STALE_AFTER:10m}
+    risk-margin: ${TMS_LIVE_FLEET_RISK_MARGIN:15m}
+    refresh-interval: ${TMS_LIVE_FLEET_REFRESH_INTERVAL:25s}
+    max-vehicles: ${TMS_LIVE_FLEET_MAX_VEHICLES:1000}
+    track-points: ${TMS_LIVE_FLEET_TRACK_POINTS:120}
+  demo:
+    position-simulator:
+      # DEMO ONLY (ADR-033 section 6). Simulated positions for trips on the road, labelled
+      # 'demo-simulator'. Loaded only under the Spring profile `demo` AND with enabled=true; with
+      # the `prod` profile also active it refuses to run unless allow-on-production-profile=true.
+      enabled: ${TMS_DEMO_POSITION_SIMULATOR_ENABLED:false}
+      allow-on-production-profile: ${TMS_DEMO_POSITION_SIMULATOR_ALLOW_ON_PRODUCTION_PROFILE:false}
+      interval: ${TMS_DEMO_POSITION_SIMULATOR_INTERVAL:60s}
+      speed-kph: ${TMS_DEMO_POSITION_SIMULATOR_SPEED_KPH:35}
+      speed-multiplier: ${TMS_DEMO_POSITION_SIMULATOR_SPEED_MULTIPLIER:1}
   tracking-links:
     # Customer tracking links (migration V74, ADR-029). A link is a bearer credential for one
     # order, so every one of these bounds its exposure. The hard cap is fixed at creation; the

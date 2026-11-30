@@ -1,0 +1,25 @@
+package com.ebim.tms.shared.reference;
+
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Where the trips are, read from the tracking module's own table (ADR-033), for a module that
+ * owns the trips and not the positions - planning's live fleet map and its demo simulator.
+ *
+ * <p>Read-only and informative. ADR-007's rule is the whole contract: a position informs a person
+ * and never moves a lifecycle, so nothing that calls this may derive a status from what it returns.
+ */
+public interface LatestPositionPort {
+
+    /**
+     * The newest position of each trip that has one. A trip with none is absent from the map,
+     * never present with a null. One index probe per trip ({@code ix_tracking_position_trip_recent}).
+     */
+    Map<UUID, ReportedPosition> latestByTrip(UUID companyId, Collection<UUID> tripIds);
+
+    /** The trip's most recent positions, oldest first, at most {@code limit}. */
+    List<ReportedPosition> recentTrack(UUID companyId, UUID tripId, int limit);
+}

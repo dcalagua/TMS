@@ -397,7 +397,9 @@ class SchemaExposureIntegrationTest {
                 SELECT t.name
                 FROM unnest(ARRAY['trip', 'trip_stop', 'trip_order_assignment', 'order_delivery',
                                   'order_delivery_line', 'delivery_evidence', 'transport_event',
-                                  'trip_exception', 'portal_action_receipt']) AS t(name)
+                                  'trip_exception', 'portal_action_receipt',
+                                  -- V81 (ADR-033): the portal writes the phone's position.
+                                  'tracking_position']) AS t(name)
                 WHERE NOT EXISTS (SELECT 1 FROM pg_policies p
                                    WHERE p.schemaname = 'tms' AND p.tablename = t.name
                                      AND p.policyname = 'p_carrier_scope' AND p.permissive = 'RESTRICTIVE')

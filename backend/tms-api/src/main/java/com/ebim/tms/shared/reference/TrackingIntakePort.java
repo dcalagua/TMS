@@ -40,4 +40,14 @@ public interface TrackingIntakePort {
      * against other work.
      */
     List<TrackingIntakeResult> record(CompanyScope scope, List<TrackingReport> reports);
+
+    /**
+     * As {@link #record}, tolerant of out-of-order late batches (ADR-033): a point older than the
+     * newest stored one is backfilled when it respects the sampling interval around it, instead of
+     * being skipped as stale. For first-party device sources (the carrier portal, the driver app)
+     * whose offline backlog routinely arrives after a live point. Defaults to {@link #record}.
+     */
+    default List<TrackingIntakeResult> recordTolerant(CompanyScope scope, List<TrackingReport> reports) {
+        return record(scope, reports);
+    }
 }
