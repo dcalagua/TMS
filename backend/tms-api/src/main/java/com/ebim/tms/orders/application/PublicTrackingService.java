@@ -6,6 +6,7 @@ import com.ebim.tms.shared.api.ResourceNotFoundException;
 import com.ebim.tms.shared.security.CommercialAccessGate;
 import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.security.CompanyScopeLoader;
+import com.ebim.tms.shared.security.TenantOperationGate;
 import java.util.Optional;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
@@ -38,16 +39,61 @@ public class PublicTrackingService {
     private final CompanyScopeLoader companyScopeLoader;
     private final ObjectProvider<CommercialAccessGate> commercialAccessGate;
     private final PublicTrackingProjector projector;
+    private final ObjectProvider<TenantOperationGate> tenantOperationGate;
 
     public PublicTrackingService(TrackingTokenDirectory directory, CompanyScopeLoader companyScopeLoader,
-            ObjectProvider<CommercialAccessGate> commercialAccessGate, PublicTrackingProjector projector) {
+            ObjectProvider<CommercialAccessGate> commercialAccessGate, PublicTrackingProjector projector,
+            ObjectProvider<TenantOperationGate> tenantOperationGate) {
         this.directory = directory;
         this.companyScopeLoader = companyScopeLoader;
         this.commercialAccessGate = commercialAccessGate;
         this.projector = projector;
+        this.tenantOperationGate = tenantOperationGate;
     }
 
     public PublicTrackingView view(String rawToken) {
+        ResolvedScope resolved = resolve(rawToken);
+        CommercialAccessGate gate = commercialAccessGate.getIfAvailable();
+        Optional<PublicTrackingView> view = PublicTrackingAuthentication.runAs(resolved.scope(), () -> {
+            // Inside the scope: the gate reads "the current company" from the connection's tms.company_id,
+            // exactly as it does for a signed-in request.
+            if (gate != null && !gate.check(resolved.scope()).allowed()) {
+                return Optional.<PublicTrackingView>empty();
+            }
+            Optional<PublicTrackingView> projected = projector.project(resolved.scope(), resolved.linkId());
+            // A suspended tenant (ADR-021) still serves the read, but asks for nothing it could not accept.
+            if (projected.isPresent() && projected.get().survey().available() && suspended(resolved.scope())) {
+                return Optional.of(projected.get().withSurvey(PublicTrackingView.Survey.NONE));
+            }
+            return projected;
+        });
+        return view.orElseThrow(PublicTrackingService::notFound);
+    }
+
+    /**
+     * The one anonymous write (V80, ADR-029 addendum): a rating for the link's order. The same two-step
+     * resolution and the same gates as {@link #view}, plus the tenant lifecycle (ADR-021) - a suspended
+     * tenant accepts no write, from anyone. Every refusal is the same 404 as a dead link (T6).
+     */
+    public PublicSurveyView submitSurvey(String rawToken, PublicSurveyRequest request) {
+        ResolvedScope resolved = resolve(rawToken);
+        CommercialAccessGate gate = commercialAccessGate.getIfAvailable();
+        Optional<PublicSurveyView> written = PublicTrackingAuthentication.runAs(resolved.scope(), () -> {
+            if (gate != null && !gate.check(resolved.scope()).allowed()) {
+                return Optional.<PublicSurveyView>empty();
+            }
+            if (suspended(resolved.scope())) {
+                return Optional.<PublicSurveyView>empty();
+            }
+            return projector.submitSurvey(resolved.scope(), resolved.linkId(), request);
+        });
+        return written.orElseThrow(PublicTrackingService::notFound);
+    }
+
+    private record ResolvedScope(CompanyScope scope, java.util.UUID linkId) {
+    }
+
+    private ResolvedScope resolve(String rawToken) {
         if (!TrackingToken.isWellFormed(rawToken)) {
             throw notFound();
         }
@@ -55,16 +101,12 @@ public class PublicTrackingService {
                 .orElseThrow(PublicTrackingService::notFound);
         CompanyScope scope = companyScopeLoader.loadActiveCompanyScope(resolved.companyId())
                 .orElseThrow(PublicTrackingService::notFound);
-        CommercialAccessGate gate = commercialAccessGate.getIfAvailable();
-        Optional<PublicTrackingView> view = PublicTrackingAuthentication.runAs(scope, () -> {
-            // Inside the scope: the gate reads "the current company" from the connection's tms.company_id,
-            // exactly as it does for a signed-in request.
-            if (gate != null && !gate.check(scope).allowed()) {
-                return Optional.<PublicTrackingView>empty();
-            }
-            return projector.project(scope, resolved.linkId());
-        });
-        return view.orElseThrow(PublicTrackingService::notFound);
+        return new ResolvedScope(scope, resolved.linkId());
+    }
+
+    private boolean suspended(CompanyScope scope) {
+        TenantOperationGate gate = tenantOperationGate.getIfAvailable();
+        return gate != null && gate.currentSuspension(scope).isPresent();
     }
 
     private static ResourceNotFoundException notFound() {

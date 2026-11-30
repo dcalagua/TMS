@@ -78,7 +78,7 @@ class TrackingLinkApiIntegrationTest {
     /** Everything the page may receive - and nothing else (ADR-029 T5). */
     private static final Set<String> PUBLIC_KEYS = Set.of("companyName", "orderNumber", "reference",
             "destinationName", "status", "timeline", "arrivalWindow", "carrierName", "vehiclePlate",
-            "proofOfDelivery", "timeZone", "expiresAt", "generatedAt");
+            "proofOfDelivery", "timeZone", "expiresAt", "generatedAt", "survey");
 
     private static final AtomicInteger SEQUENCE = new AtomicInteger();
 

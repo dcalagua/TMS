@@ -106,7 +106,10 @@ class EndpointContractTest {
             "NotificationController#markAllRead",
             "IntegrationIdentityController#ping",
             "PlatformProvisioningController#health",
-            "PublicTrackingController#view");
+            "PublicTrackingController#view",
+            // V80, ADR-029 addendum: the delivery survey - the same chain, token and limits as #view; it
+            // writes one immutable rating of the link's own order, once, and every refusal is the same 404.
+            "PublicTrackingController#survey");
 
     /**
      * Every permission-guarded user-facing handler declares the scope its permission is evaluated

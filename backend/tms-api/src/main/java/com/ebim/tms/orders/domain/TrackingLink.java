@@ -48,8 +48,17 @@ public class TrackingLink {
     @Column(name = "created_at", updatable = false, nullable = false)
     private OffsetDateTime createdAt;
 
-    @Column(name = "created_by", updatable = false, nullable = false)
+    /** Null exactly when {@link #issuedFor} is {@link #ISSUED_FOR_NOTIFICATION} (V80). */
+    @Column(name = "created_by", updatable = false)
     private UUID createdBy;
+
+    /**
+     * Who asked for the link (V80, ADR-032): {@code OFFICE} - a person, through «Compartir
+     * seguimiento» - or {@code CUSTOMER_NOTIFICATION} - the notification worker, at the moment it
+     * sent a message carrying it.
+     */
+    @Column(name = "issued_for", updatable = false, nullable = false)
+    private String issuedFor = ISSUED_FOR_OFFICE;
 
     @Column(name = "revoked_at")
     private OffsetDateTime revokedAt;
@@ -69,6 +78,9 @@ public class TrackingLink {
     @Version
     @Column(name = "version", nullable = false)
     private long version;
+
+    public static final String ISSUED_FOR_OFFICE = "OFFICE";
+    public static final String ISSUED_FOR_NOTIFICATION = "CUSTOMER_NOTIFICATION";
 
     protected TrackingLink() {
         // JPA
@@ -95,6 +107,31 @@ public class TrackingLink {
         link.expiresAt = expiresAt;
         link.createdBy = createdBy;
         return link;
+    }
+
+    /**
+     * A link for one customer message (V80, ADR-032): issued by the notification worker when it sends,
+     * so the raw token exists in that message and nowhere else. No person is behind it, and it does
+     * not count towards the office's per-order cap.
+     */
+    public static TrackingLink issueForNotification(UUID companyId, UUID orderId, TrackingToken token,
+            OffsetDateTime createdAt, OffsetDateTime expiresAt) {
+        Objects.requireNonNull(token, "token");
+        if (!expiresAt.isAfter(createdAt)) {
+            throw new IllegalArgumentException("a tracking link must expire after it is created");
+        }
+        TrackingLink link = new TrackingLink();
+        link.companyId = Objects.requireNonNull(companyId, "companyId");
+        link.orderId = Objects.requireNonNull(orderId, "orderId");
+        link.tokenHash = token.hash();
+        link.createdAt = createdAt;
+        link.expiresAt = expiresAt;
+        link.issuedFor = ISSUED_FOR_NOTIFICATION;
+        return link;
+    }
+
+    public String issuedFor() {
+        return issuedFor;
     }
 
     public boolean isRevoked() {

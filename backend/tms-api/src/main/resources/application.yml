@@ -378,6 +378,34 @@ tms:
       misses-per-ten-minutes: ${TMS_TRACKING_LINK_MISSES_PER_TEN_MINUTES:10}
       # Per link, views per minute - a link pasted into a busy group chat still works.
       views-per-link-per-minute: ${TMS_TRACKING_LINK_VIEWS_PER_MINUTE:60}
+  customer-notifications:
+    # Messages to final customers (migration V80, ADR-032). LOG (default) records each message as sent
+    # and lets nothing leave the system - the whole flow works with no provider. WHATSAPP_CLOUD or
+    # TWILIO send for real once their credentials below are set. A company sends nothing until it
+    # switches a policy on in «Avisos al cliente».
+    provider: ${TMS_CUSTOMER_NOTIFICATIONS_PROVIDER:LOG}
+    # The frontend's public origin: messages link to <public-base-url>/t/<token>.
+    public-base-url: ${TMS_PUBLIC_BASE_URL:http://localhost:5173}
+    dispatch-enabled: ${TMS_CUSTOMER_NOTIFICATIONS_DISPATCH_ENABLED:true}
+    poll-interval: ${TMS_CUSTOMER_NOTIFICATIONS_POLL_INTERVAL:10s}
+    batch-size: 50
+    max-attempts: 5
+    retry-base-delay: 1m
+    retry-max-delay: 30m
+    request-timeout: 15s
+    # How far out a suspended (ADR-021) or commercially withdrawn (ADR-017) tenant's messages are pushed.
+    suspended-backoff: 15m
+    whatsapp:
+      api-url: ${WHATSAPP_CLOUD_API_URL:https://graph.facebook.com/v21.0}
+      access-token: ${WHATSAPP_CLOUD_TOKEN:}
+      phone-number-id: ${WHATSAPP_CLOUD_PHONE_NUMBER_ID:}
+      language-code: ${WHATSAPP_CLOUD_LANGUAGE:es}
+    twilio:
+      account-sid: ${TWILIO_ACCOUNT_SID:}
+      auth-token: ${TWILIO_AUTH_TOKEN:}
+      sms-from: ${TWILIO_SMS_FROM:}
+      whatsapp-from: ${TWILIO_WHATSAPP_FROM:}
+      messaging-service-sid: ${TWILIO_MESSAGING_SERVICE_SID:}
 
 logging:
   # The correlation id is on every line, so a request can be followed across log entries and

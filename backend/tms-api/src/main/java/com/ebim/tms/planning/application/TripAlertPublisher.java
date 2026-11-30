@@ -44,8 +44,35 @@ public class TripAlertPublisher {
 
     private final NotificationPublisher notifications;
 
+    /**
+     * The final customer's audience (V80, ADR-032): told about the dispatch and the delivery result - the
+     * two facts the bell hears too - and, through {@link #stopArrived} and {@link #stopResolved}, about the
+     * vehicle reaching them. Null in unit tests that build this class by hand.
+     */
+    private final CustomerNoticeTrigger customerNotices;
+
     public TripAlertPublisher(NotificationPublisher notifications) {
+        this(notifications, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public TripAlertPublisher(NotificationPublisher notifications, CustomerNoticeTrigger customerNotices) {
         this.notifications = notifications;
+        this.customerNotices = customerNotices;
+    }
+
+    /** The vehicle reported its arrival at a stop (V80): its customers hear it; the bell does not. */
+    public void stopArrived(CompanyScope scope, Trip trip, TripStop stop, OffsetDateTime arrivedAt) {
+        if (customerNotices != null) {
+            customerNotices.stopArrived(scope, trip, stop, arrivedAt);
+        }
+    }
+
+    /** A stop was resolved (V80): the customers of the next one are told the vehicle is on its way. */
+    public void stopResolved(CompanyScope scope, Trip trip, TripStop stop, OffsetDateTime resolvedAt) {
+        if (customerNotices != null) {
+            customerNotices.stopResolved(scope, trip, stop, resolvedAt);
+        }
     }
 
     /**
@@ -78,6 +105,10 @@ public class TripAlertPublisher {
     public void dispatched(CompanyScope scope, Trip trip, OffsetDateTime dispatchedAt) {
         raise(scope, NotificationType.TRIP_DISPATCHED, trip,
                 NotificationType.TRIP_DISPATCHED.dedupeKey(trip.id()), dispatchedAt, shipmentArgs(trip));
+        if (customerNotices != null) {
+            // «Tu pedido salió» (V80): whichever door dispatched the trip, like the bell.
+            customerNotices.dispatched(scope, trip, dispatchedAt);
+        }
     }
 
     /**
@@ -166,6 +197,10 @@ public class TripAlertPublisher {
      */
     public void deliveryRecorded(CompanyScope scope, Trip trip, TripStop stop, OrderDelivery delivery,
             String orderNumber, OffsetDateTime occurredAt) {
+        if (customerNotices != null) {
+            // The customer hears every outcome (V80) - a full delivery is the one with the survey.
+            customerNotices.deliveryRecorded(scope, trip, stop, delivery.orderId(), delivery.result(), occurredAt);
+        }
         String dedupeKey = NotificationType.DELIVERY_FAILED.dedupeKey(delivery.id());
         if (!delivery.result().isShortfall()) {
             notifications.resolve(scope, dedupeKey, occurredAt);
