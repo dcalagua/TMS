@@ -101,7 +101,7 @@ signal. Wipe the cache and the queue when the user signs out or another user sig
 | Method | Path | Permission | Notes |
 |---|---|---|---|
 | GET | `/portal/trips?days=14&pendingOnly=false` | `portal.trip:read` | My carrier's dispatched trips, newest first (`days` 1..90). |
-| GET | `/portal/trips/{tripId}` | `portal.trip:read` | One trip: stops in sequence, each with `executionStatus`, `allowedExecutionTransitions`, contact, `latitude/longitude`, `orders` (with `lines` and the recorded `delivery`) and `documents`; plus `incidents` and `evidenceEnabled`. |
+| GET | `/portal/trips/{tripId}` | `portal.trip:read` | One trip: stops in sequence, each with `executionStatus`, `allowedExecutionTransitions`, contact, `latitude/longitude`, `orders` (with `lines` and the recorded `delivery`) and `documents`; plus `incidents`, `evidenceEnabled` and (ADR-037, additive) `routeChange` - `{changedAt, source, baselineKm, resultKm}` when the office reordered the stops after departure, else null: show «La oficina reordenó tus paradas» and keep following `stops`, which already come in the new order. |
 | POST | `/portal/trips/{tripId}/stops/{stopId}/arrive` | `portal.stop:execute` | JSON `{"occurredAt": "...", "notes": null, "latitude": -12.05, "longitude": -77.04}` (position optional, both or neither). |
 | POST | `/portal/trips/{tripId}/stops/{stopId}/service` | `portal.stop:execute` | `{"occurredAt": "..."}` |
 | POST | `/portal/trips/{tripId}/stops/{stopId}/complete` | `portal.stop:execute` | `{"occurredAt": "..."}` |
