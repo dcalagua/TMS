@@ -173,3 +173,53 @@ tab), a notices panel in the order drawer, a «Satisfacción de entrega» tile o
 - The delivery survey is the first anonymous **write**; its threat model is the ADR-029 addendum.
 - Not done: email, per-recipient language, quiet hours, message templates per customer, provider
   delivery receipts (webhooks back from Meta/Twilio), Infobip. Each is an adapter or a column away.
+  (Email: done by the addendum below.)
+
+## Addendum (V86, 2026-11-30) - email through MailHub, several channels, the WhatsApp template pack
+
+Decision 2 said "email is not a channel" because the destination master had no address and MailHub sends
+templates it holds. Both objections are answered rather than overruled:
+
+1. **Addresses.** `tms.location.contact_email` (the destination's receiver, office-maintained like V75's
+   phone; the integration intake carries it through untouched) and
+   `tms.order_notification_contact.contact_email` (per order), both nullable, at most 254 characters, a
+   loose `something@domain.tld` CHECK. The recipient rules apply unchanged - the order's address, else the
+   destination's. No address: `SKIPPED / NO_RECIPIENT`; a malformed one: `SKIPPED / INVALID_EMAIL` (new).
+2. **Templates MailHub holds.** One per event, `tms-aviso-despachado`, `tms-aviso-eta`, `tms-aviso-cerca`,
+   `tms-aviso-llegada`, `tms-aviso-entregado`, `tms-aviso-entrega-parcial`, `tms-aviso-no-entregado`
+   (`EmailTemplateKeys`), created in MailHub by the deployment. Every one receives the same variables:
+   `cliente`, `pedido`, `referencia`, `empresa`, `destino`, `ventana` («hoy de 14:00 a 15:00», else the
+   `eta` phrase), `eta`, `transportista`, `placa`, `enlace` (the tracking link, issued at send time as for
+   WhatsApp - ADR-029 T2 unchanged), `mensaje` (the policy's text, rendered whole - what the office wrote)
+   and `evento`. One MailHub layout using `mensaje` and `enlace` therefore serves all seven.
+
+**Transport.** `MailHubCustomerEmailAdapter` sends through `shared.reference.TemplateEmailPort` (ADR-031),
+the one mail port of the product, with the row id as MailHub's idempotency key (a retry after a timeout is
+not a second email) and `customer-notification:<id>` as reference. MailHub's refusals are read back into
+the usual outcomes (408/429/5xx retry, other 4xx final, no status retry). The EMAIL channel has its **own
+provider switch**, `tms.customer-notifications.email-provider` (`LOG` default, `MAILHUB`;
+`TMS_CUSTOMER_NOTIFICATIONS_EMAIL_PROVIDER`), apart from the phone provider - a deployment's MailHub
+token exists for password resets already, and sending customers email is a separate decision.
+`ChannelRoutingMessagingPort` routes by channel and the row records the provider that carried it.
+
+**Several channels per event.** `customer_notification_policy.channels text[]` (1-3 of `WHATSAPP`, `SMS`,
+`EMAIL`); `channel` stays as its first element (a CHECK keeps them equal) so V80 readers keep working.
+The recorder queues **one row per channel** - each with its own status, retries and history line. The
+dedupe key is V80's for WhatsApp and `<key>:<CHANNEL>` for the others, so a fact queued before V86 and
+retried after it still queues once. A row whose channel was taken out of the policy meanwhile is
+`SKIPPED / POLICY_DISABLED`, as a switched-off policy.
+
+**The WhatsApp template pack.** `docs/integrations/whatsapp-templates/` holds the seven Meta template
+definitions (category `UTILITY`, language `es`, body variables `{{1}}..{{n}}`, a dynamic URL button
+`<public-base-url>/t/{{1}}` on all but «llegó»), ready for `POST /{waba-id}/message_templates`, a submit
+script and the deployment guide (WABA, phone number id, system-user token, approval, environment).
+`notification.domain.WhatsAppTemplatePack` fixes each template's name and **parameter order**; when a
+policy names a pack template, the adapter sends those parameters in that order whatever the policy's
+text says (Meta fills variables positionally), and the tracking token as the button's parameter - the link
+is then issued even if the text has no `{{enlace}}`, and saving such a policy with the link off is
+refused. A template the deployment created itself keeps decision 2's rule (placeholders of the text, in
+order of first appearance). `WhatsAppTemplatePackTest` fails the build if the files and the code drift.
+
+**Office.** «Avisos al cliente» edits the channels as chips, shows the email provider beside the phone one,
+suggests the pack template and names the MailHub template; the location form and the order's notices
+panel take the email. No new permission.

@@ -129,3 +129,66 @@ an NPS-like score (5 promoters, 4 passive, 1-3 detractors) and the latest commen
 numbers - the «Satisfacción de entrega» tile on the reports page.
 
 The consequence above that said notifications "stay out" is superseded by ADR-032.
+
+## Addendum 2 (V86, 2026-11-30) - the embeddable tracking widget
+
+The competitors (Drivin among them) give the shipper a widget for its own website: the customer types the
+order number and something only they know, and sees where the order is. A link per order (this ADR) needs
+somebody to send it; the widget needs nothing sent. V86 adds it, on the same anonymous chain and with the
+same projection, behind a second proof instead of a bearer token.
+
+### Shape
+
+- **Per company, one widget** (`tms.tracking_widget`): a **public** key `wk_` + 24 letters and digits, an
+  on/off switch, up to 20 allowed origins (`https://host[:port]`, `http` only for `localhost`, canonical,
+  no path, no wildcard) and a colour. Office: «Configuración › Widget de seguimiento», `GET|PUT
+  /tracking-widget`, `POST /tracking-widget/rotate-key`, guarded by V80's
+  `notification.customer_message:read` / `notification.customer_policy:manage` - no new permission.
+- **The snippet** `<script src="<frontend>/widget.js" data-key="wk_..." data-color="#RRGGBB" async>`
+  injects an iframe to the frontend route **`/w/:widgetKey`** (`referrerpolicy="origin"`, sandboxed to
+  scripts, same-origin and forms). The page asks for the order number and **the last four digits of the
+  consignee's phone**, and shows the same `TrackingCard` as `/t/:token`.
+- **One new anonymous route**: `POST ${base}/public/tracking/widget/{widgetKey}/lookup`
+  `{orderNumber, verification, embedOrigin?}`. On success it issues a tracking link
+  `issued_for = 'WIDGET'` that lives **30 minutes** (`tms.tracking-widget.link-lifetime`), is not listed in
+  the office's drawer and does not count towards T12's cap, and answers `{trackingToken, trackingPath,
+  tracking}` where `tracking` is exactly `PublicTrackingView`. The page refreshes through the ordinary
+  `GET /public/tracking/{token}`.
+- **Why the phone's last four digits.** The data must support it: the order has no postal code and the
+  integration contract carries no consignee document. The consignee's phone does exist - the order's
+  notice contact (V80) or else the destination's delivery contact (V75), the `ORDER_THEN_DESTINATION`
+  rule the notices already follow. An order with neither cannot be looked up from the widget.
+- **The number** may be TMS's `order_number` (upper-cased) or the shipper's `external_reference`, each on
+  an index (V10's unique number, V86's partial `(company_id, external_reference)`); at most five
+  candidates, newest first.
+
+### Resolution, as for a link
+
+The key resolves to `(widget, company, enabled, origins)` in **one statement on the owner connection**
+(`TrackingWidgetDirectory`) - what it reads is public by nature. Then the company's scope
+(`CompanyScopeLoader`: inactive company -> 404), then everything else under
+`PublicTrackingAuthentication`, i.e. as `tms_app` bound to that company with RLS on: the commercial gate
+(ADR-017), **the tenant lifecycle (ADR-021): a lookup writes - a link, a lockout count - so a suspended
+tenant answers the same 404** (`TenantSuspensionCoverageTest` lists the route as unscoped with this
+reason), the widget re-read under RLS, the candidates, the phones, the lockout, the link, the projection.
+
+### Threat model
+
+| # | Threat | Control |
+|---|---|---|
+| W1 | **Enumerating orders** (which numbers exist, whose order is whose) | Every refusal is the **same 404 with the same body**: malformed input, unknown or disabled key, origin not allowed, inactive/suspended/withdrawn tenant, no such order, wrong digits, locked order, order without a phone. Validation is in the service, not Bean Validation, so a bad field is not a 400 that names it. **Every answer - found or not - takes at least `minimum-response-time` (400 ms)**, so the extra work of a near miss (the lockout upsert) is not visible in the timing. The number alone yields nothing. |
+| W2 | **Brute-forcing the four digits** (10,000 values) | Four layers. (a) Per address: 10 lookups a minute, and 5 misses in ten minutes block the address entirely until the window rolls, before any database work. (b) Per widget key: 120 lookups a minute from all addresses together. (c) **Per order, in the database** (`tms.tracking_widget_lockout`, one atomic upsert, so concurrent guesses from many addresses cannot race past it): 5 wrong values inside 24 hours lock the order for 24 hours, during which **even the right digits find nothing** - a locked order is not even checked. A right answer clears the count. (d) The proof is never echoed and is compared in constant time. With the defaults an attacker gets 5 guesses per order per day: 0.05 % a day, about 1.5 % over a link's 30-day life, for one order whose number they already know. |
+| W3 | **The key is public, so anyone can use it** | By design: the key identifies a company, it opens nothing. A key copied onto another site still needs a number and the digits, and is subject to W2. The office can **rotate** it (old snippets stop working; the CORS memory forgets it within 30 s). |
+| W4 | **Origin spoofing** | The allowed origins are **not a security boundary** - any client outside a browser can claim any `Origin` or `embedOrigin`. They are a courtesy to the shipper: a *browser* cannot lie about either, so a third-party page cannot put the shipper's widget on its own site. CORS for the lookup admits the TMS frontend and exactly the key's origins (`WidgetAwareCorsConfigurationSource`), `POST` only, `Content-Type`/`Accept` only, no credentials; other origins get the CORS refusal before the endpoint. The iframe's page reports its parent from `location.ancestorOrigins` (not settable by the embedding page in Chromium and WebKit), else the referrer `widget.js` asks for, and **fails closed** (`"null"`) when framed by an origin it cannot establish. |
+| W5 | **Clickjacking / framing on unlisted sites** | A per-key `frame-ancestors` header cannot be expressed on the static host (Amplify's custom headers are static; the iframe route is the SPA, not the API). The control is W4: on an unlisted site the widget renders but every lookup is a 404, and the page has no state-changing action besides the delivery survey that any holder of the resulting link already has. A deployment behind an edge that can compute headers may add `frame-ancestors` from the key's origins; nothing in the product depends on it. |
+| W6 | **Disclosure beyond the link** | The answer is `PublicTrackingView` unchanged (T5): no price, address, driver, phone or internal id; the plate masked or hidden per company. The digits typed are never stored or logged (`PublicWidgetLookupRequest.toString()` omits them). |
+| W7 | **Cross-tenant reads** | The key decides the company; the candidates are read with the company in the predicate and under RLS, so company B's widget never finds company A's order, and B's wrong guesses on A's number count nothing against A's order. `tms.tracking_widget` and `tms.tracking_widget_lockout` carry the tenant policy and the restrictive carrier policy. |
+| W8 | **Link sprawl** | Widget links live 30 minutes and are limited by W2; they are rows like any link (revocable, expiring), excluded from the office's list only because they belong to whoever looked. |
+| W9 | **Abuse of the iframe channel** | The page posts only `{type: "etms-widget-height", height}` to its parent; `widget.js` accepts it only from the TMS origin and from its own iframe, and clamps the height. No order data crosses `postMessage`. |
+
+**Accepted risks, stated.** The in-memory limits (a, b) are per instance, like T11's; the per-order
+lockout (c) is in the database and holds across instances. Locking an order is something an attacker who
+knows its number can do on purpose - a denial of the widget for that one order, for a day; the customer
+still has the link from WhatsApp or email. The per-key ceiling can likewise slow one shipper's widget under
+a flood. Whoever knows an order's number and the receiver's phone can follow that order - which is the
+point.
