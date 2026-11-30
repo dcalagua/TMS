@@ -292,6 +292,15 @@ Authoritative documents live under `docs/architecture/`:
   portal banner; customers via the ETA-moved trigger; no warehouse event once shipped) and **urgent
   order insertion** into today's DRAFT/CONFIRMED trips, or an IN_TRANSIT one only with goods on board.
   Proposes, a person applies. Amends ADR-034 §5 and ADR-013 §9.
+- `ADR-038-commerce-and-erp-order-connectors.md` - order connectors (V88, `com.ebim.tms.integration.connector`):
+  Shopify and WooCommerce push HMAC-signed webhooks to `/integration/v1/connectors/{id}/shopify|woocommerce`
+  (a chain of its own, no bearer; signature over the raw bytes first, then ADR-021/ADR-017 in the service);
+  Odoo is pulled over JSON-RPC (`stock.picking` outgoing, by `write_date`, SKIP LOCKED lease, polling off by
+  default, optional chatter note write-back). Orders, destinations and cancellations go only through
+  `OrderIntakePort`, `LocationIntakePort` and `OrderHoldPort` (a cancellation is a hold, ADR-025 D-03); each
+  connector acts as an integration credential it is created with. Secrets sealed by the V35 vault; the event
+  log is idempotent on (connector, topic, external id, payload hash) and keeps the payload only until success.
+  Permissions `integration.client:read|manage`. Contract: `docs/integrations/ORDER_CONNECTORS_V1.md`.
 
 Database and security detail lives in `docs/database/DATA_MODEL.md`,
 `docs/database/MIGRATION_STRATEGY.md` and `docs/security/RLS_STRATEGY.md`.
@@ -307,6 +316,12 @@ Read these before changing schema, security or module boundaries. If an implemen
 ## Deferred by decision (do not introduce early)
 
 ERP integration, Kafka/microservices/event sourcing, Supabase Realtime and Storage (except evidence, ADR-020). Add them only when a concrete requirement and an ADR justify them.
+
+Order intake from e-commerce (Shopify, WooCommerce) and from Odoo is not on this list: ADR-038, on a
+concrete requirement (a prospect migrating from Drivin whose orders live in Odoo; EBIM is an Odoo partner).
+Odoo is an **order-intake connector only** - outgoing deliveries become TMS orders and a note may be
+written back. ERP integration as master-data synchronisation (customers, products, prices, invoices) and
+the other ERPs (SAP Business One, Dynamics) stay deferred.
 
 Route optimisation has left this list under ADR-034, on a concrete requirement (a prospect migrating
 from Drivin): sequence and multi-vehicle VRPTW behind `RouteSequenceOptimizer`, on jsprit. It

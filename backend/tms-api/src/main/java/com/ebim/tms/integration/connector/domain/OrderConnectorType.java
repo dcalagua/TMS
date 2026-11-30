@@ -1,0 +1,66 @@
+package com.ebim.tms.integration.connector.domain;
+
+import java.util.Locale;
+
+/**
+ * The platforms an order connector speaks (V88 {@code ck_order_connector_type}, ADR-038).
+ *
+ * <p>Two shapes. Shopify and WooCommerce <b>push</b>: the shop calls a webhook URL that TMS hands out,
+ * and signs each delivery with a secret both sides know. Odoo is <b>pulled</b>: TMS calls its JSON-RPC
+ * API on a schedule with an API key. The defaults below are what a new connector of each type starts
+ * with; the administrator may change them.
+ */
+public enum OrderConnectorType {
+
+    /** {@code financial_status} values that create or update; cancellation is its own topic. */
+    SHOPIFY("SHOPIFY", "SH", "paid,partially_paid,authorized", "", true),
+
+    /** Order {@code status} values. {@code processing} is "paid, to be shipped" in WooCommerce. */
+    WOOCOMMERCE("WOO", "WC", "processing", "cancelled,refunded,failed", true),
+
+    /** {@code stock.picking} {@code state} values of outgoing deliveries. */
+    ODOO("ODOO", "OD", "assigned,confirmed", "cancel", false);
+
+    private final String sourcePrefix;
+    private final String destinationPrefix;
+    private final String defaultAcceptStatuses;
+    private final String defaultCancelStatuses;
+    private final boolean webhook;
+
+    OrderConnectorType(String sourcePrefix, String destinationPrefix, String defaultAcceptStatuses,
+            String defaultCancelStatuses, boolean webhook) {
+        this.sourcePrefix = sourcePrefix;
+        this.destinationPrefix = destinationPrefix;
+        this.defaultAcceptStatuses = defaultAcceptStatuses;
+        this.defaultCancelStatuses = defaultCancelStatuses;
+        this.webhook = webhook;
+    }
+
+    /** The first half of {@code external_source}: {@code SHOPIFY-1A2B3C4D}. */
+    public String sourcePrefix() {
+        return sourcePrefix;
+    }
+
+    /** The first half of an auto-created destination's code: {@code SH-0F3A9C12D4E5}. */
+    public String destinationPrefix() {
+        return destinationPrefix;
+    }
+
+    public String defaultAcceptStatuses() {
+        return defaultAcceptStatuses;
+    }
+
+    public String defaultCancelStatuses() {
+        return defaultCancelStatuses;
+    }
+
+    /** Whether the platform pushes signed webhooks (true) or TMS pulls (false). */
+    public boolean isWebhook() {
+        return webhook;
+    }
+
+    /** The last path segment of the webhook URL: {@code /integration/v1/connectors/{id}/shopify}. */
+    public String webhookSegment() {
+        return name().toLowerCase(Locale.ROOT);
+    }
+}

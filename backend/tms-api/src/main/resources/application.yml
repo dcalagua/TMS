@@ -282,6 +282,26 @@ tms:
       # warns loudly on startup when either is on.
       allow-insecure-targets: ${TMS_WEBHOOK_ALLOW_INSECURE_TARGETS:false}
       allow-private-network-targets: ${TMS_WEBHOOK_ALLOW_PRIVATE_TARGETS:false}
+  connectors:
+    # Order connectors (migration V88, ADR-038, docs/integrations/ORDER_CONNECTORS_V1.md): Shopify and
+    # WooCommerce push signed webhooks, Odoo is pulled. Their secrets are sealed with
+    # tms.integration.webhooks.secret-key above: without that key no connector can be given a secret.
+    # The public origin of THIS API as a shop must reach it, e.g. https://tms-api.example.com - used only to
+    # show the full webhook URL on the settings screen. Blank: the screen builds it from its API address.
+    public-api-base-url: ${TMS_CONNECTORS_PUBLIC_API_BASE_URL:}
+    odoo:
+      polling:
+        # Off by default: on, TMS calls its customers' Odoo servers on a schedule. With it off, «Sincronizar
+        # ahora» on the connector still pulls on request.
+        enabled: ${TMS_CONNECTORS_ODOO_POLLING_ENABLED:false}
+      # How often each Odoo connector is polled, how often the scheduler looks for due ones, how long a
+      # claimed poll is leased (SKIP LOCKED) and how many deliveries one poll reads.
+      poll-interval: ${TMS_CONNECTORS_ODOO_POLL_INTERVAL:5m}
+      tick: ${TMS_CONNECTORS_ODOO_TICK:30s}
+      lease: ${TMS_CONNECTORS_ODOO_LEASE:10m}
+      claim-size: 10
+      page-size: ${TMS_CONNECTORS_ODOO_PAGE_SIZE:50}
+      request-timeout: ${TMS_CONNECTORS_ODOO_REQUEST_TIMEOUT:20s}
   storage:
     evidence:
       # Where proof-of-delivery artefacts (signatures, photos, delivery notes) are stored.

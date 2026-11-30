@@ -129,6 +129,8 @@ class SchemaExposureIntegrationTest {
             // V85: GPS vendor connections and their device mapping (ADR-007 addendum). Configuration: the
             // full grant - a connection is removed, a mapping is replaced whole.
             "gps_provider_connection", "gps_device_mapping",
+            // V88: order connectors (ADR-038). Switched off, never deleted; events are updated, never deleted.
+            "order_connector", "order_connector_event",
             // V56: MasterAdmin commercial entitlements. Same posture as V51 - owner only, tms_app holds
             // no grant and a deny-all policy; the scoped read goes through a SECURITY DEFINER function.
             "platform_entitlement_applied", "platform_entitlement_audit", "platform_entitlement_jti",
@@ -220,7 +222,9 @@ class SchemaExposureIntegrationTest {
             // V89: driver push devices and outbox, and the videos of an incident.
             "push_device", "driver_push", "trip_exception_evidence",
             // V85: GPS vendor connections (and a carrier session sees none of them).
-            "gps_provider_connection", "gps_device_mapping");
+            "gps_provider_connection", "gps_device_mapping",
+            // V88: order connectors (ADR-038).
+            "order_connector", "order_connector_event");
 
     /**
      * The only tables allowed to carry a {@code company_id} and <em>not</em> the tenant policy.
@@ -558,7 +562,10 @@ class SchemaExposureIntegrationTest {
         // V89: a phone is revoked, never deleted; a push is history; an incident video is append-only.
         withheld.put("push_device", List.of("DELETE"));
         withheld.put("driver_push", List.of("DELETE"));
-        withheld.put("trip_exception_evidence", List.of("UPDATE", "DELETE"));
+        withheld.put("trip_exception_evidence", List.of("UPDATE", "DELETE"),
+        // V88: a connector is switched off, never deleted; its events are processed and retried in place.
+        withheld.put("order_connector", List.of("DELETE"));
+        withheld.put("order_connector_event", List.of("DELETE"));
         // Canonical location replaced these; they are read-only projections now (V23).
         withheld.put("origin", List.of("INSERT", "UPDATE", "DELETE"));
         withheld.put("destination", List.of("INSERT", "UPDATE", "DELETE"));
