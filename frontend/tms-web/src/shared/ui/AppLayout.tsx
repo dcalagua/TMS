@@ -17,6 +17,7 @@ import { useCompany } from "../company/CompanyContext";
 import { LoadingState } from "./components/states";
 import { EbimMark, ProductLockup } from "./EbimLogo";
 import { AccountMenu } from "./AccountMenu";
+import { AskTmsButton } from "./AskTmsPanel";
 import { CompanySelector } from "./CompanySelector";
 import { NavSearch } from "./NavSearch";
 import { NotificationsMenu } from "./NotificationsMenu";
@@ -365,6 +366,9 @@ export function AppLayout() {
                 {mode === "dark" ? <LightModeRounded /> : <DarkModeRounded />}
               </IconButton>
             </Tooltip>
+
+            {/* «Pregúntale al TMS» (ADR-035, adenda): solo con AI_COPILOT_VIEW. */}
+            <AskTmsButton iconSx={topIconSx} />
 
             <NotificationsMenu iconSx={topIconSx} />
 

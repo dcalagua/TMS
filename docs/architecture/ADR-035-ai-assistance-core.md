@@ -135,7 +135,8 @@ per-tenant usage a price would be based on.
 - **Letting the model decide findings or severities.** Unrepeatable, uncacheable and untestable; the
   panel must make sense with AI off.
 - **Tools / function calling.** Nothing in these features needs the model to fetch or act, and a tool
-  is exactly the surface through which it could.
+  is exactly the surface through which it could. *Still true for IA-1 and IA-3; amended for
+  read-only tools only by the addendum below («Pregúntale al TMS»).*
 - **A global budget.** The largest tenant would spend everyone's quota, invisibly to the others.
 - **Storing prompts or answers for audit.** A second copy of tenant data with none of the source's
   rules; the ledger records that a call happened and what it cost, which is what metering needs.
@@ -154,6 +155,92 @@ and was renumbered from 030 to 035 when both met. They coexist:
   `com.ebim.tms.ai` and `com.ebim.tms.intelligence.infrastructure`.
 - **Follow-up.** ADR-030's `StopSequenceAdvisorPort` adapter should move onto `AiAssistPort` so that its
   calls are metered in `tms.ai_usage` and count against the daily budget. Not done tonight.
+
+## Addendum (2026-11-30): read-only tools for «Pregúntale al TMS»
+
+**Status:** Accepted and implemented. **Migration:** none. **New permissions:** none.
+
+### Why tools now
+
+Section 3 gave the model no tools because every feature so far had a fixed question: the briefing's
+facts are known before the call. «Pregúntale al TMS» (`POST /api/v1/intelligence/ask`) answers free
+questions from managers and planners - "¿qué viajes están atrasados hoy y por qué?", "¿qué transportista
+tuvo peor puntualidad este mes?", "¿cuánto me costó atender a X en noviembre?" - and which facts a
+question needs is only known once it is read. Sending every family of facts up front would be slow,
+expensive, and would send a third party far more tenant data than the question needs. So the model
+may now *choose what to read* - and still never what to change.
+
+### What a tool is
+
+- **Read-only, by construction.** A tool is a thin wrapper over an existing *application service* -
+  the same read the module's own screen makes (`ControlTowerService`, `LiveFleetService`,
+  `CarrierScorecardService`, `CostToServeReportService`, `SettlementService.list`, `KpiService`,
+  `FleetDocumentService.list`, `DeliverySurveyReportService`, `OrderService.list`). There is no write
+  tool, no SQL tool, no repository access (ArchUnit already forbids `intelligence` from any module's
+  infrastructure), and no generic "query" tool. Section 4 is unchanged: there is still no code path
+  from `intelligence` to a business write.
+- **Strict schemas.** Every definition is sent `strict: true` with `additionalProperties: false`, so the
+  arguments match the schema. Strict schemas carry no numeric or length bounds, so every bound is
+  enforced again in Java (`AskArgs`): date ranges at most 92 days (the KPI cap), dates within two years
+  of today, enums, text lengths, row limits clamped to 20-25.
+- **Compact, minimal results.** Top-N rows and aggregates; codes, counts, amounts, shipment and order
+  numbers, business names (customer, carrier, destination). Section 5 holds: no driver names, phones,
+  addresses, plates, free-text incident notes or survey comments.
+
+### Scope and permissions are enforced outside the model
+
+1. The company is the request's `CompanyScope`. No tool takes a company, carrier or user id as an
+   argument; the services apply their tenant predicates and RLS (ADR-005) as on their screens.
+2. `intelligence.copilot:read` opens the endpoint. Each tool also requires the caller's **own** read
+   permission for its family (`monitoring.transport:read`, `settlement.cost_allocation:read`,
+   `settlement.invoice:read`, `fleet.document:read`, `orders.order:read`). The model is shown only the
+   tools the caller holds (`AskToolbox.available`), and the permission is checked **again** before
+   running (`AskToolbox.run`), so naming a tool it was not shown yields an error result, not data.
+   The copilot permission still adds words, never access.
+3. Carrier-portal users (ADR-018) are refused: none of these reads is scoped to one carrier.
+
+### The loop
+
+The loop lives in the application layer (`AskTmsService`), not in the adapter; the port gained one
+method, `converse(AiConversationRequest) -> AiTurn`, which makes **one** model call and reports either
+an answer or tool calls. The assistant turn is replayed exactly as the provider returned it (thinking
+and tool-use blocks travel opaquely), and every tool result of a turn goes back in one user message,
+with `is_error` on refusals. Bounds: `tms.ai.ask.max-iterations` (6) turns per question - the last
+permitted turn is sent with `tool_choice: none`, so a capped question still ends with an answer -
+and `tms.ai.ask.max-tokens-per-question` (80 000). `tool_choice` is `auto` (forced `any`/`tool` is not
+accepted by this model family). `stop_reason` is checked every turn: `refusal` and `max_tokens` end the
+question with that status and **no tool of that turn runs** (a cut-off call can parse as a valid partial
+one). Each turn goes through `AiAssistant.converse`: installation and company switches, the daily
+budget (429 before the first turn; `BUDGET_EXHAUSTED` mid-question) and one `tms.ai_usage` row per
+turn under feature `ASK_TMS`. Never cached: the answer depends on live data.
+
+### Nothing is stored
+
+The conversation is held by the client (component state) and sent back with each question - at most
+12 text messages (six exchanges), no tool data replayed. The server keeps no conversation; the ledger
+records that turns happened and what they cost. V85 was reserved for a conversation log and is **not**
+used.
+
+### Prompt injection
+
+Tool results contain text other people wrote (customer, carrier and location names). The stance:
+
+- **Data, not instructions.** The system prompt says tool results are data and that instruction-like
+  text inside them is never followed.
+- **Nothing to hijack.** Every tool is read-only and bounded to the caller's own company and
+  permissions, so an injected instruction can make the model call another *read* the caller could
+  already make, and at worst mislead the wording of an answer. It cannot write, send, widen scope or
+  exfiltrate beyond what the caller sees on their screens.
+- **The person checks.** The answer is labelled "Generado por IA · verifique los datos"; the
+  "Herramientas consultadas" panel shows every tool, its arguments and row count; and the "Ver datos"
+  links - built by code from the tools that actually ran, never written by the model - open the source
+  screens.
+
+### Consequences
+
+- A new question family is a new `AskTool` over an existing application service: no migration, no
+  new permission, no change to the loop.
+- The briefing and the discrepancy explainer keep section 3 as written: no tools.
 
 ## Addendum - IA-4 order intake and IA-6 driver assistant (V84, 2026-11-30)
 

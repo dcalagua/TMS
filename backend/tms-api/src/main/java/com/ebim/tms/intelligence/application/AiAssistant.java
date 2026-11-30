@@ -116,6 +116,50 @@ public class AiAssistant {
         return result;
     }
 
+    /**
+     * One turn of a tool-using conversation for the scope's company (ADR-035 addendum). The same
+     * gates as {@link #complete} - installation switch, company switch, daily budget - and one ledger
+     * row per turn, so a question that took four turns is metered as four calls. Never cached: the
+     * answer depends on live data the tools read.
+     *
+     * @return {@code DISABLED} when a switch is off; otherwise the port's turn
+     * @throws AiBudgetExhaustedException when the company has spent its daily budget
+     */
+    public AiTurn converse(CompanyScope scope, AiConversationRequest request) {
+        AiAvailability availability = availability(scope);
+        if (availability != AiAvailability.ENABLED) {
+            return AiTurn.disabled(availability.name());
+        }
+        UUID companyId = scope.companyId();
+        long budget = properties.dailyTokenBudget();
+        if (budget > 0 && ledger.tokensSince(companyId, startOfUtcDay()) >= budget) {
+            record(scope, request.feature(), port.model(), 0, 0, AiOutcome.BUDGET_EXHAUSTED, null);
+            log.info("AI budget exhausted: company={} feature={}", companyId, request.feature());
+            throw new AiBudgetExhaustedException();
+        }
+
+        long started = System.nanoTime();
+        AiTurn turn;
+        try {
+            turn = port.converse(request);
+        } catch (RuntimeException unexpected) {
+            log.warn("AI port threw for feature {}: {}", request.feature(), unexpected.getClass().getSimpleName());
+            turn = AiTurn.notOk(AiOutcome.FAILED, port.model(), 0, 0, unexpected.getClass().getSimpleName());
+        }
+        if (turn == null) {
+            turn = AiTurn.notOk(AiOutcome.FAILED, port.model(), 0, 0, "no turn");
+        }
+        int durationMs = (int) Math.min(Integer.MAX_VALUE, (System.nanoTime() - started) / 1_000_000);
+        if (turn.outcome() != AiOutcome.DISABLED) {
+            record(scope, request.feature(), turn.model() == null ? port.model() : turn.model(),
+                    turn.inputTokens(), turn.outputTokens(), turn.outcome(), durationMs);
+        }
+        log.info("AI turn: company={} feature={} outcome={} toolCalls={} in={} out={} ms={}", companyId,
+                request.feature(), turn.outcome(), turn.toolCalls().size(), turn.inputTokens(), turn.outputTokens(),
+                durationMs);
+        return turn;
+    }
+
     /** Forgets this company's cached answers (its switch changed). */
     void forget(UUID companyId) {
         cache.evictCompany(companyId);

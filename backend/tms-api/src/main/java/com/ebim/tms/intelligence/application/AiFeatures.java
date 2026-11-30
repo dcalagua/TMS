@@ -15,6 +15,9 @@ public final class AiFeatures {
     /** IA-3: why a carrier invoice differs from what TMS expected. */
     public static final String SETTLEMENT_DISCREPANCY_EXPLANATION = "SETTLEMENT_DISCREPANCY_EXPLANATION";
 
+    /** «Pregúntale al TMS»: read-only questions answered with tools (ADR-035 addendum). One ledger row per turn. */
+    public static final String ASK_TMS = "ASK_TMS";
+
     /** IA-4: order drafts read from a pasted email, chat message or messy spreadsheet. */
     public static final String ORDER_INTAKE = "ORDER_INTAKE";
 
