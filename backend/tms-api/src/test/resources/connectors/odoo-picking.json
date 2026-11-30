@@ -1,0 +1,52 @@
+{
+  "picking": {
+    "id": 412,
+    "name": "WH/OUT/00412",
+    "state": "assigned",
+    "origin": "S00087",
+    "scheduled_date": "2026-12-01 13:00:00",
+    "date_deadline": false,
+    "create_date": "2026-11-28 15:02:11",
+    "write_date": "2026-11-28 15:05:47",
+    "partner_id": [58, "Distribuidora Andina SAC, Almacén Ate"],
+    "note": "<p>Coordinar con almacén</p>"
+  },
+  "partner": {
+    "id": 58,
+    "name": "Almacén Ate",
+    "commercial_company_name": "Distribuidora Andina SAC",
+    "street": "Av. Nicolás Ayllón 4321",
+    "street2": false,
+    "city": "Ate",
+    "state_id": [1146, "Lima (PE)"],
+    "zip": "15022",
+    "country_code": "PE",
+    "phone": "+51 1 3456789",
+    "mobile": "+51 912 345 678",
+    "email": "almacen.ate@andina.example",
+    "partner_latitude": 0.0,
+    "partner_longitude": 0.0
+  },
+  "moves": [
+    {
+      "id": 1203,
+      "picking_id": [412, "WH/OUT/00412"],
+      "product_id": [77, "[ACE-5L] Aceite vegetal 5L"],
+      "product_uom_qty": 24.0,
+      "product_uom": [1, "Units"],
+      "name": "[ACE-5L] Aceite vegetal 5L"
+    },
+    {
+      "id": 1204,
+      "picking_id": [412, "WH/OUT/00412"],
+      "product_id": [81, "Arroz extra 50kg"],
+      "product_uom_qty": 10.0,
+      "product_uom": [12, "Bolsa"],
+      "name": "Arroz extra 50kg"
+    }
+  ],
+  "products": [
+    { "id": 77, "default_code": "ACE-5L", "name": "Aceite vegetal 5L", "weight": 4.6, "volume": 0.0062 },
+    { "id": 81, "default_code": false, "name": "Arroz extra 50kg", "weight": 50.0, "volume": 0.0 }
+  ]
+}

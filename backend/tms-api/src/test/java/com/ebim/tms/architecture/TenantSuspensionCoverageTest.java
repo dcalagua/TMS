@@ -66,6 +66,21 @@ class TenantSuspensionCoverageTest {
      */
     private static final Set<String> ANONYMOUS_AUTH_WRITES = Set.of(API + "/auth/password-reset");
 
+    /**
+     * Write routes under /integration that are NOT on the partner chain, each with a reason.
+     *
+     * <p>The order connector webhooks (ADR-038): Shopify and WooCommerce sign the body instead of sending a
+     * bearer credential, so they sit on {@code OrderConnectorWebhookSecurityConfig}'s chain, which binds no
+     * company and runs no {@code TenantSuspensionFilter}. The company is the connector's, learnt from the id
+     * in the URL, and {@code CommerceWebhookService} applies the lifecycle itself through
+     * {@code OrderConnectorRuntime.requireOperational} - the same 423 {@code TENANT_SUSPENDED} - after the
+     * signature verifies and before anything is written. {@link #connectorWebhooksEnforceTheLifecycle()}
+     * keeps that call in place.
+     */
+    private static final Set<String> CONNECTOR_WEBHOOK_WRITES = Set.of(
+            "/integration/v1/connectors/{connectorId}/shopify",
+            "/integration/v1/connectors/{connectorId}/woocommerce");
+
     record Route(String controller, String method, String path, boolean companyScoped) {}
 
     @Test
@@ -77,6 +92,10 @@ class TenantSuspensionCoverageTest {
         List<String> uncovered = new ArrayList<>();
         for (Route route : routes) {
             if (route.path().startsWith(PlatformProvisioningPaths.BASE)) {
+                continue;
+            }
+            if (CONNECTOR_WEBHOOK_WRITES.contains(route.path())) {
+                // Signed shop webhooks: the service enforces the lifecycle (see the set's javadoc).
                 continue;
             }
             if (route.path().startsWith("/integration/")) {
@@ -92,6 +111,22 @@ class TenantSuspensionCoverageTest {
             uncovered.add(route + " is outside /api/v1, /integration and the platform channel");
         }
         assertThat(uncovered).isEmpty();
+    }
+
+    @Test
+    @DisplayName("the order connector webhooks exist as listed and enforce the lifecycle in the service")
+    void connectorWebhooksEnforceTheLifecycle() throws ClassNotFoundException, IOException {
+        assertThat(writeRoutes())
+                .filteredOn(route -> CONNECTOR_WEBHOOK_WRITES.contains(route.path()))
+                .as("every exemption must name a real route, or it is dead")
+                .hasSize(CONNECTOR_WEBHOOK_WRITES.size());
+        Path main = Path.of("src", "main", "java");
+        assertThat(source(main, com.ebim.tms.integration.connector.application.CommerceWebhookService.class))
+                .contains("runtime.requireOperational(");
+        assertThat(source(main, com.ebim.tms.integration.connector.application.OdooPollService.class))
+                .contains("runtime.requireOperational(");
+        assertThat(source(main, com.ebim.tms.integration.connector.application.OrderConnectorService.class))
+                .contains("runtime.requireOperational(");
     }
 
     @Test

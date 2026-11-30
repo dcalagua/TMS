@@ -122,6 +122,8 @@ class SchemaExposureIntegrationTest {
             // V80: customer notifications (ADR-032) and the delivery survey (ADR-029 addendum).
             "customer_notification_policy", "order_notification_contact", "customer_notification",
             "delivery_survey",
+            // V88: order connectors (ADR-038). Switched off, never deleted; events are updated, never deleted.
+            "order_connector", "order_connector_event",
             // V56: MasterAdmin commercial entitlements. Same posture as V51 - owner only, tms_app holds
             // no grant and a deny-all policy; the scoped read goes through a SECURITY DEFINER function.
             "platform_entitlement_applied", "platform_entitlement_audit", "platform_entitlement_jti",
@@ -207,7 +209,9 @@ class SchemaExposureIntegrationTest {
             "fleet_document", "fleet_document_policy", "fleet_compliance_settings",
             // V80: customer notifications and the delivery survey.
             "customer_notification_policy", "order_notification_contact", "customer_notification",
-            "delivery_survey");
+            "delivery_survey",
+            // V88: order connectors (ADR-038).
+            "order_connector", "order_connector_event");
 
     /**
      * The only tables allowed to carry a {@code company_id} and <em>not</em> the tenant policy.
@@ -538,6 +542,9 @@ class SchemaExposureIntegrationTest {
         withheld.put("order_notification_contact", List.of("DELETE"));
         withheld.put("customer_notification", List.of("DELETE"));
         withheld.put("delivery_survey", List.of("UPDATE", "DELETE"));
+        // V88: a connector is switched off, never deleted; its events are processed and retried in place.
+        withheld.put("order_connector", List.of("DELETE"));
+        withheld.put("order_connector_event", List.of("DELETE"));
         // Canonical location replaced these; they are read-only projections now (V23).
         withheld.put("origin", List.of("INSERT", "UPDATE", "DELETE"));
         withheld.put("destination", List.of("INSERT", "UPDATE", "DELETE"));

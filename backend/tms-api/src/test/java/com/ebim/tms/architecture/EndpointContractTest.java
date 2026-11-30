@@ -109,7 +109,13 @@ class EndpointContractTest {
             "PublicTrackingController#view",
             // V80, ADR-029 addendum: the delivery survey - the same chain, token and limits as #view; it
             // writes one immutable rating of the link's own order, once, and every refusal is the same 404.
-            "PublicTrackingController#survey");
+            "PublicTrackingController#survey",
+            // ADR-038: the signed order webhooks of Shopify and WooCommerce, on a chain of their own that reads
+            // no credential and admits only these two POSTs. The credential is the HMAC of the raw body under
+            // the connector's secret, verified before anything is read or written; the company is the
+            // connector's, and the work runs as its integration credential under RLS.
+            "CommerceWebhookController#shopify",
+            "CommerceWebhookController#woocommerce");
 
     /**
      * Every permission-guarded user-facing handler declares the scope its permission is evaluated
