@@ -1,0 +1,27 @@
+package com.ebim.tms.intelligence.application;
+
+import java.util.regex.Pattern;
+
+/**
+ * Metering codes of the AI features, as written to {@code tms.ai_usage.feature}. A code, not an
+ * enum: a feature added later appends a constant here and needs no migration
+ * ({@code ck_ai_usage_feature} only checks the shape).
+ */
+public final class AiFeatures {
+
+    /** IA-1: the control tower's shift briefing. */
+    public static final String CONTROL_TOWER_BRIEFING = "CONTROL_TOWER_BRIEFING";
+
+    /** IA-3: why a carrier invoice differs from what TMS expected. */
+    public static final String SETTLEMENT_DISCREPANCY_EXPLANATION = "SETTLEMENT_DISCREPANCY_EXPLANATION";
+
+    /** Same shape as {@code ck_ai_usage_feature} (V77). */
+    private static final Pattern SHAPE = Pattern.compile("^[A-Z][A-Z0-9_]{1,63}$");
+
+    private AiFeatures() {
+    }
+
+    public static boolean isValid(String feature) {
+        return feature != null && SHAPE.matcher(feature).matches();
+    }
+}

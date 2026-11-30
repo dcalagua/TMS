@@ -223,7 +223,11 @@ public enum Capability {
             Permission.IAM_USER_MANAGE,
             Permission.IAM_MEMBERSHIP_MANAGE),
 
-    AUDIT_VIEW(Permission.AUDIT_LOG_READ);
+    AUDIT_VIEW(Permission.AUDIT_LOG_READ),
+
+    /** AI assistance (migration V77, ADR-030): the copilot panels, and the company's AI switch. */
+    AI_COPILOT_VIEW(Permission.INTELLIGENCE_COPILOT_READ),
+    AI_SETTINGS_MANAGE(Permission.INTELLIGENCE_SETTINGS_MANAGE);
 
     private final Set<Permission> permissions;
 

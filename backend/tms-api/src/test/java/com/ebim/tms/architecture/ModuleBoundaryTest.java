@@ -108,6 +108,45 @@ class ModuleBoundaryTest {
                             + "architectural building block")
                     .allowEmptyShould(true);
 
+    /**
+     * ADR-030: the model vendor is an adapter. Only {@code intelligence.infrastructure} may import the
+     * Anthropic SDK; every feature talks to {@code AiAssistPort}, so swapping or dropping the vendor
+     * is a change to one package.
+     */
+    @ArchTest
+    static final ArchRule anthropic_sdk_stays_inside_the_ai_adapter =
+            noClasses()
+                    .that().resideOutsideOfPackage(ROOT + ".intelligence.infrastructure..")
+                    .should().dependOnClassesThat().resideInAnyPackage("com.anthropic..")
+                    .because("the model provider is a replaceable adapter behind AiAssistPort (ADR-030)")
+                    .allowEmptyShould(true);
+
+    /**
+     * ADR-030: {@code intelligence} composes facts from other modules, so it is deliberately absent
+     * from {@link #BUSINESS_MODULES} - it must read them. What it may NOT do is reach past their
+     * application services into their persistence, which is where tenant predicates are enforced.
+     * And nothing may depend on it (the cycle rule above), so AI can be removed without touching a
+     * business module.
+     */
+    @ArchTest
+    static final ArchRule intelligence_reads_other_modules_through_their_application_layer =
+            noClasses()
+                    .that().resideInAPackage(ROOT + ".intelligence..")
+                    .should().dependOnClassesThat().resideInAnyPackage(
+                            BUSINESS_MODULES.stream().map(module -> ROOT + "." + module + ".infrastructure..")
+                                    .toArray(String[]::new))
+                    .because("AI features read facts through the owning module's application services, "
+                            + "never its repositories (ADR-030)")
+                    .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule no_business_module_depends_on_intelligence =
+            noClasses()
+                    .that().resideInAnyPackage(businessPackages())
+                    .should().dependOnClassesThat().resideInAPackage(ROOT + ".intelligence..")
+                    .because("AI assistance is an optional layer on top of the modules (ADR-030)")
+                    .allowEmptyShould(true);
+
     private static String[] businessPackages() {
         return BUSINESS_MODULES.stream().map(module -> ROOT + "." + module + "..").toArray(String[]::new);
     }

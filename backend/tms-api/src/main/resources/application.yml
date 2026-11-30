@@ -378,6 +378,26 @@ tms:
       misses-per-ten-minutes: ${TMS_TRACKING_LINK_MISSES_PER_TEN_MINUTES:10}
       # Per link, views per minute - a link pasted into a busy group chat still works.
       views-per-link-per-minute: ${TMS_TRACKING_LINK_VIEWS_PER_MINUTE:60}
+  ai:
+    # AI assistance (migration V77, ADR-030). OFF by default: with it off the Noop adapter answers
+    # and every AI feature still returns its deterministic findings. Effective only for companies
+    # whose own switch (company_settings.ai_enabled) is also on.
+    enabled: ${TMS_AI_ENABLED:false}
+    model: ${TMS_AI_MODEL:claude-opus-5-5}
+    # Depth of the model's thinking for narration; low is enough to word facts already decided.
+    effort: ${TMS_AI_EFFORT:low}
+    max-output-tokens: ${TMS_AI_MAX_OUTPUT_TOKENS:4000}
+    # Per company and UTC day, counted from tms.ai_usage. 0 disables the ceiling.
+    daily-token-budget: ${TMS_AI_DAILY_TOKEN_BUDGET:200000}
+    # The same situation narrated twice within this window is served from memory.
+    cache-ttl: ${TMS_AI_CACHE_TTL:10m}
+    request-timeout: ${TMS_AI_REQUEST_TIMEOUT:60s}
+    # Server-side refusal fallback (beta server-side-fallback-2026-07-01, fallbacks: "default").
+    server-side-fallback: ${TMS_AI_SERVER_SIDE_FALLBACK:true}
+    anthropic:
+      # Never logged, never returned. Empty while enabled: AI reports itself unavailable (and a
+      # warning is logged once at startup) instead of failing every call.
+      api-key: ${TMS_AI_ANTHROPIC_API_KEY:}
 
 logging:
   # The correlation id is on every line, so a request can be followed across log entries and

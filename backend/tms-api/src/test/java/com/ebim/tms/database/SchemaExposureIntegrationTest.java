@@ -100,6 +100,8 @@ class SchemaExposureIntegrationTest {
             // V74: customer tracking links (ADR-029). Revoked, never deleted; only revocation and the
             // view counter are updatable (column grants).
             "tracking_link",
+            // V77: the AI usage ledger (ADR-030). Append-only: SELECT and INSERT only.
+            "ai_usage",
             // V55: the documents that travel with orders (ADR-015).
             "logistics_document", "logistics_document_order",
             // V69: the destinatarios of a guide (ADR-028).
@@ -179,6 +181,8 @@ class SchemaExposureIntegrationTest {
             "order_hold",
             // V74: customer tracking links (ADR-029).
             "tracking_link",
+            // V77: the AI usage ledger (ADR-030).
+            "ai_usage",
             // V55: the documents that travel with orders (ADR-015).
             "logistics_document", "logistics_document_order",
             // V69: the destinatarios of a guide (ADR-028).
@@ -485,6 +489,8 @@ class SchemaExposureIntegrationTest {
         // V74: a tracking link is revoked, never erased; UPDATE is granted on the revocation and view columns only, so the
         // table-level privilege is absent (column grants are not table grants).
         withheld.put("tracking_link", List.of("UPDATE", "DELETE"));
+        // V77: the AI usage ledger is append-only - a metered call is never edited or erased.
+        withheld.put("ai_usage", List.of("UPDATE", "DELETE"));
         // V55: a document is replaced, never deleted; its order links are rewritten whole.
         withheld.put("logistics_document", List.of("DELETE"));
         withheld.put("logistics_document_order", List.of("UPDATE"));
