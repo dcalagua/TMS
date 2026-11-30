@@ -154,3 +154,50 @@ and was renumbered from 030 to 035 when both met. They coexist:
   `com.ebim.tms.ai` and `com.ebim.tms.intelligence.infrastructure`.
 - **Follow-up.** ADR-030's `StopSequenceAdvisorPort` adapter should move onto `AiAssistPort` so that its
   calls are metered in `tms.ai_usage` and count against the daily budget. Not done tonight.
+
+## Addendum - IA-4 order intake and IA-6 driver assistant (V84, 2026-11-30)
+
+Two features that **read people's words** rather than narrate TMS facts. Both follow the four rules
+above; this addendum records what each sends to the model and who acts.
+
+### IA-4 «Crear pedidos con IA» - `POST /api/v1/intelligence/orders/intake` (and `/intake/file`)
+
+- **Sent to the model:** the text the person pasted (or the uploaded .txt/.eml, or the first sheet of
+  a .csv/.xlsx as tab-separated rows, read by the bulk import's own `OrderImportParser`), today's date
+  in the company's zone, and the catalogue of allowed values (priorities, unit codes). **No master
+  data, no other order, no other tenant's data.** The person chose to paste that text; nothing else
+  leaves TMS.
+- **The model reads; Java decides.** Strict JSON schema of strings (feature `ORDER_INTAKE`). Every
+  origin, destination and material is resolved by `MasterResolver` against the caller's company only
+  (exact code, then normalised name similarity: `RESOLVED`, `AMBIGUOUS` with candidates, `UNKNOWN`);
+  dates, windows, quantities and units are checked by `OrderDraftBuilder`. A store the model invents
+  is `UNKNOWN`, never a master. Masters are read through the masterdata application services and the
+  shared lookup ports (tenant predicates + RLS as on their own screens).
+- **A person acts.** The endpoint returns drafts and creates nothing. The screen creates each reviewed
+  draft through the ordinary `POST /api/v1/orders` after a `confirmDialog`: every business rule, audit
+  row and permission of a hand-made order applies. Gate: `intelligence.copilot:read` **and**
+  `orders.order:manage`. A spent budget is `429` (there is no deterministic answer to fall back on).
+
+### IA-6 «Contar el problema» - `POST /api/v1/portal/trips/{tripId}/assist/classify-problem`
+
+- **Sent to the model:** the driver's text (typed or dictated with the browser's Web Speech API,
+  `es-PE`; the audio never reaches TMS) and the list of allowed values of the form being filled, with
+  their Spanish meaning. **Not** the trip, stop, address, customer, plate or any name. The prompt asks
+  the model to leave phone and document numbers out of the cleaned-up description.
+- **The model suggests from the portal's own catalogues** (`TripExceptionType` for incidents and stop
+  failures, `DeliveryResult` for a delivery); an answer outside the list is discarded (`FAILED`).
+- **A person acts.** Nothing is written. The driver confirms or edits the suggestion and submits
+  through the existing, idempotent, offline-safe action. Offline, AI off or budget spent: the driver
+  picks by hand as before; the assistant never blocks a report.
+- **Carrier boundary.** The trip is read through `PortalTripService.detail` (one 404 for "not yours").
+  Gate: `portal.stop:execute` only - `CARRIER_OPERATOR` holds no `intelligence.*` permission and gets
+  none; the shipper company's AI switch still applies. No new permission (role-grant totals unchanged).
+
+### V84 - metering carrier calls
+
+V77 closed `tms.ai_usage` to carrier transactions. IA-6 calls must be metered and budgeted like every
+other call, so V84 adds `ai_usage.carrier_id` (written from the caller's scope) and replaces the
+RESTRICTIVE `p_carrier_scope`: an office transaction sees and writes every row of its company as
+before; a carrier transaction sees only its own carrier's rows and may insert only its own
+`DRIVER_INCIDENT_ASSIST` rows. Consequence: for a carrier caller the daily budget check counts that
+carrier's spend against the company ceiling, while the office's total includes every carrier.

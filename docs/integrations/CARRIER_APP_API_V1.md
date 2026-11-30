@@ -28,7 +28,7 @@ Accept:          application/json
 * **Who may call.** A user whose membership in the company has a `carrier_id` and the role
   `CARRIER_OPERATOR`. The carrier is resolved **server-side** from the membership, never from the
   request. Permissions used here: `portal.trip:read` (reads), `portal.stop:execute` (stop actions,
-  incidents, chat, load check, location proposals), `portal.delivery:report` (delivery result + POD).
+  incidents, chat, load check, location proposals, the driver assistant §7b), `portal.delivery:report` (delivery result + POD).
 * **Bootstrap.** `GET /api/v1/me` returns the user, their companies and the permissions per company.
   Pick the company whose membership carries the carrier; send its id as `X-Company-Id`.
 * **Times** are ISO-8601 with offset (`2026-12-01T08:15:00-05:00` or `...Z`). Every write that
@@ -428,6 +428,88 @@ A `200` means the whole request is settled: remove it from the queue.
 on the road with its last position, `source`, age, signal (`LIVE` < 10 min, `STALE`, `NONE`), next
 stop with ETA and a state (`ON_TIME`, `AT_RISK`, `LATE`, `NO_SIGNAL`, `UNKNOWN`). The office screen
 «Mapa en vivo» polls it every 25 s.
+
+## 7b. Driver assistant: classify a problem the driver told (IA-6, ADR-035)
+
+The driver tells what happened in their own words - typed, or dictated with the phone's speech
+recognizer (Android `SpeechRecognizer`, `es-PE`) - and TMS suggests which option of the form to
+pick, a cleaned-up description and an urgency. **It writes nothing.** The driver confirms or changes
+the suggestion and submits through the ordinary action (`stops/{stopId}/fail`, `incidents`,
+`stops/{stopId}/orders/{orderId}/delivery`), which keeps its `Idempotency-Key` and its offline queue.
+The assistant is online-only: without signal, hide or disable it ("Sin señal") and let the driver
+pick by hand. **Never queue a classify request and never block a report on it.**
+
+### Endpoint
+
+```
+POST /api/v1/portal/trips/{tripId}/assist/classify-problem
+```
+
+| | |
+|---|---|
+| Auth | `Authorization: Bearer <Supabase access token>` of a carrier user (`CARRIER_OPERATOR`). |
+| Headers | `X-Company-Id` (required) · `Content-Type: application/json`. **No `Idempotency-Key`**: nothing is written (only the AI usage ledger is metered). |
+| Permission | `portal.stop:execute` - the permission of the actions the suggestion feeds. |
+| Trip | One of the caller's carrier's dispatched trips; `stopId`, when sent, must be a stop of it. |
+| Availability | Only when the shipper company has AI assistance turned on (`aiStatus` says otherwise). |
+
+### Request body
+
+```json
+{ "context": "STOP_FAILURE", "text": "llegue a las diez y veinte y estaba cerrado, nadie contesta",
+  "stopId": "91c2f6a4-0d7e-4c3b-9a55-0b6f3e1d2a10" }
+```
+
+| Field | Rules |
+|---|---|
+| `context` | Required. Which form, and therefore which catalogue: `INCIDENT` (a `TripExceptionType`; the four stop-only types `CUSTOMER_CLOSED`, `DELIVERY_REJECTED`, `ADDRESS_NOT_FOUND`, `DELIVERY_FAILED` only with a `stopId`; never `LOAD_DISCREPANCY`), `STOP_FAILURE` (`CUSTOMER_CLOSED`, `ADDRESS_NOT_FOUND`, `DELIVERY_REJECTED`, `DELIVERY_FAILED`, `OTHER`) or `DELIVERY` (a `DeliveryResult`: `DELIVERED`, `PARTIAL`, `REJECTED`, `FAILED`, `NOT_ATTEMPTED`). |
+| `text` | Required, 1..2000 characters. What the driver said, as typed or transcribed. |
+| `stopId` | Optional for `INCIDENT` (null = the whole trip); **required** for `STOP_FAILURE` and `DELIVERY`. |
+
+### Response `200 OK`
+
+```json
+{
+  "aiStatus": "GENERATED",
+  "aiModel": "claude-opus-5-5",
+  "context": "STOP_FAILURE",
+  "category": "CUSTOMER_CLOSED",
+  "description": "Llegué a las 10:20 y el local estaba cerrado; nadie contestó.",
+  "urgency": "MEDIUM",
+  "confidence": "HIGH",
+  "allowed": ["CUSTOMER_CLOSED", "ADDRESS_NOT_FOUND", "DELIVERY_REJECTED", "DELIVERY_FAILED", "OTHER"],
+  "generatedAt": "2026-12-01T10:21:04-05:00"
+}
+```
+
+* `category` is always one of `allowed` - use it to preselect the form's option. `description`
+  (≤ 500 characters, Spanish, first person) goes into the notes field; the driver may edit it.
+  `urgency` is `LOW | MEDIUM | HIGH`; `confidence` is `LOW | MEDIUM | HIGH`.
+* Any `aiStatus` other than `GENERATED` (`INSTALLATION_DISABLED`, `NOT_CONFIGURED`,
+  `COMPANY_DISABLED`, `REFUSED`, `TRUNCATED`, `FAILED`) means **no suggestion**: `category`,
+  `description`, `urgency` and `confidence` are `null`. Show "El asistente no está disponible ahora.
+  Elija la opción a mano." and carry on.
+* Label the suggestion as AI-generated ("Generado por IA · verifique antes de enviar").
+
+### Errors (RFC 9457 `application/problem+json`, field `code`)
+
+| HTTP | `code` | Meaning | Client action |
+|---|---|---|---|
+| 400 | `validation-failed` / `malformed-request` | Missing `context` or `text`, text > 2000, or no `stopId` for `STOP_FAILURE` / `DELIVERY`. | Fix the request; do not retry. |
+| 401 | `unauthenticated` / `invalid-token` | Token missing or expired. | Refresh, retry once. |
+| 403 | `access-denied` / `company-scope-forbidden` | Not a carrier user, or lacks `portal.stop:execute`. | Hide the assistant. |
+| 404 | `resource-not-found` | Not your carrier's dispatched trip, or the stop is not on it. | Hide the assistant for that trip. |
+| 423 | `tenant-suspended` | Tenant suspended (ADR-021). | Pick by hand. |
+| 429 | `rate-limited` | The daily AI budget is spent (resets 00:00 UTC). | Pick by hand; do not retry today. |
+| 5xx / network | - | Transient. | Pick by hand. Do **not** queue the request. |
+
+### What is sent to the model
+
+Only `text` and the list of allowed values with their Spanish meaning. Not the trip, the stop's
+address, the customer, the plate or any person's name (ADR-035 addendum). Each call is metered in
+`tms.ai_usage` with the caller's `carrier_id` (V84); a carrier can read only its own carrier's rows.
+
+---
 
 ## 8. What the office does with it (for context; not callable by a carrier)
 
