@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Alert, Box, Chip, Divider, Tooltip, Typography } from "@mui/material";
 import { RouteRounded, InfoOutlined } from "@mui/icons-material";
 import { WorkspaceCard } from "./WorkspaceCard";
@@ -18,7 +19,11 @@ import { t } from "../../lib/i18n";
  * Un destino sin coordenadas no rompe la pantalla: se pierde ese tramo y el total sale corto. Un
  * total corto y silencioso es peor que uno que dice cuánto le falta.
  */
-export function TripRouteCard({ routing }: { routing: TripRouteMetrics }) {
+export function TripRouteCard({ routing, tools }: {
+  routing: TripRouteMetrics;
+  /** ADR-031: «Optimizar secuencia» y «Editar ruta», cuando el viaje aún admite reordenarse. */
+  tools?: ReactNode;
+}) {
   const hasLegs = routing.legs.length > 0;
   const drivingMinutes = routing.legs.reduce(
     (sum, leg) => sum + (Number.isFinite(leg.travelMinutes) ? leg.travelMinutes : 0), 0);
@@ -37,6 +42,7 @@ export function TripRouteCard({ routing }: { routing: TripRouteMetrics }) {
         ) : null
       }
     >
+      {tools && <Box sx={{ mb: 1.5 }}>{tools}</Box>}
       {!hasLegs ? (
         <Typography variant="body2" color="text.secondary">
           {t("Este viaje todavía no tiene paradas con coordenadas para medir.")}

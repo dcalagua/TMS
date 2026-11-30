@@ -1,0 +1,81 @@
+// ── Optimización de secuencia y editor de ruta (ADR-031) ──
+// «Optimizar secuencia», «Editar ruta» y la comparación de motores del auto-plan.
+// Su propio mapa, fundido en `i18n.ts`. La clave sigue siendo el texto en español.
+export const EN_ROUTE_OPTIMIZATION: Record<string, string> = {
+  // Acciones
+  "Optimizar secuencia": "Optimise sequence",
+  "Editar ruta": "Edit route",
+  // Comparación antes / después
+  "El viaje no tiene salida planificada: se calculó desde el inicio de jornada por defecto. Las horas son orientativas.":
+    "The trip has no planned departure: it was computed from the default shift start. Times are indicative.",
+  "Salida supuesta {{time}}": "Assumed departure {{time}}",
+  "{{count}} parada(s) sin coordenadas quedan al final": "{{count}} stop(s) without coordinates stay at the end",
+  "Horas de ruta": "Route hours",
+  "Ventanas incumplidas": "Missed windows",
+  "Distancias por carretera{{provider}}": "Road distances{{provider}}",
+  "Sin proveedor de rutas configurado: las distancias se estiman a partir de las coordenadas. Con un proveedor, el optimizador mejora solo.":
+    "No routing provider configured: distances are estimated from coordinates. With a provider, the optimiser improves on its own.",
+  "Sin distancias medibles": "No measurable distances",
+  "antes {{value}}": "before {{value}}",
+  "Ahorro": "Savings",
+  "menos": "less",
+  "más": "more",
+  "Llega {{time}}": "Arrives {{time}}",
+  "Sin ETA": "No ETA",
+  "ventana {{from}}–{{to}}": "window {{from}}–{{to}}",
+  "espera {{m}}": "waits {{m}}",
+  "Fuera de ventana": "Outside window",
+  "Recorrido actual": "Current route",
+  "Recorrido propuesto": "Proposed route",
+  "Mapa de recorrido actual y propuesto": "Map of the current and proposed route",
+  "El mapa no está disponible. Las cifras de la comparación siguen siendo válidas.":
+    "The map is not available. The comparison figures are still valid.",
+  // Drawer del optimizador
+  "Secuencia optimizada aplicada": "Optimised sequence applied",
+  "{{shipment}}: {{before}} → {{after}} ({{pct}} % menos).": "{{shipment}}: {{before}} → {{after}} ({{pct}} % less).",
+  "No se pudo aplicar la secuencia": "The sequence could not be applied",
+  "¿Aplicar la secuencia optimizada?": "Apply the optimised sequence?",
+  "El envío {{shipment}} pasará de {{before}} a {{after}} y se recalcularán sus ETA. Puedes volver a reordenarlo a mano después.":
+    "Shipment {{shipment}} will go from {{before}} to {{after}} and its ETAs will be recomputed. You can reorder it by hand afterwards.",
+  "Envío {{shipment}} · propuesta del optimizador, nada se cambia hasta aplicar.":
+    "Shipment {{shipment}} · optimiser proposal, nothing changes until you apply it.",
+  "Este envío ya no admite cambios de secuencia: solo se muestra la comparación.":
+    "This shipment no longer accepts sequence changes: only the comparison is shown.",
+  "La secuencia actual ya es la mejor que encontró el optimizador.":
+    "The current sequence is already the best the optimiser found.",
+  "El optimizador ahorra {{km}} ({{pct}} %) respetando ventanas horarias y tiempos de servicio.":
+    "The optimiser saves {{km}} ({{pct}} %) while respecting time windows and service times.",
+  "Secuencia propuesta": "Proposed sequence",
+  "Secuencia actual": "Current sequence",
+  // Editor manual
+  "No se pudo optimizar": "Could not optimise",
+  "Ruta guardada": "Route saved",
+  "No se pudo guardar la ruta": "The route could not be saved",
+  "Se guardó el nuevo orden de paradas y se recalcularon las ETA.": "The new stop order was saved and the ETAs recomputed.",
+  "¿Guardar el nuevo orden de paradas?": "Save the new stop order?",
+  "La ruta pasará de {{before}} a {{after}}.": "The route will go from {{before}} to {{after}}.",
+  "Arrastra las paradas o usa las flechas. Las cifras se recalculan al momento.":
+    "Drag the stops or use the arrows. The figures are recomputed immediately.",
+  "Deshacer cambios": "Undo changes",
+  "Optimizando...": "Optimising...",
+  "Partir de la propuesta": "Start from the proposal",
+  "Orden de visita": "Visiting order",
+  "Subir {{stop}}": "Move {{stop}} up",
+  "Bajar {{stop}}": "Move {{stop}} down",
+  "Recalculando": "Recomputing",
+  "Tu secuencia": "Your sequence",
+  // Comparación de motores
+  "Comparando motores": "Comparing engines",
+  "Comparando motores sobre los pedidos de este día...": "Comparing engines on this day's orders...",
+  "Comparación de motores": "Engine comparison",
+  "Motor": "Engine",
+  "Uso peso": "Weight use",
+  "Horas": "Hours",
+  "Con retraso": "Late",
+  "Sin asignar": "Unassigned",
+  "Menos km": "Fewest km",
+  "Distancias estimadas por coordenadas. Todas las filas usan la misma regla, así que la comparación es válida.":
+    "Distances estimated from coordinates. Every row uses the same rule, so the comparison holds.",
+  "Optimiza a la vez qué unidad lleva cada pedido y en qué orden, con ventanas horarias, capacidad y jornada. Menos kilómetros.":
+    "Optimises which vehicle carries each order and in what order at once, with time windows, capacity and shift. Fewer kilometres.",
+};

@@ -763,9 +763,10 @@ export interface PlanningKpis {
 }
 
 /** Los motores que el backend ofrece. El nombre viaja en la propuesta para poder rastrearla. */
-export type PlanningEngineName = 'HEURISTIC_V1' | 'PLANNING_V2'
+export type PlanningEngineName = 'HEURISTIC_V1' | 'PLANNING_V2' | 'OPTIMIZED_VRP_V1'
 
-export const PLANNING_ENGINES: PlanningEngineName[] = ['HEURISTIC_V1', 'PLANNING_V2']
+/** `OPTIMIZED_VRP_V1` (ADR-031): asignación y secuencia juntas, con ventanas, capacidad y jornada. */
+export const PLANNING_ENGINES: PlanningEngineName[] = ['HEURISTIC_V1', 'PLANNING_V2', 'OPTIMIZED_VRP_V1']
 
 /**
  * Mirrors the backend's `AutoPlanView`. Preview and apply return the same shape, differing only
