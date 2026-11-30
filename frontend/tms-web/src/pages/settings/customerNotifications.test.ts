@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  eventLabel, formatScore, insertPlaceholder, placeholdersIn, renderTemplate, statusTone, unknownPlaceholders,
+  channelLabel, eventLabel, formatScore, insertPlaceholder, placeholdersIn, policyChannels, renderTemplate, statusTone,
+  toggleChannel, unknownPlaceholders,
 } from "./customerNotifications";
 
 const PLACEHOLDERS = [
@@ -46,5 +47,20 @@ describe("plantillas de avisos al cliente", () => {
     expect(formatScore(-10)).toBe("−10");
     expect(formatScore(0)).toBe("0");
     expect(formatScore(null)).toBe("—");
+  });
+});
+
+describe("canales de un aviso (V86)", () => {
+  it("añade y quita canales en el orden del catálogo, sin dejar la lista vacía", () => {
+    expect(toggleChannel(["WHATSAPP"], "EMAIL")).toEqual(["WHATSAPP", "EMAIL"]);
+    expect(toggleChannel(["EMAIL"], "WHATSAPP")).toEqual(["WHATSAPP", "EMAIL"]);
+    expect(toggleChannel(["WHATSAPP", "EMAIL"], "WHATSAPP")).toEqual(["EMAIL"]);
+    expect(toggleChannel(["EMAIL"], "EMAIL")).toEqual(["EMAIL"]);
+  });
+
+  it("lee los canales de un backend anterior a V86 desde el canal único", () => {
+    expect(policyChannels({ channel: "SMS" })).toEqual(["SMS"]);
+    expect(policyChannels({ channel: "WHATSAPP", channels: ["WHATSAPP", "EMAIL"] })).toEqual(["WHATSAPP", "EMAIL"]);
+    expect(channelLabel("EMAIL")).toBe("Correo");
   });
 });

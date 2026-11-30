@@ -21,8 +21,9 @@ export const CUSTOMER_NOTIFICATION_EVENTS: readonly CustomerNotificationEvent[] 
   "DELIVERED", "PARTIALLY_DELIVERED", "DELIVERY_FAILED",
 ];
 
-export type CustomerNotificationChannel = "WHATSAPP" | "SMS";
-export const CUSTOMER_NOTIFICATION_CHANNELS: readonly CustomerNotificationChannel[] = ["WHATSAPP", "SMS"];
+/** `EMAIL` desde V86: sale por EBIM MailHub con la plantilla `tms-aviso-*` del evento (addendum de ADR-032). */
+export type CustomerNotificationChannel = "WHATSAPP" | "SMS" | "EMAIL";
+export const CUSTOMER_NOTIFICATION_CHANNELS: readonly CustomerNotificationChannel[] = ["WHATSAPP", "SMS", "EMAIL"];
 
 export type CustomerNotificationRecipientRule = "DESTINATION_CONTACT" | "ORDER_CONTACT" | "ORDER_THEN_DESTINATION";
 export const CUSTOMER_NOTIFICATION_RECIPIENT_RULES: readonly CustomerNotificationRecipientRule[] = [
@@ -30,11 +31,13 @@ export const CUSTOMER_NOTIFICATION_RECIPIENT_RULES: readonly CustomerNotificatio
 ];
 
 export type CustomerNotificationProvider = "LOG" | "WHATSAPP_CLOUD" | "TWILIO";
+export type CustomerEmailProvider = "LOG" | "MAILHUB";
 
 export type CustomerNotificationStatus = "QUEUED" | "SENT" | "FAILED" | "SKIPPED";
 export const CUSTOMER_NOTIFICATION_STATUSES: readonly CustomerNotificationStatus[] = ["QUEUED", "SENT", "FAILED", "SKIPPED"];
 
-export type CustomerNotificationSkipReason = "NO_RECIPIENT" | "INVALID_PHONE" | "OPTED_OUT" | "CHANNEL_NOT_SUPPORTED";
+export type CustomerNotificationSkipReason =
+  | "NO_RECIPIENT" | "INVALID_PHONE" | "INVALID_EMAIL" | "OPTED_OUT" | "CHANNEL_NOT_SUPPORTED" | "POLICY_DISABLED";
 
 export interface TemplatePlaceholder {
   key: string;
@@ -57,6 +60,12 @@ export interface CustomerNotificationPolicy {
   etaThresholdMinutes: number | null;
   version: number | null;
   updatedAt: string | null;
+  /** Todos los canales del aviso (V86); `channel` es el primero. */
+  channels: CustomerNotificationChannel[];
+  /** La plantilla del paquete de WhatsApp para este evento (docs/integrations/whatsapp-templates). */
+  suggestedTemplateKey: string;
+  /** La plantilla de MailHub que usa el canal de correo para este evento. */
+  emailTemplateKey: string;
 }
 
 export interface CustomerNotificationSettings {
@@ -65,11 +74,15 @@ export interface CustomerNotificationSettings {
   dispatchEnabled: boolean;
   placeholders: TemplatePlaceholder[];
   policies: CustomerNotificationPolicy[];
+  emailProvider: CustomerEmailProvider;
+  emailProviderReady: boolean;
 }
 
 export interface CustomerNotificationPolicyRequest {
   enabled: boolean;
+  /** El primero de `channels`, para un backend que aún lea un solo canal. */
   channel: CustomerNotificationChannel;
+  channels: CustomerNotificationChannel[];
   recipientRule: CustomerNotificationRecipientRule;
   templateBody: string;
   templateKey: string | null;
@@ -127,6 +140,9 @@ export interface OrderNotificationContact {
   version: number | null;
   destinationContactName: string | null;
   destinationContactPhone: string | null;
+  /** El correo del destinatario para este pedido (V86). */
+  contactEmail: string | null;
+  destinationContactEmail: string | null;
 }
 
 export function fetchCustomerNotificationSettings(
@@ -180,7 +196,8 @@ export function fetchOrderNotificationContact(
 }
 
 export function saveOrderNotificationContact(
-  companyId: string, orderId: string, body: { phone: string | null; optedOut: boolean; version: number | null },
+  companyId: string, orderId: string,
+  body: { phone: string | null; contactEmail: string | null; optedOut: boolean; version: number | null },
 ): Promise<OrderNotificationContact> {
   return apiRequest<OrderNotificationContact>(`${BASE}/orders/${encodeURIComponent(orderId)}/contact`, {
     method: "PUT", companyId, body,

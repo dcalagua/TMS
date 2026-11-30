@@ -77,16 +77,28 @@ public class CustomerNotificationRecorder implements CustomerNotificationPublish
             if (policy == null || !worthTelling(scope, notice, policy)) {
                 continue;
             }
-            boolean written = outbox.insertIfAbsent(new CustomerNotificationOutbox.NewMessage(
-                    scope.companyId(), notice.orderId(), notice.tripId(), notice.stopId(), notice.type().name(),
-                    policy.channel(), policy.includeTrackingLink(), notice.etaArrivalAt(), notice.windowFrom(),
-                    notice.windowTo(), notice.carrierId(), notice.vehicleId(), notice.dedupeKey(),
-                    notice.occurredAt()));
-            if (written) {
-                queued++;
+            // One message per channel of the policy (V86): WhatsApp and email are two messages, each with its
+            // own status, retries and history line.
+            for (String channel : policy.channels()) {
+                boolean written = outbox.insertIfAbsent(new CustomerNotificationOutbox.NewMessage(
+                        scope.companyId(), notice.orderId(), notice.tripId(), notice.stopId(), notice.type().name(),
+                        channel, policy.includeTrackingLink(), notice.etaArrivalAt(), notice.windowFrom(),
+                        notice.windowTo(), notice.carrierId(), notice.vehicleId(),
+                        dedupeKey(notice.dedupeKey(), channel), notice.occurredAt()));
+                if (written) {
+                    queued++;
+                }
             }
         }
         return queued;
+    }
+
+    /**
+     * The fact's key for one channel. WhatsApp keeps V80's bare key, so a fact queued before V86 and retried
+     * after it still queues once; every other channel appends its name.
+     */
+    static String dedupeKey(String factKey, String channel) {
+        return "WHATSAPP".equals(channel) ? factKey : factKey + ":" + channel;
     }
 
     /**

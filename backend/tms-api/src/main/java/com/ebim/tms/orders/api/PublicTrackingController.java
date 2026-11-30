@@ -4,14 +4,21 @@ import com.ebim.tms.orders.application.PublicSurveyRequest;
 import com.ebim.tms.orders.application.PublicSurveyView;
 import com.ebim.tms.orders.application.PublicTrackingService;
 import com.ebim.tms.orders.application.PublicTrackingView;
+import com.ebim.tms.orders.application.PublicWidgetLookupRequest;
+import com.ebim.tms.orders.application.PublicWidgetLookupView;
+import com.ebim.tms.orders.application.TrackingWidgetLookupService;
+import com.ebim.tms.orders.application.TrackingWidgetProperties;
 import com.ebim.tms.orders.domain.TrackingToken;
+import com.ebim.tms.orders.domain.TrackingWidget;
 import com.ebim.tms.shared.api.RateLimitedException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import java.time.Duration;
 import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -39,10 +46,18 @@ public class PublicTrackingController {
 
     private final PublicTrackingService service;
     private final PublicTrackingRateLimiter rateLimiter;
+    private final TrackingWidgetLookupService widgetLookups;
+    private final TrackingWidgetRateLimiter widgetRateLimiter;
+    private final Duration widgetMinimumResponseTime;
 
-    public PublicTrackingController(PublicTrackingService service, PublicTrackingRateLimiter rateLimiter) {
+    public PublicTrackingController(PublicTrackingService service, PublicTrackingRateLimiter rateLimiter,
+            TrackingWidgetLookupService widgetLookups, TrackingWidgetRateLimiter widgetRateLimiter,
+            TrackingWidgetProperties widgetProperties) {
         this.service = service;
         this.rateLimiter = rateLimiter;
+        this.widgetLookups = widgetLookups;
+        this.widgetRateLimiter = widgetRateLimiter;
+        this.widgetMinimumResponseTime = widgetProperties.minimumResponseTime();
     }
 
     @GetMapping("/{token}")
@@ -95,6 +110,53 @@ public class PublicTrackingController {
         } catch (ResourceNotFoundException miss) {
             rateLimiter.recordMiss(client);
             throw miss;
+        }
+    }
+
+    /**
+     * The tracking widget lookup (V86, ADR-029 addendum 2): an order number and the last four digits of the
+     * consignee's phone, typed on the shipper's website, for a short-lived tracking link and its view.
+     *
+     * <p>Limits first (per address, per address's misses, per key), then the service. Every refusal is the
+     * same 404, and every answer - found or not - takes at least {@code minimum-response-time}, so neither
+     * the shape nor the time of an answer says whether the order exists, the digits were close or the order
+     * is locked.
+     */
+    @PostMapping("/widget/{widgetKey}/lookup")
+    @Operation(summary = "Look an order up from the tracking widget on the shipper's website",
+            description = "No authentication: the widget key is public, the order number and the last four digits "
+                    + "of the consignee's phone are the proof. Every refusal is 404. Rate limited per client address "
+                    + "and per widget key (429 with Retry-After); an order locks after repeated wrong digits.")
+    public ResponseEntity<PublicWidgetLookupView> widgetLookup(@PathVariable String widgetKey,
+            @RequestBody(required = false) PublicWidgetLookupRequest body, HttpServletRequest request) {
+        long started = System.nanoTime();
+        String client = request.getRemoteAddr();
+        // A malformed key shares one window, for the token's reason: garbage must not become many windows.
+        long wait = widgetRateLimiter.admit(client, TrackingWidget.isWellFormedKey(widgetKey) ? widgetKey : "malformed");
+        if (wait > 0) {
+            throw new RateLimitedException(wait);
+        }
+        try {
+            PublicWidgetLookupView found = widgetLookups.lookup(widgetKey, body, request.getHeader(HttpHeaders.ORIGIN));
+            holdUntilFloor(started);
+            return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(found);
+        } catch (ResourceNotFoundException miss) {
+            widgetRateLimiter.recordMiss(client);
+            holdUntilFloor(started);
+            throw miss;
+        }
+    }
+
+    /** Waits out what is left of the minimum response time. Bounded: the limits above admit few callers. */
+    private void holdUntilFloor(long startedNanos) {
+        long remaining = widgetMinimumResponseTime.toNanos() - (System.nanoTime() - startedNanos);
+        if (remaining <= 0) {
+            return;
+        }
+        try {
+            Thread.sleep(Duration.ofNanos(remaining));
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
         }
     }
 }

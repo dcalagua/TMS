@@ -31,6 +31,8 @@ import {
   DocumentDeliveriesPage, PortalTripPage, PortalTripsPage, PortalInvoicePage, PortalInvoicesPage,
   TrackingPublicPage,
   CustomerNotificationsPage, GpsProvidersPage,
+  TrackingWidgetPage,
+  TrackingWidgetSettingsPage,
 } from "./app/lazyRoutes";
 
 /**
@@ -59,6 +61,9 @@ export default function App() {
                 ProtectedRoute y de todo armazón: no hay sesión, no hay menú, y la página no pide
                 nada al backend más que su propio token. */}
             <Route path="/t/:token" element={<Suspense fallback={null}><TrackingPublicPage /></Suspense>} />
+            {/* V86: el widget que el embarcador pone en su web (un iframe de widget.js). Igual de público
+                que /t/:token; lo que protege un pedido son los 4 dígitos que el cliente escribe. */}
+            <Route path="/w/:widgetKey" element={<Suspense fallback={null}><TrackingWidgetPage /></Suspense>} />
 
             <Route element={<ProtectedRoute />}>
               {/* ADR-018: el portal de transportistas, con su propio armazón para el teléfono y
@@ -159,6 +164,7 @@ export default function App() {
                     <Route path="settings/integrations" element={<IntegrationsPage />} />
                     <Route path="settings/customer-notifications" element={<CustomerNotificationsPage />} />
                     <Route path="settings/gps-providers" element={<GpsProvidersPage />} />
+                    <Route path="settings/tracking-widget" element={<TrackingWidgetSettingsPage />} />
 
                     {/* El histórico de auditoría, al lado de la administración de usuarios que en
                         buena parte explica. Solo lectura y tras su propio permiso: quién hizo qué

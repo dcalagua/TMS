@@ -6,7 +6,11 @@ import com.ebim.tms.notification.domain.CustomerMessageTemplates;
 import com.ebim.tms.notification.domain.CustomerNotification;
 import com.ebim.tms.notification.domain.CustomerNotificationPolicy;
 import com.ebim.tms.notification.domain.CustomerNotificationStatus;
+import com.ebim.tms.notification.domain.EmailAddresses;
+import com.ebim.tms.notification.domain.EmailTemplateKeys;
+import com.ebim.tms.notification.domain.MessageChannel;
 import com.ebim.tms.notification.domain.OrderNotificationContact;
+import com.ebim.tms.notification.domain.WhatsAppTemplatePack;
 import com.ebim.tms.notification.domain.PhoneNumbers;
 import com.ebim.tms.notification.domain.SkipReason;
 import com.ebim.tms.notification.infrastructure.CustomerNotificationOutbox;
@@ -124,9 +128,12 @@ public class CustomerNotificationQueue {
             return Optional.empty();
         }
         OffsetDateTime now = now();
+        MessageChannel channel = row.channel();
 
-        Optional<CustomerNotificationPolicy> foundPolicy =
-                policies.findByCompanyIdAndEventType(companyId, row.eventType()).filter(CustomerNotificationPolicy::enabled);
+        // Switched off, or this channel taken out of the policy (V86), since the fact.
+        Optional<CustomerNotificationPolicy> foundPolicy = policies.findByCompanyIdAndEventType(companyId, row.eventType())
+                .filter(CustomerNotificationPolicy::enabled)
+                .filter(candidate -> candidate.sendsThrough(channel));
         if (foundPolicy.isEmpty()) {
             row.skip(SkipReason.POLICY_DISABLED, now);
             return Optional.empty();
@@ -146,23 +153,28 @@ public class CustomerNotificationQueue {
             return Optional.empty();
         }
         CompanySettings companySettings = settings.settingsOf(companyId);
-        String raw = policy.recipientRule().pick(contact == null ? null : contact.phone(),
-                destination == null ? null : destination.contactPhone());
+
+        // The recipient: a phone for WhatsApp and SMS, an address for email (V86) - one rule picks either.
+        String orderValue = contact == null ? null : channel.isPhone() ? contact.phone() : contact.contactEmail();
+        String destinationValue = destination == null ? null
+                : channel.isPhone() ? destination.contactPhone() : destination.contactEmail();
+        String raw = policy.recipientRule().pick(orderValue, destinationValue);
         if (raw == null) {
             row.skip(SkipReason.NO_RECIPIENT, now);
             return Optional.empty();
         }
-        Optional<String> phone = PhoneNumbers.toE164(raw, companySettings.defaultCountry());
-        if (phone.isEmpty()) {
-            row.skip(SkipReason.INVALID_PHONE, now);
+        Optional<String> address = channel.isPhone() ? PhoneNumbers.toE164(raw, companySettings.defaultCountry())
+                : EmailAddresses.normalize(raw);
+        if (address.isEmpty()) {
+            row.skip(channel.isPhone() ? SkipReason.INVALID_PHONE : SkipReason.INVALID_EMAIL, now);
             return Optional.empty();
         }
-        if (!messaging.supports(policy.channel())) {
+        if (!messaging.supports(channel)) {
             row.skip(SkipReason.CHANNEL_NOT_SUPPORTED, now);
             return Optional.empty();
         }
 
-        boolean destinationIsRecipient = contact == null || contact.phone() == null;
+        boolean destinationIsRecipient = orderValue == null || orderValue.isBlank();
         Map<String, String> values = CustomerMessageComposer.values(new CustomerMessageComposer.Facts(
                 destinationIsRecipient && destination != null
                         ? CustomerMessageComposer.firstName(destination.contactName()) : null,
@@ -177,8 +189,15 @@ public class CustomerNotificationQueue {
 
         String template = policy.templateBody();
         List<String> used = CustomerMessageTemplates.placeholdersIn(template);
-        boolean wantsLink = policy.includeTrackingLink() && used.contains(CustomerMessageTemplates.LINK);
+        // A WhatsApp template of the pack (V86) fixes its own parameters and may carry the tracking URL
+        // button, which needs the link whatever the text says; an email gets the link as a variable.
+        Optional<WhatsAppTemplatePack.Template> packTemplate = channel == MessageChannel.WHATSAPP
+                ? WhatsAppTemplatePack.byName(policy.templateKey()) : Optional.empty();
+        boolean buttonWantsLink = packTemplate.map(WhatsAppTemplatePack.Template::trackingButton).orElse(false);
+        boolean wantsLink = buttonWantsLink || (policy.includeTrackingLink()
+                && (used.contains(CustomerMessageTemplates.LINK) || channel == MessageChannel.EMAIL));
         String linkUrl = null;
+        String linkPath = null;
         if (wantsLink) {
             Optional<TrackingLinkIssuerPort.IssuedLink> issued = linkIssuer.issueForNotification(companyId, row.orderId());
             if (issued.isEmpty()) {
@@ -186,19 +205,69 @@ public class CustomerNotificationQueue {
                 return Optional.empty();
             }
             row.linkIssued(issued.get().linkId());
-            linkUrl = properties.publicBaseUrl() + issued.get().path();
+            linkPath = issued.get().path();
+            linkUrl = properties.publicBaseUrl() + linkPath;
         }
         Map<String, String> stored = new java.util.LinkedHashMap<>(values);
         stored.put(CustomerMessageTemplates.LINK, wantsLink ? CustomerMessageTemplates.LINK_REDACTED : null);
         values.put(CustomerMessageTemplates.LINK, linkUrl);
 
         String text = CustomerMessageTemplates.render(template, values);
-        List<String> parameters = policy.templateKey() == null ? List.of()
-                : used.stream().map(name -> values.getOrDefault(name, "")).toList();
-        row.compose(policy.channel(), phone.get(), PhoneNumbers.mask(phone.get()),
-                CustomerMessageTemplates.render(template, stored), policy.templateKey(), wantsLink, now);
-        return Optional.of(new Prepared(row.id(), new OutboundMessage(policy.channel(), phone.get(), text,
-                policy.templateKey(), parameters, row.id().toString())));
+        String storedBody = CustomerMessageTemplates.render(template, stored);
+        String to = address.get();
+        String masked = channel.isPhone() ? PhoneNumbers.mask(to) : EmailAddresses.mask(to);
+
+        if (channel == MessageChannel.EMAIL) {
+            String emailTemplate = EmailTemplateKeys.forEvent(row.eventType());
+            Map<String, String> variables = emailVariables(values, text, row, scope);
+            row.compose(channel, to, masked, storedBody, emailTemplate, wantsLink, now);
+            return Optional.of(new Prepared(row.id(), new OutboundMessage(channel, to, text, emailTemplate, List.of(),
+                    row.id().toString(), variables, null)));
+        }
+
+        List<String> parameters;
+        if (policy.templateKey() == null) {
+            parameters = List.of();
+        } else if (packTemplate.isPresent()) {
+            parameters = packTemplate.get().bodyParameters().stream().map(name -> values.getOrDefault(name, "")).toList();
+        } else {
+            parameters = used.stream().map(name -> values.getOrDefault(name, "")).toList();
+        }
+        String buttonParameter = buttonWantsLink ? tokenOf(linkPath) : null;
+        row.compose(channel, to, masked, storedBody, policy.templateKey(), wantsLink, now);
+        return Optional.of(new Prepared(row.id(), new OutboundMessage(channel, to, text, policy.templateKey(),
+                parameters, row.id().toString(), Map.of(), buttonParameter)));
+    }
+
+    /**
+     * What a MailHub template is filled with (V86): every placeholder value, the link, the policy's text
+     * rendered whole ({@code mensaje}) and the event, so one MailHub layout can serve every notice.
+     */
+    static Map<String, String> emailVariables(Map<String, String> values, String renderedText,
+            CustomerNotification row, CompanyScope scope) {
+        Map<String, String> variables = new java.util.LinkedHashMap<>();
+        for (String name : EmailTemplateKeys.VARIABLES) {
+            variables.put(name, "");
+        }
+        values.forEach((name, value) -> {
+            if (variables.containsKey(name)) {
+                variables.put(name, value == null ? "" : value);
+            }
+        });
+        String window = CustomerMessageComposer.window(row.windowFrom(), row.windowTo(), scope.zoneId(), scope.today());
+        variables.put("ventana", window == null ? variables.get("eta") : window);
+        variables.put("mensaje", renderedText);
+        variables.put("evento", row.eventType().name());
+        return variables;
+    }
+
+    /** {@code /t/<token>} becomes {@code <token>}: the suffix the template's URL button appends to its base. */
+    static String tokenOf(String path) {
+        if (path == null) {
+            return null;
+        }
+        int slash = path.lastIndexOf('/');
+        return slash < 0 ? path : path.substring(slash + 1);
     }
 
     /**

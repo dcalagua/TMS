@@ -42,9 +42,21 @@ public class CustomerNotificationOutbox {
         this.dataSource = dataSource;
     }
 
-    /** What the business transaction needs of a policy that is on. */
+    /**
+     * What the business transaction needs of a policy that is on. {@code channels} is every channel of the
+     * policy (V86), first one first; {@code channel} is that first one.
+     */
     public record EnabledPolicy(String eventType, String channel, boolean includeTrackingLink,
-            Integer etaThresholdMinutes) {
+            Integer etaThresholdMinutes, List<String> channels) {
+
+        public EnabledPolicy {
+            channels = channels == null || channels.isEmpty() ? List.of(channel) : List.copyOf(channels);
+        }
+
+        public EnabledPolicy(String eventType, String channel, boolean includeTrackingLink,
+                Integer etaThresholdMinutes) {
+            this(eventType, channel, includeTrackingLink, etaThresholdMinutes, null);
+        }
     }
 
     /**
@@ -54,14 +66,23 @@ public class CustomerNotificationOutbox {
      */
     public List<EnabledPolicy> enabledPolicies(UUID companyId) {
         return jdbc.sql("""
-                        SELECT event_type, channel, include_tracking_link, eta_threshold_minutes
+                        SELECT event_type, channel, channels, include_tracking_link, eta_threshold_minutes
                           FROM tms.customer_notification_policy
                          WHERE company_id = ? AND enabled
                         """)
                 .params(companyId)
                 .query((rs, row) -> new EnabledPolicy(rs.getString("event_type"), rs.getString("channel"),
-                        rs.getBoolean("include_tracking_link"), (Integer) rs.getObject("eta_threshold_minutes")))
+                        rs.getBoolean("include_tracking_link"), (Integer) rs.getObject("eta_threshold_minutes"),
+                        channelsOf(rs.getArray("channels"))))
                 .list();
+    }
+
+    private static List<String> channelsOf(java.sql.Array array) throws SQLException {
+        if (array == null) {
+            return List.of();
+        }
+        Object values = array.getArray();
+        return values instanceof String[] strings ? List.of(strings) : List.of();
     }
 
     /** A row to queue. Everything but the composition, which the worker does. */

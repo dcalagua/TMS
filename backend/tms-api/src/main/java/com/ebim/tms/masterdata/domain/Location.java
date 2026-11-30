@@ -147,6 +147,10 @@ public class Location {
     @Column(name = "delivery_instructions")
     private String deliveryInstructions;
 
+    /** Where the receiver gets customer notices by email (V86, ADR-032 addendum). Office-maintained. */
+    @Column(name = "contact_email")
+    private String contactEmail;
+
     @Column(name = "external_system")
     private String externalSystem;
 
@@ -299,6 +303,20 @@ public class Location {
         this.contactPhone = contactPhone;
         this.deliveryInstructions = deliveryInstructions;
         this.updatedBy = actorId;
+    }
+
+    /**
+     * Sets or clears the receiver's email for customer notices (V86). Separate from
+     * {@link #setDeliveryContact} for the same reason that one is separate from the constructor: the
+     * integration intake carries none of it and must leave it alone.
+     */
+    public void setContactEmail(String contactEmail, UUID actorId) {
+        this.contactEmail = contactEmail;
+        this.updatedBy = actorId;
+    }
+
+    public String contactEmail() {
+        return contactEmail;
     }
 
     public String contactName() {

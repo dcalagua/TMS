@@ -18,6 +18,8 @@ import com.ebim.tms.orders.application.PublicSurveyView;
 import com.ebim.tms.orders.application.PublicTrackingService;
 import com.ebim.tms.orders.application.PublicTrackingView;
 import com.ebim.tms.orders.application.TrackingLinkProperties;
+import com.ebim.tms.orders.application.TrackingWidgetLookupService;
+import com.ebim.tms.orders.application.TrackingWidgetProperties;
 import com.ebim.tms.orders.domain.CustomerTrackingStatus;
 import com.ebim.tms.orders.domain.TrackingToken;
 import com.ebim.tms.shared.api.ApiExceptionHandler;
@@ -72,9 +74,11 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
     ApiExceptionHandler.class,
     WebConfig.class,
     PublicTrackingRateLimiter.class,
+    TrackingWidgetRateLimiter.class,
     SecurityTestConfiguration.class
 })
-@EnableConfigurationProperties({TmsSecurityProperties.class, TrackingLinkProperties.class})
+@EnableConfigurationProperties({TmsSecurityProperties.class, TrackingLinkProperties.class,
+    TrackingWidgetProperties.class})
 @TestPropertySource(properties = {
     "tms.tracking-links.rate-limit.requests-per-minute=5",
     "tms.tracking-links.rate-limit.misses-per-ten-minutes=3",
@@ -98,6 +102,10 @@ class PublicTrackingSecurityTest {
 
     @MockitoBean
     private PublicTrackingService service;
+
+    /** The widget lookup (V86) shares the controller; its own chain tests are TrackingWidgetSecurityTest. */
+    @MockitoBean
+    private TrackingWidgetLookupService widgetLookups;
 
     // --- the survey route (V80, ADR-029 addendum) -------------------------------------------------
 

@@ -57,6 +57,8 @@ public class TwilioMessagingAdapter implements CustomerMessagingPort {
         return switch (channel) {
             case SMS -> !config.smsFrom().isEmpty() || !config.messagingServiceSid().isEmpty();
             case WHATSAPP -> !config.whatsappFrom().isEmpty() || !config.messagingServiceSid().isEmpty();
+            // Email goes through MailHub (V86), never through Twilio.
+            case EMAIL -> false;
         };
     }
 

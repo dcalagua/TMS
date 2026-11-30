@@ -1,0 +1,29 @@
+{
+  "name": "tms_pedido_entregado",
+  "language": "es",
+  "category": "UTILITY",
+  "components": [
+    {
+      "type": "BODY",
+      "text": "¡Listo, {{1}}! Tu pedido {{2}} fue entregado. ¿Cómo lo hicimos? Califícanos en 10 segundos con el botón.",
+      "example": {
+        "body_text": [["María", "TO-000123"]]
+      }
+    },
+    {
+      "type": "FOOTER",
+      "text": "Aviso automático de tu entrega"
+    },
+    {
+      "type": "BUTTONS",
+      "buttons": [
+        {
+          "type": "URL",
+          "text": "Calificar entrega",
+          "url": "__PUBLIC_BASE_URL__/t/{{1}}",
+          "example": ["__PUBLIC_BASE_URL__/t/AbC123dEf456gHi789"]
+        }
+      ]
+    }
+  ]
+}

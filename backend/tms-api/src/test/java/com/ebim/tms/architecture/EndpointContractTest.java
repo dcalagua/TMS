@@ -116,7 +116,12 @@ class EndpointContractTest {
             // the connector's secret, verified before anything is read or written; the company is the
             // connector's, and the work runs as its integration credential under RLS.
             "CommerceWebhookController#shopify",
-            "CommerceWebhookController#woocommerce");
+            "CommerceWebhookController#woocommerce",
+            // V86, ADR-029 addendum 2: the tracking widget lookup - the same chain; the widget key is a public
+            // identifier, the order number and the consignee's last four phone digits are the proof, every
+            // refusal is the same 404 after the same minimum time, and it is limited per address, per key
+            // and per order (lockout).
+            "PublicTrackingController#widgetLookup");
 
     /**
      * Every permission-guarded user-facing handler declares the scope its permission is evaluated

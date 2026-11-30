@@ -51,6 +51,8 @@ public record LocationView(
         String contactName,
         String contactPhone,
         String deliveryInstructions,
+        /** Where the receiver gets customer notices by email (V86), or null. */
+        String contactEmail,
         /**
          * How the coordinates were obtained (V79): MANUAL, GEOCODED or FIELD_CAPTURED, or null
          * when not recorded. {@code geoPrecision} is set for a geocoded or captured point only.
@@ -75,7 +77,7 @@ public record LocationView(
                 zone == null ? null : zone.code(), zone == null ? null : zone.name(),
                 location.serviceTimeMinutes(), location.geofenceRadiusM(), location.externalSystem(),
                 location.externalReference(), location.contactName(), location.contactPhone(),
-                location.deliveryInstructions(),
+                location.deliveryInstructions(), location.contactEmail(),
                 location.geoSource(), location.geoPrecision(), location.geocodedAt(),
                 location.active(), location.createdAt(), location.updatedAt());
     }

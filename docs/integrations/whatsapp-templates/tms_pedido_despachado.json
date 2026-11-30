@@ -1,0 +1,29 @@
+{
+  "name": "tms_pedido_despachado",
+  "language": "es",
+  "category": "UTILITY",
+  "components": [
+    {
+      "type": "BODY",
+      "text": "Hola {{1}}, tu pedido {{2}} de {{3}} ya salió y va en camino. Llegada estimada: {{4}}.",
+      "example": {
+        "body_text": [["María", "TO-000123", "Distribuidora Andina", "hoy entre las 14:00 y las 15:00"]]
+      }
+    },
+    {
+      "type": "FOOTER",
+      "text": "Aviso automático de tu entrega"
+    },
+    {
+      "type": "BUTTONS",
+      "buttons": [
+        {
+          "type": "URL",
+          "text": "Seguir mi pedido",
+          "url": "__PUBLIC_BASE_URL__/t/{{1}}",
+          "example": ["__PUBLIC_BASE_URL__/t/AbC123dEf456gHi789"]
+        }
+      ]
+    }
+  ]
+}

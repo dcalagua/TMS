@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import {
   Alert, Box, Button, Chip, FormControlLabel, MenuItem, Paper, Switch, TextField, Typography,
 } from "@mui/material";
-import { RestartAltRounded, WhatsApp, SmsRounded } from "@mui/icons-material";
+import { CheckRounded, EmailOutlined, RestartAltRounded, WhatsApp, SmsRounded } from "@mui/icons-material";
 import {
   CUSTOMER_NOTIFICATION_CHANNELS, CUSTOMER_NOTIFICATION_RECIPIENT_RULES,
   type CustomerNotificationPolicy, type CustomerNotificationPolicyRequest, type TemplatePlaceholder,
@@ -10,8 +10,8 @@ import {
 import { FormDrawer } from "../../shared/ui/components";
 import { t } from "../../lib/i18n";
 import {
-  TEMPLATE_MAX_LENGTH, channelLabel, eventLabel, eventTrigger, insertPlaceholder, placeholderLabel,
-  recipientRuleLabel, renderTemplate, unknownPlaceholders,
+  TEMPLATE_MAX_LENGTH, channelLabel, eventLabel, eventTrigger, insertPlaceholder, placeholderLabel, policyChannels,
+  recipientRuleLabel, renderTemplate, toggleChannel, unknownPlaceholders,
 } from "./customerNotifications";
 
 interface Props {
@@ -28,7 +28,8 @@ interface Props {
 function toDraft(policy: CustomerNotificationPolicy): CustomerNotificationPolicyRequest {
   return {
     enabled: policy.enabled,
-    channel: policy.channel,
+    channel: policyChannels(policy)[0],
+    channels: policyChannels(policy),
     recipientRule: policy.recipientRule,
     templateBody: policy.templateBody,
     templateKey: policy.templateKey,
@@ -67,7 +68,13 @@ export function CustomerNotificationPolicyDrawer({
   const isEta = policy.eventType === "ETA_UPDATED";
   const threshold = draft.etaThresholdMinutes;
   const badThreshold = isEta && (threshold === null || !Number.isFinite(threshold) || threshold < 5 || threshold > 720);
-  const invalid = unknown.length > 0 || tooLong || blank || badThreshold;
+  const viaWhatsApp = draft.channels.includes("WHATSAPP");
+  const viaEmail = draft.channels.includes("EMAIL");
+  // Del paquete de plantillas (V86): todas menos «llegó» llevan el botón con el enlace de seguimiento.
+  const packKey = policy.suggestedTemplateKey ?? null;
+  const packButtonWithoutLink = viaWhatsApp && !draft.includeTrackingLink && draft.templateKey !== null
+    && draft.templateKey === packKey && policy.eventType !== "DRIVER_ARRIVED";
+  const invalid = unknown.length > 0 || tooLong || blank || badThreshold || packButtonWithoutLink;
 
   function update(patch: Partial<CustomerNotificationPolicyRequest>) {
     setDraft((current) => (current ? { ...current, ...patch } : current));
@@ -111,15 +118,32 @@ export function CustomerNotificationPolicyDrawer({
             control={<Switch checked={draft.enabled} disabled={readOnly} onChange={(e) => update({ enabled: e.target.checked })} />}
             label={draft.enabled ? t("Activo: se envía automáticamente") : t("Apagado: no se envía")}
           />
-          <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" } }}>
-            <TextField
-              select size="small" label={t("Canal")} value={draft.channel} disabled={readOnly}
-              onChange={(e) => update({ channel: e.target.value as CustomerNotificationPolicyRequest["channel"] })}
-            >
-              {CUSTOMER_NOTIFICATION_CHANNELS.map((channel) => (
-                <MenuItem key={channel} value={channel}>{channelLabel(channel)}</MenuItem>
-              ))}
-            </TextField>
+          <Box>
+            <Typography variant="caption" color="text.secondary" component="p" sx={{ mb: 0.75 }}>
+              {t("Canales: el aviso sale por cada uno que marques.")}
+            </Typography>
+            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }} role="group" aria-label={t("Canales")}>
+              {CUSTOMER_NOTIFICATION_CHANNELS.map((channel) => {
+                const selected = draft.channels.includes(channel);
+                return (
+                  <Chip
+                    key={channel}
+                    label={channelLabel(channel)}
+                    icon={selected ? <CheckRounded /> : channelIcon(channel)}
+                    color={selected ? "primary" : "default"}
+                    variant={selected ? "filled" : "outlined"}
+                    disabled={readOnly}
+                    aria-pressed={selected}
+                    onClick={() => {
+                      const channels = toggleChannel(draft.channels, channel);
+                      update({ channels, channel: channels[0] });
+                    }}
+                  />
+                );
+              })}
+            </Box>
+          </Box>
+          <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: { xs: "1fr", sm: "1fr" } }}>
             <TextField
               select size="small" label={t("Destinatario")} value={draft.recipientRule} disabled={readOnly}
               onChange={(e) => update({ recipientRule: e.target.value as CustomerNotificationPolicyRequest["recipientRule"] })}
@@ -191,13 +215,38 @@ export function CustomerNotificationPolicyDrawer({
               slotProps={{ htmlInput: { min: 5, max: 720, step: 5 } }}
             />
           )}
-          <TextField
-            size="small" label={t("Plantilla aprobada de WhatsApp (opcional)")}
-            value={draft.templateKey ?? ""} disabled={readOnly}
-            onChange={(e) => update({ templateKey: e.target.value.trim() === "" ? null : e.target.value })}
-            helperText={t("El nombre de la plantilla en WhatsApp Business. Sus variables {{1}}, {{2}}… son los marcadores del texto, en el orden en que aparecen.")}
-            slotProps={{ htmlInput: { maxLength: 100 } }}
-          />
+          {viaWhatsApp && (
+            <>
+              <TextField
+                size="small" label={t("Plantilla aprobada de WhatsApp (opcional)")}
+                value={draft.templateKey ?? ""} disabled={readOnly}
+                onChange={(e) => update({ templateKey: e.target.value.trim() === "" ? null : e.target.value })}
+                helperText={draft.templateKey !== null && draft.templateKey === packKey
+                  ? t("Plantilla del paquete de TMS: sus variables y el botón de seguimiento los pone el sistema.")
+                  : t("El nombre de la plantilla en WhatsApp Business. Sus variables {{1}}, {{2}}… son los marcadores del texto, en el orden en que aparecen.")}
+                slotProps={{ htmlInput: { maxLength: 100 } }}
+              />
+              {!readOnly && packKey && draft.templateKey !== packKey && (
+                <Box>
+                  <Button size="small" onClick={() => update({ templateKey: packKey })}>
+                    {t("Usar la plantilla del paquete: {{name}}", { name: packKey })}
+                  </Button>
+                </Box>
+              )}
+              {packButtonWithoutLink && (
+                <Alert severity="warning">
+                  {t("Esta plantilla lleva el botón «Seguir mi pedido»: activa el enlace de seguimiento para poder guardarla.")}
+                </Alert>
+              )}
+            </>
+          )}
+          {viaEmail && (
+            <Alert severity="info" icon={<EmailOutlined fontSize="inherit" />}>
+              {t("Por correo sale la plantilla «{{key}}» de MailHub, con este texto como mensaje y el enlace como botón.", {
+                key: policy.emailTemplateKey ?? "",
+              })}
+            </Alert>
+          )}
         </Box>
 
         <Box sx={{ alignSelf: "start", position: { md: "sticky" }, top: { md: 0 } }}>
@@ -212,6 +261,12 @@ export function CustomerNotificationPolicyDrawer({
   );
 }
 
+function channelIcon(channel: CustomerNotificationPolicyRequest["channel"]) {
+  if (channel === "WHATSAPP") return <WhatsApp fontSize="small" aria-hidden />;
+  if (channel === "EMAIL") return <EmailOutlined fontSize="small" aria-hidden />;
+  return <SmsRounded fontSize="small" aria-hidden />;
+}
+
 /** Una burbuja de chat: lo que el cliente leería en el teléfono. */
 export function MessagePreview({ text, channel }: { text: string; channel: CustomerNotificationPolicyRequest["channel"] }) {
   return (
@@ -224,7 +279,7 @@ export function MessagePreview({ text, channel }: { text: string; channel: Custo
       })}
     >
       <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, mb: 1, color: "text.secondary" }}>
-        {channel === "WHATSAPP" ? <WhatsApp fontSize="small" aria-hidden /> : <SmsRounded fontSize="small" aria-hidden />}
+        {channelIcon(channel)}
         <Typography variant="caption">{channelLabel(channel)}</Typography>
       </Box>
       <Box

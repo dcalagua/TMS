@@ -73,6 +73,7 @@ interface LocationFormValues {
   contactName: string;
   contactPhone: string;
   deliveryInstructions: string;
+  contactEmail: string;
 }
 
 interface LocationFormDrawerProps {
@@ -93,6 +94,7 @@ const KNOWN_FIELDS = new Set<keyof LocationFormValues>([
   "code", "name", "type", "roles", "zoneId", "address", "addressReference", "district", "province",
   "department", "country", "timeZone", "latitude", "longitude", "serviceTimeMinutes",
   "externalSystem", "externalReference", "contactName", "contactPhone", "deliveryInstructions",
+  "contactEmail",
 ]);
 
 /**
@@ -153,6 +155,7 @@ export function LocationFormDrawer({ companyId, location, presetRole, onClose, o
       contactName: location?.contactName ?? "",
       contactPhone: location?.contactPhone ?? "",
       deliveryInstructions: location?.deliveryInstructions ?? "",
+      contactEmail: location?.contactEmail ?? "",
     },
   });
 
@@ -230,6 +233,7 @@ export function LocationFormDrawer({ companyId, location, presetRole, onClose, o
       contactName: destination ? values.contactName.trim() || null : null,
       contactPhone: destination ? values.contactPhone.trim() || null : null,
       deliveryInstructions: destination ? values.deliveryInstructions.trim() || null : null,
+      contactEmail: destination ? values.contactEmail.trim() || null : null,
       ...(geo ? { geoSource: geo.source, geoPrecision: geo.precision } : {}),
     };
 
@@ -460,6 +464,18 @@ export function LocationFormDrawer({ companyId, location, presetRole, onClose, o
               })}
             />
           </FormRow>
+          <TextField
+            label={t("Correo para avisos al cliente")} size="small" fullWidth type="email"
+            placeholder="recepcion@cliente.pe"
+            slotProps={{ htmlInput: { inputMode: "email" } }}
+            error={Boolean(errors.contactEmail)}
+            helperText={errors.contactEmail?.message ?? t("Opcional. A esta dirección llegan los avisos por correo si el pedido no tiene uno propio.")}
+            {...register("contactEmail", {
+              maxLength: { value: 254, message: t("No puede superar los {{count}} caracteres", { count: 254 }) },
+              validate: (value) => value.trim() === "" || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value.trim())
+                || t("No parece un correo válido."),
+            })}
+          />
           <TextField
             label={t("Indicaciones de entrega")} size="small" fullWidth multiline minRows={2}
             placeholder={t("p. ej. Descargar por el portón trasero; recepción de 8:00 a 16:00")}

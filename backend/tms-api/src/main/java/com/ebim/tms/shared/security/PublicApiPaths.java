@@ -54,6 +54,15 @@ public class PublicApiPaths {
     }
 
     /**
+     * The tracking widget lookup (V86, ADR-029 addendum 2): {@code POST} only, the literal {@code widget}, a
+     * public widget key and the literal {@code lookup}. An order number and the consignee's last four phone
+     * digits for a short-lived tracking link; every refusal is the same 404.
+     */
+    public String trackingWidgetLookup() {
+        return properties.basePath() + "/public/tracking/widget/*/lookup";
+    }
+
+    /**
      * «¿Olvidaste tu contraseña?» (ADR-031): anonymous because the person cannot sign in. It reveals
      * nothing - the answer is the same for every address - and it is rate limited.
      */

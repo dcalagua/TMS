@@ -69,6 +69,8 @@ export interface LocationView {
   contactName: string | null
   contactPhone: string | null
   deliveryInstructions: string | null
+  /** Donde el destinatario recibe los avisos por correo (V86). */
+  contactEmail?: string | null
   /**
    * Cómo se obtuvieron las coordenadas (migración V79): MANUAL, GEOCODED o FIELD_CAPTURED, o null
    * cuando no consta (ubicaciones anteriores a V79). `geoPrecision` sólo existe para un punto
@@ -104,6 +106,7 @@ export interface LocationRequest {
   contactName?: string | null
   contactPhone?: string | null
   deliveryInstructions?: string | null
+  contactEmail?: string | null
   /** V79: cómo se obtuvieron las coordenadas de esta petición. Omitido, un punto que cambió queda MANUAL. */
   geoSource?: GeoSource | null
   geoPrecision?: GeoPrecision | null

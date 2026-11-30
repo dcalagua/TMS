@@ -489,6 +489,21 @@ tms:
       misses-per-ten-minutes: ${TMS_TRACKING_LINK_MISSES_PER_TEN_MINUTES:10}
       # Per link, views per minute - a link pasted into a busy group chat still works.
       views-per-link-per-minute: ${TMS_TRACKING_LINK_VIEWS_PER_MINUTE:60}
+  tracking-widget:
+    # The embeddable tracking widget (migration V86, ADR-029 addendum 2). A lookup is an order number
+    # and the last four digits of the consignee's phone - ten thousand values - so every bound below
+    # limits how fast they can be guessed.
+    link-lifetime: ${TMS_TRACKING_WIDGET_LINK_LIFETIME:30m}
+    # Wrong digits one order tolerates inside the window before it refuses every lookup for lock-duration.
+    max-misses-per-order: ${TMS_TRACKING_WIDGET_MAX_MISSES_PER_ORDER:5}
+    miss-window: ${TMS_TRACKING_WIDGET_MISS_WINDOW:24h}
+    lock-duration: ${TMS_TRACKING_WIDGET_LOCK_DURATION:24h}
+    # Every answer takes at least this long, found or not, so its timing reveals nothing.
+    minimum-response-time: ${TMS_TRACKING_WIDGET_MIN_RESPONSE_TIME:400ms}
+    rate-limit:
+      lookups-per-minute: ${TMS_TRACKING_WIDGET_LOOKUPS_PER_MINUTE:10}
+      misses-per-ten-minutes: ${TMS_TRACKING_WIDGET_MISSES_PER_TEN_MINUTES:5}
+      lookups-per-key-per-minute: ${TMS_TRACKING_WIDGET_LOOKUPS_PER_KEY_PER_MINUTE:120}
   routing:
     # Road distance and driving time (ADR-010 and its 2026-11-30 addendum). GEODESIC (default) is
     # the local straight-line estimate x1.3, marked FALLBACK everywhere it is shown. OSRM asks an
@@ -532,6 +547,10 @@ tms:
     # TWILIO send for real once their credentials below are set. A company sends nothing until it
     # switches a policy on in «Avisos al cliente».
     provider: ${TMS_CUSTOMER_NOTIFICATIONS_PROVIDER:LOG}
+    # The EMAIL channel (V86, ADR-032 addendum), chosen apart from the phone provider: LOG (default)
+    # records each email as sent; MAILHUB sends the tms-aviso-* templates through EBIM MailHub
+    # (tms.mailhub.*, ADR-031).
+    email-provider: ${TMS_CUSTOMER_NOTIFICATIONS_EMAIL_PROVIDER:LOG}
     # The frontend's public origin: messages link to <public-base-url>/t/<token>.
     public-base-url: ${TMS_PUBLIC_BASE_URL:http://localhost:5173}
     dispatch-enabled: ${TMS_CUSTOMER_NOTIFICATIONS_DISPATCH_ENABLED:true}

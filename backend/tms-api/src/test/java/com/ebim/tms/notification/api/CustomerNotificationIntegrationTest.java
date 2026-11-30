@@ -345,6 +345,88 @@ class CustomerNotificationIntegrationTest {
         assertThat(SENT).extracting(CustomerMessagingPort.OutboundMessage::to).containsExactly("+593991234567");
     }
 
+    // --- V86: email, several channels, the WhatsApp template pack ------------------------------------
+
+    @Test
+    @DisplayName("WhatsApp and email for one event: one message per channel; the pack template goes with its own "
+            + "parameter order and the token as its button; the email names its MailHub template and variables")
+    void emailAndTemplatePack() throws Exception {
+        execute("UPDATE tms.location SET contact_email = 'Recepcion@Miraflores.PE' WHERE id = '" + destinationA + "'");
+        try {
+            String twoChannels = "{\"enabled\":true,\"channels\":[\"WHATSAPP\",\"EMAIL\"],"
+                    + "\"recipientRule\":\"ORDER_THEN_DESTINATION\",\"templateBody\":"
+                    + quote("Hola {{cliente}}, tu pedido {{pedido}} salió. Llega {{eta}}. {{enlace}}")
+                    + ",\"templateKey\":\"tms_pedido_despachado\",\"includeTrackingLink\":%s}";
+            // The pack template carries the tracking button: it cannot go without the link.
+            mockMvc.perform(asAdminA(put(NOTICES + "/policies/TRIP_DISPATCHED"))
+                            .contentType(MediaType.APPLICATION_JSON).content(twoChannels.formatted("false")))
+                    .andExpect(status().isBadRequest());
+            mockMvc.perform(asAdminA(put(NOTICES + "/policies/TRIP_DISPATCHED"))
+                            .contentType(MediaType.APPLICATION_JSON).content(twoChannels.formatted("true")))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.channel").value("WHATSAPP"))
+                    .andExpect(jsonPath("$.channels.length()").value(2))
+                    .andExpect(jsonPath("$.channels[1]").value("EMAIL"))
+                    .andExpect(jsonPath("$.suggestedTemplateKey").value("tms_pedido_despachado"))
+                    .andExpect(jsonPath("$.emailTemplateKey").value("tms-aviso-despachado"));
+
+            LocalDate date = nextDate();
+            String toDestination = order(destinationA, date);
+            String emailOnly = order(destinationNoPhone, date);
+            mockMvc.perform(asAdminA(put(NOTICES + "/orders/" + emailOnly + "/contact"))
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"contactEmail\":\"no es correo\"}"))
+                    .andExpect(status().isBadRequest());
+            mockMvc.perform(asAdminA(put(NOTICES + "/orders/" + emailOnly + "/contact"))
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"contactEmail\":\"Cliente@Correo.PE\"}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.contactEmail").value("Cliente@correo.pe"));
+
+            String trip = plannedTrip(date, List.of(toDestination, emailOnly),
+                    "EML-" + String.format(Locale.ROOT, "%03d", SEQUENCE.incrementAndGet()));
+            transition(trip, "ready");
+            transition(trip, "dispatch");
+            assertThat(count("SELECT count(*) FROM tms.customer_notification WHERE order_id IN ('" + toDestination
+                    + "', '" + emailOnly + "') AND event_type = 'TRIP_DISPATCHED'")).isEqualTo(4);
+            dispatcher.dispatchDue();
+
+            CustomerMessagingPort.OutboundMessage whatsapp = SENT.stream()
+                    .filter(message -> message.channel() == MessageChannel.WHATSAPP).findFirst().orElseThrow();
+            assertThat(whatsapp.to()).isEqualTo("+51987654321");
+            assertThat(whatsapp.templateKey()).isEqualTo("tms_pedido_despachado");
+            assertThat(whatsapp.templateParameters()).hasSize(4);
+            assertThat(whatsapp.templateParameters().get(0)).isEqualTo("María");
+            assertThat(whatsapp.templateParameters().get(1)).startsWith("TO-CN-");
+            assertThat(whatsapp.templateParameters().get(2)).isEqualTo("Distribuidora Andina");
+            assertThat(whatsapp.buttonUrlParameter()).isEqualTo(tokenIn(whatsapp.text()));
+
+            List<CustomerMessagingPort.OutboundMessage> emails = SENT.stream()
+                    .filter(message -> message.channel() == MessageChannel.EMAIL).toList();
+            assertThat(emails).extracting(CustomerMessagingPort.OutboundMessage::to)
+                    .containsExactlyInAnyOrder("Recepcion@miraflores.pe", "Cliente@correo.pe");
+            CustomerMessagingPort.OutboundMessage email = emails.stream()
+                    .filter(message -> message.to().equals("Recepcion@miraflores.pe")).findFirst().orElseThrow();
+            assertThat(email.templateKey()).isEqualTo("tms-aviso-despachado");
+            assertThat(email.variables()).containsEntry("cliente", "María").containsEntry("evento", "TRIP_DISPATCHED")
+                    .containsKeys("pedido", "ventana", "eta", "enlace", "mensaje", "empresa");
+            assertThat(email.variables().get("enlace")).startsWith("https://tms.example.test/t/");
+            assertThat(email.variables().get("mensaje")).contains("salió").contains("/t/");
+
+            String byChannel = "SELECT status || '/' || coalesce(skip_reason, '-') FROM tms.customer_notification"
+                    + " WHERE order_id = '%s' AND event_type = 'TRIP_DISPATCHED' AND channel = '%s'";
+            assertThat(queryString(byChannel.formatted(emailOnly, "WHATSAPP"))).isEqualTo("SKIPPED/NO_RECIPIENT");
+            assertThat(queryString(byChannel.formatted(emailOnly, "EMAIL"))).isEqualTo("SENT/-");
+            assertThat(queryString(byChannel.formatted(toDestination, "EMAIL"))).isEqualTo("SENT/-");
+            assertThat(queryString("SELECT recipient_masked || '|' || template_key FROM tms.customer_notification"
+                    + " WHERE order_id = '" + toDestination + "' AND channel = 'EMAIL'"))
+                    .isEqualTo("R•••@miraflores.pe|tms-aviso-despachado");
+            assertThat(queryString("SELECT dedupe_key FROM tms.customer_notification WHERE order_id = '"
+                    + toDestination + "' AND channel = 'EMAIL'")).endsWith(":EMAIL");
+        } finally {
+            execute("UPDATE tms.location SET contact_email = NULL WHERE id = '" + destinationA + "'");
+            enable("TRIP_DISPATCHED", null);
+        }
+    }
+
     // --- failure, retry ------------------------------------------------------------------------------
 
     @Test

@@ -112,6 +112,7 @@ public class LocationService {
                 request.zoneId(), request.serviceTimeMinutes(), identity.system(), identity.reference(), actorId);
         location.setDeliveryContact(blankToNull(request.contactName()), blankToNull(request.contactPhone()),
                 blankToNull(request.deliveryInstructions()), actorId);
+        location.setContactEmail(normalizeEmail(request.contactEmail()), actorId);
         location.recordCoordinateProvenance(request.geoSource(), request.geoPrecision(), OffsetDateTime.now(clock));
         location.replaceRoles(request.roles());
 
@@ -142,6 +143,7 @@ public class LocationService {
                 request.serviceTimeMinutes(), identity.system(), identity.reference(), actorId);
         location.setDeliveryContact(blankToNull(request.contactName()), blankToNull(request.contactPhone()),
                 blankToNull(request.deliveryInstructions()), actorId);
+        location.setContactEmail(normalizeEmail(request.contactEmail()), actorId);
         location.recordCoordinateProvenance(request.geoSource(), request.geoPrecision(), OffsetDateTime.now(clock));
         location.replaceRoles(request.roles());
 
@@ -309,6 +311,16 @@ public class LocationService {
 
     private static String blankToNull(String value) {
         return (value == null || value.isBlank()) ? null : value.trim();
+    }
+
+    /** The notice email (V86) trimmed, with its domain in lower case; the request already checked its shape. */
+    private static String normalizeEmail(String value) {
+        String email = blankToNull(value);
+        if (email == null) {
+            return null;
+        }
+        int at = email.lastIndexOf('@');
+        return at < 0 ? email : email.substring(0, at + 1) + email.substring(at + 1).toLowerCase(Locale.ROOT);
     }
 
     private static void validateCoordinatePair(BigDecimal latitude, BigDecimal longitude) {

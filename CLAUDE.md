@@ -221,6 +221,12 @@ Authoritative documents live under `docs/architecture/`:
   rate limited). Hash -> tenant is the only owner-connection statement; the projection runs as `tms_app`
   bound to that company. Minimal projection: no prices, addresses, driver or internal ids; the plate is
   masked or hidden per `company_settings.tracking_plate_display`. Frontend `/t/:token`.
+  Addendum 2 (V86): the embeddable tracking widget - per company a public key `wk_...` with allowed
+  origins (`tms.tracking_widget`, «Configuración › Widget de seguimiento»), `public/widget.js` injects an
+  iframe to `/w/:widgetKey`, and `POST /api/v1/public/tracking/widget/{widgetKey}/lookup` takes the order
+  number + last 4 digits of the consignee phone for a 30-minute `WIDGET` link and the same projection.
+  One 404 for every refusal after a minimum response time, limits per address/key, per-order lockout
+  (`tms.tracking_widget_lockout`), CORS = the key's origins, lifecycle enforced in the service.
 - `ADR-030-ai-assistants-and-route-stop-sequencing.md` - AI assistants live in the `ai` module behind
   ports in `shared.reference`; only `com.ebim.tms.ai` may import the Anthropic SDK (ArchUnit). Off
   unless `tms.ai.anthropic.api-key` (`ANTHROPIC_API_KEY`) is set (`503 feature-not-configured`). First
@@ -250,6 +256,10 @@ Authoritative documents live under `docs/architecture/`:
   Events: dispatched, ETA moved past a threshold, driver nearby (previous stop resolved), arrived,
   delivered / partial / failed. Its ADR-029 addendum adds the one anonymous write,
   `POST /api/v1/public/tracking/{token}/survey` (`tms.delivery_survey`, one per order, immutable).
+  V86 addendum: EMAIL channel through MailHub (`TemplateEmailPort`, templates `tms-aviso-*`, provider
+  `tms.customer-notifications.email-provider` LOG|MAILHUB), `contact_email` on the location and the order
+  contact, several channels per policy (`channels`, one outbox row each), and the WhatsApp template pack
+  (`docs/integrations/whatsapp-templates/`, `WhatsAppTemplatePack` fixes names and parameter order).
 - `ADR-034-route-sequence-optimization.md` - route sequence optimisation (VRPTW) behind the
   `RouteSequenceOptimizer` port, implemented on jsprit (pure Java, chosen over OR-Tools' native
   library). Distances from `RoutingPort` (ADR-010), so it improves by itself with a road provider;
