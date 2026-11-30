@@ -12,6 +12,7 @@ import com.ebim.tms.database.DockerAvailability;
 import com.ebim.tms.database.PostgresTestDatabase;
 import com.ebim.tms.integration.connector.application.OdooPollService;
 import com.ebim.tms.integration.connector.domain.WebhookSignature;
+import com.ebim.tms.integration.connector.security.OrderConnectorWebhookSecurityConfig;
 import com.ebim.tms.shared.api.ApiHeaders;
 import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.security.TenantOperationGate;
@@ -22,6 +23,7 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -251,6 +253,17 @@ class OrderConnectorIntegrationTest {
                 .andExpect(status().isNotFound());
         // A GET on the webhook route is not served by this chain.
         mockMvc.perform(get(shop.webhookPath)).andExpect(status().is4xxClientError());
+
+        // Security review NS-01: an anonymous caller cannot make the server buffer an unbounded body,
+        // whether or not the connector id exists.
+        byte[] oversized = new byte[OrderConnectorWebhookSecurityConfig.MAX_BODY_BYTES + 1];
+        for (String path : List.of(shop.webhookPath, "/integration/v1/connectors/" + UUID.randomUUID() + "/shopify")) {
+            mockMvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(oversized)
+                            .header("X-Shopify-Topic", "orders/create"))
+                    .andExpect(status().isPayloadTooLarge());
+        }
+        assertThat(value("SELECT count(*) FROM tms.order_connector_event WHERE connector_id = '" + shop.id + "'"))
+                .isEqualTo("0");
     }
 
     @Test
