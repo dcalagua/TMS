@@ -51,11 +51,6 @@ public class TripAlertPublisher {
      */
     private final CustomerNoticeTrigger customerNotices;
 
-    public TripAlertPublisher(NotificationPublisher notifications) {
-        this(notifications, null);
-    }
-
-    @org.springframework.beans.factory.annotation.Autowired
     public TripAlertPublisher(NotificationPublisher notifications, CustomerNoticeTrigger customerNotices) {
         this.notifications = notifications;
         this.customerNotices = customerNotices;

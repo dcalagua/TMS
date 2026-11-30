@@ -61,19 +61,16 @@ public class StopEtaService {
     private final OriginLookupPort originLookupPort;
     private final DestinationLookupPort destinationLookupPort;
     private final AuditActorProvider auditActorProvider;
-    private CustomerNoticeTrigger customerNotices;
-
-    /** V80: optional so the constructor every existing caller uses stays as it was. */
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    void setCustomerNotices(CustomerNoticeTrigger customerNotices) {
-        this.customerNotices = customerNotices;
-    }
+    /** V80: optional and resolved on use, so a context without customer notices still starts. */
+    private final org.springframework.beans.factory.ObjectProvider<CustomerNoticeTrigger> customerNoticesProvider;
 
     public StopEtaService(TripRepository tripRepository, PlanningRunRepository planningRunRepository,
             RoutingPort routingPort,
             StopServicePort stopServicePort, LocationTimeZonePort timeZonePort,
             OriginLookupPort originLookupPort, DestinationLookupPort destinationLookupPort,
-            AuditActorProvider auditActorProvider) {
+            AuditActorProvider auditActorProvider,
+            org.springframework.beans.factory.ObjectProvider<CustomerNoticeTrigger> customerNoticesProvider) {
+        this.customerNoticesProvider = customerNoticesProvider;
         this.tripRepository = tripRepository;
         this.planningRunRepository = planningRunRepository;
         this.routingPort = routingPort;
@@ -118,6 +115,7 @@ public class StopEtaService {
         }
         trip.touch(actorId);
         tripRepository.save(trip);
+        CustomerNoticeTrigger customerNotices = customerNoticesProvider.getIfAvailable();
         if (customerNotices != null) {
             // V80, ADR-032: on a trip on the road, an estimate that moved far enough is news to the customer.
             customerNotices.etaRecomputed(scope, trip, schedule, calculatedAt);

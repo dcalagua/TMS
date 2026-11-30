@@ -108,6 +108,10 @@ export const CAPABILITY = {
   CUSTOMER_NOTIFICATIONS_VIEW: "CUSTOMER_NOTIFICATIONS_VIEW",
   /** ADR-032: cambiar las políticas, reintentar un aviso fallido y el teléfono de avisos de un pedido. */
   CUSTOMER_NOTIFICATIONS_MANAGE: "CUSTOMER_NOTIFICATIONS_MANAGE",
+  /** V77 (ADR-035): leer el copiloto IA y las explicaciones (`intelligence.copilot:read`). */
+  AI_COPILOT_VIEW: "AI_COPILOT_VIEW",
+  /** Activar o desactivar la IA para la empresa (`intelligence.settings:manage`). */
+  AI_SETTINGS_MANAGE: "AI_SETTINGS_MANAGE",
 } as const;
 
 /**

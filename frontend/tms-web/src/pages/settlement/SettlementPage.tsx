@@ -207,6 +207,7 @@ export function SettlementPage() {
           invoiceId={openInvoiceId}
           onClose={() => setOpenInvoiceId(null)}
           onChanged={refresh}
+          canExplainWithAi={hasCapability(CAPABILITY.AI_COPILOT_VIEW)}
         />
       )}
     </>

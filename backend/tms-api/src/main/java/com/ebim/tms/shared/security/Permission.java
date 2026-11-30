@@ -269,6 +269,14 @@ public enum Permission {
     NOTIFICATION_CUSTOMER_POLICY_MANAGE("notification.customer_policy:manage"),
     NOTIFICATION_CUSTOMER_MESSAGE_READ("notification.customer_message:read"),
 
+    /**
+     * AI assistance (migration V77, ADR-035): reading AI-assisted briefings and explanations, and
+     * turning the feature on or off for the company. Reading adds words to facts the caller can
+     * already see - every collector still checks the caller's own permissions for each fact family.
+     */
+    INTELLIGENCE_COPILOT_READ("intelligence.copilot:read"),
+    INTELLIGENCE_SETTINGS_MANAGE("intelligence.settings:manage"),
+
     AUDIT_LOG_READ("audit.log:read");
 
     private static final Map<String, Permission> BY_CODE = Arrays.stream(values())

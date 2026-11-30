@@ -244,15 +244,16 @@ class TenancyConstraintIntegrationTest {
         // V72 then V72 took it to 85: fleet.document:read|manage and fleet.document_policy:manage (fleet compliance).
         // V73 took it to 86: settlement.emission:read (the carbon footprint).
         // V80 took it to 88 (ADR-032): notification.customer_policy:manage and notification.customer_message:read.
+        // V77 took it to 90 (ADR-035): intelligence.copilot:read and intelligence.settings:manage.
         //
         // These totals are deliberately exact rather than "at least". The catalogue is a schema
         // contract: a permission that appears without a migration declaring it, or a grant that
         // widens a role silently, is the kind of change this test exists to make visible. The
         // named invariants below are the ones that carry meaning - the counts only anchor them.
         assertThat(count("SELECT count(*) FROM tms.role")).isEqualTo(5);
-        assertThat(count("SELECT count(*) FROM tms.permission")).isEqualTo(88);
+        assertThat(count("SELECT count(*) FROM tms.permission")).isEqualTo(90);
         assertThat(count("SELECT count(*) FROM tms.permission WHERE code = resource || ':' || action"))
-                .isEqualTo(88);
+                .isEqualTo(90);
 
         // 65 + 64 + 35 + 20 + 2 (V59: material_profile:read to the four office roles. V57: the office permissions to the four office roles, the read
         // only to VIEWER; the two portal permissions to CARRIER_OPERATOR). ORGANIZATION_ADMIN holds the whole catalogue; COMPANY_ADMIN holds
@@ -287,19 +288,21 @@ class TenancyConstraintIntegrationTest {
         // V73's settlement.emission:read goes to the four office roles (+4).
         // V80's notification.customer_policy:manage goes to the two administrators and
         // notification.customer_message:read to the four office roles (+6, ADR-032).
-        assertThat(count("SELECT count(*) FROM tms.role_permission")).isEqualTo(239);
+        // V77's intelligence.copilot:read goes to the four office roles and intelligence.settings:manage to
+        // the two administrators (+6): switching AI on sends company facts to a provider and spends money.
+        assertThat(count("SELECT count(*) FROM tms.role_permission")).isEqualTo(245);
         assertThat(count("SELECT count(*) FROM tms.role_permission rp"
                 + " JOIN tms.role r ON r.id = rp.role_id WHERE r.code = 'ORGANIZATION_ADMIN'"))
-                .isEqualTo(83);
+                .isEqualTo(85);
         assertThat(count("SELECT count(*) FROM tms.role_permission rp"
                 + " JOIN tms.role r ON r.id = rp.role_id WHERE r.code = 'COMPANY_ADMIN'"))
-                .isEqualTo(82);
+                .isEqualTo(84);
         assertThat(count("SELECT count(*) FROM tms.role_permission rp"
                 + " JOIN tms.role r ON r.id = rp.role_id WHERE r.code = 'PLANNER'"))
-                .isEqualTo(43);
+                .isEqualTo(44);
         assertThat(count("SELECT count(*) FROM tms.role_permission rp"
                 + " JOIN tms.role r ON r.id = rp.role_id WHERE r.code = 'VIEWER'"))
-                .isEqualTo(26);
+                .isEqualTo(27);
         // ADR-018: the portal and the office never share a permission.
         assertThat(count("SELECT count(*) FROM tms.role_permission rp"
                 + " JOIN tms.role r ON r.id = rp.role_id"

@@ -228,7 +228,11 @@ public enum Capability {
             Permission.NOTIFICATION_CUSTOMER_POLICY_MANAGE),
     CUSTOMER_NOTIFICATIONS_MANAGE(Permission.NOTIFICATION_CUSTOMER_POLICY_MANAGE),
 
-    AUDIT_VIEW(Permission.AUDIT_LOG_READ);
+    AUDIT_VIEW(Permission.AUDIT_LOG_READ),
+
+    /** AI assistance (migration V77, ADR-035): the copilot panels, and the company's AI switch. */
+    AI_COPILOT_VIEW(Permission.INTELLIGENCE_COPILOT_READ),
+    AI_SETTINGS_MANAGE(Permission.INTELLIGENCE_SETTINGS_MANAGE);
 
     private final Set<Permission> permissions;
 

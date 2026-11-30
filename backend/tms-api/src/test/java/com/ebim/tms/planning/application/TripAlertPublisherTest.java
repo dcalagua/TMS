@@ -70,7 +70,7 @@ class TripAlertPublisherTest {
     @BeforeEach
     void setUp() {
         notifications = mock(NotificationPublisher.class);
-        alerts = new TripAlertPublisher(notifications);
+        alerts = new TripAlertPublisher(notifications, null);
 
         trip = mock(Trip.class);
         when(trip.id()).thenReturn(TRIP_ID);

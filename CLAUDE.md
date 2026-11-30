@@ -253,6 +253,12 @@ Authoritative documents live under `docs/architecture/`:
   is on the road; the portal shares via `watchPosition` and the offline outbox. ADR-007's rule is intact.
   A demo position simulator exists only under profile `demo` + `tms.demo.position-simulator.enabled`.
   Contract: `docs/integrations/CARRIER_APP_API_V1.md`.
+- `ADR-035-ai-assistance-core.md` - AI assistance behind `AiAssistPort` (`com.ebim.tms.intelligence`):
+  deterministic rules decide findings, the model (Anthropic SDK, no tools, structured output) only words
+  them, a person confirms any action. Off by default twice (`tms.ai.enabled` + `company_settings.ai_enabled`,
+  V77), metered in the append-only `tms.ai_usage` with a daily per-company token budget (429), cached by
+  situation, facts minimised (no names, phones, addresses). Copilot briefing and discrepancy explainer.
+  Extends ADR-030 (same `ANTHROPIC_API_KEY`; the SDK may live in `ai` and `intelligence.infrastructure`).
 
 Database and security detail lives in `docs/database/DATA_MODEL.md`,
 `docs/database/MIGRATION_STRATEGY.md` and `docs/security/RLS_STRATEGY.md`.
