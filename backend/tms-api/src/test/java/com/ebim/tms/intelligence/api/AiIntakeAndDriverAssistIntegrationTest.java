@@ -1,6 +1,7 @@
 package com.ebim.tms.intelligence.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -17,6 +18,7 @@ import com.ebim.tms.intelligence.application.AiResult;
 import com.ebim.tms.shared.api.ApiHeaders;
 import com.ebim.tms.shared.security.TestJwts;
 import com.jayway.jsonpath.JsonPath;
+import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -41,6 +43,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -254,6 +257,13 @@ class AiIntakeAndDriverAssistIntegrationTest {
                 .andExpect(jsonPath("$.aiStatus").value("COMPANY_DISABLED"));
         as(ADMIN_AUTH, COMPANY_A, post(INTAKE).contentType(MediaType.APPLICATION_JSON).content(body(" ")))
                 .andExpect(status().isBadRequest());
+        // A messy spreadsheet uploaded as a file: read by the import's own parser, then the same flow.
+        as(ADMIN_AUTH, COMPANY_A, multipart(INTAKE + "/file").file(new MockMultipartFile("file", "pedidos.csv",
+                        "text/csv", "tienda;sku;cant\nTottus Megaplasa;SKU-100;120\n".getBytes(StandardCharsets.UTF_8))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.aiStatus").value("GENERATED"))
+                .andExpect(jsonPath("$.source").value("SPREADSHEET"))
+                .andExpect(jsonPath("$.drafts[0].destination.id").value(storeA));
         // A carrier user is not an order taker.
         as(CARRIER_A_AUTH, COMPANY_A, post(INTAKE).contentType(MediaType.APPLICATION_JSON).content(body(EMAIL)))
                 .andExpect(status().isForbidden());
@@ -296,7 +306,7 @@ class AiIntakeAndDriverAssistIntegrationTest {
         // V84: a carrier transaction sees only its own carrier's metering, never the office's.
         assertThat(asRuntimeRole(carrierA, "SELECT count(*) FROM tms.ai_usage")).isEqualTo("1");
         assertThat(asRuntimeRole(carrierB, "SELECT count(*) FROM tms.ai_usage")).isEqualTo("0");
-        assertThat(asRuntimeRole(null, "SELECT count(*) FROM tms.ai_usage")).isEqualTo("2");
+        assertThat(asRuntimeRole(null, "SELECT count(*) FROM tms.ai_usage")).isEqualTo("3");
         // ...and may write only its own driver-assist rows.
         assertThat(writeAsRuntimeRole(carrierA, "INSERT INTO tms.ai_usage (company_id, feature, model, input_tokens,"
                 + " output_tokens, outcome, carrier_id) VALUES ('" + COMPANY_A + "', 'ORDER_INTAKE', 'm', 1, 1, 'OK', '"

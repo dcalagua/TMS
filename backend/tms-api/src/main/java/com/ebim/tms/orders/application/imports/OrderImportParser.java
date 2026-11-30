@@ -55,6 +55,19 @@ public class OrderImportParser {
     }
 
     /**
+     * The first sheet (or the CSV) as a grid of cell texts, with no header matching - for a caller
+     * that reads a spreadsheet of any shape, such as the AI order intake (ADR-035, IA-4), which
+     * hands the rows to the model as text. Dates and times are rendered as {@link #parse} renders
+     * them. Kept here so Apache POI stays inside this package (ModuleBoundaryTest).
+     */
+    public List<List<String>> grid(byte[] content, OrderImportFormat format) {
+        return switch (format) {
+            case XLSX -> readWorkbook(content);
+            case CSV -> DelimitedTextReader.read(content);
+        };
+    }
+
+    /**
      * Reads the first sheet into a grid of strings. The first sheet, not a sheet found by name:
      * the template names it, but an operator who rebuilt the file in their own workbook did not,
      * and refusing that file would be a rule about naming rather than about data.
