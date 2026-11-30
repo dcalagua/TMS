@@ -50,6 +50,7 @@ import { TripTrackingCard } from "./TripTrackingCard";
 import { TripWarehouseCard } from "./TripWarehouseCard";
 import { TripDocumentsCard } from "./TripDocumentsCard";
 import { TripRouteCard } from "./TripRouteCard";
+import { RouteSequenceTools } from "./routeOptimization/RouteSequenceTools";
 import { TripEmissionCard } from "./TripEmissionCard";
 import { findingText } from "../fleet/fleetDocumentText";
 import { TenderWaterfallCard } from "./TenderWaterfallCard";
@@ -1054,7 +1055,16 @@ export function TripWorkspacePage() {
         {/* Columna derecha: lo que se lee — recorrido, rastreo, almacén, documentos, dinero y ofertas. */}
         <Box sx={{ display: "grid", gap: 2, minWidth: 0 }}>
           {/* Primero el recorrido: es la pregunta que se hace antes de salir, no después. */}
-          <TripRouteCard routing={detail.routing} />
+          <TripRouteCard
+            routing={detail.routing}
+            tools={
+              <RouteSequenceTools
+                companyId={companyId} tripId={trip.id} status={trip.status} stops={detail.stops}
+                canManage={hasPermission("planning.trip:manage")}
+                onChanged={(next) => { queryClient.setQueryData(queryKey, next); refresh(); }}
+              />
+            }
+          />
 
           {canReadEmissions && <TripEmissionCard companyId={companyId} tripId={trip.id} version={trip.version} />}
 

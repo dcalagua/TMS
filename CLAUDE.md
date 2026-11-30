@@ -204,6 +204,16 @@ Authoritative documents live under `docs/architecture/`:
   rate limited). Hash -> tenant is the only owner-connection statement; the projection runs as `tms_app`
   bound to that company. Minimal projection: no prices, addresses, driver or internal ids; the plate is
   masked or hidden per `company_settings.tracking_plate_display`. Frontend `/t/:token`.
+- `ADR-031-route-sequence-optimization.md` - route sequence optimisation (VRPTW) behind the
+  `RouteSequenceOptimizer` port, implemented on jsprit (pure Java, chosen over OR-Tools' native
+  library). Distances from `RoutingPort` (ADR-010), so it improves by itself with a road provider;
+  windows hard then relaxed (planned late, counted late), capacity per ADR-022, shift hard; seeded and
+  iteration-bounded (`tms.planning.optimization.*`, 10 s ceiling). Single trip:
+  `POST /planning/trips/{id}/sequence-optimization` (+ `/preview`, `/apply` with version check), never
+  worse than the current order; multi-vehicle: engine `OPTIMIZED_VRP_V1`, compared via
+  `GET /planning/runs/{id}/auto-plan/comparison`. Proposes, a human applies, only before dispatch;
+  V78 records `trip.sequence_source` and km before/after. Amends ADR-013 §9 (stop order may change on
+  a committed plan, announced as `SHIPMENT_CHANGED`).
 
 Database and security detail lives in `docs/database/DATA_MODEL.md`,
 `docs/database/MIGRATION_STRATEGY.md` and `docs/security/RLS_STRATEGY.md`.
@@ -218,7 +228,12 @@ Read these before changing schema, security or module boundaries. If an implemen
 
 ## Deferred by decision (do not introduce early)
 
-OR-Tools/route optimization, ERP integration, Kafka/microservices/event sourcing, Supabase Realtime, Storage (except evidence, ADR-020), and live fleet map tracking. Add them only when a concrete requirement and an ADR justify them.
+ERP integration, Kafka/microservices/event sourcing, Supabase Realtime, Storage (except evidence, ADR-020), and live fleet map tracking. Add them only when a concrete requirement and an ADR justify them.
+
+Route optimisation has left this list under ADR-031, on a concrete requirement (a prospect migrating
+from Drivin): sequence and multi-vehicle VRPTW behind `RouteSequenceOptimizer`, on jsprit. It
+proposes and a person applies; nothing resequences a trip by itself, and never after dispatch.
+Live re-optimisation of trips in execution stays out, with automatic arrival detection.
 
 EWM integration has left this list: v1 was merged into `dev` on 2026-09-28 (PR #13) under ADR-013
 and `docs/integrations/WAREHOUSE_EXECUTION_V1.md` - signed webhook + plan pull towards the warehouse,
@@ -239,7 +254,8 @@ overruled: V27 refused per-stop planned times on the grounds that "there is noth
 them", and V38/ADR-010 (per-leg driving time), V14 (service time) and V11 (service windows) have
 since supplied every term. TMS computes an arrival estimate on request, stamps it with the
 provenance of the weakest leg behind it, and leaves a visible gap wherever a leg could not be
-measured. Route optimisation - choosing the sequence rather than scheduling it - stays deferred.
+measured. Route optimisation - choosing the sequence rather than scheduling it - has since left the
+list too (ADR-031, above).
 
 Geofencing is a circle on a location and nothing more (ADR-011). **Automatic arrival detection
 remains deferred**, and ADR-007's rule is not weakened by the circle existing: a position informs a
