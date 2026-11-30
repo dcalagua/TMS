@@ -1,5 +1,6 @@
 import { apiRequest } from './httpClient'
 import type { PageResponse } from './pageResponse'
+import type { GeoPrecision, GeoSource } from './geocodingApi'
 
 /** Mirrors the backend's `LocationType` enum (`masterdata/domain/LocationType.java`). */
 export type LocationType =
@@ -68,6 +69,14 @@ export interface LocationView {
   contactName: string | null
   contactPhone: string | null
   deliveryInstructions: string | null
+  /**
+   * Cómo se obtuvieron las coordenadas (migración V79): MANUAL, GEOCODED o FIELD_CAPTURED, o null
+   * cuando no consta (ubicaciones anteriores a V79). `geoPrecision` sólo existe para un punto
+   * geocodificado o capturado en campo.
+   */
+  geoSource?: GeoSource | null
+  geoPrecision?: GeoPrecision | null
+  geocodedAt?: string | null
   active: boolean
   createdAt: string
   updatedAt: string
@@ -95,6 +104,9 @@ export interface LocationRequest {
   contactName?: string | null
   contactPhone?: string | null
   deliveryInstructions?: string | null
+  /** V79: cómo se obtuvieron las coordenadas de esta petición. Omitido, un punto que cambió queda MANUAL. */
+  geoSource?: GeoSource | null
+  geoPrecision?: GeoPrecision | null
 }
 
 export interface LocationListParams {
