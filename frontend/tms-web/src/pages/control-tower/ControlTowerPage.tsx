@@ -30,6 +30,7 @@ import { fmtDateTime, fmtMinutes, fmtQuantity, fmtTime } from "../../lib/locale"
 import { BlockersPanel, BandMetric, KpiBand,
   AdvisoriesPanel, ExceptionsPanel, OutstandingStopsPanel, WorkloadPanel } from "./ControlTowerPanels";
 import { PayablesSummaryCard } from "./PayablesSummaryCard";
+import { CopilotPanel } from "./CopilotPanel";
 
 const PAGE_SIZE = 20;
 
@@ -239,6 +240,11 @@ export function ControlTowerPage() {
           />
         }
       />
+
+      {/* IA-1 (ADR-030): el copiloto, arriba de todo. Sin AI_COPILOT_VIEW no se pinta ni se pide. */}
+      <Box sx={{ mb: 3, "&:empty": { display: "none" } }}>
+        <CopilotPanel date={date || undefined} />
+      </Box>
 
       {/* La franja del día entero: no obedece a los filtros de abajo a propósito. Dos bandas: lo
           que pasa con los envíos y lo que está en riesgo. */}

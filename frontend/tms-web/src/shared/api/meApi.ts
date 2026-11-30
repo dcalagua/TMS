@@ -104,6 +104,10 @@ export const CAPABILITY = {
   CLAIMS_MANAGE: "CLAIMS_MANAGE",
   /** Aceptar, aceptar en parte o rechazar el reclamo que abrió **otra** persona (cuatro ojos). */
   CLAIMS_DECIDE: "CLAIMS_DECIDE",
+  /** V77 (ADR-030): leer el copiloto IA y las explicaciones (`intelligence.copilot:read`). */
+  AI_COPILOT_VIEW: "AI_COPILOT_VIEW",
+  /** Activar o desactivar la IA para la empresa (`intelligence.settings:manage`). */
+  AI_SETTINGS_MANAGE: "AI_SETTINGS_MANAGE",
 } as const;
 
 /**

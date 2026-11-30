@@ -23,6 +23,7 @@ import { t } from "../../lib/i18n";
 import { CompanyCreateDrawer } from "./CompanyCreateDrawer";
 import { LoadGeometrySettingsCard } from "./LoadGeometrySettingsCard";
 import { FiscalRegimeCard } from "./FiscalRegimeCard";
+import { AiSettingsCard } from "./AiSettingsCard";
 import { CAPABILITY } from "../../shared/api/meApi";
 
 const FORM_ID = "company-profile-form";
@@ -382,6 +383,13 @@ export function CompanySettingsPage() {
       {canSeeTax && (
         <Box sx={{ mt: 3 }}>
           <FiscalRegimeCard companyId={companyId} canManage={canManageTax} />
+        </Box>
+      )}
+
+      {/* V77 (ADR-030): el interruptor de la IA, con su propio permiso y su propio guardado. */}
+      {(hasCapability(CAPABILITY.AI_SETTINGS_MANAGE) || hasCapability(CAPABILITY.AI_COPILOT_VIEW)) && (
+        <Box sx={{ mt: 3 }}>
+          <AiSettingsCard companyId={companyId} canManage={hasCapability(CAPABILITY.AI_SETTINGS_MANAGE)} />
         </Box>
       )}
 
