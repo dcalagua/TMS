@@ -25,7 +25,7 @@ value. That is why no metric below carries an amount, a company id, or a carrier
 
 ## 2. Business metrics
 
-**Fourteen signals.** Each was added because somebody would need it at 02:00, not to make a
+**Seventeen signals.** Each was added because somebody would need it at 02:00, not to make a
 dashboard look full. `MetricCatalogueTest` fails the build if this table and the code disagree in
 either direction — it caught two wrong names in the first version of this document.
 
@@ -46,6 +46,9 @@ either direction — it caught two wrong names in the first version of this docu
 | `tms.tender.waterfall.advances` | | Steps to the next carrier. Zero while waterfalls run means none are advancing — see debt D4, there is no automatic advance |
 | **`tms.settlement.decisions`** | `outcome` = `approved` / `rejected` | **JOB 24.** Rejections climbing = a carrier billing off an old tariff, or a tolerance tuned too tight. Invisible in a single "invoices processed" figure |
 | **`tms.costing.own_fleet.quotes`** | `outcome` = `costed` / `incomplete` / `no_profile` / `no_vehicle` / `not_own_fleet` | **JOB 24.** A *configuration* signal. `no_profile` climbing after a fleet expansion is somebody having added trucks and not their rates |
+| `tms.driver_push.queued` / `tms.driver_push.queue_failed` | | **V89, ADR-039.** Pushes to drivers queued in the business transaction. `queue_failed` above zero means the outbox insert is failing (the business change still stood) |
+| `tms.driver_push.sent` / `tms.driver_push.failed` | | A push that reached at least one phone / ran out of attempts. `failed` climbing with `provider=FCM` = credentials or project wrong |
+| `tms.driver_push.device_revoked` | | Phones FCM said are gone (`UNREGISTERED`). A burst after an app release means the app stopped refreshing its token |
 
 ### Reading `tms.costing.own_fleet.quotes`
 

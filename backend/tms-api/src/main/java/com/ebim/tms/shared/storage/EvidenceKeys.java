@@ -22,7 +22,11 @@ final class EvidenceKeys {
             "image/png", "png",
             "image/webp", "webp",
             "image/heic", "heic",
-            "application/pdf", "pdf");
+            "application/pdf", "pdf",
+            // V89: the three video containers EvidenceContentSniffer recognises.
+            "video/mp4", "mp4",
+            "video/webm", "webm",
+            "video/quicktime", "mov");
 
     private static final String DEFAULT_EXTENSION = "bin";
 

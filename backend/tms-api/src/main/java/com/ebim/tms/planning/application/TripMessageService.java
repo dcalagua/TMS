@@ -70,10 +70,14 @@ public class TripMessageService {
     private final TripAlertPublisher alerts;
     private final AuditActorProvider actors;
     private final Clock clock;
+    /** V89 (ADR-039): an office message rings the carrier's phones. */
+    private final DriverPushTrigger driverPush;
 
     @SuppressWarnings("java:S107")
     public TripMessageService(PortalTripService portal, TripRepository trips, TripMessageStore messages,
-            DocumentEvidenceStore evidence, TripAlertPublisher alerts, AuditActorProvider actors, Clock clock) {
+            DocumentEvidenceStore evidence, TripAlertPublisher alerts, AuditActorProvider actors, Clock clock,
+            DriverPushTrigger driverPush) {
+        this.driverPush = driverPush;
         this.portal = portal;
         this.trips = trips;
         this.messages = messages;
@@ -194,11 +198,14 @@ public class TripMessageService {
 
         OffsetDateTime now = OffsetDateTime.now(clock);
         OffsetDateTime sentAt = command.sentAt() == null || command.sentAt().isAfter(now) ? now : command.sentAt();
-        messages.insert(new NewMessage(scope.companyId(), tripId, actorId, side, body,
+        UUID messageId = messages.insert(new NewMessage(scope.companyId(), tripId, actorId, side, body,
                 stored == null ? null : stored.object().storageKey(), stored == null ? null : stored.contentType(),
                 stored == null ? null : stored.object().sizeBytes(),
                 stored == null ? null : stored.object().checksumSha256(), sentAt, key));
 
+        if (side == MessageAuthorSide.OFFICE) {
+            driverPush.officeMessage(scope, trip, messageId, body, stored != null, sentAt);
+        }
         if (side == MessageAuthorSide.CARRIER) {
             messages.firstUnread(scope.companyId(), tripId, MessageAuthorSide.CARRIER)
                     .ifPresent(first -> alerts.messageReceived(scope, trip, first, sentAt));

@@ -167,7 +167,7 @@ public class PortalTripService {
         List<PortalIncidentView> incidents = plan.exceptions().stream()
                 .map(exception -> new PortalIncidentView(exception.id(), exception.tripStopId(),
                         exception.stopSequence(), exception.exceptionType(), exception.status(),
-                        exception.reportedAt(), exception.notes(), exception.resolvedAt()))
+                        exception.reportedAt(), exception.notes(), exception.resolvedAt(), exception.videoCount()))
                 .toList();
         return new PortalTripDetailView(summaries(scope, List.of(row)).get(0), evidenceStore.isEnabled(), stops,
                 incidents);

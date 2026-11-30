@@ -51,8 +51,12 @@ spring:
       # here and to the evidence store's own ceiling.
       # 10 MB since IA-2 (ADR-035 addendum): a PDF or photo of a document to read; DocumentFile
       # enforces 10 MB itself, and every other upload keeps its own, smaller ceiling.
-      max-file-size: 10MB
-      max-request-size: 32MB
+      # 32 MB per file since V89 (ADR-020 addendum): a delivery or incident video, held to
+      # tms.storage.evidence.max-video-size (30 MB by default) by the store while it writes. The request
+      # envelope carries that video beside five photos and a signature. Raise both together with the
+      # video limit, never one alone.
+      max-file-size: ${TMS_MULTIPART_MAX_FILE_SIZE:32MB}
+      max-request-size: ${TMS_MULTIPART_MAX_REQUEST_SIZE:64MB}
   threads:
     virtual:
       enabled: true
@@ -311,6 +315,12 @@ tms:
       # other type is somebody using the store for something else. Never read as "allow
       # everything" when empty - see EvidenceStorageProperties.
       allowed-content-types: image/jpeg,image/png,image/webp,application/pdf
+      # V89 (ADR-020 addendum): a short video of a delivery or an incident. Its own limit, because a
+      # minute of phone video is ~30 MB where a photo is 5. The schema refuses a VIDEO over 100 MB
+      # regardless. The type is sniffed from the bytes (MP4, WebM, QuickTime), never taken from the
+      # client; a duration cannot be enforced server-side without decoding, so size is the limit.
+      max-video-size: ${TMS_EVIDENCE_MAX_VIDEO_SIZE:30MB}
+      allowed-video-content-types: video/mp4,video/webm,video/quicktime
   platform-provisioning:
     # EBIM MasterAdmin -> TMS tenant provisioning (GENERIC contract v1, migration V51,
     # docs/platform-provisioning/MASTERADMIN_GENERIC_CONTRACT.md). OFF by default: an endpoint that
@@ -464,6 +474,32 @@ tms:
       sms-from: ${TWILIO_SMS_FROM:}
       whatsapp-from: ${TWILIO_WHATSAPP_FROM:}
       messaging-service-sid: ${TWILIO_MESSAGING_SERVICE_SID:}
+  push:
+    # Push notifications to drivers' phones (migration V89, ADR-039). LOG (default) records each push
+    # as sent and lets nothing leave the system. FCM sends through Firebase Cloud Messaging (HTTP v1)
+    # once a service account is set. A push never blocks a business change: it is queued in the
+    # transaction and sent by this worker after the commit.
+    provider: ${TMS_PUSH_PROVIDER:LOG}
+    dispatch-enabled: ${TMS_PUSH_DISPATCH_ENABLED:true}
+    poll-interval: ${TMS_PUSH_POLL_INTERVAL:5s}
+    batch-size: 50
+    max-attempts: 5
+    retry-base-delay: 30s
+    retry-max-delay: 15m
+    request-timeout: 10s
+    suspended-backoff: 15m
+    max-devices-per-push: 50
+    fcm:
+      # The Firebase project; taken from the service-account JSON when empty.
+      project-id: ${TMS_PUSH_FCM_PROJECT_ID:}
+      # The service account's key file, whole (a secret: the deployment's secret store, never a file
+      # in the image). Or its parts below instead.
+      service-account-json: ${TMS_PUSH_FCM_SERVICE_ACCOUNT_JSON:}
+      client-email: ${TMS_PUSH_FCM_CLIENT_EMAIL:}
+      private-key: ${TMS_PUSH_FCM_PRIVATE_KEY:}
+      token-uri: ${TMS_PUSH_FCM_TOKEN_URI:https://oauth2.googleapis.com/token}
+      api-url: ${TMS_PUSH_FCM_API_URL:https://fcm.googleapis.com}
+      android-channel-id: ${TMS_PUSH_FCM_ANDROID_CHANNEL:tms_driver}
   ai:
     # AI assistance (migration V77, ADR-035). OFF by default: with it off the Noop adapter answers
     # and every AI feature still returns its deterministic findings. Effective only for companies

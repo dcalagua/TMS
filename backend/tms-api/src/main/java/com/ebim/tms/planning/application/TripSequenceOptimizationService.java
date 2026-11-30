@@ -105,13 +105,17 @@ public class TripSequenceOptimizationService {
     private final AuditActorProvider auditActorProvider;
     private final AuditRecorder auditRecorder;
     private final ShipmentEventPublisher events;
+    /** V89 (ADR-039): a new order on a trip the driver already sees rings their phone. */
+    private final DriverPushTrigger driverPush;
 
     public TripSequenceOptimizationService(TripRepository tripRepository,
             PlanningRunRepository planningRunRepository, RoutingPort routingPort, StopServicePort stopServicePort,
             LocationTimeZonePort timeZonePort, OriginLookupPort originLookupPort,
             DestinationLookupPort destinationLookupPort, RouteSequenceOptimizer optimizer,
             RouteOptimizationProperties properties, StopEtaService stopEtaService, TripService tripService,
-            AuditActorProvider auditActorProvider, AuditRecorder auditRecorder, ShipmentEventPublisher events) {
+            AuditActorProvider auditActorProvider, AuditRecorder auditRecorder, ShipmentEventPublisher events,
+            DriverPushTrigger driverPush) {
+        this.driverPush = driverPush;
         this.events = events;
         this.tripRepository = tripRepository;
         this.planningRunRepository = planningRunRepository;
@@ -207,6 +211,10 @@ public class TripSequenceOptimizationService {
             change.put("source", source);
             events.publish(scope, trip, ShipmentEventType.SHIPMENT_CHANGED, OffsetDateTime.now(), change);
         }
+        // Only when the carrier's portal already shows the trip (a warehouse dispatch is on file).
+        OffsetDateTime resequencedAt = OffsetDateTime.now();
+        driverPush.stopsResequenced(scope, trip, String.valueOf(resequencedAt.toInstant().toEpochMilli()),
+                resequencedAt);
 
         if (trip.plannedDepartureAt() != null) {
             stopEtaService.recompute(scope, trip.id());

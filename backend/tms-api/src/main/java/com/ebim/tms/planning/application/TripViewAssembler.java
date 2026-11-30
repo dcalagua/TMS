@@ -15,6 +15,7 @@ import com.ebim.tms.planning.infrastructure.DeliveryEvidenceRepository;
 import com.ebim.tms.planning.infrastructure.OrderDeliveryLineQueries;
 import com.ebim.tms.planning.infrastructure.OrderDeliveryRepository;
 import com.ebim.tms.planning.infrastructure.PlanningRunRepository;
+import com.ebim.tms.planning.infrastructure.TripExceptionEvidenceStore;
 import com.ebim.tms.planning.infrastructure.TripExceptionRepository;
 import com.ebim.tms.planning.infrastructure.TripOrderAssignmentRepository;
 import com.ebim.tms.planning.infrastructure.TripStopRepository;
@@ -89,6 +90,9 @@ public class TripViewAssembler {
     private final OrderDeliveryLineQueries deliveryLineQueries;
     private final OrderReferencePort orderReferencePort;
 
+    /** V89: how many videos each incident carries - one grouped query, and none for a trip without problems. */
+    private final TripExceptionEvidenceStore exceptionEvidence;
+
     public TripViewAssembler(PlanningRunRepository planningRunRepository,
             TripOrderAssignmentRepository assignmentRepository, TripStopRepository tripStopRepository,
             TripExceptionRepository tripExceptionRepository, OrderDeliveryRepository orderDeliveryRepository,
@@ -98,7 +102,9 @@ public class TripViewAssembler {
             RouteTemplateLookupPort routeTemplateLookupPort, DestinationLookupPort destinationLookupPort,
             OrderPlanningPort orderPlanningPort, PlanningCapacityService capacityService,
             TripRoutingService tripRoutingService, FleetCompliancePort fleetCompliancePort,
-            OrderDeliveryLineQueries deliveryLineQueries, OrderReferencePort orderReferencePort) {
+            OrderDeliveryLineQueries deliveryLineQueries, OrderReferencePort orderReferencePort,
+            TripExceptionEvidenceStore exceptionEvidence) {
+        this.exceptionEvidence = exceptionEvidence;
         this.fleetCompliancePort = fleetCompliancePort;
         this.deliveryLineQueries = deliveryLineQueries;
         this.orderReferencePort = orderReferencePort;
@@ -187,8 +193,11 @@ public class TripViewAssembler {
                         openExceptionsPerStop.getOrDefault(stop.id(), 0L)))
                 .toList();
         Map<UUID, TripStop> stopsById = stopsById(trip);
+        Map<UUID, Integer> videos = exceptionEvidence.videoCounts(companyId,
+                exceptions.stream().map(TripException::id).toList());
         List<TripExceptionView> exceptionViews = exceptions.stream()
-                .map(exception -> toExceptionView(exception, stopsById, destinations))
+                .map(exception -> toExceptionView(exception, stopsById, destinations,
+                        videos.getOrDefault(exception.id(), 0)))
                 .toList();
 
         // The run's distance and drive time (V38), measured over references this method has
@@ -635,8 +644,8 @@ public class TripViewAssembler {
         return arrival == null || departure == null ? null : Duration.between(arrival, departure).toMinutes();
     }
 
-    private static TripExceptionView toExceptionView(
-            TripException exception, Map<UUID, TripStop> stops, Map<UUID, MasterReference> destinations) {
+    private static TripExceptionView toExceptionView(TripException exception, Map<UUID, TripStop> stops,
+            Map<UUID, MasterReference> destinations, int videoCount) {
         TripStop stop = exception.tripStopId() == null ? null : stops.get(exception.tripStopId());
         MasterReference destination = stop == null ? null : destinations.get(stop.destinationId());
         return new TripExceptionView(exception.id(), exception.tripId(), exception.tripStopId(),
@@ -644,6 +653,6 @@ public class TripViewAssembler {
                 destination == null ? null : destination.code(),
                 destination == null ? null : destination.name(),
                 exception.exceptionType(), exception.status(), exception.reportedAt(), exception.notes(),
-                exception.resolvedAt(), exception.resolutionNotes());
+                exception.resolvedAt(), exception.resolutionNotes(), videoCount);
     }
 }
