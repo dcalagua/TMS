@@ -27,7 +27,7 @@ import {
   WorkAssignmentsPage,
   PlanningRunsPage, RateCardsPage, ReportsPage, RoutesPage, SchedulingReleasePage, TripRouteSheetPage, TripWorkspacePage, TripsPage, CarrierScorecardPage,
   UsersPage, VehicleTypesPage, VehiclesPage, ZonesPage,
-  DeliveryTrackingPage, ShipmentTrackingPage,
+  DeliveryTrackingPage, ShipmentTrackingPage, LiveMapPage,
   DocumentDeliveriesPage, PortalTripPage, PortalTripsPage, PortalInvoicePage, PortalInvoicesPage,
   TrackingPublicPage,
 } from "./app/lazyRoutes";
@@ -94,6 +94,8 @@ export default function App() {
                     {/* Dentro de RequireCompany, a diferencia del dashboard: cada número de estas
                         dos pantallas es "de esta empresa", y sin una no hay nada que enseñar. */}
                     <Route path="control-tower" element={<ControlTowerPage />} />
+                    {/* ADR-033: el mapa en vivo de la flota. Mismo permiso que la torre de control. */}
+                    <Route path="live-map" element={<LiveMapPage />} />
                     <Route path="reporting" element={<ReportsPage />} />
                     {/* ITEM 3: el scorecard. Mismo permiso que los KPIs (`monitoring.transport:read`). */}
                     <Route path="reporting/carriers" element={<CarrierScorecardPage />} />

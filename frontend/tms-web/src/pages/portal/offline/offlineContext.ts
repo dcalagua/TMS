@@ -1,16 +1,17 @@
 import { createContext, useContext } from "react";
 import type { OutboxDraft } from "./outboxEngine";
-import type { OfflineStore, OutboxEntry } from "./types";
+import type { OfflineStore, OutboxEntry, VisibleOutboxEntry } from "./types";
 
 /** El contexto del modo sin señal del portal. Lo publica `PortalOfflineProvider`. */
 export interface PortalOfflineValue {
   userId: string | null;
   store: OfflineStore;
   online: boolean;
-  entries: OutboxEntry[];
+  /** Lo que la persona reportó (sin las ubicaciones compartidas, ADR-033). */
+  entries: VisibleOutboxEntry[];
   /** PENDING + SENDING: lo que todavía va a salir. */
   pendingCount: number;
-  failedEntries: OutboxEntry[];
+  failedEntries: VisibleOutboxEntry[];
   syncing: boolean;
   enqueue(draft: OutboxDraft): Promise<OutboxEntry>;
   sync(options?: { force?: boolean }): Promise<void>;

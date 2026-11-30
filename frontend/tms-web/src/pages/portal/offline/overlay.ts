@@ -4,7 +4,7 @@ import type {
 import { STOP_TRANSITION_TARGET } from "../../../shared/api/portalApi";
 import type { StopExecutionStatus } from "../../../shared/api/planningApi";
 import {
-  byCreatedAt, isDocumentEntry, type DocumentOutboxEntry, type ExecutionOutboxEntry, type OutboxEntry,
+  byCreatedAt, isDocumentEntry, isPositionEntry, type DocumentOutboxEntry, type ExecutionOutboxEntry, type OutboxEntry,
 } from "./types";
 
 /**
@@ -72,7 +72,7 @@ export function applyOutboxOverlay(detail: PortalTripDetail, entries: OutboxEntr
   const executions: ExecutionOutboxEntry[] = [];
   const failedExecutions: ExecutionOutboxEntry[] = [];
   for (const entry of [...entries].sort(byCreatedAt)) {
-    if (entry.tripId !== detail.trip.tripId) continue;
+    if (entry.tripId !== detail.trip.tripId || isPositionEntry(entry)) continue;
     if (!isDocumentEntry(entry)) {
       (entry.state === "FAILED" ? failedExecutions : executions).push(entry);
       continue;
@@ -189,7 +189,7 @@ export function applyOutboxOverlay(detail: PortalTripDetail, entries: OutboxEntr
 export function queuedByTrip(entries: OutboxEntry[], companyId: string): Map<string, number> {
   const counts = new Map<string, number>();
   for (const entry of entries) {
-    if (entry.companyId !== companyId || entry.state === "FAILED") continue;
+    if (entry.companyId !== companyId || entry.state === "FAILED" || isPositionEntry(entry)) continue;
     counts.set(entry.tripId, (counts.get(entry.tripId) ?? 0) + 1);
   }
   return counts;

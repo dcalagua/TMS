@@ -1,7 +1,7 @@
 import type { PortalReportInput } from "../../../shared/api/portalApi";
 import { classifySendError, isOnline as browserOnline, sendErrorMessage } from "./network";
 import {
-  byCreatedAt, isDocumentEntry, type DocumentOutboxEntry, type OfflineStore, type OutboxEntry,
+  byCreatedAt, isDocumentEntry, isPositionEntry, type DocumentOutboxEntry, type OfflineStore, type OutboxEntry,
 } from "./types";
 
 /**
@@ -83,6 +83,9 @@ export interface OutboxEngine {
  * las acciones de las paradas de un mismo viaje.
  */
 export function orderingKey(entry: OutboxEntry): string {
+  // Las ubicaciones (ADR-033) van en su propia fila: una ubicación nunca espera a una entrega, ni
+  // al revés.
+  if (isPositionEntry(entry)) return `pos|${entry.companyId}|${entry.tripId}`;
   return isDocumentEntry(entry)
     ? `doc|${entry.companyId}|${entry.tripId}|${entry.documentId}`
     : `exec|${entry.companyId}|${entry.tripId}`;
@@ -146,6 +149,14 @@ export function createOutboxEngine(deps: OutboxEngineDeps): OutboxEngine {
           paused = true;
           result.paused = true;
           break;
+        }
+        if (failure === "rejected" && isPositionEntry(entry)) {
+          // Una ubicación que el servidor no quiere (el viaje ya no está en ruta, una hora
+          // imposible) no es algo que la persona pueda arreglar: se descarta sola.
+          await deps.store.deleteOutbox(entry.id);
+          changed();
+          result.failed++;
+          continue;
         }
         if (failure === "rejected") {
           await update({ ...entry, state: "FAILED", lastError: sendErrorMessage(error), nextAttemptAt: null });

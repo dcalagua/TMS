@@ -13,7 +13,7 @@ import { fmtDateTime, fmtTime } from "../../lib/locale";
 import { confirmDialog } from "../../lib/ui";
 import { R } from "../../theme";
 import { useOutbox } from "./offline/offlineContext";
-import { isDocumentEntry, type OutboxEntry } from "./offline/types";
+import { isDocumentEntry, type VisibleOutboxEntry as OutboxEntry } from "./offline/types";
 import { SAFE_AREA, TOUCH_TARGET } from "./portalUi";
 
 type Tone = "ok" | "offline" | "pending" | "error" | "syncing";

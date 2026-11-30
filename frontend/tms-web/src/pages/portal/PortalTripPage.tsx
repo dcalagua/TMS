@@ -21,6 +21,7 @@ import { confirmDialog, notifyError, notifySuccess, notifyWithAction, toast } fr
 import { authorizationLabel, logisticsDocumentLabel } from "../../shared/ui/logisticsDocumentLabel";
 import { R } from "../../theme";
 import { DocumentReportDrawer, type SaveOutcome } from "./DocumentReportDrawer";
+import { PositionSharingCard } from "./PositionSharing";
 import { OfflineBanner } from "./OfflineBanner";
 import { usePortalOffline } from "./offline/offlineContext";
 import {
@@ -188,6 +189,10 @@ export function PortalTripPage() {
       ) : (
         <>
           <OfflineBanner savedAt={served?.savedAt ?? null} />
+          {canExecute && (
+            <PositionSharingCard onTheRoad={onTheRoad}
+              trip={{ tripId: trip.tripId, companyId, shipmentNumber: trip.shipmentNumber }} />
+          )}
 
           <Paper variant="outlined" sx={{ p: 1.5, borderRadius: `${R.lg}px`, display: "grid", gap: 0.5 }}>
             <InfoLine icon={<ScheduleRounded />}>
