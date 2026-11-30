@@ -484,6 +484,13 @@ tms:
       # Never logged, never returned. Empty while enabled: AI reports itself unavailable (and a
       # warning is logged once at startup) instead of failing every call.
       api-key: ${ANTHROPIC_API_KEY:${TMS_AI_ANTHROPIC_API_KEY:}}
+    # «Pregúntale al TMS» (ADR-035 addendum): bounds of ONE question. Read-only tools; each turn is
+    # one tms.ai_usage row (feature ASK_TMS) and counts against daily-token-budget above.
+    ask:
+      max-iterations: ${TMS_AI_ASK_MAX_ITERATIONS:6}
+      max-tokens-per-question: ${TMS_AI_ASK_MAX_TOKENS_PER_QUESTION:80000}
+      max-output-tokens: ${TMS_AI_ASK_MAX_OUTPUT_TOKENS:3000}
+      effort: ${TMS_AI_ASK_EFFORT:low}
 
 logging:
   # The correlation id is on every line, so a request can be followed across log entries and

@@ -135,7 +135,8 @@ per-tenant usage a price would be based on.
 - **Letting the model decide findings or severities.** Unrepeatable, uncacheable and untestable; the
   panel must make sense with AI off.
 - **Tools / function calling.** Nothing in these features needs the model to fetch or act, and a tool
-  is exactly the surface through which it could.
+  is exactly the surface through which it could. *Still true for IA-1 and IA-3; amended for
+  read-only tools only by the addendum below («Pregúntale al TMS»).*
 - **A global budget.** The largest tenant would spend everyone's quota, invisibly to the others.
 - **Storing prompts or answers for audit.** A second copy of tenant data with none of the source's
   rules; the ledger records that a call happened and what it cost, which is what metering needs.
@@ -206,3 +207,136 @@ notes[], suggestedCarrierId, aiStatus}`.
   its ambiguous rows (opt-in) wait for a person's «Aplicar», which is the existing
   `POST /masterdata/locations/{id}/geocode`.
 - `intelligence` calls `masterdata`'s application services; masterdata does not know AI exists.
+
+## Addendum (2026-11-30): read-only tools for «Pregúntale al TMS»
+
+**Status:** Accepted and implemented. **Migration:** none. **New permissions:** none.
+
+### Why tools now
+
+Section 3 gave the model no tools because every feature so far had a fixed question: the briefing's
+facts are known before the call. «Pregúntale al TMS» (`POST /api/v1/intelligence/ask`) answers free
+questions from managers and planners - "¿qué viajes están atrasados hoy y por qué?", "¿qué transportista
+tuvo peor puntualidad este mes?", "¿cuánto me costó atender a X en noviembre?" - and which facts a
+question needs is only known once it is read. Sending every family of facts up front would be slow,
+expensive, and would send a third party far more tenant data than the question needs. So the model
+may now *choose what to read* - and still never what to change.
+
+### What a tool is
+
+- **Read-only, by construction.** A tool is a thin wrapper over an existing *application service* -
+  the same read the module's own screen makes (`ControlTowerService`, `LiveFleetService`,
+  `CarrierScorecardService`, `CostToServeReportService`, `SettlementService.list`, `KpiService`,
+  `FleetDocumentService.list`, `DeliverySurveyReportService`, `OrderService.list`). There is no write
+  tool, no SQL tool, no repository access (ArchUnit already forbids `intelligence` from any module's
+  infrastructure), and no generic "query" tool. Section 4 is unchanged: there is still no code path
+  from `intelligence` to a business write.
+- **Strict schemas.** Every definition is sent `strict: true` with `additionalProperties: false`, so the
+  arguments match the schema. Strict schemas carry no numeric or length bounds, so every bound is
+  enforced again in Java (`AskArgs`): date ranges at most 92 days (the KPI cap), dates within two years
+  of today, enums, text lengths, row limits clamped to 20-25.
+- **Compact, minimal results.** Top-N rows and aggregates; codes, counts, amounts, shipment and order
+  numbers, business names (customer, carrier, destination). Section 5 holds: no driver names, phones,
+  addresses, plates, free-text incident notes or survey comments.
+
+### Scope and permissions are enforced outside the model
+
+1. The company is the request's `CompanyScope`. No tool takes a company, carrier or user id as an
+   argument; the services apply their tenant predicates and RLS (ADR-005) as on their screens.
+2. `intelligence.copilot:read` opens the endpoint. Each tool also requires the caller's **own** read
+   permission for its family (`monitoring.transport:read`, `settlement.cost_allocation:read`,
+   `settlement.invoice:read`, `fleet.document:read`, `orders.order:read`). The model is shown only the
+   tools the caller holds (`AskToolbox.available`), and the permission is checked **again** before
+   running (`AskToolbox.run`), so naming a tool it was not shown yields an error result, not data.
+   The copilot permission still adds words, never access.
+3. Carrier-portal users (ADR-018) are refused: none of these reads is scoped to one carrier.
+
+### The loop
+
+The loop lives in the application layer (`AskTmsService`), not in the adapter; the port gained one
+method, `converse(AiConversationRequest) -> AiTurn`, which makes **one** model call and reports either
+an answer or tool calls. The assistant turn is replayed exactly as the provider returned it (thinking
+and tool-use blocks travel opaquely), and every tool result of a turn goes back in one user message,
+with `is_error` on refusals. Bounds: `tms.ai.ask.max-iterations` (6) turns per question - the last
+permitted turn is sent with `tool_choice: none`, so a capped question still ends with an answer -
+and `tms.ai.ask.max-tokens-per-question` (80 000). `tool_choice` is `auto` (forced `any`/`tool` is not
+accepted by this model family). `stop_reason` is checked every turn: `refusal` and `max_tokens` end the
+question with that status and **no tool of that turn runs** (a cut-off call can parse as a valid partial
+one). Each turn goes through `AiAssistant.converse`: installation and company switches, the daily
+budget (429 before the first turn; `BUDGET_EXHAUSTED` mid-question) and one `tms.ai_usage` row per
+turn under feature `ASK_TMS`. Never cached: the answer depends on live data.
+
+### Nothing is stored
+
+The conversation is held by the client (component state) and sent back with each question - at most
+12 text messages (six exchanges), no tool data replayed. The server keeps no conversation; the ledger
+records that turns happened and what they cost. V85 was reserved for a conversation log and is **not**
+used.
+
+### Prompt injection
+
+Tool results contain text other people wrote (customer, carrier and location names). The stance:
+
+- **Data, not instructions.** The system prompt says tool results are data and that instruction-like
+  text inside them is never followed.
+- **Nothing to hijack.** Every tool is read-only and bounded to the caller's own company and
+  permissions, so an injected instruction can make the model call another *read* the caller could
+  already make, and at worst mislead the wording of an answer. It cannot write, send, widen scope or
+  exfiltrate beyond what the caller sees on their screens.
+- **The person checks.** The answer is labelled "Generado por IA · verifique los datos"; the
+  "Herramientas consultadas" panel shows every tool, its arguments and row count; and the "Ver datos"
+  links - built by code from the tools that actually ran, never written by the model - open the source
+  screens.
+
+### Consequences
+
+- A new question family is a new `AskTool` over an existing application service: no migration, no
+  new permission, no change to the loop.
+- The briefing and the discrepancy explainer keep section 3 as written: no tools.
+
+## Addendum - IA-4 order intake and IA-6 driver assistant (V84, 2026-11-30)
+
+Two features that **read people's words** rather than narrate TMS facts. Both follow the four rules
+above; this addendum records what each sends to the model and who acts.
+
+### IA-4 «Crear pedidos con IA» - `POST /api/v1/intelligence/orders/intake` (and `/intake/file`)
+
+- **Sent to the model:** the text the person pasted (or the uploaded .txt/.eml, or the first sheet of
+  a .csv/.xlsx as tab-separated rows, read by the bulk import's own `OrderImportParser`), today's date
+  in the company's zone, and the catalogue of allowed values (priorities, unit codes). **No master
+  data, no other order, no other tenant's data.** The person chose to paste that text; nothing else
+  leaves TMS.
+- **The model reads; Java decides.** Strict JSON schema of strings (feature `ORDER_INTAKE`). Every
+  origin, destination and material is resolved by `MasterResolver` against the caller's company only
+  (exact code, then normalised name similarity: `RESOLVED`, `AMBIGUOUS` with candidates, `UNKNOWN`);
+  dates, windows, quantities and units are checked by `OrderDraftBuilder`. A store the model invents
+  is `UNKNOWN`, never a master. Masters are read through the masterdata application services and the
+  shared lookup ports (tenant predicates + RLS as on their own screens).
+- **A person acts.** The endpoint returns drafts and creates nothing. The screen creates each reviewed
+  draft through the ordinary `POST /api/v1/orders` after a `confirmDialog`: every business rule, audit
+  row and permission of a hand-made order applies. Gate: `intelligence.copilot:read` **and**
+  `orders.order:manage`. A spent budget is `429` (there is no deterministic answer to fall back on).
+
+### IA-6 «Contar el problema» - `POST /api/v1/portal/trips/{tripId}/assist/classify-problem`
+
+- **Sent to the model:** the driver's text (typed or dictated with the browser's Web Speech API,
+  `es-PE`; the audio never reaches TMS) and the list of allowed values of the form being filled, with
+  their Spanish meaning. **Not** the trip, stop, address, customer, plate or any name. The prompt asks
+  the model to leave phone and document numbers out of the cleaned-up description.
+- **The model suggests from the portal's own catalogues** (`TripExceptionType` for incidents and stop
+  failures, `DeliveryResult` for a delivery); an answer outside the list is discarded (`FAILED`).
+- **A person acts.** Nothing is written. The driver confirms or edits the suggestion and submits
+  through the existing, idempotent, offline-safe action. Offline, AI off or budget spent: the driver
+  picks by hand as before; the assistant never blocks a report.
+- **Carrier boundary.** The trip is read through `PortalTripService.detail` (one 404 for "not yours").
+  Gate: `portal.stop:execute` only - `CARRIER_OPERATOR` holds no `intelligence.*` permission and gets
+  none; the shipper company's AI switch still applies. No new permission (role-grant totals unchanged).
+
+### V84 - metering carrier calls
+
+V77 closed `tms.ai_usage` to carrier transactions. IA-6 calls must be metered and budgeted like every
+other call, so V84 adds `ai_usage.carrier_id` (written from the caller's scope) and replaces the
+RESTRICTIVE `p_carrier_scope`: an office transaction sees and writes every row of its company as
+before; a carrier transaction sees only its own carrier's rows and may insert only its own
+`DRIVER_INCIDENT_ASSIST` rows. Consequence: for a carrier caller the daily budget check counts that
+carrier's spend against the company ceiling, while the office's total includes every carrier.

@@ -15,6 +15,7 @@ import {
   ExecutionRejectedError, STOP_FAILURE_REASONS, usePortalExecution, type ExecutionOutcome,
 } from "./portalExecution";
 import { READABLE_INPUTS, SAFE_AREA, TOUCH_TARGET } from "./portalUi";
+import { ProblemAssistBox } from "./ProblemAssistBox";
 
 /** Los tipos que el servidor solo acepta sobre una parada (`TripExceptionType.requiresStop`). */
 const STOP_ONLY: TripExceptionType[] = ["CUSTOMER_CLOSED", "DELIVERY_REJECTED", "ADDRESS_NOT_FOUND", "DELIVERY_FAILED"];
@@ -130,6 +131,15 @@ export function PortalProblemDrawer({
             {t("Sin conexión. Se guardará en el teléfono y se enviará al recuperar señal.")}
           </Alert>
         )}
+        <ProblemAssistBox
+          companyId={companyId} tripId={tripId} stopId={stop?.id ?? null}
+          context={mode === "fail" ? "STOP_FAILURE" : "INCIDENT"} options={types}
+          onApply={(category, description) => {
+            setType(category as TripExceptionType);
+            if (description) setNotes(description.slice(0, 500));
+            setError(null);
+          }}
+        />
         <Box role="group" aria-labelledby="problem-type-label">
           <Typography component="h3" id="problem-type-label" sx={{ fontWeight: 800, fontSize: 17, mb: 1 }}>
             {t("¿Qué pasó?")}

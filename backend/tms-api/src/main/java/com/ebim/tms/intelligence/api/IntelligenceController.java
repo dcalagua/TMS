@@ -3,6 +3,9 @@ package com.ebim.tms.intelligence.api;
 import com.ebim.tms.intelligence.application.AiSettingsRequest;
 import com.ebim.tms.intelligence.application.AiSettingsService;
 import com.ebim.tms.intelligence.application.AiSettingsView;
+import com.ebim.tms.intelligence.application.ask.AskRequest;
+import com.ebim.tms.intelligence.application.ask.AskTmsService;
+import com.ebim.tms.intelligence.application.ask.AskView;
 import com.ebim.tms.intelligence.application.copilot.BriefingView;
 import com.ebim.tms.intelligence.application.copilot.ControlTowerBriefingService;
 import com.ebim.tms.intelligence.application.settlement.DiscrepancyExplainer;
@@ -29,7 +32,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * AI assistance (ADR-035). Every answer carries deterministic findings first; the model's words are
  * an addition the response labels ({@code aiStatus}). Nothing here changes business state except
- * the company's own AI switch.
+ * the company's own AI switch - including {@code /ask}, whose tools are read-only.
  */
 @RestController
 @RequestMapping("${tms.api.base-path}/intelligence")
@@ -39,12 +42,14 @@ public class IntelligenceController {
     private final ControlTowerBriefingService briefingService;
     private final DiscrepancyExplainer discrepancyExplainer;
     private final AiSettingsService settingsService;
+    private final AskTmsService askTmsService;
 
     public IntelligenceController(ControlTowerBriefingService briefingService, DiscrepancyExplainer discrepancyExplainer,
-            AiSettingsService settingsService) {
+            AiSettingsService settingsService, AskTmsService askTmsService) {
         this.briefingService = briefingService;
         this.discrepancyExplainer = discrepancyExplainer;
         this.settingsService = settingsService;
+        this.askTmsService = askTmsService;
     }
 
     /**
@@ -72,6 +77,21 @@ public class IntelligenceController {
             description = "Id of a company the caller is a member of")
     public DiscrepancyExplanationView explainDiscrepancy(CompanyScope scope, @PathVariable UUID id) {
         return discrepancyExplainer.explain(scope, id);
+    }
+
+    /**
+     * «Pregúntale al TMS» (ADR-035 addendum): a read-only question answered by the model with tools
+     * that read the company's data through the owning modules' services, each gated by the caller's
+     * own read permission. The conversation is held by the client; nothing is stored. A POST because
+     * it spends model tokens; 429 when the company's daily AI budget is spent.
+     */
+    @PostMapping("/ask")
+    @PreAuthorize("hasAuthority('intelligence.copilot:read')")
+    @Operation(summary = "Ask a read-only question about the company's operation (AI with read-only tools)")
+    @Parameter(name = "X-Company-Id", in = ParameterIn.HEADER, required = true,
+            description = "Id of a company the caller is a member of")
+    public AskView ask(CompanyScope scope, @Valid @RequestBody AskRequest request) {
+        return askTmsService.ask(scope, request);
     }
 
     @GetMapping("/settings")
