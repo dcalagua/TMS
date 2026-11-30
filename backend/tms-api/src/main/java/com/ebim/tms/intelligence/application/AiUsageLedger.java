@@ -18,7 +18,7 @@ public interface AiUsageLedger {
     /**
      * @param appUserId who asked; {@code null} for a machine caller
      * @param durationMs wall time of the provider call; {@code null} when none was made
-     * @param carrierId the carrier a carrier-portal caller acts for (V84, IA-6); {@code null} for every
+     * @param carrierId the carrier a carrier-portal caller acts for (V83, IA-6); {@code null} for every
      *     office caller. A carrier transaction writes and reads only its own carrier's rows (RLS), so
      *     for a carrier the budget check counts that carrier's spend against the company ceiling.
      */

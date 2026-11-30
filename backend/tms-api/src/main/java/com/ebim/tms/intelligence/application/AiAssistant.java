@@ -170,7 +170,7 @@ public class AiAssistant {
         UUID companyId = scope.companyId();
         try {
             UUID appUserId = actorProvider.current().map(AuditActor::appUserId).orElse(null);
-            // A carrier-portal caller's row carries its carrier (V84): RLS lets a carrier transaction
+            // A carrier-portal caller's row carries its carrier (V83): RLS lets a carrier transaction
             // write and read only its own carrier's metering.
             ledger.record(new AiUsageLedger.Entry(companyId, feature, model, in, out, outcome, appUserId, durationMs,
                     scope.carrierId()));

@@ -1,4 +1,4 @@
--- V84 - AI usage metered for the carrier portal (ADR-035 addendum, IA-6 "Asistente del conductor").
+-- V83 - AI usage metered for the carrier portal (ADR-035 addendum, IA-6 "Asistente del conductor").
 --
 -- V77 closed tms.ai_usage to every carrier-portal transaction ("a carrier-portal transaction has no
 -- AI feature"). IA-6 gives the driver one: classifying a problem they told in their own words. Its
@@ -19,7 +19,7 @@ ALTER TABLE tms.ai_usage
     ADD COLUMN carrier_id uuid NULL REFERENCES tms.carrier (id);
 
 COMMENT ON COLUMN tms.ai_usage.carrier_id IS
-    'The carrier a carrier-portal caller acted for (V84, IA-6); NULL for office calls. Carrier '
+    'The carrier a carrier-portal caller acted for (V83, IA-6); NULL for office calls. Carrier '
     'transactions read and write only their own carrier''s rows.';
 
 DROP POLICY p_carrier_scope ON tms.ai_usage;

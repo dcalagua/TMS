@@ -507,7 +507,7 @@ POST /api/v1/portal/trips/{tripId}/assist/classify-problem
 
 Only `text` and the list of allowed values with their Spanish meaning. Not the trip, the stop's
 address, the customer, the plate or any person's name (ADR-035 addendum). Each call is metered in
-`tms.ai_usage` with the caller's `carrier_id` (V84); a carrier can read only its own carrier's rows.
+`tms.ai_usage` with the caller's `carrier_id` (V83); a carrier can read only its own carrier's rows.
 
 ---
 

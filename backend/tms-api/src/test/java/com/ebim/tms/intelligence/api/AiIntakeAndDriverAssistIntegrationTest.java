@@ -55,7 +55,7 @@ import org.springframework.test.web.servlet.request.AbstractMockHttpServletReque
 /**
  * IA-4 and IA-6 (ADR-035 addendum) end to end on PostgreSQL: the company switch, master resolution
  * against the caller's company only, creation through the ordinary order endpoint, the carrier
- * boundary of the driver assistant (service 404 and V84's RLS on the ledger) and the permission
+ * boundary of the driver assistant (service 404 and V83's RLS on the ledger) and the permission
  * gates. The model is a scripted {@link AiAssistPort}; no network, no key.
  */
 @EnabledIf(value = DockerAvailability.CONDITION, disabledReason = DockerAvailability.DISABLED_REASON)
@@ -303,7 +303,7 @@ class AiIntakeAndDriverAssistIntegrationTest {
         classify(CARRIER_A_AUTH, tripA, "{\"context\":\"DELIVERY\",\"text\":\"rechazó\"}")
                 .andExpect(status().isBadRequest());
 
-        // V84: a carrier transaction sees only its own carrier's metering, never the office's.
+        // V83: a carrier transaction sees only its own carrier's metering, never the office's.
         assertThat(asRuntimeRole(carrierA, "SELECT count(*) FROM tms.ai_usage")).isEqualTo("1");
         assertThat(asRuntimeRole(carrierB, "SELECT count(*) FROM tms.ai_usage")).isEqualTo("0");
         assertThat(asRuntimeRole(null, "SELECT count(*) FROM tms.ai_usage")).isEqualTo("3");

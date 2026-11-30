@@ -6,7 +6,7 @@
   warehouse), ADR-017 (commercial access), ADR-018 (carrier portal and the restrictive carrier policy),
   ADR-021 (tenant lifecycle), ADR-029 (customer tracking link - and its addendum for the survey),
   ADR-031 (MailHub, the only other outbound channel).
-- **Migration:** `V80__customer_notifications_and_delivery_survey.sql` (V77-V79 and V81-V84 belong to
+- **Migration:** `V80__customer_notifications_and_delivery_survey.sql` (V77-V79 and V81-V83 belong to
   parallel branches)
 
 ## Context

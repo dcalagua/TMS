@@ -294,7 +294,7 @@ Tool results contain text other people wrote (customer, carrier and location nam
   new permission, no change to the loop.
 - The briefing and the discrepancy explainer keep section 3 as written: no tools.
 
-## Addendum - IA-4 order intake and IA-6 driver assistant (V84, 2026-11-30)
+## Addendum - IA-4 order intake and IA-6 driver assistant (V83, 2026-11-30)
 
 Two features that **read people's words** rather than narrate TMS facts. Both follow the four rules
 above; this addendum records what each sends to the model and who acts.
@@ -332,10 +332,10 @@ above; this addendum records what each sends to the model and who acts.
   Gate: `portal.stop:execute` only - `CARRIER_OPERATOR` holds no `intelligence.*` permission and gets
   none; the shipper company's AI switch still applies. No new permission (role-grant totals unchanged).
 
-### V84 - metering carrier calls
+### V83 - metering carrier calls
 
 V77 closed `tms.ai_usage` to carrier transactions. IA-6 calls must be metered and budgeted like every
-other call, so V84 adds `ai_usage.carrier_id` (written from the caller's scope) and replaces the
+other call, so V83 adds `ai_usage.carrier_id` (written from the caller's scope) and replaces the
 RESTRICTIVE `p_carrier_scope`: an office transaction sees and writes every row of its company as
 before; a carrier transaction sees only its own carrier's rows and may insert only its own
 `DRIVER_INCIDENT_ASSIST` rows. Consequence: for a carrier caller the daily budget check counts that
