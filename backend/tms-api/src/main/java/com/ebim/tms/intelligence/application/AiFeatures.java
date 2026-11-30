@@ -15,6 +15,12 @@ public final class AiFeatures {
     /** IA-3: why a carrier invoice differs from what TMS expected. */
     public static final String SETTLEMENT_DISCREPANCY_EXPLANATION = "SETTLEMENT_DISCREPANCY_EXPLANATION";
 
+    /** IA-2: reading a photo or PDF of a logistics document into fields a person confirms. */
+    public static final String DOCUMENT_READER = "DOCUMENT_READER";
+
+    /** IA-5: splitting a free-text Peruvian/Ecuadorian address into parts the geocoder understands. */
+    public static final String ADDRESS_NORMALIZER = "ADDRESS_NORMALIZER";
+
     /** «Pregúntale al TMS»: read-only questions answered with tools (ADR-035 addendum). One ledger row per turn. */
     public static final String ASK_TMS = "ASK_TMS";
 

@@ -5,6 +5,7 @@ import { fetchOrderDocuments } from "../../shared/api/logisticsDocumentsApi";
 import { describeApiError } from "../../shared/api/problemMessages";
 import { LoadingState, SectionHeader } from "../../shared/ui/components";
 import { LogisticsDocumentsTable } from "../../shared/ui/LogisticsDocumentsTable";
+import { AiDocumentReader } from "../../shared/ui/AiDocumentReader";
 import { t } from "../../lib/i18n";
 
 /**
@@ -20,7 +21,16 @@ export function OrderDocumentsSection({ companyId, orderId }: { companyId: strin
 
   return (
     <>
-      <SectionHeader title={t("Documentos")} />
+      <SectionHeader
+        title={t("Documentos")}
+        actions={
+          // IA-2: compara una guía en papel con los documentos que el ERP registró para el pedido.
+          <AiDocumentReader
+            companyId={companyId} documentType="REMISSION_GUIDE" context={{ orderId }}
+            buttonLabel={t("Verificar guía con IA")}
+          />
+        }
+      />
       {documentsQuery.isPending ? (
         <LoadingState minHeight={80} />
       ) : documentsQuery.isError ? (

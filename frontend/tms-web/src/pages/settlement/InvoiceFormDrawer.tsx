@@ -20,6 +20,9 @@ import {
 import {
   FormDateInput, FormDrawer, FormRow, FormSection, LookupField, type LookupOption,
 } from "../../shared/ui/components";
+import { AiDocumentReader } from "../../shared/ui/AiDocumentReader";
+import type { DocumentExtractionView } from "../../shared/api/intelligenceApi";
+import { invoicePrefill } from "./invoiceAiPrefill";
 import { enumLabel } from "../../lib/enums";
 import { t } from "../../lib/i18n";
 import { fmtDate, fmtDecimal, today } from "../../lib/locale";
@@ -143,6 +146,7 @@ interface InvoiceFormDrawerProps {
  */
 export function InvoiceFormDrawer({ companyId, onClose, onSaved }: InvoiceFormDrawerProps) {
   const [formError, setFormError] = useState<string | null>(null);
+  const [aiApplied, setAiApplied] = useState(false);
 
   const carriersQuery = useQuery({
     queryKey: ["carriers-for-invoice-form", companyId],
@@ -186,7 +190,7 @@ export function InvoiceFormDrawer({ companyId, onClose, onSaved }: InvoiceFormDr
     if (getValues("taxRate") === "" && rate !== null) setValue("taxRate", String(rate));
   }, [regime, getValues, setValue]);
 
-  const { fields, append, remove } = useFieldArray({ control, name: "lines" });
+  const { fields, append, remove, replace } = useFieldArray({ control, name: "lines" });
   const carrierId = useWatch({ control, name: "carrierId" });
   const currency = useWatch({ control, name: "currency" });
   const lines = useWatch({ control, name: "lines" });
@@ -283,6 +287,21 @@ export function InvoiceFormDrawer({ companyId, onClose, onSaved }: InvoiceFormDr
     }));
   }
 
+  /**
+   * IA-2: «Usar estos datos». Llena lo que se leyó y nada más; la persona revisa y pulsa
+   * «Registrar factura», que valida como siempre. Nada se guarda desde la lectura.
+   */
+  function applyAiReading(view: DocumentExtractionView) {
+    const prefill = invoicePrefill(view, (carriersQuery.data?.content ?? []).map((carrier) => carrier.id));
+    for (const [name, value] of Object.entries(prefill.values)) {
+      setValue(name as keyof InvoiceFormValues, value as never, { shouldDirty: true, shouldValidate: true });
+    }
+    if (prefill.lines.length > 0) {
+      replace(prefill.lines.map((line) => ({ ...EMPTY_LINE, ...line })));
+    }
+    setAiApplied(true);
+  }
+
   async function onSubmit(values: InvoiceFormValues) {
     setFormError(null);
     const hasFiscalIdentity = values.documentNumber.trim() !== "";
@@ -352,6 +371,19 @@ export function InvoiceFormDrawer({ companyId, onClose, onSaved }: InvoiceFormDr
     >
       <Box component="form" id={FORM_ID} onSubmit={(event) => void handleSubmit(onSubmit)(event)} noValidate>
         {formError && <Alert severity="error" sx={{ mb: 1 }}>{formError}</Alert>}
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flexWrap: "wrap", mb: 1.5 }}>
+          <AiDocumentReader
+            companyId={companyId}
+            documentType="INVOICE"
+            context={{ carrierId: carrierId || null }}
+            onApply={applyAiReading}
+          />
+          <Typography variant="caption" color="text.secondary">
+            {aiApplied
+              ? t("Datos propuestos por la IA a partir del documento: revíselos antes de registrar.")
+              : t("Suba la foto o el PDF de la factura y la IA propondrá los datos.")}
+          </Typography>
+        </Box>
         {regimeQuery.isError && (
           <Alert severity="warning" variant="outlined" sx={{ mb: 1 }}>
             {t("No se pudo cargar el régimen fiscal de la empresa: el servidor validará los impuestos al guardar.")}

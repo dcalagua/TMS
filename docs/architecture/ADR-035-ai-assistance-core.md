@@ -156,6 +156,58 @@ and was renumbered from 030 to 035 when both met. They coexist:
 - **Follow-up.** ADR-030's `StopSequenceAdvisorPort` adapter should move onto `AiAssistPort` so that its
   calls are metered in `tms.ai_usage` and count against the daily budget. Not done tonight.
 
+## Addendum - IA-2 document reader and IA-5 address normalisation (2026-11-30)
+
+Two more features on the same port, the same switches, the same ledger and the same budget. No
+migration, no new permission, no new infrastructure: two `AiFeatures` codes (`DOCUMENT_READER`,
+`ADDRESS_NORMALIZER`), and the multipart envelope widened from 6 MB to 10 MB.
+
+### IA-2 - Lector de documentos con visión
+
+`POST /api/v1/intelligence/documents/extract` (multipart: `file` <= 10 MB, `documentType`
+`INVOICE | REMISSION_GUIDE | SIGNED_CARGO`, optional `tripId`, `orderId`, `documentDeliveryId`,
+`carrierId`) returns `{fields: {name: {value, confidence}}, lines[], warnings[], crossChecks[],
+notes[], suggestedCarrierId, aiStatus}`.
+
+- **What the model gets:** the document (image or PDF) and a fixed instruction listing the fields of
+  that type. Nothing else: no trip, carrier, amount or other tenant record. The document's own
+  content - which can include the names, tax ids and plates printed on it - does reach the provider;
+  that is the feature, and the exception §5 anticipates. Images are reduced to 2576 px on the long
+  edge (browser and server) and the type is decided by the file's bytes. The bytes are never stored
+  and never logged; the cache key is a hash of them.
+- **The model transcribes; Java decides.** The answer follows a closed JSON schema per type (a field
+  outside it is dropped, confidences clamped, values normalised by kind). `DocumentCrossChecks` then
+  compares, with no model: RUC check digits (`shared.tax` PE/EC), the company regime's number format
+  and VAT rates and subtotal + tax = total (ADR-027), the SRI clave de acceso's modulo-11 digit and
+  the date, code, RUC and number it restates, ADR-028's `LogisticsDocumentShape` rules, and - through
+  the owning modules' application services, each family only under its read permission - the trip's
+  plate and carrier, the shipments named on invoice lines, the carrier with the issuer's RUC, the
+  ERP's registered copy of the guide, and the document delivery a cargo belongs to. Context ids are
+  resolved before any token is spent: another company's trip is a 404 at no cost.
+- **Who may:** `intelligence.copilot:read` plus the screen's own permission -
+  `settlement.invoice:manage` (invoice), `orders.order:read` (guide),
+  `planning.document_delivery:read` (cargo). Carrier-portal memberships are refused.
+- **Nothing is saved.** «Usar estos datos» fills the open form (Registrar factura) or opens the
+  usual «Confirmar cargo recibido» dialog with a proposed remark; the person saves through the
+  normal endpoint under their own permissions. Remission guides are received from the ERP
+  (ADR-015/028) and have no office registration form, so there the reader verifies only.
+
+### IA-5 - Normalización de direcciones
+
+`POST /api/v1/intelligence/addresses/normalize`, `.../geocode-preview` and
+`.../locations/{id}/geocode-preview` (`intelligence.copilot:read` and `masterdata.location:manage`).
+
+- **What the model gets:** the address parts of a *location* (a business site) - street line,
+  district, province, department, country. No customer, order, person or coordinates. It returns
+  street, number, district, city, region, country, reference and confidence; the line sent to the
+  geocoder is built in Java from those parts.
+- **AI never overrides a clean answer.** The address as typed is geocoded first, exactly as without
+  AI; only when `GeocodeDecision` calls it ambiguous or not found is the normalised line geocoded too,
+  and the better verdict is shown. The bulk job's automatic writes are unchanged: AI proposals for
+  its ambiguous rows (opt-in) wait for a person's «Aplicar», which is the existing
+  `POST /masterdata/locations/{id}/geocode`.
+- `intelligence` calls `masterdata`'s application services; masterdata does not know AI exists.
+
 ## Addendum (2026-11-30): read-only tools for «Pregúntale al TMS»
 
 **Status:** Accepted and implemented. **Migration:** none. **New permissions:** none.

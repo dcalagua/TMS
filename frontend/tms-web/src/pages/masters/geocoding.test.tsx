@@ -19,6 +19,10 @@ const api = vi.hoisted(() => ({
 }));
 
 vi.mock("../../shared/api/geocodingApi", () => api);
+// Sin empresa ni sesión en esta prueba: el botón de IA (ADR-035) no se ofrece.
+vi.mock("../../shared/company/CompanyContext", () => ({
+  useCompany: () => { throw new Error("no CompanyProvider in this test"); },
+}));
 
 import { GeocodeCandidatesPanel } from "./GeocodeCandidatesPanel";
 import { GeocodeMissingDrawer } from "./GeocodeMissingDrawer";

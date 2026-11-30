@@ -7,6 +7,7 @@ import { describeApiError } from "../../shared/api/problemMessages";
 import { LoadingState } from "../../shared/ui/components";
 import { WorkspaceCard } from "./WorkspaceCard";
 import { LogisticsDocumentsTable } from "../../shared/ui/LogisticsDocumentsTable";
+import { AiDocumentReader } from "../../shared/ui/AiDocumentReader";
 import { t } from "../../lib/i18n";
 
 /**
@@ -31,6 +32,14 @@ export function TripDocumentsCard({ companyId, tripId, orderNumbers }: {
     <WorkspaceCard
       icon={<DescriptionRounded />}
       title={t("Documentos")}
+      actions={
+        // IA-2: la guía en papel que volvió con el conductor, contra la placa y el transportista
+        // del viaje y contra la copia que registró el ERP. Solo verifica: TMS no registra guías.
+        <AiDocumentReader
+          companyId={companyId} documentType="REMISSION_GUIDE" context={{ tripId }}
+          buttonLabel={t("Verificar guía con IA")}
+        />
+      }
     >
       {documentsQuery.isPending ? (
         <LoadingState minHeight={80} />
