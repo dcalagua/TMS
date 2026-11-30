@@ -132,3 +132,119 @@ endpoint behind it.
   carries the driver's identity, their device identifiers and their movements off shift. TMS keeps a
   correlation *reference* instead, which answers "we sent it and you do not have it" without holding
   personal data it has no purpose for.
+
+## Addendum (2026-11-30) - the first vendor adapters: Geotab, Wialon and a signed generic webhook
+
+- **Status:** Accepted and implemented (V85)
+- **Relates to:** ADR-033 (live fleet map; positions only while `IN_TRANSIT`), ADR-021 (tenant
+  suspension), ADR-005 (tenant RLS), V35 (`WebhookSecretCipher`, the deployment key).
+- **Contract for vendors:** `docs/integrations/GPS_PROVIDERS_V1.md`
+
+### The concrete requirement
+
+This ADR said the first vendor adapter would wait for a concrete customer requirement. It arrived with
+the same prospect that lifted the live fleet map (ADR-033): an operation migrating from Drivin (driv.in),
+whose fleets already report to commercial GPS platforms - Geotab, Wialon-based resellers, Sitrack,
+Wisetrack, Tracktec, Drivetech - and which will not ask every carrier to install a phone app when the
+trucks already carry a tracker. Drivin integrates those vendors; a TMS that cannot is not a candidate.
+
+### Which vendors, and why only two adapters
+
+- **Geotab** - MyGeotab JSON-RPC (`POST <server>/apiv1`): one documented, stable API, large in LatAm
+  mining and distribution fleets. Polled.
+- **Wialon** (Gurtam) - Remote API (`/wialon/ajax.html`). Many Latin American "GPS companies" are
+  Wialon resellers under their own brand, so one adapter reaches a large share of the region's fleets
+  through the reseller's own host (Wialon Local) or Gurtam hosting. Polled.
+- **A signed generic webhook** for everybody else. Sitrack, Wisetrack, Tracktec and Drivetech all offer
+  "HTTP forwarding" of positions; none has an API worth a bespoke adapter until a customer pays for it.
+  Each company creates a webhook connection, gets a URL and a signing secret, and optionally a small
+  field mapping (dotted paths, no expressions) so the vendor need not change its document.
+
+A vendor-specific adapter beyond these still needs its own concrete requirement; the generic webhook
+is the default answer.
+
+### The pull port, in the shape vendors actually have
+
+`TrackingProviderPort` (above) was drawn as "the position of one trip, on request, one provider per
+deployment". Real vendors answer "every device of this account, since then", with one credential per
+*customer account*. So the adapters implement `tracking.domain.GpsProviderClient` -
+`listDevices(account)` and `fetchPositions(account, since)` - per company connection, and they throw a
+typed `GpsProviderException` (`AUTH`, `RATE_LIMITED`, `UNAVAILABLE`) instead of answering empty, because
+the poller must know why to back off and the administrator must be told. `TrackingProviderPort` and
+`DisabledTrackingProvider` are unchanged: polled positions are now **stored** by a poller - the "poller
+with its own schedule and quota" this ADR named as the next decision - so the per-trip read finds them
+in the table like pushed ones and never needs the fallback.
+
+### Per-company connections (V85)
+
+- `tms.gps_provider_connection`: provider (`GEOTAB` | `WIALON` | `GENERIC_WEBHOOK`), display name,
+  enabled, `source_slug` (the `tracking_position.provider` label: `geotab`, `wialon`, or the vendor's
+  name for a webhook, e.g. `sitrack`; the reserved `carrier-portal`, `carrier-app`, `demo-simulator`
+  are refused), endpoint, sealed credential + hint, field mapping, poll interval (30-3600 s), and the
+  poller's bookkeeping (next poll, lease, cursor, last status/error, consecutive failures, circuit).
+- `tms.gps_device_mapping`: vendor device -> TMS vehicle, unique per connection on both sides; a row
+  without a vehicle is a device the webhook reported and nobody mapped yet.
+- RLS per ADR-005 (`p_tenant_company_scope`) plus the restrictive carrier policy: a carrier session sees
+  no telematics account. No new permission: `integration.client:read|manage` - holding a vendor
+  credential is holding a machine credential.
+
+### Secrets
+
+The server must *use* a vendor credential (log in to Geotab, present a Wialon token, compute an HMAC),
+so it cannot be a hash. It is sealed with the existing V35 scheme and key (`WebhookSecretCipher`,
+AES-256-GCM, `TMS_WEBHOOK_SECRET_KEY`), reached through a new port `shared.reference.CredentialSealPort`
+implemented by `integration`'s `WebhookSecretVault` - one key and one class that can decrypt, not two.
+Credentials are write-only: no view returns them, an edit with empty fields keeps them, the audit trail
+records that they changed (`GPS_PROVIDER_CONNECTION`, `CREDENTIAL_ROTATE`) and never what they are, and
+the only secret TMS generates - the webhook signing secret - is shown once, on creation or rotation.
+Without the key no connection can be created (503 `feature-not-configured`).
+
+### The poller
+
+`GpsPollingService`, timer `GpsPollScheduler`; **off by default** (`tms.gps.polling.enabled=false`)
+because a poll spends the customer's vendor quota. One pass claims due connections across tenants in a
+single `UPDATE ... WHERE id IN (SELECT ... FOR UPDATE SKIP LOCKED) RETURNING`, which also advances
+`next_poll_at` by the connection's interval and takes a lease - so several instances never poll one
+account twice and a dead node's claim expires. Per connection: an organization suspended under ADR-021
+is skipped (`SKIPPED_SUSPENDED`); the vendor is called outside any transaction as the connection's
+company (`SystemJobAuthentication`, so RLS applies); failures are recorded, and after
+`failures-to-open` (5) in a row the connection's circuit opens for `open-for` (15 min); a rate-limited
+vendor waits for its `Retry-After` or `rate-limit-backoff`. Geotab sessions are reused per connection
+and re-authenticated once on `InvalidUserException`; federation redirects (`path` other than
+`ThisServer`) are followed only to hosts under `tms.gps.geotab.allowed-hosts`. Wialon sessions get the
+`avl_evts` keep-alive when idle and one re-login on error 1. Every endpoint an administrator types is
+held to https and to the public internet (`GpsEndpointPolicy`, the `WebhookTargetPolicy` reasoning).
+Metrics `tms.gps.polls`, `tms.gps.poll.duration`, `tms.gps.positions`, `tms.gps.webhook.requests`
+(`docs/operations/OBSERVABILITY.md`).
+
+### The generic webhook
+
+`POST /integration/v1/gps/{connectionId}/positions` on its own security chain (ordered before the
+integration chain, same hardening, the commercial-access and tenant-suspension filters after
+authentication). The URL names the connection; `X-TMS-Signature: t=<unix>,v1=<hex HMAC-SHA-256 of
+"<t>.<raw body>">` with the connection's secret proves the sender (the scheme of TMS's own outbound
+webhooks, seen from the other side), within a 5-minute replay window. Every refusal - unknown, disabled
+or non-webhook connection, bad signature, stale timestamp - is the same 401.
+
+### What does not change - the three rules above
+
+1. **Positions inform people; people record facts.** Every vendor position goes through
+   `TrackingIntakePort.record` (the *strict* path: one point per sampling interval per feed, older
+   points `STALE`); nothing derives a status, closes a stop or writes a timeline entry from one. The
+   integration test asserts the stop is still `PENDING` after GPS positions.
+2. **The tenant comes from the credential.** Polled: the connection's company. Pushed: the company of
+   the connection whose secret signed the request - never anything in the body.
+3. **Intake decides what is kept**, and now also **who**: a position is relayed only for a mapped
+   device whose vehicle has a trip `IN_TRANSIT` (`TripTrackingLookupPort.findOnRoadByVehicleIds`).
+   Unknown devices, unmapped devices and vehicles off the road are counted and dropped, never stored -
+   ADR-033's privacy rule (no off-duty positions) applied to vendor feeds.
+
+### Not done
+
+- No history backfill for Wialon (the Remote API search returns the last position per unit; a
+  `messages/load_interval` backfill is possible later). Geotab backfills through `LogRecord` with
+  `fromDate`, bounded by `tms.gps.polling.max-backfill`.
+- No Geotab `GetFeed` version tokens: `fromDate` with a small overlap is simpler and the intake
+  deduplicates.
+- No preset field mappings per vendor; the mapping is typed once per connection.
+- No change to retention (`docs/domain/TRACKING_V1.md` section 5).
