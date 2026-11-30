@@ -204,6 +204,11 @@ Authoritative documents live under `docs/architecture/`:
   rate limited). Hash -> tenant is the only owner-connection statement; the projection runs as `tms_app`
   bound to that company. Minimal projection: no prices, addresses, driver or internal ids; the plate is
   masked or hidden per `company_settings.tracking_plate_display`. Frontend `/t/:token`.
+- `ADR-030-ai-assistance-port.md` - AI assistance behind `AiAssistPort` (`com.ebim.tms.intelligence`):
+  deterministic rules decide findings, the model (Anthropic SDK, no tools, structured output) only words
+  them, a person confirms any action. Off by default twice (`tms.ai.enabled` + `company_settings.ai_enabled`,
+  V77), metered in the append-only `tms.ai_usage` with a daily per-company token budget (429), cached by
+  situation, facts minimised (no names, phones, addresses). Copilot briefing and discrepancy explainer.
 
 Database and security detail lives in `docs/database/DATA_MODEL.md`,
 `docs/database/MIGRATION_STRATEGY.md` and `docs/security/RLS_STRATEGY.md`.
