@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Alert, Box, Divider, Typography } from "@mui/material";
 import { RouteRounded } from "@mui/icons-material";
 import { RoutingProvenanceBadge } from "../../shared/maps/RoutingProvenanceBadge";
-import { WorkspaceCard } from "./WorkspaceCard";
+import { WorkspaceCard, WorkspaceCardScroll } from "./WorkspaceCard";
 import type { TripRouteMetrics } from "../../shared/api/planningApi";
 import { fmtDecimal } from "../../lib/locale";
 import { t } from "../../lib/i18n";
@@ -22,7 +22,7 @@ import { t } from "../../lib/i18n";
  */
 export function TripRouteCard({ routing, tools }: {
   routing: TripRouteMetrics;
-  /** ADR-031: «Optimizar secuencia» y «Editar ruta», cuando el viaje aún admite reordenarse. */
+  /** ADR-034: «Optimizar secuencia» y «Editar ruta», cuando el viaje aún admite reordenarse. */
   tools?: ReactNode;
 }) {
   const hasLegs = routing.legs.length > 0;
@@ -33,6 +33,7 @@ export function TripRouteCard({ routing, tools }: {
     <WorkspaceCard
       icon={<RouteRounded />}
       title={t("Recorrido")}
+      cardMaxHeight={320}
       actions={
         // ADR-010 adenda: «Distancia por carretera» cuando todos los tramos los midió un proveedor
         // de rutas (OSRM), «Estimación en línea recta» en cuanto uno solo es una estimación.
@@ -74,7 +75,8 @@ export function TripRouteCard({ routing, tools }: {
           )}
 
           <Divider sx={{ mt: 1.5, mb: 0.5 }} />
-          <Box sx={{ display: "grid" }}>
+          {/* Solo los tramos se desplazan: la distancia y el tiempo totales quedan siempre a la vista. */}
+          <WorkspaceCardScroll>
             {routing.legs.map((leg) => (
               <Box
                 key={`${leg.fromStopSequence ?? "origin"}-${leg.toStopSequence}`}
@@ -97,7 +99,7 @@ export function TripRouteCard({ routing, tools }: {
                 </Typography>
               </Box>
             ))}
-          </Box>
+          </WorkspaceCardScroll>
 
           <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1.25 }}>
             {t("Solo conducción. El tiempo de servicio en cada parada no está incluido.")}

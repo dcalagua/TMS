@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.ebim.tms.orders.application.PublicSurveyView;
 import com.ebim.tms.orders.application.PublicTrackingService;
 import com.ebim.tms.orders.application.PublicTrackingView;
 import com.ebim.tms.orders.application.TrackingLinkProperties;
@@ -88,13 +89,84 @@ class PublicTrackingSecurityTest {
     /** Everything the page may receive - and nothing else. A new key here is a disclosure decision. */
     private static final Set<String> TOP_LEVEL_KEYS = Set.of("companyName", "orderNumber", "reference",
             "destinationName", "status", "timeline", "arrivalWindow", "carrierName", "vehiclePlate",
-            "proofOfDelivery", "timeZone", "expiresAt", "generatedAt");
+            "proofOfDelivery", "timeZone", "expiresAt", "generatedAt",
+            // V80, ADR-029 addendum: whether the page may ask for a rating - the stars only, never the comment.
+            "survey");
 
     @Autowired
     private MockMvc mockMvc;
 
     @MockitoBean
     private PublicTrackingService service;
+
+    // --- the survey route (V80, ADR-029 addendum) -------------------------------------------------
+
+    @Test
+    @DisplayName("the survey POST is served anonymously: 201 for a new rating, 200 for a repeat, no-store")
+    void surveyIsServed() throws Exception {
+        String token = TrackingToken.generate().value();
+        OffsetDateTime at = OffsetDateTime.of(2026, 12, 1, 10, 0, 0, 0, ZoneOffset.ofHours(-5));
+        when(service.submitSurvey(org.mockito.ArgumentMatchers.eq(token), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(new PublicSurveyView(5, "Muy puntuales", at, false))
+                .thenReturn(new PublicSurveyView(5, "Muy puntuales", at, true));
+
+        mockMvc.perform(from(post(PUBLIC + token + "/survey"))
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\"rating\":5,\"comment\":\"Muy puntuales\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, org.hamcrest.Matchers.containsString("no-store")))
+                .andExpect(header().string("Referrer-Policy", "no-referrer"))
+                .andExpect(jsonPath("$.rating").value(5))
+                .andExpect(jsonPath("$.alreadySubmitted").value(false));
+        mockMvc.perform(from(post(PUBLIC + token + "/survey"))
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\"rating\":1}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.alreadySubmitted").value(true));
+    }
+
+    @Test
+    @DisplayName("a survey outside 1-5 or with a comment over 500 characters is a 400, before the service is asked")
+    void surveyIsValidated() throws Exception {
+        String token = TrackingToken.generate().value();
+        for (String body : List.of("{\"rating\":0}", "{\"rating\":6}", "{}",
+                "{\"rating\":4,\"comment\":\"" + "x".repeat(501) + "\"}")) {
+            mockMvc.perform(from(post(PUBLIC + token + "/survey"))
+                            .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isBadRequest());
+        }
+        verify(service, never()).submitSurvey(anyString(), org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    @DisplayName("a refused survey is the same 404 as a dead link, counts as a miss, and only POST is open")
+    void surveyRefusalsLookLikeADeadLink() throws Exception {
+        String address = nextAddress();
+        String token = TrackingToken.generate().value();
+        when(service.submitSurvey(anyString(), org.mockito.ArgumentMatchers.any()))
+                .thenThrow(new ResourceNotFoundException("gone"));
+        for (int i = 0; i < 3; i++) {
+            mockMvc.perform(at(post(PUBLIC + token + "/survey"), address)
+                            .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                            .content("{\"rating\":3}"))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value("resource-not-found"));
+        }
+        // Three misses brake the address, exactly as three dead links do.
+        mockMvc.perform(at(post(PUBLIC + token + "/survey"), address)
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\"rating\":3}"))
+                .andExpect(status().isTooManyRequests());
+        // The survey path takes no other verb, and no deeper path.
+        for (MockHttpServletRequestBuilder request : List.of(get(PUBLIC + token + "/survey"),
+                put(PUBLIC + token + "/survey"), delete(PUBLIC + token + "/survey"),
+                post(PUBLIC + token + "/survey/extra"), post(PUBLIC + token + "/rating"))) {
+            mockMvc.perform(from(request))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value("resource-not-found"));
+        }
+    }
 
     @Test
     @DisplayName("a valid token is served anonymously, no-store, noindex, no-referrer, and with exactly the published keys")
@@ -249,6 +321,6 @@ class PublicTrackingSecurityTest {
                 new PublicTrackingView.ArrivalWindow(at.minusHours(1), at, "ESTIMATE"),
                 "Transportes Andinos", "•••-123",
                 new PublicTrackingView.ProofOfDelivery("María L.", at),
-                "America/Guayaquil", at.plusDays(7), at);
+                "America/Guayaquil", at.plusDays(7), at, new PublicTrackingView.Survey(true, false, null));
     }
 }

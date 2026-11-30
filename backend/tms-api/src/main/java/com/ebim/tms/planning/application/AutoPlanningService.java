@@ -217,7 +217,7 @@ public class AutoPlanningService {
         return AutoPlanView.applied(outcome, created, snapshot.orderNumbers(), snapshot.vehicleCodes());
     }
 
-    // --- engine comparison (ADR-031) ---------------------------------------------------------
+    // --- engine comparison (ADR-034) ---------------------------------------------------------
 
     /**
      * Runs several engines on the same snapshot and measures every proposal with one ruler

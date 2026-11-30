@@ -27,7 +27,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /**
- * Multi-vehicle route optimisation as a planning engine: {@code OPTIMIZED_VRP_V1} (ADR-031).
+ * Multi-vehicle route optimisation as a planning engine: {@code OPTIMIZED_VRP_V1} (ADR-034).
  *
  * <p>{@code HEURISTIC_V1} and {@code PLANNING_V2} decide <em>which</em> orders travel together by
  * corridor and loading order, and only then - V2 - sequence the stops nearest-neighbour. This

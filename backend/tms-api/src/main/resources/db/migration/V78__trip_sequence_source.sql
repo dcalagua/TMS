@@ -1,5 +1,5 @@
 -- ============================================================================
--- V78 - Who chose a trip's stop order, and what it saved (ADR-031)
+-- V78 - Who chose a trip's stop order, and what it saved (ADR-034)
 -- ============================================================================
 -- Route sequence optimisation proposes a stop order; a planner applies it, or reorders by hand in
 -- the route editor. Either way the trip remembers that the order was chosen explicitly, how, when,
@@ -42,7 +42,7 @@ ALTER TABLE tms.trip ADD CONSTRAINT ck_trip_sequence_km_nonnegative
         AND (sequence_result_km IS NULL OR sequence_result_km >= 0));
 
 COMMENT ON COLUMN tms.trip.sequence_source IS
-    'Who chose the current stop order (V78, ADR-031): OPTIMIZED (an optimiser proposal a planner '
+    'Who chose the current stop order (V78, ADR-034): OPTIMIZED (an optimiser proposal a planner '
     'applied) or MANUAL (the route editor). NULL while the stops are still in assignment order.';
 COMMENT ON COLUMN tms.trip.sequence_baseline_km IS
     'Run kilometres just before the last explicit resequencing, from the routing port (V78).';

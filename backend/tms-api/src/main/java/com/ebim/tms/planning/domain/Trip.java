@@ -225,7 +225,7 @@ public class Trip {
     private UUID updatedBy;
 
     /**
-     * Who chose the current stop order, once somebody has chosen it explicitly (V78, ADR-031):
+     * Who chose the current stop order, once somebody has chosen it explicitly (V78, ADR-034):
      * {@code OPTIMIZED} when a planner applied an optimiser proposal, {@code MANUAL} when they
      * reordered by hand in the route editor. Null for a trip whose stops are still in the order
      * its orders were assigned.
@@ -857,7 +857,7 @@ public class Trip {
     }
 
     /**
-     * Applies an explicit stop order and records who chose it and what it measured (V78, ADR-031).
+     * Applies an explicit stop order and records who chose it and what it measured (V78, ADR-034).
      * Legality - which states allow it, the version, that the list is exactly the current stops - is
      * {@code TripSequenceOptimizationService}'s; this only writes.
      */

@@ -26,11 +26,16 @@ public interface TrackingLinkRepository extends JpaRepository<TrackingLink, UUID
 
     List<TrackingLink> findByOrderIdAndCompanyIdOrderByCreatedAtDesc(UUID orderId, UUID companyId);
 
-    /** Links of one order neither revoked nor past their hard cap - the per-order limit (ADR-029 T12). */
+    /**
+     * Links of one order the office generated, neither revoked nor past their hard cap - the per-order
+     * limit (ADR-029 T12). Links issued by the notification worker (V80) do not count: each lives in
+     * one message the customer already holds, and the cap exists to bound a person's hand.
+     */
     @Query("""
             select count(l) from TrackingLink l
              where l.companyId = :companyId and l.orderId = :orderId
                and l.revokedAt is null and l.expiresAt > :now
+               and l.issuedFor = 'OFFICE'
             """)
     long countLive(@Param("orderId") UUID orderId, @Param("companyId") UUID companyId,
             @Param("now") OffsetDateTime now);

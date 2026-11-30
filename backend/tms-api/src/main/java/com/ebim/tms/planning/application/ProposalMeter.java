@@ -15,7 +15,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Measures any engine's proposal with one ruler (ADR-031).
+ * Measures any engine's proposal with one ruler (ADR-034).
  *
  * <p>{@code HEURISTIC_V1} reports no KPIs at all and {@code PLANNING_V2} measures its own, so
  * comparing engines on what they say about themselves compares two rulers as much as two plans.

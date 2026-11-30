@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Applies a stop order the planner reviewed (ADR-031).
+ * Applies a stop order the planner reviewed (ADR-034).
  *
  * @param destinationIds exactly the destinations the trip stops at, in the new order - the
  *                       proposal's {@code proposed.destinationIds} or the route editor's list

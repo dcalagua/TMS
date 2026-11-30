@@ -25,7 +25,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Route sequence optimisation (ADR-031): one trip's stop order, and several engines compared on
+ * Route sequence optimisation (ADR-034): one trip's stop order, and several engines compared on
  * one planning run.
  *
  * <p><b>Authorities are the existing ones.</b> Asking for a proposal or measuring a draft order
@@ -39,7 +39,7 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 @RequestMapping("${tms.api.base-path}/planning")
-@Tag(name = "Route optimisation", description = "Stop sequence optimisation and engine comparison (ADR-031)")
+@Tag(name = "Route optimisation", description = "Stop sequence optimisation and engine comparison (ADR-034)")
 public class RouteOptimizationController {
 
     private final TripSequenceOptimizationService sequenceService;

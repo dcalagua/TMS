@@ -31,7 +31,7 @@ export interface ManualRouteEditorDrawerProps {
 }
 
 /**
- * Editor manual de la ruta (ADR-031): arrastra las paradas —o súbelas y bájalas con los botones,
+ * Editor manual de la ruta (ADR-034): arrastra las paradas —o súbelas y bájalas con los botones,
  * que es lo mismo con teclado— y el panel recalcula al momento kilómetros, horas, ETA y ventanas
  * con el mismo puerto de rutas y el mismo motor de ETA que el viaje. Nada se guarda hasta «Guardar».
  *

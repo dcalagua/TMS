@@ -7,7 +7,7 @@ import { ManualRouteEditorDrawer } from "./ManualRouteEditorDrawer";
 import { moveItem } from "./sequenceUtils";
 
 /**
- * El editor manual de ruta (ADR-031). Lo que se protege: mover una parada pide al backend la
+ * El editor manual de ruta (ADR-034). Lo que se protege: mover una parada pide al backend la
  * medición del orden nuevo (recalcula en vivo), y guardar manda ese orden como `MANUAL` con la
  * versión que devolvió la medición.
  */

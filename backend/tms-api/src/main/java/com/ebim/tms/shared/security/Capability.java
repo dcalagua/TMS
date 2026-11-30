@@ -223,6 +223,11 @@ public enum Capability {
             Permission.IAM_USER_MANAGE,
             Permission.IAM_MEMBERSHIP_MANAGE),
 
+    // V80, ADR-032: «Avisos al cliente» and «Avisos enviados».
+    CUSTOMER_NOTIFICATIONS_VIEW(Permission.NOTIFICATION_CUSTOMER_MESSAGE_READ,
+            Permission.NOTIFICATION_CUSTOMER_POLICY_MANAGE),
+    CUSTOMER_NOTIFICATIONS_MANAGE(Permission.NOTIFICATION_CUSTOMER_POLICY_MANAGE),
+
     AUDIT_VIEW(Permission.AUDIT_LOG_READ);
 
     private final Set<Permission> permissions;

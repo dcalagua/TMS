@@ -12,7 +12,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * The jsprit adapter on problems small enough to know the right answer by hand (ADR-031).
+ * The jsprit adapter on problems small enough to know the right answer by hand (ADR-034).
  *
  * <p>Locations sit on a line, kilometre {@code x}; driving is 60 km/h, so a kilometre is a minute.
  * The time limit is set far above what any of these takes, so the iteration bound ends every search

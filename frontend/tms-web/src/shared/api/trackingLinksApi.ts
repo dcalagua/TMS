@@ -97,6 +97,30 @@ export interface PublicTrackingView {
   timeZone: string;
   expiresAt: string;
   generatedAt: string;
+  /**
+   * La encuesta de entrega (ADR-029, addendum ADR-032). `available`: el pedido llegó a un resultado de
+   * entrega y el enlace admite una respuesta; `submitted`: ya se respondió (una por pedido). Opcional
+   * para convivir con un backend anterior.
+   */
+  survey?: PublicTrackingSurvey | null;
+}
+
+export interface PublicTrackingSurvey {
+  available: boolean;
+  submitted: boolean;
+  rating: number | null;
+}
+
+export interface DeliverySurveyRequest {
+  rating: number;
+  comment?: string;
+}
+
+export interface DeliverySurveyResult {
+  rating: number;
+  comment: string | null;
+  submittedAt: string;
+  alreadySubmitted: boolean;
 }
 
 /**
@@ -118,4 +142,26 @@ export async function fetchPublicTracking(token: string, signal?: AbortSignal): 
     throw new ApiError(response.status, (payload as ProblemDetails | null) ?? null, "", `HTTP ${response.status}`);
   }
   return payload as PublicTrackingView;
+}
+
+/**
+ * Responde la encuesta de entrega desde el enlace, igual que la lectura: sin sesión, sin cookies y sin
+ * Referer. Idempotente en el servidor: una segunda respuesta devuelve la primera con
+ * `alreadySubmitted: true`.
+ */
+export async function submitDeliverySurvey(token: string, request: DeliverySurveyRequest): Promise<DeliverySurveyResult> {
+  const response = await fetch(`${appEnv.apiBaseUrl}/public/tracking/${encodeURIComponent(token)}/survey`, {
+    method: "POST",
+    headers: { Accept: "application/json, application/problem+json", "Content-Type": "application/json" },
+    body: JSON.stringify(request),
+    credentials: "omit",
+    referrerPolicy: "no-referrer",
+    cache: "no-store",
+  });
+  const contentType = response.headers.get("content-type") ?? "";
+  const payload: unknown = contentType.includes("json") ? await response.json().catch(() => null) : null;
+  if (!response.ok) {
+    throw new ApiError(response.status, (payload as ProblemDetails | null) ?? null, "", `HTTP ${response.status}`);
+  }
+  return payload as DeliverySurveyResult;
 }

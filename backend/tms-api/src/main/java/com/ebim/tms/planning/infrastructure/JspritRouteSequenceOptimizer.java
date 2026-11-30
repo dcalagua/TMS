@@ -32,7 +32,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.stereotype.Component;
 
 /**
- * {@link RouteSequenceOptimizer} on jsprit (ADR-031): a ruin-and-recreate metaheuristic for the
+ * {@link RouteSequenceOptimizer} on jsprit (ADR-034): a ruin-and-recreate metaheuristic for the
  * capacitated VRP with time windows, in plain Java.
  *
  * <h2>How a problem is solved</h2>
@@ -51,7 +51,7 @@ import org.springframework.stereotype.Component;
  * <p>One thread and a {@link Random} seeded from the problem's settings. The iteration bound is
  * what ends a test's search, so a test gets the same answer on every machine; the time limit is a
  * ceiling for a large production day and, when it is what stops the search, the answer may differ
- * between a fast and a slow machine. ADR-031 records that trade.
+ * between a fast and a slow machine. ADR-034 records that trade.
  *
  * <h2>Costs</h2>
  *

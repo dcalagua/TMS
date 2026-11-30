@@ -20,7 +20,7 @@ export interface EngineComparisonTableProps {
 
 /**
  * Los motores de planificación comparados sobre el mismo día y medidos con la misma regla
- * (ADR-031, `GET /planning/runs/{id}/auto-plan/comparison`): kilómetros, viajes, utilización y
+ * (ADR-034, `GET /planning/runs/{id}/auto-plan/comparison`): kilómetros, viajes, utilización y
  * pedidos con retraso, y el ahorro de kilómetros frente a `HEURISTIC_V1`.
  *
  * Es la respuesta a «¿cuánto ahorra el optimizador hoy?» con los pedidos y la flota de hoy, no con

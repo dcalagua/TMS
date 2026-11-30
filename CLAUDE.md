@@ -204,7 +204,36 @@ Authoritative documents live under `docs/architecture/`:
   rate limited). Hash -> tenant is the only owner-connection statement; the projection runs as `tms_app`
   bound to that company. Minimal projection: no prices, addresses, driver or internal ids; the plate is
   masked or hidden per `company_settings.tracking_plate_display`. Frontend `/t/:token`.
-- `ADR-031-route-sequence-optimization.md` - route sequence optimisation (VRPTW) behind the
+- `ADR-030-ai-assistants-and-route-stop-sequencing.md` - AI assistants live in the `ai` module behind
+  ports in `shared.reference`; only `com.ebim.tms.ai` may import the Anthropic SDK (ArchUnit). Off
+  unless `tms.ai.anthropic.api-key` (`ANTHROPIC_API_KEY`) is set (`503 feature-not-configured`). First
+  assistant: «Optimizar paradas» on the route master, `POST /masterdata/routes/optimize-stops`
+  (`masterdata.route:manage`, writes nothing): only numbered coordinates and the `RoutingPort` matrix
+  leave TMS, the answer must be a permutation (else `502 ai-unavailable`), both orders are measured;
+  a shorter order is applied to the form at once and «Descartar» restores the previous one - nothing
+  is saved until the planner saves the route. The Planificación assistant is not built yet.
+- `ADR-031-email-through-mailhub-and-password-reset.md` - email goes through EBIM MailHub behind
+  `shared.reference.TemplateEmailPort` (`tms.mailhub.*`, token `MAILHUB_TOKEN`, off without it). First
+  use: «¿Olvidaste tu contraseña?» - anonymous, rate-limited `POST /api/v1/auth/password-reset`,
+  `202` for every address, background lookup of `tms.app_user`, recovery link from the Supabase Auth
+  admin API (`service_role`), template `restablecer-contrasena`; the link lands on `/reset-password`.
+  Also the new user's invitation (amends ADR-012): «Invitar» creates and links the Supabase Auth account
+  of somebody with none and sends `registro-usuario` after the commit; «Reenviar invitación»
+  (`POST /admin/users/{id}/resend-invitation`) sends it again. People who already have an account get
+  no email.
+- `ADR-032-customer-notifications.md` - messages to the final customer (V80): per-company, per-event
+  policies (`tms.customer_notification_policy`, sparse = off; channel WHATSAPP/SMS, recipient rule,
+  Spanish template with `{{placeholders}}`), queued by planning through
+  `shared.notification.CustomerNotificationPublisher` in the business transaction (JDBC, inside a
+  savepoint - never fails the fact) into `tms.customer_notification` (outbox + history), sent by a
+  `SKIP LOCKED` worker through `CustomerMessagingPort` (`LOG` default - records as sent, nothing leaves;
+  `WHATSAPP_CLOUD`; `TWILIO`), with retries, and held while the tenant is suspended (ADR-021) or
+  commercially withdrawn (ADR-017). The tracking link is issued at send time
+  (`tracking_link.issued_for = CUSTOMER_NOTIFICATION`), so the token exists only in the message.
+  Events: dispatched, ETA moved past a threshold, driver nearby (previous stop resolved), arrived,
+  delivered / partial / failed. Its ADR-029 addendum adds the one anonymous write,
+  `POST /api/v1/public/tracking/{token}/survey` (`tms.delivery_survey`, one per order, immutable).
+- `ADR-034-route-sequence-optimization.md` - route sequence optimisation (VRPTW) behind the
   `RouteSequenceOptimizer` port, implemented on jsprit (pure Java, chosen over OR-Tools' native
   library). Distances from `RoutingPort` (ADR-010), so it improves by itself with a road provider;
   windows hard then relaxed (planned late, counted late), capacity per ADR-022, shift hard; seeded and
@@ -240,7 +269,7 @@ Read these before changing schema, security or module boundaries. If an implemen
 
 ERP integration, Kafka/microservices/event sourcing, Supabase Realtime and Storage (except evidence, ADR-020). Add them only when a concrete requirement and an ADR justify them.
 
-Route optimisation has left this list under ADR-031, on a concrete requirement (a prospect migrating
+Route optimisation has left this list under ADR-034, on a concrete requirement (a prospect migrating
 from Drivin): sequence and multi-vehicle VRPTW behind `RouteSequenceOptimizer`, on jsprit. It
 proposes and a person applies; nothing resequences a trip by itself, and never after dispatch.
 Live re-optimisation of trips in execution stays out, with automatic arrival detection.
@@ -268,7 +297,8 @@ them", and V38/ADR-010 (per-leg driving time), V14 (service time) and V11 (servi
 since supplied every term. TMS computes an arrival estimate on request, stamps it with the
 provenance of the weakest leg behind it, and leaves a visible gap wherever a leg could not be
 measured. Route optimisation - choosing the sequence rather than scheduling it - has since left the
-list too (ADR-031, above).
+list too (ADR-034, above), and on the **route master** an AI assistant may *propose* a stop order that
+a person applies and saves (ADR-030).
 
 Geofencing is a circle on a location and nothing more (ADR-011). **Automatic arrival detection
 remains deferred**, and ADR-007's rule is not weakened by the circle existing: a position informs a

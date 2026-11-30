@@ -6,7 +6,7 @@ import { EngineComparisonTable } from "./EngineComparisonTable";
 import { bestByKm } from "../trips/routeOptimization/sequenceUtils";
 
 /**
- * La comparación de motores del auto-plan (ADR-031): el ahorro frente a HEURISTIC_V1 se muestra, y
+ * La comparación de motores del auto-plan (ADR-034): el ahorro frente a HEURISTIC_V1 se muestra, y
  * «Menos km» no premia a un motor que planifica menos pedidos.
  */
 

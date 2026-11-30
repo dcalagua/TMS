@@ -3,7 +3,7 @@ package com.ebim.tms.planning.application.optimization;
 import java.util.List;
 
 /**
- * What a {@link RouteSequenceOptimizer} proposes (ADR-031).
+ * What a {@link RouteSequenceOptimizer} proposes (ADR-034).
  *
  * @param algorithm        {@link RouteSequenceOptimizer#algorithm()}, so a proposal can be traced
  * @param routes           one per vehicle actually used, in the problem's vehicle order

@@ -6,7 +6,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Configuration;
 
 /**
- * How hard the route optimiser searches (ADR-031). Every value has a default, so a deployment that
+ * How hard the route optimiser searches (ADR-034). Every value has a default, so a deployment that
  * configures nothing still optimises; each is overridable per deployment through the usual relaxed
  * binding ({@code TMS_PLANNING_OPTIMIZATION_TIME_LIMIT=20s}, ...).
  *

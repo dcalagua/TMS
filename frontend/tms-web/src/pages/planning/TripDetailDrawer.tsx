@@ -484,7 +484,7 @@ export function TripDetailDrawer({
                       <ToggleButton value="list">{t("Lista")}</ToggleButton>
                       <ToggleButton value="map">{t("Mapa")}</ToggleButton>
                     </ToggleButtonGroup>
-                    {/* ADR-031: optimizar o editar a mano la secuencia, con su comparación antes/después. */}
+                    {/* ADR-034: optimizar o editar a mano la secuencia, con su comparación antes/después. */}
                     <RouteSequenceTools
                       companyId={companyId} tripId={tripId} status={detail.trip.status} stops={detail.stops}
                       canManage={canManage} onChanged={applyDetail}

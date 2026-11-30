@@ -2,7 +2,7 @@ import { apiRequest } from './httpClient'
 import type { TripDetailView } from './planningApi'
 
 /**
- * Route sequence optimisation (ADR-031). Mirrors `RouteOptimizationController`.
+ * Route sequence optimisation (ADR-034). Mirrors `RouteOptimizationController`.
  *
  * Proposing and previewing write nothing; only `applySequence` does, with the trip version the
  * proposal was computed on - a trip that changed in between is refused with 409.

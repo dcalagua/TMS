@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * A stop order the route editor wants measured, without saving it (ADR-031): exactly the
+ * A stop order the route editor wants measured, without saving it (ADR-034): exactly the
  * destinations the trip stops at, in the order being considered.
  */
 public record SequencePreviewRequest(

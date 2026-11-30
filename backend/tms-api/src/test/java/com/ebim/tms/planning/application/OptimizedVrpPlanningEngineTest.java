@@ -27,7 +27,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * {@code OPTIMIZED_VRP_V1} on its own and against {@code HEURISTIC_V1} and {@code PLANNING_V2}
- * (ADR-031), on fixtures every engine gets identically and measured with one ruler
+ * (ADR-034), on fixtures every engine gets identically and measured with one ruler
  * ({@link ProposalMeter}).
  *
  * <p>The headline fixture is the day the optimiser exists for: two clusters of customers, north and

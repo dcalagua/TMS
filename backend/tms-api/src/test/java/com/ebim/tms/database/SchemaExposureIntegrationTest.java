@@ -115,6 +115,9 @@ class SchemaExposureIntegrationTest {
             "business_outbox_event", "warehouse_order_event",
             // V72: fleet compliance documents, their policy and the alert window. Deactivated, never deleted.
             "fleet_document", "fleet_document_policy", "fleet_compliance_settings",
+            // V80: customer notifications (ADR-032) and the delivery survey (ADR-029 addendum).
+            "customer_notification_policy", "order_notification_contact", "customer_notification",
+            "delivery_survey",
             // V56: MasterAdmin commercial entitlements. Same posture as V51 - owner only, tms_app holds
             // no grant and a deny-all policy; the scoped read goes through a SECURITY DEFINER function.
             "platform_entitlement_applied", "platform_entitlement_audit", "platform_entitlement_jti",
@@ -193,7 +196,10 @@ class SchemaExposureIntegrationTest {
             // V61: order cancellation with the warehouse (ADR-025 section 4).
             "business_outbox_event", "warehouse_order_event",
             // V72: fleet compliance documents (and a carrier session sees none of them).
-            "fleet_document", "fleet_document_policy", "fleet_compliance_settings");
+            "fleet_document", "fleet_document_policy", "fleet_compliance_settings",
+            // V80: customer notifications and the delivery survey.
+            "customer_notification_policy", "order_notification_contact", "customer_notification",
+            "delivery_survey");
 
     /**
      * The only tables allowed to carry a {@code company_id} and <em>not</em> the tenant policy.
@@ -508,6 +514,12 @@ class SchemaExposureIntegrationTest {
         withheld.put("fleet_document", List.of("DELETE"));
         withheld.put("fleet_document_policy", List.of("DELETE"));
         withheld.put("fleet_compliance_settings", List.of("DELETE"));
+        // V80: a policy is switched off, a message is history, a contact is edited; a survey is the
+        // customer's word and is never changed.
+        withheld.put("customer_notification_policy", List.of("DELETE"));
+        withheld.put("order_notification_contact", List.of("DELETE"));
+        withheld.put("customer_notification", List.of("DELETE"));
+        withheld.put("delivery_survey", List.of("UPDATE", "DELETE"));
         // Canonical location replaced these; they are read-only projections now (V23).
         withheld.put("origin", List.of("INSERT", "UPDATE", "DELETE"));
         withheld.put("destination", List.of("INSERT", "UPDATE", "DELETE"));

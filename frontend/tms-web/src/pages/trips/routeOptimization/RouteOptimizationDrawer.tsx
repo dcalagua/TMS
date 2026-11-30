@@ -24,7 +24,7 @@ export interface RouteOptimizationDrawerProps {
 }
 
 /**
- * «Optimizar secuencia» de un viaje (ADR-031): el mejor orden de paradas que encontró el optimizador,
+ * «Optimizar secuencia» de un viaje (ADR-034): el mejor orden de paradas que encontró el optimizador,
  * al lado del actual, con kilómetros, horas, ventanas incumplidas y el ahorro.
  *
  * Propone, no aplica. Pedir la propuesta no escribe nada; «Aplicar» pasa por `confirmDialog` y manda

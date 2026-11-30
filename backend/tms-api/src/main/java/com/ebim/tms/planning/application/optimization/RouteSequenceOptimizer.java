@@ -1,7 +1,7 @@
 package com.ebim.tms.planning.application.optimization;
 
 /**
- * Chooses which vehicle visits which job and in what order (ADR-031).
+ * Chooses which vehicle visits which job and in what order (ADR-034).
  *
  * <p>The port the rest of the product sees. Single-trip resequencing
  * ({@code TripSequenceOptimizationService}) asks it with one vehicle; multi-vehicle planning

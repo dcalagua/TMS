@@ -29,6 +29,8 @@ import { T } from "../../theme";
 import { OrderDocumentsSection } from "./OrderDocumentsSection";
 import { TrackingLinksPanel } from "./TrackingLinksPanel";
 import { useCanShareTracking } from "./trackingLinks";
+import { OrderCustomerNotificationsPanel } from "./OrderCustomerNotificationsPanel";
+import { useCanSeeCustomerNotifications } from "./customerNotificationAccess";
 import { OrderGeometrySection } from "./OrderGeometrySection";
 
 const FORM_ID = "order-form";
@@ -206,6 +208,7 @@ function OrderForm({
 }) {
   const isEdit = order !== null;
   const canShareTracking = useCanShareTracking();
+  const canSeeCustomerNotifications = useCanSeeCustomerNotifications();
   // Un pedido planificado o cancelado se abre en solo lectura: el ciclo de estados es del
   // backend, y ofrecer campos editables que él va a rechazar es una promesa que no se cumple.
   const isEditable = canManage && (order === null || order.status === "NOT_READY" || order.status === "READY_FOR_PLANNING");
@@ -675,6 +678,11 @@ function OrderForm({
             un pedido a quien no tiene sesión es una decisión distinta de leerlo. */}
         {isEdit && canShareTracking && (
           <TrackingLinksPanel companyId={companyId} orderId={order.id} orderNumber={order.orderNumber} />
+        )}
+
+        {/* ADR-032: a quién se le escribe y qué se le mandó, tras su propia capability. */}
+        {isEdit && canSeeCustomerNotifications && (
+          <OrderCustomerNotificationsPanel companyId={companyId} orderId={order.id} />
         )}
       </Box>
     </FormDrawer>

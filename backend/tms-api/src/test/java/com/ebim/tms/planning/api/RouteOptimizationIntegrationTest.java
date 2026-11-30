@@ -38,7 +38,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 /**
- * Route sequence optimisation through the real HTTP chain and real PostgreSQL (ADR-031, V78): the
+ * Route sequence optimisation through the real HTTP chain and real PostgreSQL (ADR-034, V78): the
  * {@code tms_app} tenant-scoped connection (ADR-005), the routing port's geodesic estimator
  * (ADR-010, no vendor configured), and the audit trail.
  *

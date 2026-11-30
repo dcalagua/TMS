@@ -13,6 +13,7 @@ import com.ebim.tms.shared.audit.AuditActorProvider;
 import com.ebim.tms.shared.audit.AuditAggregateType;
 import com.ebim.tms.shared.audit.AuditRecorder;
 import com.ebim.tms.shared.reference.OrderTrackingPort;
+import com.ebim.tms.shared.reference.TrackingLinkIssuerPort;
 import com.ebim.tms.shared.security.CompanyScope;
 import java.time.Clock;
 import java.time.OffsetDateTime;
@@ -20,6 +21,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
@@ -36,10 +38,14 @@ import org.springframework.transaction.annotation.Transactional;
  * <p><b>Audited, without the secret.</b> Generate and revoke are events on the order
  * ({@code TRANSPORT_ORDER}) naming the link and its expiry. The token appears in exactly one place: the
  * body of the response to the person who generated it.
+ *
+ * <p><b>And the notification worker's side (V80, ADR-032)</b>: {@link #issueForNotification} hands a fresh
+ * link to a message about to leave. Not audited - there is no person - and not capped: the
+ * {@code customer_notification} row that names the link is its record.
  */
 @Service
 @EnableConfigurationProperties(TrackingLinkProperties.class)
-public class TrackingLinkService {
+public class TrackingLinkService implements TrackingLinkIssuerPort {
 
     static final String PUBLIC_PATH_PREFIX = "/t/";
 
@@ -103,6 +109,26 @@ public class TrackingLinkService {
                 detail);
         return new IssuedTrackingLinkView(TrackingLinkView.of(saved, effective, now), token.value(),
                 PUBLIC_PATH_PREFIX + token.value());
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>Joins the worker's transaction, which is bound to the company (ADR-005): the order is read with
+     * the company in the predicate as well. The hard cap is the same 30 days as an office link; the soft
+     * end after closure applies at read time exactly as for any link.
+     */
+    @Override
+    @Transactional
+    public Optional<IssuedLink> issueForNotification(UUID companyId, UUID orderId) {
+        if (orders.findByIdAndCompanyId(orderId, companyId).isEmpty()) {
+            return Optional.empty();
+        }
+        OffsetDateTime now = now();
+        TrackingToken token = TrackingToken.generate();
+        TrackingLink saved = links.saveAndFlush(TrackingLink.issueForNotification(companyId, orderId, token, now,
+                now.plus(properties.maxLifetime())));
+        return Optional.of(new IssuedLink(saved.id(), PUBLIC_PATH_PREFIX + token.value()));
     }
 
     @Transactional

@@ -6,7 +6,7 @@ import type { SequenceOptimizationView, SequencePlan } from "../../../shared/api
 import { RouteOptimizationDrawer } from "./RouteOptimizationDrawer";
 
 /**
- * «Optimizar secuencia» (ADR-031). Lo que se protege: el antes y el después con sus cifras, que la
+ * «Optimizar secuencia» (ADR-034). Lo que se protege: el antes y el después con sus cifras, que la
  * procedencia de las distancias se dice, que aplicar pasa por `confirmDialog` y manda el orden
  * propuesto con la versión del viaje, y que sin mejora no hay botón que aplicar.
  */

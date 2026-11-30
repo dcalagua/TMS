@@ -1,4 +1,4 @@
-// ── Optimización de secuencia y editor de ruta (ADR-031) ──
+// ── Optimización de secuencia y editor de ruta (ADR-034) ──
 // «Optimizar secuencia», «Editar ruta» y la comparación de motores del auto-plan.
 // Su propio mapa, fundido en `i18n.ts`. La clave sigue siendo el texto en español.
 export const EN_ROUTE_OPTIMIZATION: Record<string, string> = {

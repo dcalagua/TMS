@@ -8,7 +8,7 @@ import java.util.UUID;
 
 /**
  * One trip's stop order now, against another order - the optimiser's proposal or the route
- * editor's draft (ADR-031). Writes nothing; {@code POST .../sequence-optimization/apply} does.
+ * editor's draft (ADR-034). Writes nothing; {@code POST .../sequence-optimization/apply} does.
  *
  * @param tripVersion         send it back with the apply, so a trip changed in between is refused
  * @param applicable          whether the trip may still be resequenced (it has not left yet)

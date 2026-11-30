@@ -23,7 +23,7 @@ export interface RouteComparisonMapProps {
 }
 
 /**
- * Dos recorridos del mismo viaje sobre un mapa: el actual y el propuesto (ADR-031).
+ * Dos recorridos del mismo viaje sobre un mapa: el actual y el propuesto (ADR-034).
  *
  * Las líneas son rectas entre paradas, igual que en `TripStopMap`: dicen en qué orden se visita,
  * no por qué calles. La distancia de verdad es la cifra del panel, que viene del puerto de rutas.

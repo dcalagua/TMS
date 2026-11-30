@@ -57,7 +57,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Resequences one trip's stops (ADR-031): proposes the best order, measures any order a planner
+ * Resequences one trip's stops (ADR-034): proposes the best order, measures any order a planner
  * drafts by hand, and applies the one they choose.
  *
  * <h2>Proposes; a person applies</h2>

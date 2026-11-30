@@ -45,6 +45,22 @@ public class PublicApiPaths {
         return properties.basePath() + "/public/tracking/*";
     }
 
+    /**
+     * The delivery survey of a tracking link (V80, ADR-029 addendum): {@code POST} only, the token and the
+     * literal {@code survey}. The one write of the anonymous area - a rating of the link's own order, once.
+     */
+    public String trackingSurvey() {
+        return properties.basePath() + "/public/tracking/*/survey";
+    }
+
+    /**
+     * «¿Olvidaste tu contraseña?» (ADR-031): anonymous because the person cannot sign in. It reveals
+     * nothing - the answer is the same for every address - and it is rate limited.
+     */
+    public String passwordReset() {
+        return properties.basePath() + "/auth/password-reset";
+    }
+
     /** @see TmsApiProperties#publicDocumentation() */
     public boolean documentationIsPublic() {
         return properties.publicDocumentation();

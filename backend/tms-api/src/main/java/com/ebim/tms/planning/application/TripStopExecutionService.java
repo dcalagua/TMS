@@ -196,6 +196,13 @@ public class TripStopExecutionService {
             // paths must not produce two different-looking entries for one kind of fact.
             alerts.exceptionOpened(scope, saved, opened, stop);
         }
+        // The final customer (V80, ADR-032): the vehicle reached this stop's customers, or - the stop
+        // being resolved - is on its way to the next stop's. Queued in this transaction, never failing it.
+        if (target == StopExecutionStatus.ARRIVED) {
+            alerts.stopArrived(scope, saved, stop, occurredAt);
+        } else if (target.isResolved()) {
+            alerts.stopResolved(scope, saved, stop, occurredAt);
+        }
         if (target.isResolved() && !saved.hasUnresolvedStops()) {
             // The last outstanding stop (V75). A resolved stop cannot be reopened and a retry
             // returned above, so this runs once per trip; the dedupe key is the backstop.

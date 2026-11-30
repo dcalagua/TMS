@@ -135,7 +135,7 @@ class PortalPositionServiceTest {
     private void trip(TripStatus status) {
         when(portal.visibleTrip(CARRIER_SCOPE, TRIP)).thenReturn(new PortalTripRow(TRIP, "SH-0001", status,
                 LocalDate.now(), UUID.randomUUID(), null, null, OffsetDateTime.now(), "ABC-123", "Juan", 1, 0, 0, 0,
-                0, 0, 0));
+                0, 0, 0, 0, 0));
     }
 
     private static PortalPositionRequest request(PortalPositionRequest.Point... points) {

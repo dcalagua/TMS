@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import java.util.List;
 
 /**
- * Several engines' proposals for the same run, measured with one ruler (ADR-031,
+ * Several engines' proposals for the same run, measured with one ruler (ADR-034,
  * {@link ProposalMeter}). Writes nothing.
  *
  * <p>Each engine is run on the identical snapshot - same eligible orders, same free fleet, same

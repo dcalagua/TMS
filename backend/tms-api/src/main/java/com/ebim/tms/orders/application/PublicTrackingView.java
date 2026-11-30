@@ -16,6 +16,8 @@ import java.util.List;
  * @param vehiclePlate masked or null, per {@code company_settings.tracking_plate_display}
  * @param timeZone the company's zone, so the page shows times as the operation counts them
  * @param expiresAt when this link stops working
+ * @param survey whether the page may ask for a rating, and whether one was given (V80, ADR-029
+ *     addendum) - the rating only, never the comment
  */
 public record PublicTrackingView(
         String companyName,
@@ -30,10 +32,28 @@ public record PublicTrackingView(
         ProofOfDelivery proofOfDelivery,
         String timeZone,
         OffsetDateTime expiresAt,
-        OffsetDateTime generatedAt) {
+        OffsetDateTime generatedAt,
+        Survey survey) {
 
     public PublicTrackingView {
         timeline = List.copyOf(timeline);
+    }
+
+    /** The same view with the survey block replaced. */
+    public PublicTrackingView withSurvey(Survey replacement) {
+        return new PublicTrackingView(companyName, orderNumber, reference, destinationName, status, timeline,
+                arrivalWindow, carrierName, vehiclePlate, proofOfDelivery, timeZone, expiresAt, generatedAt,
+                replacement);
+    }
+
+    /**
+     * @param available the order reached a delivery outcome (delivered, partly, rejected, not delivered)
+     *     and no rating is on file yet - the page shows the form
+     * @param submitted a rating is on file for this order
+     * @param rating the stars on file, or null
+     */
+    public record Survey(boolean available, boolean submitted, Integer rating) {
+        public static final Survey NONE = new Survey(false, false, null);
     }
 
     /**

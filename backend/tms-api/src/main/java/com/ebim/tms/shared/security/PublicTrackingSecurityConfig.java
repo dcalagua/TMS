@@ -37,7 +37,8 @@ import org.springframework.web.cors.CorsConfigurationSource;
  *
  * <h2>Exactly one route</h2>
  *
- * <p>{@code GET} of {@link PublicApiPaths#trackingLink()} is permitted; everything else under the prefix
+ * <p>{@code GET} of {@link PublicApiPaths#trackingLink()} is permitted, and - since V80 (ADR-029 addendum) -
+ * {@code POST} of {@link PublicApiPaths#trackingSurvey()}, the customer's rating; everything else under the prefix
  * - another method, another path, a deeper path - is {@code denyAll()} and answers the same
  * {@code 404 resource-not-found} an unknown token gets. A controller added under {@code /public} without a
  * line here is refused, not published.
@@ -73,6 +74,8 @@ public class PublicTrackingSecurityConfig {
                 .requestCache(cache -> cache.disable())
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.GET, publicApiPaths.trackingLink()).permitAll()
+                        // V80, ADR-029 addendum: the one write - a rating of the link's own order.
+                        .requestMatchers(HttpMethod.POST, publicApiPaths.trackingSurvey()).permitAll()
                         .anyRequest().denyAll())
                 .exceptionHandling(handling -> handling
                         .authenticationEntryPoint(notFound)

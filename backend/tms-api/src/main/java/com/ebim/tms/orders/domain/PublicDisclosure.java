@@ -1,12 +1,12 @@
 package com.ebim.tms.orders.domain;
 
+import com.ebim.tms.shared.notification.CustomerDisclosure;
 import com.ebim.tms.shared.settings.TrackingPlateDisplay;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
-import java.time.temporal.ChronoUnit;
 
 /**
  * The few transformations that decide how much of a fact an anonymous tracking link may publish
@@ -32,23 +32,8 @@ public final class PublicDisclosure {
      * of them is masked whole, because "the last three" would then be all of it.
      */
     public static String plate(String licensePlate, TrackingPlateDisplay display) {
-        if (licensePlate == null || licensePlate.isBlank() || display != TrackingPlateDisplay.MASKED) {
-            return null;
-        }
-        String plate = licensePlate.trim();
-        long significant = plate.chars().filter(Character::isLetterOrDigit).count();
-        long keepFrom = significant <= PLATE_VISIBLE ? Long.MAX_VALUE : significant - PLATE_VISIBLE;
-        StringBuilder out = new StringBuilder(plate.length());
-        long seen = 0;
-        for (char c : plate.toCharArray()) {
-            if (Character.isLetterOrDigit(c)) {
-                out.append(seen >= keepFrom ? c : MASK);
-                seen++;
-            } else {
-                out.append(c);
-            }
-        }
-        return out.toString();
+        // ADR-032: the same rule serves the customer messages, so it lives in shared.
+        return CustomerDisclosure.plate(licensePlate, display);
     }
 
     /**
@@ -84,17 +69,9 @@ public final class PublicDisclosure {
      */
     public static ArrivalWindow arrivalWindow(OffsetDateTime estimate, LocalDate planningDate, LocalTime windowStart,
             LocalTime windowEnd, ZoneId zone) {
-        if (estimate != null) {
-            OffsetDateTime centred = estimate.minus(ESTIMATE_WINDOW.dividedBy(2));
-            OffsetDateTime from = centred.truncatedTo(ChronoUnit.HOURS)
-                    .plusMinutes((centred.getMinute() / 15) * 15L);
-            return new ArrivalWindow(from, from.plus(ESTIMATE_WINDOW), ArrivalWindow.ESTIMATE);
-        }
-        if (planningDate != null && windowStart != null && windowEnd != null && windowEnd.isAfter(windowStart)) {
-            return new ArrivalWindow(planningDate.atTime(windowStart).atZone(zone).toOffsetDateTime(),
-                    planningDate.atTime(windowEnd).atZone(zone).toOffsetDateTime(), ArrivalWindow.SERVICE_WINDOW);
-        }
-        return null;
+        CustomerDisclosure.Window window =
+                CustomerDisclosure.arrivalWindow(estimate, planningDate, windowStart, windowEnd, zone);
+        return window == null ? null : new ArrivalWindow(window.from(), window.to(), window.basis());
     }
 
     private static String truncate(String value, int max) {

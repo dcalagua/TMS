@@ -8,7 +8,7 @@ import { t } from "../../../lib/i18n";
 import { labelOf } from "./sequenceUtils";
 
 /**
- * Lo que comparten el optimizador y el editor manual (ADR-031): el antes y el después de una
+ * Lo que comparten el optimizador y el editor manual (ADR-034): el antes y el después de una
  * secuencia, con las mismas cuatro cifras, el mismo mapa y la misma lista de paradas.
  *
  * Las cifras salen del backend y ninguna se recalcula aquí: kilómetros del puerto de rutas,

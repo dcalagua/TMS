@@ -21,7 +21,7 @@ export interface RouteSequenceToolsProps {
 }
 
 /**
- * Los dos botones de secuencia de un viaje (ADR-031) y sus drawers: «Optimizar secuencia» y
+ * Los dos botones de secuencia de un viaje (ADR-034) y sus drawers: «Optimizar secuencia» y
  * «Editar ruta». Se ponen igual en el espacio de trabajo del viaje y en el tablero de planificación,
  * así que viven juntos aquí y cada pantalla solo dice qué hacer con el viaje que vuelve.
  *
