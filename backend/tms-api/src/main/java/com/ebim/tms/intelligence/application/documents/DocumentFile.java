@@ -15,8 +15,11 @@ import java.util.HexFormat;
 import java.util.Iterator;
 import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
+import javax.imageio.ImageReadParam;
+import javax.imageio.ImageReader;
 import javax.imageio.ImageWriteParam;
 import javax.imageio.ImageWriter;
+import javax.imageio.stream.ImageInputStream;
 import javax.imageio.stream.ImageOutputStream;
 
 /**
@@ -38,6 +41,9 @@ public record DocumentFile(AiContent content, String mediaType, int bytes, Strin
     /** Above this an image is re-encoded even if small enough in pixels (provider limit is 5 MB). */
     static final int REENCODE_ABOVE_BYTES = 3_750_000;
     static final int PROVIDER_IMAGE_LIMIT = 5 * 1024 * 1024;
+    /** Above this a photo is refused before it is decoded (NS-04): a 50 MP camera is well inside it. */
+    static final long MAX_PIXELS = 60_000_000L;
+    static final int MAX_DECLARED_EDGE = 16_000;
 
     public static DocumentFile of(byte[] data, String filename) {
         if (data == null || data.length == 0) {
@@ -97,8 +103,11 @@ public record DocumentFile(AiContent content, String mediaType, int bytes, Strin
     static byte[] reduce(byte[] data) {
         BufferedImage source;
         try {
-            source = ImageIO.read(new ByteArrayInputStream(data));
+            source = decodeBounded(data);
         } catch (IOException | RuntimeException undecodable) {
+            if (undecodable instanceof InvalidRequestException refused) {
+                throw refused;
+            }
             return null;
         }
         if (source == null) {
@@ -138,6 +147,46 @@ public record DocumentFile(AiContent content, String mediaType, int bytes, Strin
             return out.toByteArray();
         } catch (IOException | RuntimeException failed) {
             return null;
+        }
+    }
+
+    /**
+     * Decodes the image without ever allocating the raster its header merely claims (security review
+     * 2026-11-30, NS-04). A few kilobytes of PNG can declare 30000 x 30000 pixels; {@code ImageIO.read}
+     * would try to allocate gigabytes on the heap every tenant shares and die with an
+     * {@link OutOfMemoryError} that nothing catches. The dimensions are read from the header first and
+     * refused above {@link #MAX_PIXELS}; what is admitted is decoded subsampled, so the raster is never
+     * much larger than the {@link #MAX_EDGE} it is about to be scaled to.
+     *
+     * @return the decoded image, or {@code null} when no JDK reader handles the format (WebP)
+     * @throws InvalidRequestException when the declared dimensions are out of bounds
+     */
+    static BufferedImage decodeBounded(byte[] data) throws IOException {
+        try (ImageInputStream in = ImageIO.createImageInputStream(new ByteArrayInputStream(data))) {
+            if (in == null) {
+                return null;
+            }
+            Iterator<ImageReader> readers = ImageIO.getImageReaders(in);
+            if (!readers.hasNext()) {
+                return null;
+            }
+            ImageReader reader = readers.next();
+            try {
+                reader.setInput(in, true, true);
+                int width = reader.getWidth(0);
+                int height = reader.getHeight(0);
+                if (width <= 0 || height <= 0 || width > MAX_DECLARED_EDGE || height > MAX_DECLARED_EDGE
+                        || (long) width * height > MAX_PIXELS) {
+                    throw new InvalidRequestException("The photo's dimensions are too large to read; send a photo"
+                            + " of at most " + (MAX_PIXELS / 1_000_000) + " megapixels.");
+                }
+                ImageReadParam param = reader.getDefaultReadParam();
+                int step = Math.max(1, Math.max(width, height) / MAX_EDGE);
+                param.setSourceSubsampling(step, step, 0, 0);
+                return reader.read(0, param);
+            } finally {
+                reader.dispose();
+            }
         }
     }
 
