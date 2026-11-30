@@ -125,3 +125,12 @@ directory listing for the rest; they are named after the feature they describe.
 
 Reports are listed oldest first. Where two disagree, the later one measured it again - see its own
 statement of what it re-derived rather than assuming the earlier figure still holds.
+
+## Informes de ejecución retirados de la raíz (2026-11-30)
+
+Los 40 informes `TMS_*.md` que vivían en la raíz del repositorio (resultados de las noches
+`TMS_OVERNIGHT_*`, de la fase 2 `TMS_PHASE2_*`, de QAS `TMS_QAS_*`, `TMS_ENTERPRISE_READINESS.md`,
+`TMS_REMEDIATION_REPORT.md`, `TMS_RUNTIME_DIAGNOSIS.md` y `TMS_FINAL_*`) se retiraron del árbol: eran
+registros de una corrida, no documentación viva. Algunos documentos de `docs/` los siguen citando
+como fuente; se leen desde el historial, por ejemplo
+`git show c8478be:TMS_QAS_RUNTIME_CERTIFICATION.md`.
