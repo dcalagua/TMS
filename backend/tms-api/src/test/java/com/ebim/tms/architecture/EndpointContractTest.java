@@ -3,6 +3,7 @@ package com.ebim.tms.architecture;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ebim.tms.iam.provisioning.security.PlatformCaller;
+import com.ebim.tms.tracking.application.GpsWebhookService;
 import com.ebim.tms.integration.application.IntegrationPrincipal;
 import com.ebim.tms.shared.security.CompanyScope;
 import com.tngtech.archunit.core.domain.JavaClass;
@@ -124,13 +125,17 @@ class EndpointContractTest {
      * <p>The MasterAdmin provisioning handlers are excluded for the same reason, one level up: they
      * create the company, so there is no company to scope them to. They are recognised by taking a
      * {@link PlatformCaller}, which only the MasterAdmin chain produces, and are guarded by scope.
+     *
+     * <p>The GPS vendor webhook (V85) is machine-to-machine too: its tenant is the connection's company,
+     * resolved from the signed URL by {@code GpsWebhookAuthenticationFilter}. It is recognised by taking
+     * a {@link GpsWebhookService.Caller}, which only that filter produces.
      */
     @ArchTest
     void permission_guarded_endpoints_declare_the_company_they_are_scoped_to(JavaClasses classes) {
         List<String> offenders = new ArrayList<>();
         for (Method handler : handlersIn(classes)) {
             if (!handler.isAnnotationPresent(PreAuthorize.class) || takes(handler, IntegrationPrincipal.class)
-                    || takes(handler, PlatformCaller.class)) {
+                    || takes(handler, PlatformCaller.class) || takes(handler, GpsWebhookService.Caller.class)) {
                 continue;
             }
             if (!takes(handler, CompanyScope.class)) {

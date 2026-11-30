@@ -1,5 +1,6 @@
 package com.ebim.tms.shared.reference;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -36,4 +37,15 @@ public interface TripTrackingLookupPort {
      * {@link TrackingIntakeOutcome#UNKNOWN_SHIPMENT}.
      */
     Map<String, TrackedTrip> findByShipmentNumbers(UUID companyId, List<String> shipmentNumbers);
+
+    /**
+     * The trip each of these vehicles is running <em>right now</em> - status {@code IN_TRANSIT} - keyed
+     * by vehicle id; a vehicle with no trip on the road is simply absent (V85, ADR-007 addendum).
+     *
+     * <p>This is how a vendor feed keyed on its own device ids reaches a shipment: device -> vehicle
+     * through {@code tms.gps_device_mapping}, vehicle -> trip here. A vehicle that is not on the road
+     * has no entry, so its position is never stored (ADR-033 section 5: no off-duty positions). Should
+     * a vehicle ever have two trips on the road, the one that left last wins.
+     */
+    Map<UUID, TrackedTrip> findOnRoadByVehicleIds(UUID companyId, Collection<UUID> vehicleIds);
 }

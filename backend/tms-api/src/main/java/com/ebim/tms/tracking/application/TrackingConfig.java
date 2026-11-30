@@ -14,6 +14,6 @@ import org.springframework.context.annotation.Configuration;
  * month later.
  */
 @Configuration
-@EnableConfigurationProperties(TrackingProperties.class)
+@EnableConfigurationProperties({TrackingProperties.class, GpsProperties.class})
 public class TrackingConfig {
 }

@@ -122,6 +122,9 @@ class SchemaExposureIntegrationTest {
             // V80: customer notifications (ADR-032) and the delivery survey (ADR-029 addendum).
             "customer_notification_policy", "order_notification_contact", "customer_notification",
             "delivery_survey",
+            // V85: GPS vendor connections and their device mapping (ADR-007 addendum). Configuration: the
+            // full grant - a connection is removed, a mapping is replaced whole.
+            "gps_provider_connection", "gps_device_mapping",
             // V56: MasterAdmin commercial entitlements. Same posture as V51 - owner only, tms_app holds
             // no grant and a deny-all policy; the scoped read goes through a SECURITY DEFINER function.
             "platform_entitlement_applied", "platform_entitlement_audit", "platform_entitlement_jti",
@@ -207,7 +210,9 @@ class SchemaExposureIntegrationTest {
             "fleet_document", "fleet_document_policy", "fleet_compliance_settings",
             // V80: customer notifications and the delivery survey.
             "customer_notification_policy", "order_notification_contact", "customer_notification",
-            "delivery_survey");
+            "delivery_survey",
+            // V85: GPS vendor connections (and a carrier session sees none of them).
+            "gps_provider_connection", "gps_device_mapping");
 
     /**
      * The only tables allowed to carry a {@code company_id} and <em>not</em> the tenant policy.

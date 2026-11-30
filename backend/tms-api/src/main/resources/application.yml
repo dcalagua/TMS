@@ -365,6 +365,49 @@ tms:
     # The most positions one read returns. The map draws a recent trail, not a forensic
     # reconstruction; the application clamps this to 2000 whatever is configured.
     track-limit: ${TMS_TRACKING_TRACK_LIMIT:200}
+  gps:
+    # GPS vendor connections (V85, ADR-007 addendum, docs/integrations/GPS_PROVIDERS_V1.md).
+    # Connections are per company and configured on the screen; their credentials are sealed with
+    # tms.integration.webhooks.secret-key (TMS_WEBHOOK_SECRET_KEY) - without that key no connection
+    # can be created. Positions go through the tracking intake, only for vehicles on a trip
+    # IN_TRANSIT, and never move a lifecycle.
+    polling:
+      # OFF by default: polling spends the customer's vendor API quota, so a deployment turns it on
+      # deliberately. The generic webhook does not depend on this flag.
+      enabled: ${TMS_GPS_POLLING_ENABLED:false}
+      # How often the poller looks for due connections (each has its own interval, >= 30s).
+      tick: ${TMS_GPS_POLLING_TICK:15s}
+      batch-size: ${TMS_GPS_POLLING_BATCH_SIZE:20}
+      # A claimed connection is not claimed again by another instance until this passes, even if
+      # the claiming node dies mid-poll.
+      lease: ${TMS_GPS_POLLING_LEASE:2m}
+      # The oldest point a poll asks for (Geotab LogRecord backfill after a gap).
+      max-backfill: ${TMS_GPS_POLLING_MAX_BACKFILL:10m}
+      # Circuit breaker: after this many failed polls in a row the connection rests for open-for.
+      failures-to-open: ${TMS_GPS_POLLING_FAILURES_TO_OPEN:5}
+      open-for: ${TMS_GPS_POLLING_OPEN_FOR:15m}
+      # The minimum pause after a vendor says "too many requests" without saying how long.
+      rate-limit-backoff: ${TMS_GPS_POLLING_RATE_LIMIT_BACKOFF:5m}
+    webhook:
+      # A signed push older (or newer) than this is refused as a possible replay.
+      tolerance: ${TMS_GPS_WEBHOOK_TOLERANCE:5m}
+      max-body-bytes: ${TMS_GPS_WEBHOOK_MAX_BODY_BYTES:1048576}
+      max-positions: ${TMS_GPS_WEBHOOK_MAX_POSITIONS:500}
+    request-timeout: ${TMS_GPS_REQUEST_TIMEOUT:15s}
+    geotab:
+      default-server: ${TMS_GPS_GEOTAB_DEFAULT_SERVER:https://my.geotab.com}
+      # A Geotab server (and every federation redirect it answers with) must be one of these hosts
+      # or a subdomain of one: the server field is typed by an administrator and fetched by TMS.
+      allowed-hosts: ${TMS_GPS_GEOTAB_ALLOWED_HOSTS:geotab.com}
+    wialon:
+      default-url: ${TMS_GPS_WIALON_DEFAULT_URL:https://hst-api.wialon.com}
+      # A Wialon session dies after ~5 minutes idle; past this TMS sends a keep-alive (avl_evts)
+      # before using it, and logs in again when the keep-alive says the session is gone.
+      session-idle: ${TMS_GPS_WIALON_SESSION_IDLE:4m}
+    # DEVELOPMENT ONLY, like the webhook flags: http:// endpoints and endpoints inside the
+    # deployment's own network (a server-side request forgery primitive otherwise).
+    allow-insecure-endpoints: ${TMS_GPS_ALLOW_INSECURE_ENDPOINTS:false}
+    allow-private-network-endpoints: ${TMS_GPS_ALLOW_PRIVATE_ENDPOINTS:false}
   live-fleet:
     # The live fleet map (ADR-033, GET /monitoring/live-fleet). Polled by the screen; no push
     # channel. A position older than stale-after is "sin señal"; an ETA this close to the window's

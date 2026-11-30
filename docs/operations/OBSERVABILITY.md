@@ -41,7 +41,11 @@ either direction — it caught two wrong names in the first version of this docu
 | `tms.routing.provider.duration` | `provider` | Timer. Latency here becomes planning latency |
 | `tms.routing.matrix.duration` | | Timer. One planning run's whole distance resolution |
 | `tms.routing.provider.matrix.duration` | `provider` | Timer. One provider table call (OSRM `/table`) for a matrix; slow here = slow optimisation |
-| `tms.tracking.positions` | `outcome` | Positions accepted or rejected. **Zero is normal** — ADR-007 ships no vendor adapter |
+| `tms.tracking.positions` | `outcome` | Positions accepted or rejected by the intake, from every source (partner API, carrier portal/app, GPS vendors). Zero is normal for a company with no feed |
+| **`tms.gps.polls`** | `provider` = `GEOTAB` / `WIALON`, `outcome` = `OK` / `FAILED` / `AUTH_FAILED` / `RATE_LIMITED` / `SKIPPED_SUSPENDED` | **V85.** One per polled connection per pass (only when GPS polling is switched on). `AUTH_FAILED` is a customer who changed the vendor password - it does not fix itself; `RATE_LIMITED` climbing = intervals too short for the vendor's quota. Five failures in a row open the connection's circuit for `open-for` |
+| **`tms.gps.poll.duration`** | `provider` | **V85.** Timer. One vendor round trip plus the relay. Slow here is the vendor, not TMS |
+| **`tms.gps.positions`** | `provider`, `outcome` = `RECORDED` / `DUPLICATE` / `THINNED` / `STALE` / `INVALID` / `UNKNOWN_DEVICE` / `UNMAPPED_DEVICE` / `NOT_ON_ROAD` | **V85.** What became of vendor positions. `NOT_ON_ROAD` is the privacy rule working (no off-duty positions are stored). `UNKNOWN_DEVICE`/`UNMAPPED_DEVICE` climbing = the device mapping screen needs a visit |
+| **`tms.gps.webhook.requests`** | `outcome` = `ACCEPTED` / `UNAUTHENTICATED` / `INVALID` | **V85.** Generic GPS webhook pushes. `UNAUTHENTICATED` climbing = a vendor with the wrong secret (rotated?) or somebody probing connection ids |
 | `tms.tender.waterfall` | | Waterfalls started and ended |
 | `tms.tender.waterfall.advances` | | Steps to the next carrier. Zero while waterfalls run means none are advancing — see debt D4, there is no automatic advance |
 | **`tms.settlement.decisions`** | `outcome` = `approved` / `rejected` | **JOB 24.** Rejections climbing = a carrier billing off an old tariff, or a tolerance tuned too tight. Invisible in a single "invoices processed" figure |

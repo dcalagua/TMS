@@ -108,6 +108,13 @@ public interface TripRepository extends JpaRepository<Trip, UUID>, JpaSpecificat
     List<Trip> findByShipmentNumberInAndCompanyId(Collection<String> shipmentNumbers, UUID companyId);
 
     /**
+     * The trips of these vehicles in one status - {@code IN_TRANSIT} for the GPS vendor feeds (V85),
+     * which know a device and therefore a vehicle, never a shipment number. Served by
+     * {@code ix_trip_company_on_road} (V81) for the on-road case.
+     */
+    List<Trip> findByCompanyIdAndStatusAndVehicleIdIn(UUID companyId, TripStatus status, Collection<UUID> vehicleIds);
+
+    /**
      * The publishable set for {@code ShipmentPublicationAdapter}: this company's trips in one of
      * {@code statuses}, touched at or after {@code updatedSince}, oldest-touched first with
      * {@code id} as the tie-breaker for a deterministic page boundary - the same shape
