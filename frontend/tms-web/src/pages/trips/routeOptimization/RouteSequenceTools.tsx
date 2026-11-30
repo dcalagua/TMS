@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { Box, Button } from "@mui/material";
-import { AutoAwesomeRounded, EditRoadRounded } from "@mui/icons-material";
+import { AltRouteRounded, AutoAwesomeRounded, EditRoadRounded } from "@mui/icons-material";
 import type { TripDetailView, TripStatus, TripStopView } from "../../../shared/api/planningApi";
 import { t } from "../../../lib/i18n";
 import { RouteOptimizationDrawer } from "./RouteOptimizationDrawer";
 import { ManualRouteEditorDrawer } from "./ManualRouteEditorDrawer";
+import { EnRouteOptimizationDrawer } from "../dynamicPlanning/EnRouteOptimizationDrawer";
 
 /** Antes de que el vehículo salga: lo mismo que decide el backend (`RESEQUENCEABLE`). */
 const RESEQUENCEABLE: TripStatus[] = ["DRAFT", "CONFIRMED", "READY_FOR_DISPATCH"];
@@ -25,11 +26,26 @@ export interface RouteSequenceToolsProps {
  * «Editar ruta». Se ponen igual en el espacio de trabajo del viaje y en el tablero de planificación,
  * así que viven juntos aquí y cada pantalla solo dice qué hacer con el viaje que vuelve.
  *
- * Desaparecen cuando el vehículo ya salió o el viaje tiene menos de dos paradas: no hay nada que
- * ordenar, y ofrecerlo para rechazarlo después sería ruido.
+ * Cuando el vehículo ya salió los dos se cambian por «Reoptimizar en ruta» (ADR-037), que solo mueve
+ * las paradas pendientes y calcula desde donde está el camión; con menos de dos pendientes no hay
+ * nada que ordenar, y ofrecerlo para rechazarlo después sería ruido.
  */
 export function RouteSequenceTools({ companyId, tripId, status, stops, canManage, onChanged, size = "small" }: RouteSequenceToolsProps) {
-  const [open, setOpen] = useState<"optimize" | "edit" | null>(null);
+  const [open, setOpen] = useState<"optimize" | "edit" | "en-route" | null>(null);
+  if (status === "IN_TRANSIT") {
+    if (stops.filter((stop) => stop.executionStatus === "PENDING").length < 2) return null;
+    return (
+      <>
+        <Button size={size} variant="contained" startIcon={<AltRouteRounded />} onClick={() => setOpen("en-route")}>
+          {t("Reoptimizar en ruta")}
+        </Button>
+        {open === "en-route" && (
+          <EnRouteOptimizationDrawer companyId={companyId} tripId={tripId} canApply={canManage}
+            onClose={() => setOpen(null)} onApplied={onChanged} />
+        )}
+      </>
+    );
+  }
   if (!RESEQUENCEABLE.includes(status) || stops.length < 2) return null;
 
   return (

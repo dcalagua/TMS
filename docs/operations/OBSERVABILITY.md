@@ -25,7 +25,7 @@ value. That is why no metric below carries an amount, a company id, or a carrier
 
 ## 2. Business metrics
 
-**Fourteen signals.** Each was added because somebody would need it at 02:00, not to make a
+**Seventeen signals.** Each was added because somebody would need it at 02:00, not to make a
 dashboard look full. `MetricCatalogueTest` fails the build if this table and the code disagree in
 either direction — it caught two wrong names in the first version of this document.
 
@@ -46,6 +46,8 @@ either direction — it caught two wrong names in the first version of this docu
 | `tms.tender.waterfall.advances` | | Steps to the next carrier. Zero while waterfalls run means none are advancing — see debt D4, there is no automatic advance |
 | **`tms.settlement.decisions`** | `outcome` = `approved` / `rejected` | **JOB 24.** Rejections climbing = a carrier billing off an old tariff, or a tolerance tuned too tight. Invisible in a single "invoices processed" figure |
 | **`tms.costing.own_fleet.quotes`** | `outcome` = `costed` / `incomplete` / `no_profile` / `no_vehicle` / `not_own_fleet` | **JOB 24.** A *configuration* signal. `no_profile` climbing after a fleet expansion is somebody having added trucks and not their rates |
+| **`tms.planning.en_route.optimizations`** | `outcome` = `proposed_improved` / `proposed_unchanged` / `applied` / `conflict` | **ADR-037.** Re-optimising trips on the road. `conflict` climbing = dispatchers deciding on stale proposals (drivers closing stops while they read) - shorten the time between proposing and applying. `applied` at zero while proposals are improved = nobody trusts the figures |
+| **`tms.planning.urgent_insertions`** | `outcome` = `evaluated` / `no_option` / `not_eligible` / `applied_draft` / `applied_confirmed` / `applied_on_road` | **ADR-037.** Same-day urgent orders. `no_option` climbing = today's fleet is full or loaded before urgent orders arrive; `applied_on_road` is the share inserted with goods declared on board |
 
 ### Reading `tms.costing.own_fleet.quotes`
 

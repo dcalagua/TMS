@@ -7,6 +7,8 @@
 **Supersedes in part:** ADR-011's closing line "Route optimisation - choosing the sequence rather
 than scheduling it - stays deferred"; `PlanningEngine`'s and `PlanningMode`'s "OR-Tools is deferred
 by decision" notes
+**Amended by:** ADR-037 (section 5: the pending stops of a trip on the road may be re-sequenced by a
+person; "live re-optimisation of trips in execution" leaves the not-done list)
 **Constrained by:** ADR-010 (routing provider port), ADR-011 (stop ETA), ADR-014 (release and
 eligibility), ADR-022 (load geometry), ADR-005 (tenant RLS)
 

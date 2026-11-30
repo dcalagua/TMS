@@ -352,6 +352,126 @@ public class TripService {
         return assembler.toDetail(saved, scope.companyId());
     }
 
+    /**
+     * «Pedido urgente» (ADR-037): one of today's released orders joins one of today's trips at a chosen
+     * position, through the same checks and the same ledger as {@link #assignOrder} - origin and date of
+     * the run, not already on a trip, unit height, capacity, the allocation lock, the assignment row, the
+     * stop list - plus the rules of {@link UrgentInsertionPolicy} for a trip that is no longer a draft.
+     *
+     * <ul>
+     *   <li>capacity is the live vehicle's on a draft, the frozen snapshot on a committed trip;</li>
+     *   <li>on the road the order goes straight to {@code IN_EXECUTION}, like its trip-mates did at
+     *       departure, and its stop can only go after the stops already reached;</li>
+     *   <li>a confirmed trip announces {@code SHIPMENT_CHANGED} ({@code change=ORDER_ADDED}); a trip on
+     *       the road does not - the warehouse ignores plan events once the load has shipped.</li>
+     * </ul>
+     *
+     * @param position   1-based place of the order's stop in the trip's whole sequence; ignored when the
+     *                   trip already stops at the order's destination (the order is delivered there)
+     * @param baselineKm what the remaining route measured before, for the V78 record
+     * @param resultKm   what it measures with the order, likewise
+     */
+    @Transactional
+    @SuppressWarnings("java:S107")
+    public Trip insertUrgentOrder(CompanyScope scope, UUID tripId, UUID orderId, Long version, boolean goodsOnBoard,
+            int position, String source, java.math.BigDecimal baselineKm, java.math.BigDecimal resultKm) {
+        Trip trip = lockedTrip(scope, tripId);
+        requireCurrentVersion("trip", trip.version(), version);
+        String refusal = UrgentInsertionPolicy.refusal(trip.status(), goodsOnBoard);
+        if (refusal != null) {
+            throw new ConflictException(switch (refusal) {
+                case UrgentInsertionPolicy.TRUCK_LOADED -> "Trip " + trip.tripNumber()
+                        + " is loaded and ready for dispatch: an urgent order cannot join it now. Add it once it is on"
+                        + " the road with the goods on board, or choose another trip.";
+                case UrgentInsertionPolicy.GOODS_NOT_ON_BOARD -> "Trip " + trip.tripNumber()
+                        + " is on the road and left without this order's goods. It can take the order only if the"
+                        + " goods are already on the vehicle: confirm that, or choose a trip that has not left.";
+                default -> "Trip " + trip.tripNumber() + " is " + trip.status() + " and can no longer take orders.";
+            });
+        }
+        if (!trip.planningDate().equals(scope.today())) {
+            throw new ConflictException("Trip " + trip.tripNumber() + " is planned for " + trip.planningDate()
+                    + ": an urgent order joins one of today's trips.");
+        }
+        PlanningRun run = trip.isDraft() ? requireDraftRun(scope, trip.planningRunId())
+                : planningRunRepository.findByIdAndCompanyId(trip.planningRunId(), scope.companyId())
+                        .orElseThrow(() -> new ResourceNotFoundException("Planning run not found."));
+        PlannableOrder order = orderPlanningPort.findAssignable(orderId, scope.companyId())
+                .orElseThrow(() -> new InvalidRequestException(
+                        "orderId does not reference an order that is ready for planning in this company."));
+        requireOrderFitsRun(order, run);
+        requireNotAlreadyOnThisTrip(trip, order);
+        requireNotAlreadyAssignedWhole(order);
+        boolean onRoad = trip.status() == TripStatus.IN_TRANSIT;
+        TripStop existing = trip.stops().stream()
+                .filter(stop -> stop.destinationId().equals(order.destinationId())).findFirst().orElse(null);
+        if (onRoad && existing != null && existing.executionStatus() != com.ebim.tms.planning.domain.StopExecutionStatus.PENDING) {
+            throw new ConflictException("Trip " + trip.tripNumber() + " has already reached " + "the destination of order "
+                    + order.orderNumber() + ": it cannot be delivered there on this trip.");
+        }
+
+        OrderAllocation before = allocationOf(order, scope.companyId());
+        if (before.isFullyAllocated()) {
+            throw new ConflictException("Order " + order.orderNumber() + " is already fully assigned to trips.");
+        }
+        OrderAmounts amounts = before.pending();
+        CapacityLimits limits = trip.isDraft() || !trip.hasCapacitySnapshot()
+                ? liveLimits(trip, scope.companyId()) : CapacityLimits.ofSnapshot(trip);
+        requireUnitsFit(order, trip, limits);
+        CapacityLoad load = assignments.currentLoad(trip.id(), scope.companyId(), limits)
+                .plus(assignments.sliceLoad(order, amounts, scope.companyId(), limits));
+        capacityService.requireWithinCapacity(
+                "Order " + order.orderNumber() + " does not fit trip " + trip.tripNumber(), limits, load);
+
+        UUID actorId = auditActorProvider.requireAppUserId();
+        orderPlanningPort.allocate(order.id(), scope.companyId(), amounts);
+        assignments.open(trip, order, amounts, actorId);
+        assignments.refreshStops(trip, scope.companyId(), actorId);
+
+        // The stop list appended the new destination at the end; put it where the planner chose. The
+        // stops already reached stay in front of it whatever was asked.
+        List<UUID> sequence = new java.util.ArrayList<>(trip.stops().stream()
+                .sorted(Comparator.comparingInt(TripStop::sequence)).map(TripStop::destinationId).toList());
+        int fixed = onRoad ? (int) trip.stops().stream()
+                .filter(stop -> stop.executionStatus() != com.ebim.tms.planning.domain.StopExecutionStatus.PENDING)
+                .count() : 0;
+        int placedAt = existing != null ? sequence.indexOf(order.destinationId())
+                : Math.max(fixed, Math.min(sequence.size() - 1, position - 1));
+        if (existing == null) {
+            sequence.remove(order.destinationId());
+            sequence.add(placedAt, order.destinationId());
+        }
+        trip.resequence(sequence, source, baselineKm, resultKm, OffsetDateTime.now(), actorId);
+        if (onRoad) {
+            // ADR-009: an order on a vehicle that has left is in execution - the departure already happened,
+            // so it is told now what its trip-mates were told then.
+            orderPlanningPort.lockForExecution(Set.of(order.id()), scope.companyId());
+            orderPlanningPort.markInExecution(order.id(), scope.companyId());
+        }
+        Trip saved = save(trip);
+
+        if (saved.confirmedAt() != null && !onRoad) {
+            Map<String, Object> change = new LinkedHashMap<>();
+            change.put("change", "ORDER_ADDED");
+            change.put("orderNumber", order.orderNumber());
+            change.put("urgent", true);
+            events.publish(scope, saved, ShipmentEventType.SHIPMENT_CHANGED, OffsetDateTime.now(), change);
+        }
+        Map<String, Object> detail = new LinkedHashMap<>();
+        detail.put("orderNumber", order.orderNumber());
+        detail.put("urgent", true);
+        detail.put("tripStatus", saved.status().name());
+        detail.put("position", placedAt + 1);
+        if (onRoad) {
+            detail.put("goodsOnBoard", true);
+        }
+        if (baselineKm != null && resultKm != null) {
+            detail.put("addedKm", resultKm.subtract(baselineKm).toPlainString());
+        }
+        auditRecorder.record(scope, AuditAggregateType.TRIP, saved.id(), AuditAction.ASSIGN_ORDER, detail);
+        return saved;
+    }
+
     @Transactional
     public TripDetailView removeOrder(CompanyScope scope, UUID tripId, UUID orderId, String reason) {
         Trip trip = lockedDraftTripForAssignment(scope, tripId);

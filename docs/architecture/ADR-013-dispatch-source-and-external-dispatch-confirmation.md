@@ -250,6 +250,11 @@ This ADR changes no editing rule. The rules as they stand are the contract:
   `LOADING` onwards that is its operational exception, never an automatic cancellation.
 - **The driver** may still change in `CONFIRMED` and `READY_FOR_DISPATCH`. That change will produce
   `SHIPMENT_CHANGED` / `TRANSPORT_PLAN_UPDATED`. It is reserved since V20 and has no producer yet.
+- **Amended by ADR-037 (2026-11-30).** One urgent order released for the same day may join a
+  `CONFIRMED` trip (announced as `SHIPMENT_CHANGED` with `change=ORDER_ADDED`), or an `IN_TRANSIT`
+  trip when the office states its goods are already on board (not announced: the WMS ignores plan
+  events once `SHIPPED`). `READY_FOR_DISPATCH` refuses it. The vehicle still never changes, and no
+  order ever leaves a confirmed trip except by cancelling it.
 
 ### 10. Cancellation across the boundary
 

@@ -24,6 +24,7 @@ import { R } from "../../theme";
 import { DocumentReportDrawer, type SaveOutcome } from "./DocumentReportDrawer";
 import { PositionSharingCard } from "./PositionSharing";
 import { OfflineBanner } from "./OfflineBanner";
+import { RouteChangeBanner } from "./RouteChangeBanner";
 import { usePortalOffline } from "./offline/offlineContext";
 import {
   applyOutboxOverlay, nextPendingDocument, type ShownDocument, type ShownOrder, type ShownTripDetail,
@@ -206,6 +207,7 @@ export function PortalTripPage() {
       ) : (
         <>
           <OfflineBanner savedAt={served?.savedAt ?? null} />
+          <RouteChangeBanner tripId={trip.tripId} change={detail.routeChange} onOpenChat={() => setTab("chat")} />
           {canExecute && (
             <PositionSharingCard onTheRoad={onTheRoad}
               trip={{ tripId: trip.tripId, companyId, shipmentNumber: trip.shipmentNumber }} />

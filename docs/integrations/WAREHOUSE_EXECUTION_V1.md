@@ -108,12 +108,23 @@ contract does not promise that a trip can be split across loads.** That would be
 | Contract event | TMS event (outbox, webhook) | When | Status |
 |---|---|---|---|
 | `TRANSPORT_PLAN_CONFIRMED` | `SHIPMENT_CONFIRMED` | The planning run is confirmed and the trip is committed | produced today |
-| `TRANSPORT_PLAN_UPDATED` | `SHIPMENT_CHANGED` | The driver changes on a `CONFIRMED` / `READY_FOR_DISPATCH` trip | produced today (`TripService.announcePlanChange`) |
+| `TRANSPORT_PLAN_UPDATED` | `SHIPMENT_CHANGED` | The driver changes on a `CONFIRMED` / `READY_FOR_DISPATCH` trip (metadata `change=DRIVER`); the stop order changes before departure (`change=STOP_SEQUENCE`, ADR-034); an urgent order joins a `CONFIRMED` trip (`change=ORDER_ADDED`, ADR-037) | produced today (`TripService.announcePlanChange`, `TripSequenceOptimizationService`, `TripService.insertUrgentOrder`) |
 | `TRANSPORT_PLAN_CANCELLED` | `SHIPMENT_CANCELLED` | A committed trip is cancelled | produced today |
 
-**Orders and vehicle of a confirmed trip never change.** A different plan is a
+**The vehicle of a confirmed trip never changes**, and orders never leave one. A different plan is a
 `TRANSPORT_PLAN_CANCELLED` followed by a `TRANSPORT_PLAN_CONFIRMED` for a **new**
 `transportReference` (ADR-013 §9).
+
+**ADR-037 amendment - an urgent order may join.** While the trip is `CONFIRMED` (nothing loaded),
+an urgent order released for the same day may be added to it; TMS sends `TRANSPORT_PLAN_UPDATED`
+(`change=ORDER_ADDED`) and the plan read live carries the extra order. A WMS whose load is still
+`DRAFT`/`PLANNED` updates it as for any plan update. One already `LOADING` updates the transport
+block only (table below), so the extra order is not loaded and shows as a discrepancy when the
+dispatch arrives (ADR-013 §5) - which is the intended safety net. `READY_FOR_DISPATCH` trips refuse
+urgent orders. A trip on the road may take an order only when the office states the goods are
+already on board; **no event is sent** for it (the WMS ignores plan events once `SHIPPED`), and any
+later POD for that order (§7.2) concerns an order the WMS did not load. A reorder of the pending stops
+of a trip on the road is likewise not announced.
 
 ### 3.2 Notification: webhook v1, unchanged
 

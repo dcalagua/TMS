@@ -269,6 +269,12 @@ Authoritative documents live under `docs/architecture/`:
   Feeds the copilot's `DELAY_RISK`, the live map and the trip workspace. Facts come from planning through
   `StopPunctualityService`. A prediction informs a person: it never moves a lifecycle (ADR-007's spirit)
   and never notifies a customer (ADR-032).
+- `ADR-037-dynamic-replanning.md` - re-optimising a trip **on the road** (only PENDING stops move; start
+  = current stop after service, else last position < 30 min, else last resolved stop, else origin;
+  never worse; `/apply` 409 on stale version or changed pending set; driver told in the trip chat and a
+  portal banner; customers via the ETA-moved trigger; no warehouse event once shipped) and **urgent
+  order insertion** into today's DRAFT/CONFIRMED trips, or an IN_TRANSIT one only with goods on board.
+  Proposes, a person applies. Amends ADR-034 §5 and ADR-013 §9.
 
 Database and security detail lives in `docs/database/DATA_MODEL.md`,
 `docs/database/MIGRATION_STRATEGY.md` and `docs/security/RLS_STRATEGY.md`.
