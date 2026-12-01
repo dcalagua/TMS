@@ -645,6 +645,40 @@ class AutoPlanningServiceTest {
             assertThat(view.kpis().totalDistanceKm()).isGreaterThan(BigDecimal.ZERO);
         }
 
+        @Test
+        @DisplayName("the proposal carries its origin and each stop with coordinates and orders, for the map")
+        void proposalCarriesTheMap() {
+            geocodedDay();
+            answerLegs(2);
+            order("a", 1_000);
+            order("b", 1_000);
+            vehicle("truck", 10_000);
+
+            AutoPlanView view = service.preview(SCOPE, RUN, "PLANNING_V2");
+
+            assertThat(view.origin()).isNotNull();
+            assertThat(view.origin().latitude()).isEqualByComparingTo("-12.046374");
+            assertThat(view.proposed()).hasSize(1);
+            AutoPlanView.ProposedStopView stop = view.proposed().getFirst().stops().getFirst();
+            assertThat(stop.locationId()).isEqualTo(id("destination"));
+            assertThat(stop.latitude()).isEqualByComparingTo("-16.409047");
+            assertThat(stop.longitude()).isEqualByComparingTo("-71.537451");
+            assertThat(stop.orderNumbers()).containsExactlyInAnyOrder("TO-a", "TO-b");
+        }
+
+        @Test
+        @DisplayName("without coordinates the proposal still lists its stops, with no origin and no position")
+        void proposalWithoutCoordinates() {
+            order("a", 1_000);
+            vehicle("truck", 10_000);
+
+            AutoPlanView view = service.preview(SCOPE, RUN, "HEURISTIC_V1");
+
+            assertThat(view.origin()).isNull();
+            assertThat(view.proposed().getFirst().stops()).singleElement()
+                    .satisfies(stop -> assertThat(stop.latitude()).isNull());
+        }
+
         /**
          * ADR-034 scale addendum: a day is no longer planned without distances because routing
          * left legs out. The missing ones are the local estimate, and the KPIs say "estimated".

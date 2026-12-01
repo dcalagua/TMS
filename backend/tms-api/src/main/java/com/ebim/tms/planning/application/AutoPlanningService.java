@@ -138,7 +138,7 @@ public class AutoPlanningService {
         PlanningRun run = requireDraftRun(scope, runId);
         Snapshot snapshot = snapshot(scope, run);
         PlanningProposal proposal = propose(scope, snapshot, engines.select(engineName));
-        return AutoPlanView.preview(proposal, snapshot.orderNumbers(), snapshot.vehicleCodes());
+        return AutoPlanView.preview(proposal, snapshot.display());
     }
 
     /**
@@ -158,7 +158,7 @@ public class AutoPlanningService {
         Snapshot snapshot = snapshot(scope, run);
         PlanningProposal proposal = propose(scope, snapshot, engines.select(request.engine()));
         if (proposal.trips().isEmpty()) {
-            return AutoPlanView.applied(proposal, List.of(), snapshot.orderNumbers(), snapshot.vehicleCodes());
+            return AutoPlanView.applied(proposal, List.of(), snapshot.display());
         }
 
         // The actor is resolved once and up front: a proposal that turned out to be unwritable
@@ -216,7 +216,7 @@ public class AutoPlanningService {
         unplanned.addAll(rejected);
         PlanningProposal outcome = new PlanningProposal(proposal.engine(), applied, unplanned);
         assertEveryOrderAccountedFor(snapshot, outcome);
-        return AutoPlanView.applied(outcome, created, snapshot.orderNumbers(), snapshot.vehicleCodes());
+        return AutoPlanView.applied(outcome, created, snapshot.display());
     }
 
     // --- engine comparison (ADR-034) ---------------------------------------------------------
@@ -266,6 +266,11 @@ public class AutoPlanningService {
      */
     private record Snapshot(PlanningInput input, List<UnplannedOrder> excludedByCalendar,
             Map<UUID, String> orderNumbers, Map<UUID, String> vehicleCodes, Map<UUID, MasterReference> places) {
+
+        /** What the view resolves ids against: names, codes and the places already looked up. */
+        AutoPlanView.Display display() {
+            return new AutoPlanView.Display(orderNumbers, vehicleCodes, places, input.originId(), input.orders());
+        }
     }
 
     private Snapshot snapshot(CompanyScope scope, PlanningRun run) {
