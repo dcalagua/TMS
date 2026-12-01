@@ -801,6 +801,20 @@ export type PlanningEngineName = 'HEURISTIC_V1' | 'PLANNING_V2' | 'OPTIMIZED_VRP
 export const PLANNING_ENGINES: PlanningEngineName[] = ['HEURISTIC_V1', 'PLANNING_V2', 'OPTIMIZED_VRP_V1']
 
 /**
+ * Cómo se llama cada motor en pantalla. El código técnico (`OPTIMIZED_VRP_V1`) es del contrato y de
+ * los registros; a un planificador se le habla de lo que hace el motor, no de su versión.
+ */
+export const PLANNING_ENGINE_LABEL: Record<PlanningEngineName, string> = {
+  HEURISTIC_V1: 'Rápido por corredor',
+  PLANNING_V2: 'Por cercanía',
+  OPTIMIZED_VRP_V1: 'Optimizado',
+}
+
+/** El motor que se propone primero y el orden de las tarjetas: el recomendado delante. */
+export const DEFAULT_PLANNING_ENGINE: PlanningEngineName = 'OPTIMIZED_VRP_V1'
+export const PLANNING_ENGINES_BY_PREFERENCE: PlanningEngineName[] = ['OPTIMIZED_VRP_V1', 'PLANNING_V2', 'HEURISTIC_V1']
+
+/**
  * Mirrors the backend's `AutoPlanView`. Preview and apply return the same shape, differing only
  * in `applied` and `created` - so what the planner reviewed is what they get.
  */

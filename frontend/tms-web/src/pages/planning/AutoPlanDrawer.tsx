@@ -6,7 +6,7 @@ import {
 } from "@mui/material";
 import { AutoFixHighRounded } from "@mui/icons-material";
 import {
-  applyAutoPlan, previewAutoPlan, PLANNING_ENGINES,
+  applyAutoPlan, previewAutoPlan, PLANNING_ENGINES, PLANNING_ENGINES_BY_PREFERENCE, PLANNING_ENGINE_LABEL, DEFAULT_PLANNING_ENGINE,
   type AutoPlanView, type PlanningEngineName, type UnplannedOrderView,
 } from "../../shared/api/planningApi";
 import type { ApiError } from "../../shared/api/httpClient";
@@ -47,7 +47,7 @@ export function AutoPlanDrawer({
 }: AutoPlanDrawerProps) {
   // El motor elegido forma parte de la clave: previsualizar con el otro es otra propuesta, no un
   // refresco de la misma, y es exactamente así como se comparan los dos sobre el mismo día.
-  const [engine, setEngine] = useState<PlanningEngineName>("HEURISTIC_V1");
+  const [engine, setEngine] = useState<PlanningEngineName>(DEFAULT_PLANNING_ENGINE);
 
   const preview = useQuery({
     queryKey: ["auto-plan-preview", companyId, runId, engine],
@@ -104,12 +104,14 @@ export function AutoPlanDrawer({
         <DetailSection title={t("Motor de planificación")}>
           <Box role="radiogroup" aria-label={t("Motor de planificación")}
             sx={{ display: "grid", gap: 1, gridTemplateColumns: { xs: "1fr", sm: "repeat(3, minmax(0, 1fr))" } }}>
-            {PLANNING_ENGINES.map((name) => (
+            {PLANNING_ENGINES_BY_PREFERENCE.map((name) => (
               <OptionCard
                 key={name}
                 selected={engine === name}
                 onSelect={() => setEngine(name)}
-                title={name}
+                title={name === DEFAULT_PLANNING_ENGINE
+                  ? t("{{engine}} · recomendado", { engine: t(PLANNING_ENGINE_LABEL[name]) })
+                  : t(PLANNING_ENGINE_LABEL[name])}
                 description={t(ENGINE_COPY[name])}
               />
             ))}
@@ -172,7 +174,7 @@ function AutoPlanBody({ plan }: { plan: AutoPlanView }) {
           { label: t("Pedidos asignados"), value: fmtQuantity(plannedOrders) },
         ]} />
         <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.75 }}>
-          {t("Generado por {{engine}}. La misma entrada produce siempre la misma propuesta.", { engine: plan.engine })}
+          {t("Generado con el motor «{{engine}}». La misma entrada produce siempre la misma propuesta.", { engine: t(PLANNING_ENGINE_LABEL[plan.engine as PlanningEngineName] ?? plan.engine) })}
         </Typography>
       </DetailSection>
 
