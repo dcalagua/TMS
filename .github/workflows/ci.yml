@@ -266,11 +266,26 @@ jobs:
       # file. --ignore-unfixed: a finding with no fixed version is not actionable by this repository
       # and would only teach people to ignore the job. The fix for a finding is almost always a Spring
       # Boot patch bump (the BOM carries Tomcat, Spring, Jackson and pgjdbc), not a version override.
+      # Trivy resolves pom.xml against the local Maven repository first and only then asks Maven
+      # Central. Fetching the whole tree from Central for every scan got the runner rate-limited (429),
+      # so Maven resolves it once into the cached ~/.m2 and Trivy reads it from there.
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: backend/tms-api/pom.xml
+
+      - name: Resolve the Maven tree for the scanner
+        working-directory: backend/tms-api
+        run: ./mvnw -B -q dependency:resolve dependency:resolve-plugins
+
       - name: Trivy (Maven + npm, high and above, fixable)
         run: |
           for target in backend/tms-api/pom.xml frontend/tms-web/package-lock.json; do
             echo "::group::trivy $target"
-            docker run --rm -v "$PWD:/src:ro" -v "$HOME/.cache/trivy:/root/.cache/trivy" "$TRIVY_IMAGE" \
+            docker run --rm -v "$PWD:/src:ro" -v "$HOME/.cache/trivy:/root/.cache/trivy" \
+              -v "$HOME/.m2:/root/.m2:ro" "$TRIVY_IMAGE" \
               fs --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress \
               "/src/$target"
             echo "::endgroup::"

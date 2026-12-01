@@ -70,6 +70,9 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
+    # Needs Settings > Code security > Dependency graph. Until a repository admin turns it on, the
+    # action can only say "not supported", so it reports without blocking; drop this line afterwards.
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v5
       - uses: actions/dependency-review-action@v4
