@@ -275,7 +275,7 @@ export function InboundPanel({ companyId, canManage }: InboundPanelProps) {
       <IntegrationIntro
         icon={<LoginRounded />}
         title={t("Entrada: otros sistemas que envían datos a TMS")}
-        when={t("Úsalo cuando tu ERP, tu WMS o un sistema propio deba crear pedidos, ubicaciones o confirmar despachos en TMS sin cargarlos a mano. Si usas Shopify, WooCommerce, Odoo o SAP Business One, mira antes «Conectores de pedidos»: no requiere programar.")}
+        when={t("Úsalo cuando tu ERP, tu WMS o un sistema propio deba crear pedidos, ubicaciones o confirmar despachos en TMS sin cargarlos a mano. Si usas Shopify, WooCommerce, Odoo o SAP Business One, mira antes «Tiendas y ERP»: no requiere programar.")}
       >
         {t("Cada sistema recibe una credencial de acceso (usuario y clave para la API). Abajo ves todo lo que cada uno envió y si se procesó bien.")}
       </IntegrationIntro>

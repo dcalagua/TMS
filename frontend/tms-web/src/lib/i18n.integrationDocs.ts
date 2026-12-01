@@ -259,7 +259,7 @@ export const EN_INTEGRATION_DOCS: Record<string, string> = {
   "Referencia del otro sistema": "Other system's reference",
   "Detalle del error": "Error detail",
   "Entrada: otros sistemas que envían datos a TMS": "Inbound: other systems that send data to TMS",
-  "Úsalo cuando tu ERP, tu WMS o un sistema propio deba crear pedidos, ubicaciones o confirmar despachos en TMS sin cargarlos a mano. Si usas Shopify, WooCommerce, Odoo o SAP Business One, mira antes «Conectores de pedidos»: no requiere programar.": "Use it when your ERP, WMS or an in-house system must create orders or locations or confirm dispatches in TMS without typing them in. If you use Shopify, WooCommerce, Odoo or SAP Business One, look at “Order connectors” first: no programming needed.",
+  "Úsalo cuando tu ERP, tu WMS o un sistema propio deba crear pedidos, ubicaciones o confirmar despachos en TMS sin cargarlos a mano. Si usas Shopify, WooCommerce, Odoo o SAP Business One, mira antes «Tiendas y ERP»: no requiere programar.": "Use it when your ERP, WMS or an in-house system must create orders or locations or confirm dispatches in TMS without typing them in. If you use Shopify, WooCommerce, Odoo or SAP Business One, look at “Stores and ERP” first: no programming needed.",
   "Cada sistema recibe una credencial de acceso (usuario y clave para la API). Abajo ves todo lo que cada uno envió y si se procesó bien.": "Each system gets an access credential (a user and key for the API). Below you see everything each one sent and whether it was processed.",
   "Credenciales de acceso": "Access credentials",
   "Crea una credencial para que tu ERP, WMS u otro sistema pueda enviar datos a TMS.": "Create a credential so your ERP, WMS or another system can send data to TMS.",
