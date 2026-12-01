@@ -80,6 +80,10 @@ export function reasonText(capability: AiCapability): string {
       return t("Falta configurar el proveedor de IA en el servidor.");
     case "COMPANY_DISABLED":
       return t("Un administrador puede activarla en Configuración de la empresa.");
+    case "FEATURE_DISABLED":
+      return t("Desactivada por el operador de la instalación para todas las empresas ({{property}}).", {
+        property: String(capability.detail.featureSwitchProperty ?? "tms.ai.features"),
+      });
     case "ALWAYS_ON":
       return t("Siempre activa: es un algoritmo, no consume tokens.");
     case "HISTORY": {

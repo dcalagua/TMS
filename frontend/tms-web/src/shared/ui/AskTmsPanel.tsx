@@ -55,6 +55,8 @@ export function askStatusMessage(status: string): string | null {
       return t("La asistencia IA está activada pero falta configurar el proveedor.");
     case "COMPANY_DISABLED":
       return t("La asistencia IA está desactivada para esta empresa. Un administrador puede activarla en Configuración de la empresa.");
+    case "FEATURE_DISABLED":
+      return t("El asistente está desactivado temporalmente por el operador de la instalación.");
     case "BUDGET_EXHAUSTED":
       return t("Se agotó el cupo diario de IA de la empresa; se renueva a las 00:00 UTC.");
     case "REFUSED":
