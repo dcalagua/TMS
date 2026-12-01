@@ -15,7 +15,7 @@ import { STOP_EXECUTION_TONE, TRIP_STATUS_TONE } from "../../shared/ui/statusTon
 import { enumLabel } from "../../lib/enums";
 import { t } from "../../lib/i18n";
 import { fmtDateTime, fmtMinutes, fmtPercent, fmtTime } from "../../lib/locale";
-import { advisoryKey, advisoryLabel, advisoryLink, isKnownAdvisory } from "./advisories";
+import { advisoryExplanation, advisoryKey, advisoryLabel, advisoryLink, isKnownAdvisory } from "./advisories";
 
 /** Un icono por tipo de aviso; un tipo nuevo del servidor cae al icono de información. */
 const ADVISORY_ICON: Record<string, typeof InfoOutlined> = {
@@ -389,7 +389,7 @@ export function AdvisoriesPanel({ items, total }: { items: ControlTowerAdvisoryV
                 )}
               </Box>
               <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5, lineHeight: 1.45 }}>
-                {advisory.detail}
+                {advisoryExplanation(advisory)}
               </Typography>
             </Paper>
             );

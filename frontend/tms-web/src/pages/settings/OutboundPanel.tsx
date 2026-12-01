@@ -33,6 +33,13 @@ const DELIVERY_TONE: Record<WebhookDeliveryStatus, StatusTone> = {
   FAILED: "overdue",
 };
 
+/** El estado de un envío en palabras: el código queda en la API, no en la pantalla. */
+const DELIVERY_LABEL: Record<WebhookDeliveryStatus, string> = {
+  PENDING: "Pendiente",
+  PROCESSED: "Entregado",
+  FAILED: "Fallido",
+};
+
 interface OutboundPanelProps {
   companyId: string;
   canManage: boolean;
@@ -241,7 +248,7 @@ export function OutboundPanel({ companyId, canManage }: OutboundPanelProps) {
       header: t("Estado"),
       render: (row) => (
         <Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
-          <StatusChip label={row.status} tone={DELIVERY_TONE[row.status]} />
+          <StatusChip label={t(DELIVERY_LABEL[row.status] ?? row.status)} tone={DELIVERY_TONE[row.status]} />
           {row.lastStatusCode !== null && (
             <Typography variant="caption" color="text.secondary">{row.lastStatusCode}</Typography>
           )}

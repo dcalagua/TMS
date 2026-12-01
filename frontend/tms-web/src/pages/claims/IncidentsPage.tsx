@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link as RouterLink, useNavigate } from "react-router-dom";
-import { Alert, Box, Button, Link, Typography } from "@mui/material";
+import { Alert, Box, IconButton, Link, Tooltip, Typography } from "@mui/material";
 import {
   CheckRounded, GavelRounded, HourglassTopRounded, ReportProblemRounded, WarningAmberRounded,
 } from "@mui/icons-material";
@@ -195,17 +195,25 @@ export function IncidentsPage() {
       actions: true,
       render: (row) => (
         <Box sx={{ display: "flex", gap: 0.5, justifyContent: "flex-end" }}>
+          {/* Íconos con su nombre en el tooltip: con botones de texto la columna tapaba la
+              antigüedad y el importe. El panel de la incidencia trae las mismas acciones con texto. */}
           {row.kind === "EXCEPTION" && row.open && canResolve && (
-            <Button size="small" startIcon={<CheckRounded />} disabled={busyId === row.id}
-              onClick={(e) => { e.stopPropagation(); void resolve(row); }}>
-              {t("Resolver")}
-            </Button>
+            <Tooltip title={t("Resolver")}>
+              <span>
+                <IconButton size="small" color="primary" aria-label={t("Resolver")} disabled={busyId === row.id}
+                  onClick={(e) => { e.stopPropagation(); void resolve(row); }}>
+                  <CheckRounded fontSize="small" />
+                </IconButton>
+              </span>
+            </Tooltip>
           )}
           {row.kind === "EXCEPTION" && canOpenClaim && row.carrierId && claimIsPrimary(row.type) && (
-            <Button size="small" startIcon={<GavelRounded />}
-              onClick={(e) => { e.stopPropagation(); navigate(`/settlement/claims?fromException=${row.id}`); }}>
-              {t("Abrir reclamo")}
-            </Button>
+            <Tooltip title={t("Abrir reclamo")}>
+              <IconButton size="small" color="primary" aria-label={t("Abrir reclamo")}
+                onClick={(e) => { e.stopPropagation(); navigate(`/settlement/claims?fromException=${row.id}`); }}>
+                <GavelRounded fontSize="small" />
+              </IconButton>
+            </Tooltip>
           )}
         </Box>
       ),

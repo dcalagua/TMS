@@ -27,6 +27,15 @@ export interface EngineComparisonTableProps {
  * Es la respuesta a «¿cuánto ahorra el optimizador hoy?» con los pedidos y la flota de hoy, no con
  * una cifra de folleto. No escribe nada.
  */
+/**
+ * Dentro del panel de planificación la tabla tiene ~700 px para ocho columnas: las cabeceras se
+ * parten en dos renglones en vez de cortarse («SIN ASIG…»), y el motor ocupa lo justo.
+ */
+const ENGINE_TABLE_SX = {
+  "& thead tr th": { whiteSpace: "normal", lineHeight: 1.25, verticalAlign: "bottom" },
+  "& td, & th": { px: 1.25 },
+} as const;
+
 export function EngineComparisonTable({ companyId, runId, engines, selected }: EngineComparisonTableProps) {
   const comparison = useQuery({
     queryKey: ["auto-plan-comparison", companyId, runId, engines.join(",")],
@@ -51,7 +60,7 @@ export function EngineComparisonTable({ companyId, runId, engines, selected }: E
 
   return (
     <TableContainer component={Paper} variant="outlined">
-      <Table size="small" sx={dataTableSx} aria-label={t("Comparación de motores")}>
+      <Table size="small" sx={{ ...(dataTableSx as object), ...ENGINE_TABLE_SX }} aria-label={t("Comparación de motores")}>
         <TableHead>
           <TableRow>
             <TableCell>{t("Motor")}</TableCell>

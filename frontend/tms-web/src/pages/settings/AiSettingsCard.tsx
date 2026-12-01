@@ -13,7 +13,7 @@ import { fmtNumber } from "../../lib/locale";
 const AVAILABILITY_COPY: Record<AiAvailability, string> = {
   ENABLED: "Activa para esta empresa.",
   COMPANY_DISABLED: "Desactivada para esta empresa.",
-  INSTALLATION_DISABLED: "La instalación no tiene la IA activada (tms.ai.enabled). Puede dejarla preparada para esta empresa.",
+  INSTALLATION_DISABLED: "La IA está apagada en este servidor. Puede dejarla preparada para esta empresa: se usará cuando se active.",
   NOT_CONFIGURED: "La instalación tiene la IA activada pero falta la clave del proveedor.",
   FEATURE_DISABLED: "El operador desactivó esta función de IA para toda la instalación.",
 };

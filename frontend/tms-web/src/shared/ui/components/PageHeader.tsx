@@ -48,10 +48,13 @@ export function PageHeader({
       sx={{
         display: "flex", alignItems: { xs: "stretch", sm: "center" },
         justifyContent: "space-between", flexDirection: { xs: "column", sm: "row" },
+        // Con muchas acciones, las acciones bajan a su propia fila en vez de estrujar el título y
+        // su descripción en una columna angosta.
+        flexWrap: { sm: "wrap" },
         gap: 1.5, mb: 3,
       }}
     >
-      <Box sx={{ display: "flex", alignItems: "center", gap: 1.75, minWidth: 0 }}>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1.75, minWidth: 0, flex: { sm: "1 1 380px" } }}>
         {icon && (
           <Box
             aria-hidden
@@ -85,7 +88,7 @@ export function PageHeader({
         </Box>
       </Box>
 
-      <Box sx={{ display: "flex", gap: 1, alignItems: "center", flexShrink: 0, flexWrap: "wrap" }}>
+      <Box sx={{ display: "flex", gap: 1, alignItems: "center", flexShrink: 0, flexWrap: "wrap", justifyContent: "flex-end", ml: { sm: "auto" } }}>
         {search && (
           <TableSearch value={search.value} onChange={search.onChange} placeholder={search.placeholder} />
         )}
