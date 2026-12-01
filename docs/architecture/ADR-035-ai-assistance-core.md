@@ -465,3 +465,112 @@ reads back, versioned by the code that writes it.
 - No permission was added; role-grant totals are unchanged.
 - Deliberately not done: a price list of models (the company types its own), an AI-written narrative of
   the value (it would add words, not evidence), and any "delays avoided" figure.
+
+## Addendum - «Importación inteligente»: the AI smart importer (2026-11-30)
+
+**Status:** Accepted and implemented. **Migration:** none. **New permissions:** none. **Feature code:**
+`SMART_IMPORT_MAPPING`.
+
+### Why
+
+A prospect leaving Drivin (or SimpliRoute, Beetrack, an ERP, a hand-made Excel) arrives with its
+masters in somebody else's spreadsheet: Spanish headers nobody standardised, a delivery window written
+as "08:00-12:00" in one cell, capacities in tonnes, a "Comuna/Distrito" column, a full name where TMS
+keeps two fields. TMS's bulk imports demand TMS's own template. The smart importer reads the file as it
+is, so the masters come over in one afternoon. Drivin's export column names are not public, so the
+design assumes an unknown spreadsheet every time: **the model proposes the mapping, Java validates it,
+a person confirms it.**
+
+### Endpoints
+
+- `POST /api/v1/intelligence/import/analyze` (multipart: `file` .xlsx/.csv <= 5 MB and <= 5 000 rows,
+  `target` = `LOCATIONS | CUSTOMERS | VEHICLES | DRIVERS | ORDERS`, optional `preset` = `AUTO | DRIVIN`,
+  `useAi`, and `mapping` - the person's edited mapping as JSON, in which case the model is not asked
+  again). Returns the columns with their measured shape, the proposed mapping with per-line confidence
+  and source (`AI`, `PRESET`, `MANUAL`), what is wrong with it, and a preview of **every** row:
+  `VALID | WARNING | ERROR | DUPLICATE`, issues per field, the duplicate it matches and, for locations, the
+  geocoding plan. Writes nothing.
+- `POST /api/v1/intelligence/import/commit` (JSON: `target`, `fileHash`, `preset`, at most 200 `rows` of
+  `{rowNumber, values}`). The screen sends the confirmed rows in batches and shows progress.
+- `POST /api/v1/intelligence/import/validate` (the commit's body): re-checks rows the person corrected
+  inline in the preview, exactly as the commit will. Writes nothing.
+
+`CUSTOMERS` are locations of type `CUSTOMER` with the `DESTINATION` role: what a routing tool calls a
+"cliente" is, in TMS, a place goods are delivered to.
+
+### What is sent to the model - and what is not
+
+Per column: its **label**, a **shape** measured in Java over the whole file (`TIME_RANGE`, `PHONE`,
+`COORDINATE`, `TEXT`...), fill and distinct counts, and **at most five sample cells masked** by
+`SampleMasker`: phones and long digit runs (document numbers, tax ids) become nines, emails keep only
+their shape and top-level domain (`xxxxxxx@xxxxxxxxx.pe`), coordinates keep their whole degrees
+(`-12.9999`), and any other text keeps only the shape of its words (`Av. Xxxxxx Xxxxx 9999`,
+`Xxxx Xxxxx`) except a short vocabulary of street types, units and list words ("Av.", "kg", "Cliente",
+"Urgente"). Times, windows, dates and small quantities pass unmasked: they are what the mapping is about
+and identify nobody. Plus the target's field list and the closed list of transforms. **Never** a whole
+row, a name, a street, a phone, an email, a document number, a plate, another master or another tenant.
+Section 5 holds without an exception: the importer needs the shape of the data, not the data.
+
+The person's own values are shown back to them (`examples`, the preview) and never leave TMS. Prompts
+and responses are not logged or stored; one `tms.ai_usage` row per call, as for every feature.
+
+### The model proposes, Java validates
+
+- **Closed schema.** The answer's `column` is an enum of the file's own labels, `field` an enum of the
+  target's fields (+ `IGNORE`), `transform` an enum of `ImportTransform`, `confidence` HIGH/MEDIUM/LOW.
+- **Java checks every line again** (`MappingValidator`): unknown field or column, a transform that does
+  not fit the field's kind or unit (tonnes cannot feed a volume), a constant outside a closed list, a
+  required field left unmapped, half a coordinate pair. A wrong line is dropped and reported
+  (`AI_LINE_DROPPED`); the built-in preset fills what the model left empty, never a column it took.
+- **Transforms are Java.** The model only *chooses* among `RANGE_START/RANGE_END` (window split),
+  `TONNES_TO_KG`, `LITRES_TO_M3`, `SECONDS_TO_MINUTES`, `HOURS_TO_MINUTES`, `DISTRICT`, `SPLIT_FIRST_NAME/
+  SPLIT_LAST_NAME`, `LATLNG_LAT/LATLNG_LNG`, `DIGITS`, `UPPERCASE`...; what each does is `CellValues`.
+- **Rows are validated by the target's own rules.** Each row becomes the owning module's request record
+  (`LocationRequest`, `VehicleRequest`, `DriverRequest`) and is checked with that record's own Bean
+  Validation constraints, plus the codes it names (zone, vehicle type, carrier) against the company's
+  masters; orders become the order import's own CSV and go through `OrderImportService.dryRun`.
+- **Duplicates** against the caller's company only (read through the modules' list services): same code
+  (the row is skipped), same normalised name + address (locations), plate (vehicles) or document
+  (drivers) under another code, and earlier rows of the same file.
+
+### AI off is a first-class path
+
+`ImportPreset.AUTO` and `ImportPreset.DRIVIN` map headers deterministically from a Spanish synonym
+dictionary ("Código cliente", "Nombre", "Dirección", "Comuna/Distrito", "Latitud", "Longitud",
+"Ventana inicio/fin", "Tiempo de servicio", "Patente/Placa", "Capacidad kg/m3"...), read units from the
+header ("Capacidad (ton)") and split pairs from the cells (a column of "08:00-12:00"). `DRIVIN` is a
+dictionary of Drivin-*like* headers, not a promise about Drivin's file. The preset is used, with no error,
+when AI is off for the installation or the company, when the caller lacks `intelligence.copilot:read`,
+when the budget is spent (`BUDGET_EXHAUSTED`, not 429: there is a deterministic answer) or when the model
+refuses or fails. The mapping is editable either way.
+
+### A person acts - through the modules' own services
+
+Nothing is written by `analyze`. `commit` re-checks every row exactly as the preview did (the values
+come back from the screen, possibly corrected inline) and writes through `LocationService.create`,
+`VehicleService.create`, `DriverService.create` and `OrderImportService.apply`: every business rule,
+uniqueness check, audit row, tenant predicate and RLS policy of a hand-made record applies. Master rows
+are one transaction each (one refused row does not undo the others); orders keep the order import's
+all-or-nothing per batch and fall back to one order at a time when a batch is refused.
+
+**Idempotent per file and row, without a table.** A row's identity is its code; a row without one gets
+`IMP-<first 8 hex of the file's SHA-256>-<row number>` (vehicles: the plate; drivers: the document
+number; orders: the external reference under the external source `SMART_IMPORT`). Re-sending a batch -
+a retry, a double click, a second tab - finds every code already present and skips it. No `V91`.
+
+A location has no receiving window of its own (the window lives on the order, V11): the usual hours a
+migrated file carries go into the delivery instructions the carrier reads at the stop («Horario de
+recepción 08:00-12:00») instead of being lost.
+
+**Geocoding.** The preview shows, per location, `HAS_COORDINATES`, `WILL_GEOCODE` (with the one-line
+address built in Java), `NO_ADDRESS` or `GEOCODER_OFF`. «Geocodificar después» runs the existing bulk job
+(`POST /masterdata/locations/geocode-missing`) over what was created; its ambiguous answers can be re-read
+with IA-5 and wait for a person's «Aplicar», unchanged.
+
+### Who may
+
+The chosen target's existing manage permission for both steps (`masterdata.location:manage`,
+`fleet.vehicle:manage`, `fleet.driver:manage`, `orders.order:manage`) - importing three hundred drivers
+is not an easier authorisation than creating one. The model's proposal additionally needs
+`intelligence.copilot:read`. Carrier-portal memberships are refused. No new permission, no migration:
+`SMART_IMPORT_MAPPING` is one more `AiFeatures` code (`ck_ai_usage_feature` checks the shape only).

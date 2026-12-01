@@ -1,21 +1,23 @@
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link as RouterLink } from "react-router-dom";
-import { Alert, Box, Link, Paper, Skeleton, Typography } from "@mui/material";
+import { Alert, Box, Button, Link, Paper, Skeleton, Typography } from "@mui/material";
 import { alpha, useTheme } from "@mui/material/styles";
 import {
-  ApartmentRounded, ArrowForwardRounded, BlockRounded, CheckCircleRounded, ChevronRightRounded,
+  ApartmentRounded, ArrowForwardRounded, AutoAwesomeRounded, BlockRounded, CheckCircleRounded, ChevronRightRounded,
   CorporateFareRounded, DirectionsRunRounded, DoneAllRounded, HourglassBottomRounded, InboxRounded,
   LocalShippingRounded, MailOutlineRounded, PendingActionsRounded, PriorityHighRounded,
   ReportProblemRounded, ScheduleRounded,
 } from "@mui/icons-material";
 import { fetchControlTower } from "../shared/api/controlTowerApi";
+import { fetchLocations } from "../shared/api/locationsApi";
 import { fetchOrders } from "../shared/api/ordersApi";
 import { fetchSystemInfo } from "../shared/api/systemApi";
 import { fetchVehicles } from "../shared/api/vehiclesApi";
 import { useAuth } from "../shared/auth/AuthContext";
 import { useCompany } from "../shared/company/CompanyContext";
 import { CountUp, StatusChip } from "../shared/ui/components";
+import { AI_ACCENT } from "../shared/ui/AiInsightCard";
 import { getLang, t } from "../lib/i18n";
 import { fmtDateTime, fmtPercent, fmtQuantity, localeFor } from "../lib/locale";
 import { R, T } from "../theme";
@@ -41,7 +43,7 @@ type Tone = "warning" | "info" | "success" | "error" | "neutral";
  */
 export function DashboardPage() {
   const { user } = useAuth();
-  const { profile, selected, hasCapability, status: companyStatus } = useCompany();
+  const { profile, selected, hasCapability, hasPermission, status: companyStatus } = useCompany();
 
   const backend = useQuery({
     queryKey: ["system", "info"],
@@ -74,6 +76,9 @@ export function DashboardPage() {
     fetchOrders({ companyId, size: 1, status: "PLANNED", signal }));
   const activeVehicles = useCount("vehicles-active", canSeeFleet, (signal) =>
     fetchVehicles({ companyId, size: 1, active: true, signal }));
+  // Una empresa sin ninguna ubicación acaba de llegar: lo primero es traer sus maestros.
+  const canImport = hasPermission("masterdata.location:manage");
+  const anyLocation = useCount("locations-any", canImport, (signal) => fetchLocations({ companyId, size: 1, signal }));
 
   // Misma clave que ControlTowerPage con el día por defecto ("" = hoy para el backend).
   const tower = useQuery({
@@ -141,6 +146,8 @@ export function DashboardPage() {
         </Alert>
       )}
 
+      {canImport && anyLocation.data === 0 && <OnboardingImportCard />}
+
       {(canSeeOrders || canSeeFleet) && (
         <Box sx={{
           display: "grid", gap: 2, mb: 2,
@@ -198,6 +205,36 @@ export function DashboardPage() {
 
 function toneColor(tone: Tone): string {
   return tone === "neutral" ? "text.secondary" : `${tone}.main`;
+}
+
+/**
+ * La bienvenida de una empresa vacía: traer los maestros desde Drivin u otro sistema con la
+ * «Importación inteligente», empezando por los clientes.
+ */
+function OnboardingImportCard() {
+  return (
+    <Card sx={{ mb: 2, borderColor: AI_ACCENT }}>
+      <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1.5, flexWrap: "wrap" }}>
+        <Box sx={{ color: AI_ACCENT, display: "flex", mt: 0.25 }}><AutoAwesomeRounded /></Box>
+        <Box sx={{ flex: 1, minWidth: 240 }}>
+          <Typography sx={{ fontWeight: 800, fontSize: T.bodyStrong + 1 }}>
+            {t("Empiece trayendo sus maestros")}
+          </Typography>
+          <Typography sx={{ fontSize: T.body, color: "text.secondary", mt: 0.5 }}>
+            {t("¿Viene de Drivin u otro sistema? Suba su exportación de clientes, flota o conductores: la IA propone el mapeo de columnas, TMS valida cada fila y usted confirma.")}
+          </Typography>
+        </Box>
+        <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
+          <Button variant="contained" component={RouterLink} to="/masters/smart-import?target=CUSTOMERS">
+            {t("Importar clientes")}
+          </Button>
+          <Button variant="outlined" component={RouterLink} to="/masters/smart-import">
+            {t("Ver qué se puede importar")}
+          </Button>
+        </Box>
+      </Box>
+    </Card>
+  );
 }
 
 function Card({ children, sx }: { children: ReactNode; sx?: object }) {

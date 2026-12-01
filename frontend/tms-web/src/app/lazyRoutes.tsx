@@ -45,6 +45,9 @@ export const RoutesPage = lazy(() =>
 // Solo lectura: el almacén (EWM) es el dueño de los perfiles y TMS los recibe por integración.
 export const MaterialProfilesPage = lazy(() =>
   import("../pages/masters/MaterialProfilesPage").then((m) => ({ default: m.MaterialProfilesPage })));
+// «Importación inteligente»: los maestros desde Drivin u otro sistema (ADR-035, adenda).
+export const SmartImportPage = lazy(() =>
+  import("../pages/masters/SmartImportPage").then((m) => ({ default: m.SmartImportPage })));
 
 export const CarriersPage = lazy(() =>
   import("../pages/fleet/CarriersPage").then((m) => ({ default: m.CarriersPage })));
