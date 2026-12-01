@@ -365,7 +365,7 @@ POST /api/v1/portal/trips/{tripId}/positions
 
 | Field | Type | Rules |
 |---|---|---|
-| `source` | string | `PORTAL_WEB` (default when absent), `ANDROID_APP`, or a provider slug `^[a-z0-9][a-z0-9._-]{1,63}$`. A label on the data, never an authority: trip and carrier always come from the session. Stored as the position's provider (`carrier-portal`, `carrier-app`, or the slug). |
+| `source` | string | `PORTAL_WEB` (default when absent) or `ANDROID_APP`; anything else is `400 invalid-request` (security review 2026-11-30: a free slug let a phone post as the company's own telematics feed). A label on the data, never an authority: trip and carrier always come from the session. Stored as the position's provider (`carrier-portal` or `carrier-app`). |
 | `positions` | array | 1-200 items, **any order** (TMS sorts by `recordedAt`). |
 | `recordedAt` | ISO-8601 with offset | When the device measured it (the GPS fix time), **not** when it is sent. Alias `occurredAt`. Not more than 5 min in the future (device clock skew) nor older than 24 h (`tms.tracking.max-age`). |
 | `latitude` / `longitude` | number | WGS84, [-90, 90] / [-180, 180]. 6 decimals are kept. Aliases `lat` / `lon`, `lng`. |

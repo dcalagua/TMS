@@ -2,9 +2,11 @@ package com.ebim.tms.intelligence.api;
 
 import com.ebim.tms.intelligence.application.documents.DocumentContext;
 import com.ebim.tms.intelligence.application.documents.DocumentExtractionView;
+import com.ebim.tms.intelligence.application.documents.DocumentFile;
 import com.ebim.tms.intelligence.application.documents.DocumentReader;
 import com.ebim.tms.intelligence.application.documents.ReadableDocumentType;
 import com.ebim.tms.shared.api.InvalidRequestException;
+import com.ebim.tms.shared.api.PayloadTooLargeException;
 import com.ebim.tms.shared.security.CompanyScope;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -60,6 +62,10 @@ public class DocumentIntelligenceController {
             type = ReadableDocumentType.valueOf(documentType.trim());
         } catch (IllegalArgumentException unknown) {
             throw new InvalidRequestException("documentType must be INVOICE, REMISSION_GUIDE or SIGNED_CARGO.");
+        }
+        // Refused on the declared part size before the bytes are pulled onto the heap (review NS-04).
+        if (file.getSize() > DocumentFile.MAX_BYTES) {
+            throw new PayloadTooLargeException("The document exceeds 10 MB.");
         }
         byte[] bytes;
         try {

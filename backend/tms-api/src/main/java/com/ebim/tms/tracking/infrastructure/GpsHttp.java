@@ -1,5 +1,6 @@
 package com.ebim.tms.tracking.infrastructure;
 
+import com.ebim.tms.shared.io.BoundedHttp;
 import com.ebim.tms.tracking.domain.GpsProviderException;
 import com.ebim.tms.tracking.domain.GpsProviderException.Kind;
 import java.io.IOException;
@@ -20,6 +21,9 @@ import java.util.stream.Collectors;
  * vendor request carries a credential and a vendor answer carries a fleet.
  */
 final class GpsHttp {
+
+    /** The largest vendor answer read: thousands of devices are well under it. */
+    static final long MAX_RESPONSE_BYTES = 16L * 1024 * 1024;
 
     private final HttpClient client;
     private final Duration timeout;
@@ -57,7 +61,8 @@ final class GpsHttp {
     private String send(HttpRequest request, String vendor) {
         HttpResponse<String> response;
         try {
-            response = client.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            // Bounded in size and in total time, body included (review NS-08): a Wialon host is the tenant's choice.
+            response = BoundedHttp.sendForString(client, request, MAX_RESPONSE_BYTES, timeout.multipliedBy(2));
         } catch (IOException unreachable) {
             throw new GpsProviderException(Kind.UNAVAILABLE, vendor + " could not be reached ("
                     + unreachable.getClass().getSimpleName() + ").", null, unreachable);

@@ -114,14 +114,19 @@ class PortalPositionServiceTest {
     }
 
     @Test
-    @DisplayName("source: PORTAL_WEB by default, ANDROID_APP for the driver app, a provider slug otherwise")
+    @DisplayName("source: PORTAL_WEB by default, ANDROID_APP for the driver app, nothing else (review NS-03)")
     void sourceMapsToTheProvider() {
         assertThat(PortalPositionService.providerOf(null)).isEqualTo("carrier-portal");
         assertThat(PortalPositionService.providerOf("PORTAL_WEB")).isEqualTo("carrier-portal");
         assertThat(PortalPositionService.providerOf("android_app")).isEqualTo("carrier-app");
-        assertThat(PortalPositionService.providerOf("Sitrack")).isEqualTo("sitrack");
         assertThatThrownBy(() -> PortalPositionService.providerOf("not a slug!"))
                 .isInstanceOf(InvalidRequestException.class);
+        // Review NS-03: a phone cannot post as the company's telematics feed, nor invent feeds to escape the
+        // sampling floor.
+        for (String impersonated : java.util.List.of("geotab", "wialon", "gps-webhook", "Sitrack", "a1")) {
+            assertThatThrownBy(() -> PortalPositionService.providerOf(impersonated))
+                    .isInstanceOf(InvalidRequestException.class);
+        }
     }
 
     @Test

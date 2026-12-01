@@ -12,6 +12,7 @@ import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.security.web.header.writers.StaticHeadersWriter;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -53,6 +54,13 @@ import org.springframework.web.cors.CorsConfigurationSource;
 @Configuration
 public class PublicTrackingSecurityConfig {
 
+    /**
+     * The largest body the anonymous area reads (security review 2026-11-30, NS-01): a survey is a rating
+     * and 500 characters, a widget lookup an order number and four digits. Anything larger is refused
+     * before a message converter buffers it.
+     */
+    static final int MAX_BODY_BYTES = 16 * 1024;
+
     @Bean
     @Order(Ordered.HIGHEST_PRECEDENCE + 3)
     public SecurityFilterChain publicTrackingSecurityFilterChain(
@@ -70,6 +78,8 @@ public class PublicTrackingSecurityConfig {
         http
                 .securityMatcher(publicApiPaths.publicArea())
                 .csrf(csrf -> csrf.disable())
+                .addFilterAfter(new BoundedBodyFilter(apiExceptionResponder, MAX_BODY_BYTES),
+                        SecurityContextHolderFilter.class)
                 // V86: the widget lookup also admits the origins its key lists; the rest is the app's CORS.
                 .cors(cors -> cors.configurationSource(new WidgetAwareCorsConfigurationSource(
                         corsConfigurationSource, publicApiPaths.trackingWidgetLookup(),

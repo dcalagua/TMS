@@ -63,6 +63,10 @@ public class OrderIntakeController {
             description = "Id of a company the caller is a member of")
     public OrderIntakeView intakeFile(CompanyScope scope, @RequestParam("file") MultipartFile file,
             @RequestParam(name = "source", required = false) OrderIntakeSource source) {
+        // Refused on the declared part size before the bytes are pulled onto the heap (review NS-04).
+        if (file.getSize() > IntakeFileReader.MAX_BYTES) {
+            throw new InvalidRequestException("The file is larger than 2 MB. Use the order import for large files.");
+        }
         byte[] content;
         try {
             content = file.getBytes();

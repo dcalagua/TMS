@@ -12,6 +12,7 @@ import com.ebim.tms.database.DockerAvailability;
 import com.ebim.tms.database.PostgresTestDatabase;
 import com.ebim.tms.integration.connector.application.OdooPollService;
 import com.ebim.tms.integration.connector.domain.WebhookSignature;
+import com.ebim.tms.integration.connector.security.OrderConnectorWebhookSecurityConfig;
 import com.ebim.tms.shared.api.ApiHeaders;
 import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.security.TenantOperationGate;
@@ -22,6 +23,7 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -251,6 +253,17 @@ class OrderConnectorIntegrationTest {
                 .andExpect(status().isNotFound());
         // A GET on the webhook route is not served by this chain.
         mockMvc.perform(get(shop.webhookPath)).andExpect(status().is4xxClientError());
+
+        // Security review NS-01: an anonymous caller cannot make the server buffer an unbounded body,
+        // whether or not the connector id exists.
+        byte[] oversized = new byte[OrderConnectorWebhookSecurityConfig.MAX_BODY_BYTES + 1];
+        for (String path : List.of(shop.webhookPath, "/integration/v1/connectors/" + UUID.randomUUID() + "/shopify")) {
+            mockMvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(oversized)
+                            .header("X-Shopify-Topic", "orders/create"))
+                    .andExpect(status().isPayloadTooLarge());
+        }
+        assertThat(value("SELECT count(*) FROM tms.order_connector_event WHERE connector_id = '" + shop.id + "'"))
+                .isEqualTo("0");
     }
 
     @Test
@@ -398,6 +411,25 @@ class OrderConnectorIntegrationTest {
     @DisplayName("Odoo: test connection, sync creates from stock.picking, a re-sync is DUPLICATE, a cancel holds, the poller claims, write-back posts notes")
     void odooPull() throws Exception {
         Connector erp = connector(COMPANY_A, "ODOO", odoo.baseUrl());
+
+        // Security review NS-07: pointing the connector at another server takes the API key again; the sealed
+        // one would otherwise be delivered there by the next test or poll.
+        String current = mockMvc.perform(asAdmin(get("/api/v1/order-connectors/" + erp.id), ADMIN_A, COMPANY_A))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String storedUrl = value("SELECT odoo_base_url FROM tms.order_connector WHERE id = '" + erp.id + "'");
+        java.net.URI base = java.net.URI.create(odoo.baseUrl());
+        ObjectNode moved = JSON.createObjectNode();
+        moved.put("name", erp.name);
+        moved.put("originId", originA);
+        moved.put("version", ((Number) JsonPath.read(current, "$.version")).longValue());
+        moved.put("odooBaseUrl", base.getScheme() + "://" + base.getHost() + ":" + (base.getPort() + 1));
+        moved.put("odooDatabase", StubOdooServer.DATABASE);
+        moved.put("odooUsername", StubOdooServer.USER);
+        mockMvc.perform(asAdmin(put("/api/v1/order-connectors/" + erp.id), ADMIN_A, COMPANY_A)
+                        .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(moved)))
+                .andExpect(status().isBadRequest());
+        assertThat(value("SELECT odoo_base_url FROM tms.order_connector WHERE id = '" + erp.id + "'"))
+                .isEqualTo(storedUrl);
 
         mockMvc.perform(asAdmin(post("/api/v1/order-connectors/" + erp.id + "/test"), ADMIN_A, COMPANY_A))
                 .andExpect(status().isOk())

@@ -15,7 +15,14 @@ spring:
     enabled: true
 
 server:
-  forward-headers-strategy: framework
+  # NATIVE, not FRAMEWORK (security review 2026-11-30, NS-02). Spring's ForwardedHeaderFilter takes the
+  # client address from the LEFTMOST X-Forwarded-For value, which the caller writes itself, so every
+  # per-address limit of the anonymous routes (tracking link, survey, widget lookup, password reset) could
+  # be sidestepped by sending a new X-Forwarded-For each time. Tomcat's RemoteIpValve walks the header from
+  # the right and stops at the first address that is not a trusted proxy - the one the edge proxy saw.
+  # Trusted proxies are Spring Boot's default private ranges; a platform whose edge connects from elsewhere
+  # sets SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES (a regex) rather than going back to FRAMEWORK.
+  forward-headers-strategy: native
 
 tms:
   api:

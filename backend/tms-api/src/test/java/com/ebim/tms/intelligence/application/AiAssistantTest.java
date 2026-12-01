@@ -13,6 +13,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -79,6 +81,13 @@ class AiAssistantTest {
         public long tokensSince(UUID companyId, Instant since) {
             assertThat(since).isEqualTo(Instant.parse("2026-12-01T00:00:00Z"));
             return spentBefore + entries.stream().filter(entry -> entry.companyId().equals(companyId))
+                    .mapToLong(entry -> entry.inputTokens() + entry.outputTokens()).sum();
+        }
+
+        @Override
+        public long carrierTokensSince(UUID companyId, UUID carrierId, Instant since) {
+            return entries.stream().filter(entry -> entry.companyId().equals(companyId)
+                            && carrierId.equals(entry.carrierId()))
                     .mapToLong(entry -> entry.inputTokens() + entry.outputTokens()).sum();
         }
 
@@ -173,6 +182,73 @@ class AiAssistantTest {
         assertThat(port.calls).hasValue(0);
         assertThat(ledger.entries).singleElement()
                 .satisfies(entry -> assertThat(entry.outcome()).isEqualTo(AiOutcome.BUDGET_EXHAUSTED));
+    }
+
+    @Test
+    @DisplayName("security review NS-06: a call in flight reserves its tokens, so concurrent calls cannot all pass one budget")
+    void inFlightCallsReserveTheBudget() throws Exception {
+        companySwitch.enabled.add(COMPANY);
+        CountDownLatch entered = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        AiAssistPort blocking = new AiAssistPort() {
+            @Override
+            public AiAvailability availability() {
+                return AiAvailability.ENABLED;
+            }
+
+            @Override
+            public String model() {
+                return "claude-opus-5-5";
+            }
+
+            @Override
+            public AiResult complete(AiRequest request) {
+                entered.countDown();
+                try {
+                    release.await(5, TimeUnit.SECONDS);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                }
+                return AiResult.ok("{}", "claude-opus-5-5", 100, 50);
+            }
+        };
+        AiProperties properties = new AiProperties(true, "claude-opus-5-5", "low", 4000, 10_000, null, null, true, null);
+        AiAssistant assistant = new AiAssistant(blocking, companySwitch, ledger, new AiResponseCache(properties, CLOCK),
+                properties, new AuditActorProvider(), CLOCK);
+
+        Thread first = new Thread(() -> assistant.complete(SCOPE, REQUEST));
+        first.start();
+        assertThat(entered.await(5, TimeUnit.SECONDS)).isTrue();
+
+        // Nothing is in the ledger yet, but the first call holds a reservation larger than what is left.
+        AiRequest other = AiRequest.structured(AiFeatures.CONTROL_TOWER_BRIEFING, "system", "facts", null,
+                "situation-2");
+        assertThatThrownBy(() -> assistant.complete(SCOPE, other)).isInstanceOf(AiBudgetExhaustedException.class);
+
+        release.countDown();
+        first.join(5_000);
+        // Released once metered: the next call is judged on what was actually spent.
+        AiRequest third = AiRequest.structured(AiFeatures.CONTROL_TOWER_BRIEFING, "system", "facts", null,
+                "situation-3");
+        assertThat(assistant.complete(SCOPE, third).isOk()).isTrue();
+    }
+
+    @Test
+    @DisplayName("security review NS-06: a carrier-portal caller is held to its own share as well as the company's total")
+    void carrierHasItsOwnShare() {
+        companySwitch.enabled.add(COMPANY);
+        UUID carrier = UUID.randomUUID();
+        CompanyScope carrierScope = new CompanyScope(COMPANY, "C1", "Company", "America/Lima", SCOPE.organizationId(),
+                "ORG", "Org", Set.of(), carrier);
+        AiAssistant assistant = assistant(10_000);
+        ledger.record(new AiUsageLedger.Entry(COMPANY, AiFeatures.DRIVER_INCIDENT_ASSIST, "m", 2_400, 100,
+                AiOutcome.OK, null, 10, carrier));
+
+        // 2500 of 10000 spent by this carrier: its 25% share is gone, though the company has room.
+        assertThatThrownBy(() -> assistant.complete(carrierScope, REQUEST))
+                .isInstanceOf(AiBudgetExhaustedException.class);
+        // The office is not held to the carrier's share.
+        assertThat(assistant.complete(SCOPE, REQUEST).isOk()).isTrue();
     }
 
     @Test
