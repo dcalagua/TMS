@@ -108,5 +108,8 @@ public enum AuditAggregateType {
     FLEET_DOCUMENT_POLICY,
 
     /** A company's telematics vendor account and its device mapping (V85, ADR-007 addendum). */
-    GPS_PROVIDER_CONNECTION
+    GPS_PROVIDER_CONNECTION,
+
+    /** A driver's cash hand-over for one trip and currency (V93, ADR-041). */
+    COD_HANDOVER
 }

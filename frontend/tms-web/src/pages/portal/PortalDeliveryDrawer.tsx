@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import {
-  Alert, Box, Button, CircularProgress, Drawer, IconButton, TextField, ToggleButton, ToggleButtonGroup, Typography,
-  useMediaQuery, useTheme,
+  Alert, Box, Button, CircularProgress, Drawer, FormControlLabel, IconButton, Switch, TextField, ToggleButton,
+  ToggleButtonGroup, Typography, useMediaQuery, useTheme,
 } from "@mui/material";
 import {
   BlockRounded, CheckCircleRounded, CloseRounded, CloudOffRounded, CloudUploadRounded, DoNotDisturbOnRounded,
@@ -29,6 +29,11 @@ import {
 } from "./portalExecution";
 import { READABLE_INPUTS, SAFE_AREA, TOUCH_TARGET } from "./portalUi";
 import { ProblemAssistBox } from "./ProblemAssistBox";
+import { PortalCollectionFields, type CollectionFieldState } from "./PortalCollectionFields";
+import {
+  initialAmount, initialMethod, takesCollection, takesReference, validateCollection, type CollectionErrors,
+} from "./portalCollection";
+import { parseMoney } from "../../shared/api/cashOnDeliveryApi";
 
 const FORM_ID = "portal-delivery-record";
 
@@ -97,6 +102,14 @@ export function PortalDeliveryDrawer({
   const [errors, setErrors] = useState<DeliveryErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  // V93 (ADR-041): el cobro contra entrega, en el mismo envío que la entrega (una sola entrada en cola).
+  const cod = order.cashOnDelivery ?? null;
+  const [collectNow, setCollectNow] = useState(true);
+  const [collection, setCollection] = useState<CollectionFieldState>(() => ({
+    method: cod ? initialMethod(cod) : null, amount: cod ? initialAmount(cod) : "", reference: "", voucher: [],
+  }));
+  const [collectionErrors, setCollectionErrors] = useState<CollectionErrors>({});
+  const offersCollection = cod !== null && cod.remaining > 0 && takesCollection(result);
 
   const loaded = {
     weightKg: order.assignedWeightKg, volumeM3: order.assignedVolumeM3, pallets: order.assignedPallets,
@@ -154,7 +167,14 @@ export function PortalDeliveryDrawer({
     const found = validateDelivery(values, loaded);
     setErrors(found);
     setSubmitError(null);
-    if (Object.keys(found).length > 0 || result === null) { haptic([80, 50, 80]); return; }
+    const collecting = offersCollection && collectNow && cod !== null;
+    const foundCollection = collecting
+      ? validateCollection({ ...collection, voucher: collection.voucher[0]?.file ?? null }, cod)
+      : {};
+    setCollectionErrors(foundCollection);
+    if (Object.keys(found).length > 0 || Object.keys(foundCollection).length > 0 || result === null) {
+      haptic([80, 50, 80]); return;
+    }
 
     happenedAt.current ??= new Date().toISOString();
     const partial = result === "PARTIAL";
@@ -175,6 +195,14 @@ export function PortalDeliveryDrawer({
       photos: evidenceEnabled && takesEvidence(result) ? values.photos : [],
       signature: evidenceEnabled && allowsReceiver(result) ? signature : null,
       video: evidenceEnabled && takesEvidence(result) ? video : null,
+      collection: collecting && collection.method !== null ? {
+        method: collection.method,
+        amount: parseMoney(collection.amount) ?? 0,
+        currency: cod.currency,
+        reference: takesReference(collection.method) ? collection.reference.trim() || null : null,
+        collectedAt: happenedAt.current,
+        voucher: evidenceEnabled && collection.method !== "CREDIT" ? collection.voucher[0]?.file ?? null : null,
+      } : null,
     };
 
     setSubmitting(true);
@@ -360,6 +388,26 @@ export function PortalDeliveryDrawer({
             <Typography color={errors.refused ? "error" : "text.secondary"} sx={{ mt: 0.75, fontSize: 14, fontWeight: errors.refused ? 700 : 400 }}>
               {errors.refused ?? t("Lo que no rechazó se registra como entregado.")}
             </Typography>
+          </Box>
+        )}
+
+        {offersCollection && cod && (
+          <Box sx={{ display: "grid", gap: 1 }}>
+            <FormControlLabel
+              control={<Switch checked={collectNow} onChange={(e) => setCollectNow(e.target.checked)} disabled={submitting} />}
+              label={t("Registrar el cobro con la entrega")}
+              sx={{ "& .MuiFormControlLabel-label": { fontWeight: 700, fontSize: 15 } }}
+            />
+            {collectNow ? (
+              <PortalCollectionFields
+                cod={cod} value={collection} errors={collectionErrors} evidenceEnabled={evidenceEnabled} disabled={submitting}
+                onChange={(next) => { setCollection(next); setCollectionErrors({}); }}
+              />
+            ) : (
+              <Typography color="text.secondary" sx={{ fontSize: 14 }}>
+                {t("Queda por cobrar. Puedes registrarlo después desde el pedido.")}
+              </Typography>
+            )}
           </Box>
         )}
 

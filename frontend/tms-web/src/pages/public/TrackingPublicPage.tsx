@@ -4,11 +4,11 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Alert, Box, Button, ButtonGroup, Paper, Rating, Skeleton, TextField, Typography } from "@mui/material";
 import {
   CheckCircleRounded, DoNotDisturbOnRounded, HighlightOffRounded, Inventory2Outlined,
-  LocalShippingRounded, PlaceRounded, RadioButtonUncheckedRounded, ScheduleRounded,
+  LocalShippingRounded, PictureAsPdfRounded, PlaceRounded, RadioButtonUncheckedRounded, ScheduleRounded,
 } from "@mui/icons-material";
 import { ApiError } from "../../shared/api/httpClient";
 import {
-  fetchPublicTracking, submitDeliverySurvey, type CustomerTrackingStatus, type PublicTrackingStep,
+  fetchPublicTracking, proofOfDeliveryUrl, submitDeliverySurvey, type CustomerTrackingStatus, type PublicTrackingStep,
   type PublicTrackingSurvey, type PublicTrackingView, type TrackingStepCode,
 } from "../../shared/api/trackingLinksApi";
 import { ProductLockup } from "../../shared/ui/EbimLogo";
@@ -119,6 +119,16 @@ export function TrackingPublicPage() {
         ) : (
           <>
             <TrackingCard view={query.data} />
+            {query.data.proofOfDelivery && (
+              // ADR-041 §3: la «Constancia de entrega» en PDF, generada por el servidor para este mismo token.
+              <Button
+                component="a" href={proofOfDeliveryUrl(token)} download rel="noreferrer"
+                variant="contained" fullWidth size="large" startIcon={<PictureAsPdfRounded />}
+                sx={{ mt: 2, minHeight: 52, borderRadius: 3, fontWeight: 800 }}
+              >
+                {t("Descargar constancia")}
+              </Button>
+            )}
             {query.data.survey && (query.data.survey.available || query.data.survey.submitted) && (
               <SurveyCard token={token} survey={query.data.survey} />
             )}

@@ -12,7 +12,9 @@ import com.ebim.tms.orders.infrastructure.TransportOrderRepository;
 import com.ebim.tms.shared.reference.CarrierLookupPort;
 import com.ebim.tms.shared.reference.DestinationLookupPort;
 import com.ebim.tms.shared.reference.MasterReference;
+import com.ebim.tms.shared.pdf.DeliveryReceiptPdf;
 import com.ebim.tms.shared.reference.OrderTrackingPort;
+import com.ebim.tms.shared.reference.ProofOfDeliveryPort;
 import com.ebim.tms.shared.reference.OrderTrackingPort.OrderTrackingLeg;
 import com.ebim.tms.shared.reference.VehicleCapacityReference;
 import com.ebim.tms.shared.reference.VehicleLookupPort;
@@ -51,11 +53,14 @@ public class PublicTrackingProjector {
     private final TrackingLinkProperties properties;
     private final Clock clock;
     private final DeliverySurveyRepository surveys;
+    private final ProofOfDeliveryPort proofOfDelivery;
 
+    @SuppressWarnings("java:S107")
     public PublicTrackingProjector(TrackingLinkRepository links, TransportOrderRepository orders,
             OrderTrackingPort orderTracking, DestinationLookupPort destinations, CarrierLookupPort carriers,
             VehicleLookupPort vehicles, CompanySettingsPort settings, TrackingLinkProperties properties, Clock clock,
-            DeliverySurveyRepository surveys) {
+            DeliverySurveyRepository surveys, ProofOfDeliveryPort proofOfDelivery) {
+        this.proofOfDelivery = proofOfDelivery;
         this.surveys = surveys;
         this.links = links;
         this.orders = orders;
@@ -187,6 +192,38 @@ public class PublicTrackingProjector {
                 expiresAt,
                 now,
                 surveyOf(companyId, order.id(), timeline.status())));
+    }
+
+    /** The «Constancia de entrega» PDF, named and rendered. */
+    public record ReceiptFile(String fileName, byte[] content) {
+    }
+
+    /**
+     * The order's «Constancia de entrega» as a PDF (V93, ADR-041 section 3): same live-link checks as the
+     * page, then the latest handover planning recorded for the order. Empty - the same 404 as a dead link -
+     * while the order has not been handed over. The disclosure is the page's: receiver as first name and
+     * initial, plate per {@code tracking_plate_display}, no driver, no address, no internal id.
+     */
+    @Transactional(readOnly = true)
+    public Optional<ReceiptFile> receipt(CompanyScope scope, UUID linkId) {
+        Optional<LiveLink> found = live(scope, linkId);
+        if (found.isEmpty()) {
+            return Optional.empty();
+        }
+        UUID companyId = scope.companyId();
+        TransportOrder order = found.get().order();
+        Optional<ProofOfDeliveryPort.ProofOfDeliveryRecord> record =
+                proofOfDelivery.latestHandoverOf(order.id(), companyId);
+        if (record.isEmpty()) {
+            return Optional.empty();
+        }
+        ProofOfDeliveryPort.ProofOfDeliveryRecord pod = record.get();
+        DeliveryReceiptComposer.Facts facts = new DeliveryReceiptComposer.Facts(scope.companyName(),
+                order.orderNumber(), firstNonBlank(order.externalReference(), order.customerReference()),
+                destinationName(order.destinationId(), companyId), carrierName(pod.carrierId(), companyId),
+                plate(pod.vehicleId(), companyId), scope.zoneId(), found.get().now());
+        byte[] pdf = DeliveryReceiptPdf.render(DeliveryReceiptComposer.compose(facts, pod));
+        return Optional.of(new ReceiptFile(DeliveryReceiptComposer.fileName(order.orderNumber()), pdf));
     }
 
     private String destinationName(UUID destinationId, UUID companyId) {

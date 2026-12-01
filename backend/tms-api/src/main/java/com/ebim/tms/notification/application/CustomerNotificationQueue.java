@@ -18,6 +18,8 @@ import com.ebim.tms.notification.infrastructure.CustomerNotificationPolicyReposi
 import com.ebim.tms.notification.infrastructure.CustomerNotificationRepository;
 import com.ebim.tms.notification.infrastructure.OrderNotificationContactRepository;
 import com.ebim.tms.shared.notification.CustomerDisclosure;
+import com.ebim.tms.shared.notification.CustomerNoticeType;
+import com.ebim.tms.shared.reference.CashCollectionLookupPort;
 import com.ebim.tms.shared.reference.CarrierLookupPort;
 import com.ebim.tms.shared.reference.DestinationLookupPort;
 import com.ebim.tms.shared.reference.MasterReference;
@@ -68,12 +70,16 @@ public class CustomerNotificationQueue {
     private final CustomerMessagingPort messaging;
     private final CustomerNotificationProperties properties;
     private final Clock clock;
+    private final CashCollectionLookupPort collections;
 
+    @SuppressWarnings("java:S107")
     public CustomerNotificationQueue(CustomerNotificationOutbox outbox, CustomerNotificationRepository notifications,
             CustomerNotificationPolicyRepository policies, OrderNotificationContactRepository contacts,
             OrderReferencePort orders, DestinationLookupPort destinations, CarrierLookupPort carriers,
             VehicleLookupPort vehicles, CompanySettingsPort settings, TrackingLinkIssuerPort linkIssuer,
-            CustomerMessagingPort messaging, CustomerNotificationProperties properties, Clock clock) {
+            CustomerMessagingPort messaging, CustomerNotificationProperties properties, Clock clock,
+            CashCollectionLookupPort collections) {
+        this.collections = collections;
         this.outbox = outbox;
         this.notifications = notifications;
         this.policies = policies;
@@ -186,6 +192,16 @@ public class CustomerNotificationQueue {
                 carrierName(row.carrierId(), companyId),
                 plate(row.vehicleId(), companyId, companySettings),
                 row.windowFrom(), row.windowTo(), row.etaAt()), scope.zoneId(), scope.today());
+        // V93 (ADR-041): on a delivery notice, what was collected at the door - read now, at send time, so a
+        // payment recorded with the delivery is already there.
+        if (row.eventType() == CustomerNoticeType.DELIVERED || row.eventType() == CustomerNoticeType.PARTIALLY_DELIVERED) {
+            collections.collectedFor(row.orderId(), row.tripId(), companyId).ifPresent(collected -> {
+                values.put(CustomerMessageTemplates.AMOUNT_COLLECTED, collected.paid().signum() > 0
+                        ? CustomerDisclosure.money(collected.currency(), collected.paid()) : null);
+                values.put(CustomerMessageTemplates.COLLECTION_SENTENCE, CustomerMessageComposer.collectionSentence(
+                        collected.currency(), collected.paid(), collected.onCredit(), collected.methods()));
+            });
+        }
 
         String template = policy.templateBody();
         List<String> used = CustomerMessageTemplates.placeholdersIn(template);
@@ -194,7 +210,10 @@ public class CustomerNotificationQueue {
         Optional<WhatsAppTemplatePack.Template> packTemplate = channel == MessageChannel.WHATSAPP
                 ? WhatsAppTemplatePack.byName(policy.templateKey()) : Optional.empty();
         boolean buttonWantsLink = packTemplate.map(WhatsAppTemplatePack.Template::trackingButton).orElse(false);
-        boolean wantsLink = buttonWantsLink || (policy.includeTrackingLink()
+        // The receipt link is a tracking link with a suffix: issued only where the policy allows a link at all.
+        boolean wantsReceipt = policy.includeTrackingLink() && (used.contains(CustomerMessageTemplates.RECEIPT_LINK)
+                || (channel == MessageChannel.EMAIL && isDelivery(row.eventType())));
+        boolean wantsLink = buttonWantsLink || wantsReceipt || (policy.includeTrackingLink()
                 && (used.contains(CustomerMessageTemplates.LINK) || channel == MessageChannel.EMAIL));
         String linkUrl = null;
         String linkPath = null;
@@ -210,7 +229,12 @@ public class CustomerNotificationQueue {
         }
         Map<String, String> stored = new java.util.LinkedHashMap<>(values);
         stored.put(CustomerMessageTemplates.LINK, wantsLink ? CustomerMessageTemplates.LINK_REDACTED : null);
+        stored.put(CustomerMessageTemplates.RECEIPT_LINK, wantsReceipt ? CustomerMessageTemplates.RECEIPT_LINK_REDACTED
+                : null);
         values.put(CustomerMessageTemplates.LINK, linkUrl);
+        // The receipt is the tracking page's «Descargar constancia» (ADR-041 section 3): /t/<token>/constancia.
+        values.put(CustomerMessageTemplates.RECEIPT_LINK, wantsReceipt && linkUrl != null ? linkUrl + "/constancia"
+                : null);
 
         String text = CustomerMessageTemplates.render(template, values);
         String storedBody = CustomerMessageTemplates.render(template, stored);
@@ -259,6 +283,10 @@ public class CustomerNotificationQueue {
         variables.put("mensaje", renderedText);
         variables.put("evento", row.eventType().name());
         return variables;
+    }
+
+    private static boolean isDelivery(CustomerNoticeType type) {
+        return type == CustomerNoticeType.DELIVERED || type == CustomerNoticeType.PARTIALLY_DELIVERED;
     }
 
     /** {@code /t/<token>} becomes {@code <token>}: the suffix the template's URL button appends to its base. */

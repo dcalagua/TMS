@@ -323,6 +323,92 @@ class PublicTrackingSecurityTest {
         mockMvc.perform(at(get(PUBLIC + token), nextAddress())).andExpect(status().isTooManyRequests());
     }
 
+    // --- the delivery receipt PDF (V93, ADR-041 section 3, ADR-029 addendum 3) -------------------------
+
+    @Test
+    @DisplayName("the receipt PDF is served anonymously as an attachment, no-store, noindex, no-referrer")
+    void receiptIsServed() throws Exception {
+        String token = TrackingToken.generate().value();
+        byte[] pdf = "%PDF-1.7 fake".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        when(service.receipt(token)).thenReturn(
+                new com.ebim.tms.orders.application.PublicTrackingProjector.ReceiptFile("constancia-PED-1.pdf", pdf));
+
+        byte[] body = mockMvc.perform(from(get(PUBLIC + token + "/proof-of-delivery")))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "application/pdf"))
+                .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION,
+                        org.hamcrest.Matchers.containsString("attachment")))
+                .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION,
+                        org.hamcrest.Matchers.containsString("constancia-PED-1.pdf")))
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, org.hamcrest.Matchers.containsString("no-store")))
+                .andExpect(header().string("X-Robots-Tag", "noindex, nofollow"))
+                .andExpect(header().string("Referrer-Policy", "no-referrer"))
+                .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE))
+                .andReturn().getResponse().getContentAsByteArray();
+        assertThat(body).isEqualTo(pdf);
+        // A bearer token neither helps nor hurts here either.
+        mockMvc.perform(from(get(PUBLIC + token + "/proof-of-delivery"))
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer not.a.jwt"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("a refused receipt is the page's 404, counts as a miss, and only GET is open on the path")
+    void receiptRefusalsLookLikeADeadLink() throws Exception {
+        String address = nextAddress();
+        String token = TrackingToken.generate().value();
+        when(service.receipt(anyString())).thenThrow(new ResourceNotFoundException(
+                "This tracking link does not exist or is no longer available."));
+        when(service.view(anyString())).thenThrow(new ResourceNotFoundException(
+                "This tracking link does not exist or is no longer available."));
+
+        String receipt = mockMvc.perform(at(get(PUBLIC + token + "/proof-of-delivery"), address))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("resource-not-found"))
+                .andReturn().getResponse().getContentAsString();
+        String page = mockMvc.perform(from(get(PUBLIC + TrackingToken.generate().value())))
+                .andExpect(status().isNotFound())
+                .andReturn().getResponse().getContentAsString();
+        for (String field : List.of("$.code", "$.title", "$.detail", "$.status", "$.type")) {
+            Object first = JsonPath.read(receipt, field);
+            Object second = JsonPath.read(page, field);
+            assertThat(first).as(field).isEqualTo(second);
+        }
+        // A malformed token is the same 404.
+        mockMvc.perform(at(get(PUBLIC + "short/proof-of-delivery"), address)).andExpect(status().isNotFound());
+        mockMvc.perform(at(get(PUBLIC + TrackingToken.generate().value() + "/proof-of-delivery"), address))
+                .andExpect(status().isNotFound());
+        // Three misses brake the address, as on the page.
+        mockMvc.perform(at(get(PUBLIC + token + "/proof-of-delivery"), address))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().exists(HttpHeaders.RETRY_AFTER));
+        // No other verb, no deeper path.
+        for (MockHttpServletRequestBuilder request : List.of(post(PUBLIC + token + "/proof-of-delivery"),
+                put(PUBLIC + token + "/proof-of-delivery"), delete(PUBLIC + token + "/proof-of-delivery"),
+                get(PUBLIC + token + "/proof-of-delivery/extra"), get(PUBLIC + token + "/receipt"))) {
+            mockMvc.perform(from(request))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value("resource-not-found"));
+        }
+    }
+
+    @Test
+    @DisplayName("an address over its quota gets 429 on the receipt before anything is rendered")
+    void receiptIsRateLimited() throws Exception {
+        String address = nextAddress();
+        when(service.receipt(anyString())).thenReturn(
+                new com.ebim.tms.orders.application.PublicTrackingProjector.ReceiptFile("c.pdf", new byte[] {1}));
+        for (int i = 0; i < 5; i++) {
+            mockMvc.perform(at(get(PUBLIC + TrackingToken.generate().value() + "/proof-of-delivery"), address))
+                    .andExpect(status().isOk());
+        }
+        String throttled = TrackingToken.generate().value();
+        mockMvc.perform(at(get(PUBLIC + throttled + "/proof-of-delivery"), address))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("rate-limited"));
+        verify(service, never()).receipt(throttled);
+    }
+
     private static MockHttpServletRequestBuilder from(MockHttpServletRequestBuilder builder) {
         return at(builder, nextAddress());
     }

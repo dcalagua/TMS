@@ -30,6 +30,7 @@ import {
   applyOutboxOverlay, nextPendingDocument, type ShownDocument, type ShownOrder, type ShownTripDetail,
 } from "./offline/overlay";
 import { PortalDeliveryDrawer } from "./PortalDeliveryDrawer";
+import { PortalCollectionDrawer } from "./PortalCollectionDrawer";
 import { PortalProblemDrawer } from "./PortalProblemDrawer";
 import { StopExecution, TripIncidents } from "./PortalStopExecution";
 import {
@@ -70,6 +71,8 @@ export function PortalTripPage() {
   const companyId = selected?.id ?? "";
   const [openDocumentId, setOpenDocumentId] = useState<string | null>(null);
   const [deliveryFor, setDeliveryFor] = useState<{ stopId: string; stopLabel: string; order: ShownOrder } | null>(null);
+  // V93: «Registrar cobro» de un pedido ya entregado.
+  const [collectFor, setCollectFor] = useState<{ stopId: string; stopLabel: string; order: ShownOrder } | null>(null);
   const [problem, setProblem] = useState<{ mode: "incident" | "fail"; stop: { id: string; label: string } | null } | null>(null);
   const [busy, setBusy] = useState(false);
   // V82: la ruta o el chat con la oficina; y la hoja de la confirmación de carga.
@@ -281,6 +284,7 @@ export function PortalTripPage() {
                         stop={stop} canExecute={canExecute} canReport={canReport} busy={busy}
                         onTransition={(move) => void transition(stop, move)}
                         onDelivery={(order) => stop.stopId && setDeliveryFor({ stopId: stop.stopId, stopLabel: stopLabelOf(stop), order })}
+                        onCollect={(order) => stop.stopId && setCollectFor({ stopId: stop.stopId, stopLabel: stopLabelOf(stop), order })}
                         onIncident={() => stop.stopId && setProblem({ mode: "incident", stop: { id: stop.stopId, label: stopLabelOf(stop) } })}
                       />
                       <StopLocationProposal
@@ -299,7 +303,7 @@ export function PortalTripPage() {
         </>
       )}
 
-      {tab === "route" && nextPending && !openDocument && !deliveryFor && !problem && !loadCheckOpen && (
+      {tab === "route" && nextPending && !openDocument && !deliveryFor && !collectFor && !problem && !loadCheckOpen && (
         <Fab
           variant="extended" color="primary" onClick={() => setOpenDocumentId(nextPending.documentId)}
           aria-label={t("Siguiente pendiente: {{doc}}", { doc: `${logisticsDocumentLabel(nextPending.documentType, nextPending.fiscal, true)} ${nextPending.documentNumber}` })}
@@ -338,6 +342,21 @@ export function PortalTripPage() {
           evidenceEnabled={detail.evidenceEnabled}
           onClose={() => setDeliveryFor(null)}
           onSaved={(outcome) => executed(outcome, t("Entrega registrada"))}
+        />
+      )}
+
+      {collectFor && collectFor.order.cashOnDelivery && detail && (
+        <PortalCollectionDrawer
+          key={`${collectFor.stopId}|${collectFor.order.orderId}|cod`}
+          companyId={companyId}
+          tripId={tripId}
+          shipmentNumber={detail.trip.shipmentNumber}
+          stopId={collectFor.stopId}
+          stopLabel={collectFor.stopLabel}
+          order={{ ...collectFor.order, cashOnDelivery: collectFor.order.cashOnDelivery }}
+          evidenceEnabled={detail.evidenceEnabled}
+          onClose={() => setCollectFor(null)}
+          onSaved={(outcome) => executed(outcome, t("Cobro registrado"))}
         />
       )}
 

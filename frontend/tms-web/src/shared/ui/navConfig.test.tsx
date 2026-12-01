@@ -55,6 +55,15 @@ describe("menú por trabajos", () => {
     expect(visiblePaths(["CLAIMS_VIEW"], ["planning.trip:read"])).toContain("/incidents");
   });
 
+  it("V93 (ADR-041): «Cobranza en ruta» en Finanzas y el scorecard de conductores en Inteligencia, tras su capability", () => {
+    expect(visiblePaths(["SETTLEMENT_VIEW"])).not.toContain("/settlement/cash-on-delivery");
+    expect(visiblePaths(["CASH_ON_DELIVERY_VIEW"])).toContain("/settlement/cash-on-delivery");
+    expect(sectionOf("/settlement/cash-on-delivery")).toBe("Finanzas");
+    expect(visiblePaths(["CARRIER_SCORECARD_VIEW"])).not.toContain("/reporting/driver-scorecard");
+    expect(visiblePaths(["DRIVER_SCORECARD_VIEW"])).toContain("/reporting/driver-scorecard");
+    expect(sectionOf("/reporting/driver-scorecard")).toBe("Inteligencia");
+  });
+
   it("antes de /me no se ofrece nada que dependa de un permiso", () => {
     const notReady = { ...access(["FLEET_VIEW"]), ready: false };
     expect(visibleSections(notReady)).toEqual([]);

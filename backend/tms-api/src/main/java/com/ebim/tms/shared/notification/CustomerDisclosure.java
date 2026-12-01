@@ -28,6 +28,24 @@ public final class CustomerDisclosure {
     private CustomerDisclosure() {
     }
 
+    /**
+     * An amount as a customer reads it (ADR-041): {@code S/ 1,234.50} for soles, {@code US$ 20.00} for
+     * dollars, the ISO code before any other currency. Two decimals, never converted.
+     */
+    public static String money(String currency, java.math.BigDecimal amount) {
+        if (amount == null) {
+            return null;
+        }
+        String symbol = currency == null ? "" : switch (currency) {
+            case "PEN" -> "S/";
+            case "USD" -> "US$";
+            default -> currency;
+        };
+        String figure = String.format(java.util.Locale.US, "%,.2f",
+                amount.setScale(2, java.math.RoundingMode.HALF_UP));
+        return symbol.isEmpty() ? figure : symbol + " " + figure;
+    }
+
     /** The arrival window a customer is shown. */
     public record Window(OffsetDateTime from, OffsetDateTime to, String basis) {
         public static final String ESTIMATE = "ESTIMATE";

@@ -11,5 +11,7 @@ public enum PortalAction {
     STOP_COMPLETE,
     STOP_FAIL,
     DELIVERY_RECORD,
-    INCIDENT_REPORT
+    INCIDENT_REPORT,
+    /** A payment taken at the door for an order of the stop (V93, ADR-041). */
+    COD_COLLECT
 }

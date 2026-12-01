@@ -125,7 +125,10 @@ class EndpointContractTest {
             // identifier, the order number and the consignee's last four phone digits are the proof, every
             // refusal is the same 404 after the same minimum time, and it is limited per address, per key
             // and per order (lockout).
-            "PublicTrackingController#widgetLookup");
+            "PublicTrackingController#widgetLookup",
+            // V93, ADR-041 / ADR-029 addendum 3: the delivery receipt PDF - the same chain, token, limits and 404
+            // as #view; a read of what the page shows plus the photos, the signature and what was collected.
+            "PublicTrackingController#proofOfDelivery");
 
     /**
      * Every permission-guarded user-facing handler declares the scope its permission is evaluated

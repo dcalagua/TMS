@@ -223,3 +223,26 @@ order of first appearance). `WhatsAppTemplatePackTest` fails the build if the fi
 **Office.** «Avisos al cliente» edits the channels as chips, shows the email provider beside the phone one,
 suggests the pack template and names the MailHub template; the location form and the order's notices
 panel take the email. No new permission.
+
+## Addendum 2 (V93, 2026-11-30) - the amount paid and the delivery receipt in «Entregado»
+
+ADR-041 records cash on delivery. The delivery notices (`DELIVERED`, `PARTIALLY_DELIVERED`) may now say
+what the customer paid and link the «Constancia de entrega».
+
+- **Placeholders** (`CustomerMessageTemplates.PLACEHOLDERS`, so the settings screen offers and validates
+  them): `{{monto_cobrado}}` (`S/ 150.00`), `{{cobro}}` (a sentence: «Pagaste S/ 150.00 en efectivo.»,
+  «Pagaste S/ 150.00 (Efectivo, Yape/Plin).», «Quedan S/ 50.00 a crédito.»), `{{constancia}}` (the receipt
+  link). Empty on every other notice and when nothing was collected; the doubled space is tidied away.
+- **Composed at send time** in the worker (`CustomerNotificationQueue.prepare`), through
+  `shared.reference.CashCollectionLookupPort` (answered by planning). The portal records the payment in the
+  same request as the delivery (ADR-041 section 2), so the amount is committed before the message is composed.
+- **The receipt link** is the tracking link plus `/constancia` (`<public-base-url>/t/<token>/constancia`):
+  issued like `{{enlace}}`, only where the policy allows a link (`include_tracking_link`), and redacted from
+  the stored history as «[constancia de entrega]». Email delivery notices always receive `constancia`,
+  `monto_cobrado` and `cobro` as MailHub variables (`EmailTemplateKeys.VARIABLES`), so a MailHub layout can
+  render a «Descargar constancia» button.
+- **The built-in «Entregado» text** gains `{{cobro}}` after «fue entregado ✅».
+- **WhatsApp template pack**: unchanged. `tms_pedido_entregado` keeps its tracking URL button, whose page
+  offers «Descargar constancia»; an approved template cannot take a parameter that may be empty, so the amount
+  is not added to it. A company that wants the amount in WhatsApp uses a policy text with `{{cobro}}` or its
+  own approved template.

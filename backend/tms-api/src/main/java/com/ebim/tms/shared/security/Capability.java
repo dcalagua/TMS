@@ -88,6 +88,13 @@ public enum Capability {
      */
     CARRIER_SCORECARD_VIEW(Permission.MONITORING_TRANSPORT_READ),
 
+    /**
+     * The driver scorecard (ADR-041 section 2): the carrier scorecard's sibling per driver, behind the
+     * same permission for the same reason. Its cash-on-delivery column needs {@code settlement.invoice:read}
+     * as well and is answered null without it.
+     */
+    DRIVER_SCORECARD_VIEW(Permission.MONITORING_TRANSPORT_READ),
+
     /** The document delivery monitor (ADR-018). */
     DOCUMENT_DELIVERY_VIEW(Permission.PLANNING_DOCUMENT_DELIVERY_READ),
     DOCUMENT_DELIVERY_MANAGE(Permission.PLANNING_DOCUMENT_DELIVERY_RETURN),
@@ -178,6 +185,15 @@ public enum Capability {
      */
     PAYMENT_RECORD(Permission.SETTLEMENT_PAYMENT_RECORD),
     PAYMENT_CONFIRM(Permission.SETTLEMENT_PAYMENT_CONFIRM),
+
+    /**
+     * «Cobranza en ruta» (V93, ADR-041): reading expected against collected, recording a payment, a
+     * correction or the driver's cash hand-over, and confirming somebody else's count. No permission of
+     * its own: the same finance authorities that read invoices and record and confirm payments (four eyes).
+     */
+    CASH_ON_DELIVERY_VIEW(Permission.SETTLEMENT_INVOICE_READ),
+    CASH_ON_DELIVERY_RECORD(Permission.SETTLEMENT_PAYMENT_RECORD),
+    CASH_ON_DELIVERY_CONFIRM(Permission.SETTLEMENT_PAYMENT_CONFIRM),
 
     /**
      * Resource scheduling (migration V47). Its own capability rather than folded into the fleet

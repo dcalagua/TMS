@@ -247,6 +247,21 @@ describe("TrackingPublicPage at 390 px", () => {
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Esta encuesta ya no está disponible."));
   });
 
+  it("offers «Descargar constancia» only once the order was handed over (ADR-041 §3)", async () => {
+    renderPage();
+    await screen.findByRole("heading", { level: 1, name: "En ruta" });
+    expect(screen.queryByRole("link", { name: "Descargar constancia" })).not.toBeInTheDocument();
+  });
+
+  it("the constancia link is the same token's public PDF, downloaded without a session", async () => {
+    fetchMock.mockImplementation(async () => json(DELIVERED));
+    renderPage();
+    const link = await screen.findByRole("link", { name: "Descargar constancia" });
+    expect(link.getAttribute("href")).toMatch(new RegExp(`/public/tracking/${TOKEN}/proof-of-delivery$`));
+    expect(link).toHaveAttribute("download");
+    expect(link).toHaveAttribute("rel", "noreferrer");
+  });
+
   it("has no automatically detectable accessibility violations", async () => {
     const { container } = renderPage();
     await screen.findByRole("heading", { level: 1 });

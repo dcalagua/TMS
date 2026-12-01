@@ -192,3 +192,38 @@ knows its number can do on purpose - a denial of the widget for that one order, 
 still has the link from WhatsApp or email. The per-key ceiling can likewise slow one shipper's widget under
 a flood. Whoever knows an order's number and the receiver's phone can follow that order - which is the
 point.
+
+## Addendum 3 (V93, 2026-11-30) - the delivery receipt PDF («Descargar constancia»)
+
+ADR-041 section 8 adds the second anonymous read: `GET /api/v1/public/tracking/{token}/proof-of-delivery`,
+the order's «Constancia de entrega» as a PDF (`application/pdf`, `attachment`, `constancia-<orderNumber>.pdf`).
+
+### What changes in the chain
+
+- `PublicApiPaths.trackingProofOfDelivery()` = `{base}/public/tracking/*/proof-of-delivery`, `GET` only,
+  permitted in `PublicTrackingSecurityConfig`; every other verb and any deeper path stays `denyAll` -> 404.
+- Same controller, same order of checks: the rate limiter first (per address, per link, misses), so a
+  throttled caller renders nothing; then `PublicTrackingService.receipt`, which resolves the token exactly as
+  `view` does (hash -> link -> company, `PublicTrackingAuthentication`, the commercial gate) and answers the
+  **same 404** for a malformed, unknown, revoked or expired link, an inactive tenant - and an order **not
+  handed over yet**. Each 404 counts as a miss.
+- A read: ADR-021 keeps it open while a tenant is suspended, like the page. `TenantSuspensionCoverageTest`
+  asserts that no write route exists on the path.
+- Headers: the chain's (`no-store`, `noindex`, `no-referrer`, frames denied).
+- `EndpointContractTest` lists `PublicTrackingController#proofOfDelivery` as unguarded by design;
+  `PublicTrackingSecurityTest` covers the route (served, same 404, misses, only `GET`, rate limit first).
+
+### Minimisation (T5 holds)
+
+The PDF shows what the page shows - company, order number and reference, destination name, the outcome
+and its times, the receiver as first name and initial, the carrier's name, the plate masked or absent per
+`tracking_plate_display` - plus the delivery photos, the signature and **what the customer paid at the
+door**. The amount is the customer's own payment and the receipt is theirs; the page's JSON projection does
+not carry it (its key set is unchanged). Never: driver, address, prices, shipment number, any internal id -
+asserted by `DeliveryReceiptComposerTest` and `CashOnDeliveryIntegrationTest`, which search the PDF text for
+UUIDs, the driver, the full receiver name, the plate and the shipment number.
+
+### Frontend
+
+`/t/:token` shows «Descargar constancia» once the order was handed over; `/t/:token/constancia` (the link
+the «Entregado» message carries, ADR-032 addendum 2) starts the download.

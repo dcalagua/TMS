@@ -84,6 +84,52 @@ class LatestPositionAdapter implements LatestPositionPort {
         return track;
     }
 
+    /**
+     * One grouped statement: consecutive positions per trip by {@code LAG}, the haversine distance of
+     * each leg in plain SQL (no PostGIS function, so nothing depends on where the extension lives), legs
+     * under 15 m dropped as a parked phone's jitter.
+     */
+    @Override
+    public Map<UUID, java.math.BigDecimal> drivenKmByTrip(UUID companyId, Collection<UUID> tripIds) {
+        if (tripIds == null || tripIds.isEmpty()) {
+            return Map.of();
+        }
+        List<UUID> wanted = new ArrayList<>(new LinkedHashSet<>(tripIds));
+        if (wanted.size() > MAX_TRIPS) {
+            wanted = wanted.subList(0, MAX_TRIPS);
+        }
+        Map<UUID, java.math.BigDecimal> driven = new LinkedHashMap<>();
+        jdbc.sql("""
+                WITH legs AS (
+                    SELECT tp.trip_id,
+                           radians(tp.latitude)  AS lat2, radians(tp.longitude) AS lon2,
+                           radians(LAG(tp.latitude)  OVER w) AS lat1,
+                           radians(LAG(tp.longitude) OVER w) AS lon1
+                      FROM tms.tracking_position tp
+                     WHERE tp.company_id = :companyId
+                       AND tp.trip_id = ANY (ARRAY[:tripIds]::uuid[])
+                    WINDOW w AS (PARTITION BY tp.trip_id ORDER BY tp.occurred_at)
+                ), measured AS (
+                    SELECT trip_id,
+                           2 * 6371.0088 * asin(sqrt(
+                               power(sin((lat2 - lat1) / 2), 2)
+                               + cos(lat1) * cos(lat2) * power(sin((lon2 - lon1) / 2), 2))) AS km
+                      FROM legs
+                     WHERE lat1 IS NOT NULL
+                )
+                SELECT trip_id, round(CAST(SUM(km) FILTER (WHERE km >= 0.015) AS numeric), 2) AS km
+                  FROM measured
+                 GROUP BY trip_id
+                """)
+                .param("companyId", companyId)
+                .param("tripIds", wanted)
+                .query((rs, n) -> Map.entry(rs.getObject("trip_id", UUID.class),
+                        rs.getBigDecimal("km") == null ? java.math.BigDecimal.ZERO : rs.getBigDecimal("km")))
+                .list()
+                .forEach(entry -> driven.put(entry.getKey(), entry.getValue()));
+        return driven;
+    }
+
     private static ReportedPosition map(ResultSet rs) throws SQLException {
         return new ReportedPosition(rs.getObject("trip_id", UUID.class),
                 rs.getObject("occurred_at", OffsetDateTime.class), rs.getBigDecimal("latitude"),

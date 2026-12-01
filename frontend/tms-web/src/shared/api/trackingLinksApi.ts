@@ -124,6 +124,14 @@ export interface DeliverySurveyResult {
 }
 
 /**
+ * La «Constancia de entrega» en PDF de un enlace (ADR-041 §3): la misma ruta pública, sin sesión, que
+ * el servidor genera solo para un pedido entregado. Un `<a href download>` o una navegación la abren.
+ */
+export function proofOfDeliveryUrl(token: string): string {
+  return `${appEnv.apiBaseUrl}/public/tracking/${encodeURIComponent(token)}/proof-of-delivery`
+}
+
+/**
  * Lee un enlace sin sesión. `fetch` directo y no `apiRequest`: aquél pone el bearer de quien esté
  * conectado y reintenta con un refresh ante un 401, y nada de eso tiene sentido aquí.
  */

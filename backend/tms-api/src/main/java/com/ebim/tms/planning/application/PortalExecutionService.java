@@ -84,6 +84,7 @@ public class PortalExecutionService {
     private final TripLoadCheckService loadChecks;
     private final IncidentEvidenceService incidentEvidence;
     private final VideoEvidenceGate videoGate;
+    private final CodCollectionService collections;
 
     @SuppressWarnings("java:S107")
     public PortalExecutionService(PortalTripService portal, TripRepository trips,
@@ -91,7 +92,8 @@ public class PortalExecutionService {
             TripDeliveryService deliveries, DeliveryEvidenceService evidence, TripExceptionService exceptions,
             TripOrderAssignmentRepository assignments, OrderDeliveryRepository orderDeliveries,
             AuditActorProvider actors, Clock clock, TripLoadCheckService loadChecks,
-            IncidentEvidenceService incidentEvidence, VideoEvidenceGate videoGate) {
+            IncidentEvidenceService incidentEvidence, VideoEvidenceGate videoGate, CodCollectionService collections) {
+        this.collections = collections;
         this.incidentEvidence = incidentEvidence;
         this.videoGate = videoGate;
         this.portal = portal;
@@ -188,6 +190,18 @@ public class PortalExecutionService {
     @Transactional
     public PortalTripDetailView recordDelivery(CompanyScope scope, UUID tripId, UUID stopId, UUID orderId,
             String idempotencyKey, PortalDeliveryCommand command) {
+        return recordDelivery(scope, tripId, stopId, orderId, idempotencyKey, command, null);
+    }
+
+    /**
+     * The same, with the payment taken at the door in the same request (V93, ADR-041): one offline entry
+     * for "delivered and paid", and the «Entregado» message - composed after this commits - already sees
+     * the amount. The collection is held to {@link CodCollectionService}'s rules after the result is
+     * recorded; a refused collection rolls the delivery back with it, so the driver corrects one entry.
+     */
+    @Transactional
+    public PortalTripDetailView recordDelivery(CompanyScope scope, UUID tripId, UUID stopId, UUID orderId,
+            String idempotencyKey, PortalDeliveryCommand command, CodCollectionService.CollectionCommand collection) {
         return execute(scope, tripId, stopId, orderId, PortalAction.DELIVERY_RECORD, idempotencyKey, () -> {
             PortalDeliveryCommand checked = requireEvidenceAcceptable(command);
             DeliveryResultRequest request = toRequest(scope, tripId, orderId, checked);
@@ -206,6 +220,25 @@ public class PortalExecutionService {
                     evidence.attach(scope, tripId, delivery.id(), EvidenceType.VIDEO, null, checked.video());
                 }
             }
+            if (collection != null) {
+                Trip trip = trips.findByIdAndCompanyId(tripId, scope.companyId()).orElseThrow();
+                collections.collect(scope, trip, stopId, orderId, collection,
+                        CodCollectionService.Source.CARRIER_PORTAL);
+            }
+        });
+    }
+
+    /**
+     * A payment taken at the door for an order already delivered at this stop (V93, ADR-041): the second
+     * payment of a split one, or the money that arrived after the goods. Same window, boundary and
+     * idempotency as every portal action.
+     */
+    @Transactional
+    public PortalTripDetailView collect(CompanyScope scope, UUID tripId, UUID stopId, UUID orderId,
+            String idempotencyKey, CodCollectionService.CollectionCommand command) {
+        return execute(scope, tripId, stopId, orderId, PortalAction.COD_COLLECT, idempotencyKey, () -> {
+            Trip trip = trips.findByIdAndCompanyId(tripId, scope.companyId()).orElseThrow();
+            collections.collect(scope, trip, stopId, orderId, command, CodCollectionService.Source.CARRIER_PORTAL);
         });
     }
 

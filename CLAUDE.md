@@ -282,6 +282,21 @@ Authoritative documents live under `docs/architecture/`:
   with one ruler: trips, km, hours, utilisation, late/unplanned, cost (`ProposalPricer`, never partial),
   CO2 (V73, no factor no figure), deltas vs today and a recommendation. Synchronous with a hard cap
   (`tms.planning.fleet-simulation.*`, 60 s), writes nothing, no new permission (preview's authorities).
+- `ADR-041-cash-on-delivery-driver-scorecard-and-pod-pdf.md` - Drivin parity II (V93). **Cash on delivery,
+  record only (D-01)**: an order's terms in `tms.order_cash_on_delivery` (orders; office
+  `PUT /orders/{id}/cash-on-delivery` or the ERP's `cashOnDelivery` block, currency never converted, methods
+  CASH/TRANSFER/YAPE_PLIN/CHECK/CREDIT); the driver's payments in the append-only `tms.cod_collection`
+  (planning; with the portal delivery in one request or `POST /portal/.../orders/{id}/collections`, portal
+  action `COD_COLLECT` + `Idempotency-Key`, only after DELIVERED/PARTIAL, never above the terms, voucher photo
+  in the evidence store; office corrections are signed ADJUSTMENT rows with a reason); the driver's cash
+  hand-over `tms.cod_handover` per trip and currency with **four eyes** (V67's rule, service + CHECK);
+  «Cobranza en ruta» `/cash-on-delivery` report, detail and CSV/Excel export. Carrier-scope RLS on all three.
+  **Driver scorecard** `/reporting/driver-scorecard` (on time, in window, outcomes and failure reasons, load
+  discrepancies, POD completeness, survey, km planned vs driven from positions, COD differences; score and
+  rank). **Delivery receipt PDF** with Apache PDFBox, confined to `shared.pdf` (ArchUnit), public
+  `GET /public/tracking/{token}/proof-of-delivery` (ADR-029 addendum 3) and `{{constancia}}`/`{{cobro}}`/
+  `{{monto_cobrado}}` in «Entregado» (ADR-032 addendum 2). No new permission (portal.delivery:report,
+  settlement.invoice:read, settlement.payment:record|confirm, orders.order:manage, monitoring.transport:read).
 - `ADR-033-live-fleet-map.md` - the live fleet map (V81) lifted from "Deferred" for a prospect migrating
   from Drivin: `GET /api/v1/monitoring/live-fleet[/{tripId}]` (`monitoring.transport:read`) lists the
   `IN_TRANSIT` trips with last position, signal, next stop, ETA (`StopScheduleEngine` over the uncached

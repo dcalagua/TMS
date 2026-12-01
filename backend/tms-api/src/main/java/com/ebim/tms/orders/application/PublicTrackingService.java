@@ -90,6 +90,23 @@ public class PublicTrackingService {
         return written.orElseThrow(PublicTrackingService::notFound);
     }
 
+    /**
+     * The «Constancia de entrega» PDF of the link's order (V93, ADR-041 section 3). A read, with the read's
+     * gates: the commercial one (ADR-017) and none for suspension (ADR-021 keeps reads open). Every refusal
+     * - and "not handed over yet" - is the same 404 as a dead link.
+     */
+    public PublicTrackingProjector.ReceiptFile receipt(String rawToken) {
+        ResolvedScope resolved = resolve(rawToken);
+        CommercialAccessGate gate = commercialAccessGate.getIfAvailable();
+        Optional<PublicTrackingProjector.ReceiptFile> file = PublicTrackingAuthentication.runAs(resolved.scope(), () -> {
+            if (gate != null && !gate.check(resolved.scope()).allowed()) {
+                return Optional.<PublicTrackingProjector.ReceiptFile>empty();
+            }
+            return projector.receipt(resolved.scope(), resolved.linkId());
+        });
+        return file.orElseThrow(PublicTrackingService::notFound);
+    }
+
     private record ResolvedScope(CompanyScope scope, java.util.UUID linkId) {
     }
 

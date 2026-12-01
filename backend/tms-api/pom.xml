@@ -24,6 +24,7 @@
         <archunit.version>1.5.0</archunit.version>
         <!-- XLSX support for the order import; see the dependency comment below. -->
         <poi.version>5.4.0</poi.version>
+        <pdfbox.version>3.0.5</pdfbox.version>
         <!-- AI assistance (ADR-030, ADR-035); see the dependency comment below. -->
         <anthropic-java.version>3.15.0</anthropic-java.version>
         <!--
@@ -117,6 +118,22 @@
             <groupId>org.apache.poi</groupId>
             <artifactId>poi-ooxml</artifactId>
             <version>${poi.version}</version>
+        </dependency>
+
+        <!--
+          The «Constancia de entrega» as a PDF (ADR-041 section 3): Apache PDFBox, Apache-2.0, pure
+          Java, one jar plus fontbox and commons-logging. Chosen over OpenPDF (LGPL/MPL, a fork of an
+          iText 4 line) for its licence and its maintainer, and over a headless browser for having no
+          process to run. Text uses the standard 14 fonts (WinAnsi: every Spanish character), images are
+          re-encoded as JPEG so a phone photo does not make a 10 MB receipt.
+
+          Nothing outside com.ebim.tms.shared.pdf may import org.apache.pdfbox - the renderer is a
+          file-format detail, the way POI is one of the import. ModuleBoundaryTest enforces it.
+        -->
+        <dependency>
+            <groupId>org.apache.pdfbox</groupId>
+            <artifactId>pdfbox</artifactId>
+            <version>${pdfbox.version}</version>
         </dependency>
 
         <!--

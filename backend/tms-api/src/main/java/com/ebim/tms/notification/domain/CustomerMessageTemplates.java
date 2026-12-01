@@ -30,6 +30,19 @@ public final class CustomerMessageTemplates {
     /** The text the history shows where the link was. */
     public static final String LINK_REDACTED = "[enlace de seguimiento]";
 
+    /**
+     * The delivery receipt PDF (V93, ADR-041): the tracking link followed by {@code /constancia}, so it is
+     * issued and redacted exactly like {@link #LINK}.
+     */
+    public static final String RECEIPT_LINK = "constancia";
+
+    /** The text the history shows where the receipt link was. */
+    public static final String RECEIPT_LINK_REDACTED = "[constancia de entrega]";
+
+    /** What was collected at the door, as a figure («S/ 150.00»), and as a sentence (ADR-041). */
+    public static final String AMOUNT_COLLECTED = "monto_cobrado";
+    public static final String COLLECTION_SENTENCE = "cobro";
+
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{\\{\\s*([a-zA-Z_]+)\\s*}}");
 
     /** Every placeholder a template may use, with the sample the settings screen previews it with. */
@@ -46,6 +59,9 @@ public final class CustomerMessageTemplates {
         placeholders.put("transportista", "Transportes Rápidos");
         placeholders.put("placa", "•••-123");
         placeholders.put(LINK, "https://tms.example/t/AbC123");
+        placeholders.put(AMOUNT_COLLECTED, "S/ 150.00");
+        placeholders.put(COLLECTION_SENTENCE, "Pagaste S/ 150.00 en efectivo.");
+        placeholders.put(RECEIPT_LINK, "https://tms.example/t/AbC123/constancia");
         PLACEHOLDERS = java.util.Collections.unmodifiableMap(placeholders);
     }
 
@@ -65,7 +81,7 @@ public final class CustomerMessageTemplates {
                 "Hola {{cliente}}, el vehículo {{placa}} de {{transportista}} llegó a {{destino}} con tu pedido "
                         + "{{pedido}}.");
         DEFAULTS.put(CustomerNoticeType.DELIVERED,
-                "¡Listo, {{cliente}}! Tu pedido {{pedido}} fue entregado ✅ ¿Cómo lo hicimos? "
+                "¡Listo, {{cliente}}! Tu pedido {{pedido}} fue entregado ✅ {{cobro}} ¿Cómo lo hicimos? "
                         + "Califícanos en 10 segundos: {{enlace}}");
         DEFAULTS.put(CustomerNoticeType.PARTIALLY_DELIVERED,
                 "Hola {{cliente}}, tu pedido {{pedido}} se entregó de forma parcial. {{empresa}} te contactará "
@@ -133,6 +149,7 @@ public final class CustomerMessageTemplates {
     public static String redactedBody(String template, Map<String, String> values) {
         Map<String, String> withoutLink = new LinkedHashMap<>(values);
         withoutLink.put(LINK, LINK_REDACTED);
+        withoutLink.put(RECEIPT_LINK, RECEIPT_LINK_REDACTED);
         return render(template, withoutLink);
     }
 

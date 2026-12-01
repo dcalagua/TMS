@@ -41,7 +41,9 @@ import org.springframework.web.cors.CorsConfigurationSource;
  *
  * <p>{@code GET} of {@link PublicApiPaths#trackingLink()} is permitted, and - since V80 (ADR-029 addendum) -
  * {@code POST} of {@link PublicApiPaths#trackingSurvey()}, the customer's rating, and - since V86 (ADR-029
- * addendum 2) - {@code POST} of {@link PublicApiPaths#trackingWidgetLookup()}; everything else under the prefix
+ * addendum 2) - {@code POST} of {@link PublicApiPaths#trackingWidgetLookup()}, and - since V93 (ADR-041,
+ * ADR-029 addendum 3) - {@code GET} of {@link PublicApiPaths#trackingProofOfDelivery()}, the delivery receipt
+ * PDF; everything else under the prefix
  * - another method, another path, a deeper path - is {@code denyAll()} and answers the same
  * {@code 404 resource-not-found} an unknown token gets. A controller added under {@code /public} without a
  * line here is refused, not published.
@@ -95,6 +97,8 @@ public class PublicTrackingSecurityConfig {
                 .requestCache(cache -> cache.disable())
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.GET, publicApiPaths.trackingLink()).permitAll()
+                        // V93, ADR-041 / ADR-029 addendum 3: the delivery receipt PDF - same token, same 404.
+                        .requestMatchers(HttpMethod.GET, publicApiPaths.trackingProofOfDelivery()).permitAll()
                         // V80, ADR-029 addendum: the one write - a rating of the link's own order.
                         .requestMatchers(HttpMethod.POST, publicApiPaths.trackingSurvey()).permitAll()
                         // V86, ADR-029 addendum 2: the tracking widget lookup - a public key, an order number
