@@ -1,10 +1,10 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
-  Alert, Box, Button, Chip, Paper, Table, TableBody, TableCell, TableContainer,
+  Alert, Box, Button, Chip, LinearProgress, Paper, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, Typography,
 } from "@mui/material";
-import { AutoFixHighRounded } from "@mui/icons-material";
+import { AutoFixHighRounded, CompareArrowsRounded } from "@mui/icons-material";
 import {
   applyAutoPlan, previewAutoPlan, PLANNING_ENGINES, PLANNING_ENGINES_BY_PREFERENCE, PLANNING_ENGINE_LABEL, DEFAULT_PLANNING_ENGINE,
   type AutoPlanView, type PlanningEngineName, type UnplannedOrderView,
@@ -76,11 +76,14 @@ export function AutoPlanDrawer({
   });
 
   const plan = preview.data;
+  // La comparación vuelve a ejecutar los tres motores. En un día chico sale sola; en uno grande
+  // (cientos de pedidos) costaría otro par de minutos de servidor, así que se pide con un botón.
+  const [compareRequested, setCompareRequested] = useState(false);
+  const compareNow = compareRequested || (plan !== undefined && plan.ordersConsidered <= AUTO_COMPARE_MAX_ORDERS);
 
   return (
     <FormDrawer
       open
-      loading={preview.isPending}
       icon={<AutoFixHighRounded />}
       title={t("Planificación automática")}
       subtitle={t("Propuesta de viajes en borrador. Revisa antes de aplicar; nada se confirma automáticamente.")}
@@ -122,16 +125,57 @@ export function AutoPlanDrawer({
 
         {/* ADR-034: los tres motores sobre el mismo día, medidos con la misma regla. Es lo que
             responde «¿cuánto ahorra el optimizador hoy?» antes de elegir. */}
-        <DetailSection title={t("Comparación de motores")}>
-          <EngineComparisonTable companyId={companyId} runId={runId} engines={PLANNING_ENGINES} selected={engine} />
-        </DetailSection>
-
+        {preview.isPending && <PlanningProgress engine={engine} />}
         {preview.isError && (
           <Alert severity="error">{describeApiError(preview.error as ApiError)}</Alert>
+        )}
+
+        {plan && (
+          <DetailSection title={t("Comparación de motores")}>
+            {compareNow ? (
+              <EngineComparisonTable companyId={companyId} runId={runId} engines={PLANNING_ENGINES} selected={engine} />
+            ) : (
+              <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flexWrap: "wrap" }}>
+                <Button variant="outlined" startIcon={<CompareArrowsRounded />} onClick={() => setCompareRequested(true)}>
+                  {t("Comparar los tres motores")}
+                </Button>
+                <Typography variant="caption" color="text.secondary" sx={{ flex: 1, minWidth: 220 }}>
+                  {t("Con {{n}} pedidos, comparar vuelve a planificar el día con cada motor y puede tardar unos minutos.", { n: fmtQuantity(plan.ordersConsidered) })}
+                </Typography>
+              </Box>
+            )}
+          </DetailSection>
         )}
         {plan && <AutoPlanBody plan={plan} />}
       </Box>
     </FormDrawer>
+  );
+}
+
+/** Hasta cuántos pedidos la comparación de motores se ejecuta sola al abrir la propuesta. */
+const AUTO_COMPARE_MAX_ORDERS = 150;
+
+/**
+ * Mientras el motor trabaja: qué está pasando y cuánto lleva. Un día de cientos de pedidos puede
+ * tardar un minuto o más en el servidor; un panel en blanco ese tiempo parece colgado.
+ */
+function PlanningProgress({ engine }: { engine: PlanningEngineName }) {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const started = Date.now();
+    const timer = window.setInterval(() => setSeconds(Math.floor((Date.now() - started) / 1000)), 1000);
+    return () => window.clearInterval(timer);
+  }, [engine]);
+  return (
+    <Box role="status" sx={{ display: "grid", gap: 1 }}>
+      <LinearProgress aria-label={t("Planificando")} />
+      <Typography variant="body2" sx={{ fontWeight: 700 }}>
+        {t("Planificando con «{{engine}}»... {{s}} s", { engine: t(PLANNING_ENGINE_LABEL[engine]), s: seconds })}
+      </Typography>
+      <Typography variant="caption" color="text.secondary">
+        {t("Asigna los pedidos a las unidades y ordena las paradas. Con cientos de pedidos puede tardar uno o dos minutos; no cierres el panel.")}
+      </Typography>
+    </Box>
   );
 }
 

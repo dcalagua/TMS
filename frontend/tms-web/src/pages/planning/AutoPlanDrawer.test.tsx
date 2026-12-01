@@ -63,6 +63,26 @@ describe("AutoPlanDrawer", () => {
     expect(screen.getByText(/Un color por unidad/)).toBeInTheDocument();
   });
 
+  it("con muchos pedidos la comparación de motores se pide con un botón", async () => {
+    const big = { ...PREVIEW, ordersConsidered: 377 };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => new Response(
+      JSON.stringify(String(input).includes("/auto-plan/preview") ? big : { baselineEngine: "HEURISTIC_V1", engines: [] }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    ));
+    vi.stubGlobal("fetch", fetchMock);
+    renderDrawer();
+    const button = await screen.findByRole("button", { name: "Comparar los tres motores" });
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/comparison"))).toBe(false);
+    fireEvent.click(button);
+    expect(await screen.findByLabelText("Comparando motores")).toBeInTheDocument();
+  });
+
+  it("mientras planifica muestra el progreso, no un panel en blanco", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
+    renderDrawer();
+    expect(await screen.findByText(/Planificando con/)).toBeInTheDocument();
+  });
+
   it("sin coordenadas en ninguna parada no hay mapa, solo la tabla", async () => {
     const plain = { ...PREVIEW, origin: null, proposed: [PREVIEW.proposed[1]] };
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => new Response(

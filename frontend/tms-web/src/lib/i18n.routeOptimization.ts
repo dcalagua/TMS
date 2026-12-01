@@ -92,4 +92,9 @@ export const EN_ROUTE_OPTIMIZATION: Record<string, string> = {
   "Las líneas unen las paradas en orden; no siguen las calles.": "Lines join the stops in order; they do not follow the streets.",
   "{{n}} parada(s) sin coordenadas no aparecen en el mapa.": "{{n}} stop(s) without coordinates are not on the map.",
   "{{n}} paradas en este punto": "{{n}} stops at this point",
+  "Comparar los tres motores": "Compare the three engines",
+  "Con {{n}} pedidos, comparar vuelve a planificar el día con cada motor y puede tardar unos minutos.": "With {{n}} orders, comparing plans the day again with each engine and can take a few minutes.",
+  "Planificando": "Planning",
+  "Planificando con «{{engine}}»... {{s}} s": "Planning with «{{engine}}»... {{s}} s",
+  "Asigna los pedidos a las unidades y ordena las paradas. Con cientos de pedidos puede tardar uno o dos minutos; no cierres el panel.": "Assigning orders to vehicles and ordering the stops. With hundreds of orders this can take a minute or two; keep the panel open.",
 };
