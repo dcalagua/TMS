@@ -130,7 +130,7 @@ aquí), CodeQL, nada contra Render, Amplify ni un Supabase remoto.
 | **Anthropic** | Crear la clave de la organización; probar con la clave real **antes de la demo** (ninguna prueba llamó a la API real) | Ops |
 | **Meta WhatsApp Cloud** | Crear WABA y número; enviar las 7 plantillas con `docs/integrations/whatsapp-templates/submit-templates.sh`; esperar aprobación (UTILITY) | Negocio + Ops |
 | **MailHub** | Crear las plantillas `tms-aviso-despachado`, `-eta`, `-cerca`, `-llegada`, `-entregado`, `-entrega-parcial`, `-no-entregado` (variables en `EmailTemplateKeys` / ADR-032) | Ops |
-| **OSRM** | Host con ≥ 8 GB RAM; `scripts/ops/osrm/prepare.sh /srv/osrm-data peru ecuador`, `docker compose -f scripts/ops/osrm/docker-compose.yml up -d`, `scripts/ops/osrm/smoke-test.sh`. Red privada (sin autenticación) | Ops |
+| **OSRM** | **Solo Lima + Callao (recomendado para empezar):** Render Private Service Starter desde `ops/osrm/Dockerfile`, paso a paso en `docs/operations/OSRM_LIMA_RENDER.md` (`TMS_ROUTING_OSRM_MAX_TABLE_LOCATIONS=300`). **Perú + Ecuador:** host con ≥ 8 GB RAM; `scripts/ops/osrm/prepare.sh /srv/osrm-data peru ecuador`, `docker compose -f scripts/ops/osrm/docker-compose.yml up -d`, `scripts/ops/osrm/smoke-test.sh`. Red privada (sin autenticación) | Ops |
 | **Firebase (FCM)** | Proyecto, cuenta de servicio con rol de envío; la app Android usa el mismo proyecto | Ops + dev Android |
 | **GPS** | Por cliente: credenciales Geotab/Wialon o entregar URL + secreto del webhook (proveedores sin firma necesitan un intermediario) | Implementación |
 | **Shopify / WooCommerce / Odoo** | Por cliente, según `docs/integrations/ORDER_CONNECTORS_V1.md` | Implementación |
