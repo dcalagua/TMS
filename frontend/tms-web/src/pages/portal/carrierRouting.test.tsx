@@ -103,7 +103,9 @@ describe("el enrutado de un usuario de transportista", () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByRole("heading", { name: "Mis viajes" })).toBeInTheDocument();
+    // Primer montaje de la app real: la pantalla perezosa se transforma en frío, y con la suite
+    // entera en paralelo el segundo por defecto de `findBy` se quedaba corto de vez en cuando.
+    expect(await screen.findByRole("heading", { name: "Mis viajes" }, { timeout: 5_000 })).toBeInTheDocument();
     expect(screen.getByTestId("where")).toHaveTextContent("/portal");
     expect(screen.getByText("Transportes Andinos SAC")).toBeInTheDocument();
     // Nada del armazón de oficina.
