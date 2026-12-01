@@ -61,6 +61,14 @@ integrado y una IA que lee, explica y redacta.
 
 1. **Pedidos y liberación (2 min).** Pedidos del ERP, programación con elegibilidad (frecuencias,
    corte, retenciones). Mensaje: lo que llega a planificar ya está listo para planificar.
+   **1b. Comparador Drivin (3 min) — el gancho.** Planificación › «Comparador Drivin» (o Ctrl+K ›
+   «Comparar con Drivin»). Arrastrar `docs/demo/valle-norte-samples/drivin-export-rutas.xlsx` (80 paradas
+   de Grupo Valle Norte, ficticio, en 7 rutas de Drivin desde el CD Callao) → «Comparar con EBIM». Con
+   distancias estimadas (sin OSRM) sale «EBIM recorre 33 % menos km con 2 camiones menos»: 388 → 262 km,
+   7 → 5 camiones, 1 → 0 paradas tarde, uso de capacidad 31 % → 43 %; a S/ 3,50 por km, ≈ S/ 443 menos
+   por día. Mostrar los dos mapas, la barra por camión y la nota «Misma regla de medición para ambos
+   planes». Dos paradas sin coordenadas quedan fuera de ambos planes (se dice). «Exportar a Excel». No se
+   crea ningún pedido ni viaje. Con OSRM las cifras cambian algo: ensayar antes con la configuración de QAS.
 2. **Optimización (4 min).** Planificación › plan del día › «Planificación automática» → «Comparación
    de motores»: HEURISTIC_V1 vs OPTIMIZED_VRP_V1 sobre los mismos pedidos (en pruebas: 135,3 → 31,6 km,
    −76,6 %). Aplicar. Abrir un viaje → «Optimizar secuencia» (58,9 → 23,5 km en zig-zag) → mapa antes y

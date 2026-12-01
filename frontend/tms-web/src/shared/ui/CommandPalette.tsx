@@ -6,6 +6,7 @@ import { alpha } from "@mui/material/styles";
 import {
   AutoAwesomeRounded, KeyboardReturnRounded, LocalShippingRounded, PlaceRounded, ReceiptRounded, SearchRounded,
   BoltRounded, SatelliteAltRounded, ViewKanbanRounded, BroadcastOnPersonalRounded, UploadFileRounded,
+  CompareArrowsRounded,
 } from "@mui/icons-material";
 import { fetchOrders } from "../api/ordersApi";
 import { fetchTrips } from "../api/planningApi";
@@ -155,6 +156,12 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         id: "action-optimize", label: t("Optimizar plan"), hint: t("Planificación y secuencia de paradas"),
         icon: <ViewKanbanRounded />, to: "/planning", allowed: ready && hasCapability("PLANNING_VIEW"),
         keywords: ["ruteo", "optimizar", "secuencia", "plan"],
+      },
+      {
+        id: "action-drivin-compare", label: t("Comparar con Drivin"), hint: t("Suba sus rutas de Drivin y vea cuánto ahorra EBIM"),
+        icon: <CompareArrowsRounded />, to: "/planning/drivin-comparator",
+        allowed: ready && hasCapability("PLANNING_VIEW") && hasPermission("orders.order:read"),
+        keywords: ["drivin", "comparar", "competencia", "ahorro", "km"],
       },
       {
         id: "action-live-map", label: t("Mapa en vivo"), hint: t("La flota en ruta ahora"),
