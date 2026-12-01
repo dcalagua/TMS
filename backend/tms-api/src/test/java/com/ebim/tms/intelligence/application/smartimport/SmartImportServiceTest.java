@@ -30,6 +30,8 @@ import com.ebim.tms.shared.settings.CompanySettings;
 import com.ebim.tms.shared.settings.CompanySettingsPort;
 import jakarta.validation.Validation;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -40,6 +42,8 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.security.access.AccessDeniedException;
 import tools.jackson.databind.json.JsonMapper;
@@ -295,5 +299,31 @@ class SmartImportServiceTest {
         assertThat(request.code()).isEqualTo("IMP-BBBBBBBB-2");
         assertThat(MasterRequests.country("Perú", "CL")).isEqualTo("PE");
         assertThat(MasterRequests.country("", "CL")).isEqualTo("CL");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"drivin-export-clientes.csv", "drivin-export-clientes.xlsx"})
+    @DisplayName("the «Grupo Valle Norte» demo export reads as the demo script says, with AI off")
+    void demoSample(String fileName) throws Exception {
+        when(assistant.availability(SCOPE)).thenReturn(AiAvailability.COMPANY_DISABLED);
+        Path sample = Path.of("../../docs/demo/valle-norte-samples", fileName);
+        SmartImportAnalysis analysis = service.analyze(SCOPE, SmartImportTarget.CUSTOMERS, Files.readAllBytes(sample),
+                fileName, ImportPreset.DRIVIN, true, null);
+
+        assertThat(analysis.mappingBlocking()).isFalse();
+        assertThat(analysis.unusedColumns()).isEmpty();
+        assertThat(analysis.summary().total()).isEqualTo(16);
+        assertThat(analysis.summary().valid()).isEqualTo(11);
+        assertThat(analysis.summary().warnings()).isEqualTo(1);
+        assertThat(analysis.summary().errors()).isEqualTo(4);
+        Map<Integer, PreviewRow> rows = byRow(analysis);
+        assertThat(rows.get(6).values()).containsEntry("windowStart", "08:00").containsEntry("windowEnd", "13:00");
+        assertThat(rows.get(4).values()).containsEntry("district", "Los Olivos");
+        assertThat(rows.get(11).issues()).extracting(RowIssue::code).contains("INVALID_RANGE");
+        assertThat(rows.get(12).issues()).extracting(RowIssue::code).contains("INVALID_NUMBER");
+        assertThat(rows.get(13).issues()).extracting(RowIssue::code).contains("INVALID_EMAIL");
+        assertThat(rows.get(14).issues()).extracting(RowIssue::code).contains("POSSIBLE_DUPLICATE_IN_FILE");
+        assertThat(rows.get(15).issues()).extracting(RowIssue::code).contains("DUPLICATE_IN_FILE");
+        assertThat(analysis.geocoding().toGeocode()).isEqualTo(6);
     }
 }
