@@ -35,6 +35,25 @@ What it does, in order (each step can be run alone; every step is safe to repeat
 
 Settings (all optional): --workdir (the Supabase workdir, default the repository; also SUPABASE_WORKDIR),
 --api (default http://localhost:8080; also TMS_API_URL), DEMO_PASSWORD.
+
+REMOTE MODE (QAS) - only with a human's explicit authorisation, see docs/demo/VALLE_NORTE_QAS.md:
+
+    python3 scripts/demo/valle_norte_demo.py --target remote --api-base https://<api> \
+        --supabase-url https://<ref>.supabase.co --i-understand-this-writes-to-a-shared-environment [--dry-run]
+    ... the same plus --refresh-day, the morning of the demo (re-anchors today's scenes, history untouched).
+
+  * Credentials come ONLY from environment variables the human exported in their own terminal:
+    VN_SUPABASE_SERVICE_ROLE_KEY, VN_SUPABASE_ANON_KEY, VN_DB_URL (postgres URL with credentials, the session
+    pooler on port 5432). They are never printed, logged, written to disk or put on a command line (psql gets
+    them through its PG* environment).
+  * The demo password is generated once and kept in ~/.cache/tms-valle-norte-remote/demo-password (chmod 600);
+    it is never printed. VN_REMOTE_HOME moves that folder.
+  * Every seed file passes scripts/demo/valle_norte/sql_guard.py before it is executed (static tenant scan, fail
+    closed) and runs with a verification block before each COMMIT that rolls the file back if a single row of
+    another tenant was written. Local mode runs the same guard.
+  * After the day: AI on, delay-risk model fitted, customer notices only if the deployment's provider is LOG,
+    tracking widget on, value assumptions - all for QAS-VALLE-NORTE only - and the scene checklist.
+  * VN_ANCHOR (YYYY-MM-DD, default today in Lima) and VN_DEMO_AT (HH:MM, default 11:30) set the day.
 """
 import argparse
 import datetime as dt
@@ -53,6 +72,8 @@ import urllib.request
 from zoneinfo import ZoneInfo
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent / "valle_norte"))
+import sql_guard  # noqa: E402  (scripts/demo/valle_norte/sql_guard.py)
 SEEDS = ROOT / "supabase" / "seeds"
 LIMA = ZoneInfo("America/Lima")
 COMPANY = "QAS-VALLE-NORTE"
@@ -162,16 +183,83 @@ def local_stack(workdir):
             sys.exit(f"`supabase status` did not report {key}.")
     ensure_local(env["API_URL"], "the Supabase API")
     ensure_local(env["DB_URL"].replace("postgresql://", "http://", 1), "the database")
+    env["PGENV"] = pg_env(env["DB_URL"])
+    env["REMOTE"] = False
     return env
 
 
-def psql(stack, *args, capture=False):
+REMOTE_SECRETS = ("VN_SUPABASE_SERVICE_ROLE_KEY", "VN_SUPABASE_ANON_KEY", "VN_DB_URL")
+
+
+def remote_home():
+    home = pathlib.Path(os.environ.get("VN_REMOTE_HOME") or (pathlib.Path.home() / ".cache" / "tms-valle-norte-remote"))
+    home.mkdir(parents=True, exist_ok=True)
+    os.chmod(home, 0o700)
+    return home
+
+
+def remote_password(create):
+    """The demo password of the remote accounts: generated once, kept chmod 600, never printed."""
+    path = remote_home() / "demo-password"
+    if path.exists():
+        os.chmod(path, 0o600)
+        return path.read_text().strip(), path
+    if not create:
+        return None, path
+    password = "Vn-" + secrets.token_urlsafe(14)
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(descriptor, "w") as handle:
+        handle.write(password + "\n")
+    return password, path
+
+
+def remote_stack(args):
+    missing = [name for name in REMOTE_SECRETS if not os.environ.get(name)]
+    if missing:
+        sys.exit("REFUSED: export in YOUR terminal (never in a file, never in a chat): " + ", ".join(missing)
+                 + " - see docs/demo/VALLE_NORTE_QAS.md")
+    for value, what in ((args.api_base, "--api-base"), (args.supabase_url, "--supabase-url")):
+        if not value:
+            sys.exit(f"REFUSED: {what} is required with --target remote.")
+        parts = urllib.parse.urlparse(value)
+        if parts.scheme != "https" and parts.hostname not in LOCAL_HOSTS:
+            sys.exit(f"REFUSED: {what} must be https:// ({parts.hostname}).")
+        if parts.username or parts.password or parts.query:
+            sys.exit(f"REFUSED: {what} must be a plain URL, without credentials or query.")
+    return {"API_URL": args.supabase_url.rstrip("/"), "ANON_KEY": os.environ["VN_SUPABASE_ANON_KEY"],
+            "SERVICE_ROLE_KEY": os.environ["VN_SUPABASE_SERVICE_ROLE_KEY"],
+            "PGENV": pg_env(os.environ["VN_DB_URL"]), "REMOTE": True}
+
+
+def pg_env(url):
+    """libpq environment for a postgres URL: the credentials travel in the child's environment, never in argv
+    (where `ps` would show them) and never in a file."""
+    parts = urllib.parse.urlparse(url)
+    if parts.scheme not in ("postgres", "postgresql") or not parts.hostname:
+        sys.exit("The database URL is not a postgres URL (postgresql://user:password@host:5432/postgres).")
+    env = {"PGHOST": parts.hostname, "PGPORT": str(parts.port or 5432),
+           "PGDATABASE": (parts.path or "/postgres").lstrip("/") or "postgres",
+           "PGUSER": urllib.parse.unquote(parts.username or "postgres"),
+           "PGPASSWORD": urllib.parse.unquote(parts.password or ""), "PGAPPNAME": "valle_norte_demo",
+           "PGCONNECT_TIMEOUT": "20"}
+    params = urllib.parse.parse_qs(parts.query)
+    env["PGSSLMODE"] = params.get("sslmode", ["prefer" if parts.hostname in LOCAL_HOSTS else "require"])[0]
+    return env
+
+
+def psql(stack, *args, capture=False, stdin=None):
     if not shutil.which("psql"):
         sys.exit("psql is not installed.")
-    command = ["psql", stack["DB_URL"], "-X", "-q", "-v", "ON_ERROR_STOP=1", *args]
-    result = subprocess.run(command, capture_output=True, text=True)
+    command = ["psql", "-X", "-q", "-v", "ON_ERROR_STOP=1", *args]
+    environment = {k: v for k, v in os.environ.items() if not k.startswith("PG")}
+    environment.update(stack["PGENV"])
+    result = subprocess.run(command, capture_output=True, text=True, env=environment, input=stdin)
     if result.returncode != 0:
         sys.exit(f"psql failed:\n{result.stderr[-3000:]}")
+    if not capture:
+        for line in result.stderr.splitlines():
+            if "VN-GUARD" in line or "Grupo Valle Norte" in line:
+                say("    " + line.split("NOTICE:", 1)[-1].strip())
     return result.stdout if capture else None
 
 
@@ -235,33 +323,44 @@ def step_users(stack, password):
     base = stack["API_URL"].rstrip("/") + "/auth/v1/admin/users"
     service = stack["SERVICE_ROLE_KEY"]
     headers = {"apikey": service}
-    existing = {}
-    page = 1
-    while True:
-        listing = http("GET", f"{base}?page={page}&per_page=200", service, headers=headers)
-        users = listing.get("users", []) if isinstance(listing, dict) else listing
-        for user in users:
-            existing[(user.get("email") or "").lower()] = user["id"]
-        if len(users) < 200:
-            break
-        page += 1
+    # Only the demo accounts are looked up (in the database, by e-mail): nobody else's account is listed.
+    emails = ", ".join(f"'{email}'" for email, _, _ in USERS)
+    existing = {email: ident for ident, email in
+                query(stack, f"SELECT id, lower(email) FROM auth.users WHERE lower(email) IN ({emails})")}
+    where = "remota" if stack.get("REMOTE") else "local"
     for email, name, _ in USERS:
         if email in existing:
             http("PUT", f"{base}/{existing[email]}", service, {"password": password, "email_confirm": True},
                  headers=headers)
-            say(f"  cuenta local {email}: ya existía, contraseña de esta corrida aplicada")
+            say(f"  cuenta {where} {email}: ya existía, contraseña de la demo aplicada")
         else:
             http("POST", base, service, {"email": email, "password": password, "email_confirm": True,
                                          "user_metadata": {"full_name": name}}, headers=headers)
-            say(f"  cuenta local {email}: creada")
+            say(f"  cuenta {where} {email}: creada (correo confirmado)")
 
 
 # --- step: sql -----------------------------------------------------------------------------------------------
 
+def guarded(name):
+    """The seed file after the tenant guard: refused (exit, nothing executed) or instrumented with the
+    pre-COMMIT verification block."""
+    text = (SEEDS / name).read_text()
+    try:
+        verdicts = sql_guard.check(text)
+        return verdicts, sql_guard.instrument(text)
+    except sql_guard.GuardRefusal as refusal:
+        sys.exit(f"REFUSED by the tenant guard - {name}: {refusal}\nNothing of this file was executed.")
+
+
+def write_count(verdicts):
+    return sum(1 for v in verdicts if v.summary.split()[0] in ("INSERT", "UPDATE", "DELETE", "DO"))
+
+
 def step_sql(stack, anchor, files):
     for name in files:
-        say(f"  psql {name} (ancla {anchor})")
-        psql(stack, "-v", f"anchor={anchor.isoformat()}", "-f", str(SEEDS / name))
+        verdicts, script = guarded(name)
+        say(f"  psql {name} (ancla {anchor}): guardia OK, {write_count(verdicts)} escrituras acotadas a {COMPANY}")
+        psql(stack, "-v", f"anchor={anchor.isoformat()}", "-f", "-", stdin=script)
 
 
 # --- step: today ---------------------------------------------------------------------------------------------
@@ -546,6 +645,14 @@ class Today:
 
     def tracking_link(self):
         order = self.order_id(ROAD[0]["stops"][2])
+        # One link per run would pile up: if this order already has a live link it is kept (its token cannot be
+        # shown again - only its hash is stored); another one can be issued from the order if needed.
+        if query(self.stack, f"""SELECT 1 FROM tms.tracking_link WHERE company_id = '{self.company}'
+                                 AND order_id = '{order}' AND issued_for <> 'CUSTOMER_NOTIFICATION'
+                                 AND revoked_at IS NULL AND expires_at > now()"""):
+            self.link_path = None
+            say(f"  enlace de seguimiento de {self.ref(ROAD[0]['stops'][2])}: ya emitido en una corrida anterior")
+            return
         issued = self.planner("POST", f"/orders/{order}/tracking-links", {})
         self.link_path = issued.get("path")
         say(f"  enlace de seguimiento de {self.ref(ROAD[0]['stops'][2])}: {WEB}{self.link_path}")
@@ -710,8 +817,108 @@ class Today:
         say("  reclamo por daño abierto y enviado a Carga Express del Norte")
 
 
-def step_today(stack, api, anchor, demo_at, password):
+def close_previous_days(today):
+    """--refresh-day: the demo trips of an earlier anchor that are still on the road are finished through the API
+    (every pending stop served, the trip completed), so the live map shows today's five trucks only. History and
+    every other day's record stay as they are."""
+    rows = query(today.stack, f"""
+        SELECT t.id, t.shipment_number FROM tms.trip t
+        WHERE t.company_id = '{today.company}' AND t.status = 'IN_TRANSIT' AND t.planning_date < '{today.anchor}'
+          AND t.shipment_number NOT LIKE 'VNV-H%'""")
+    for trip_id, number in rows:
+        view = today.trip(trip_id)
+        for stop in sorted(view["stops"], key=lambda s: s["sequence"]):
+            if stop["executionStatus"] in ("COMPLETED", "FAILED", "SKIPPED", "CANCELLED"):
+                continue
+            base = f"/planning/trips/{trip_id}/stops/{stop['id']}"
+            try:
+                if stop["executionStatus"] == "PENDING":
+                    today.planner("POST", base + "/arrive", {})
+                    today.planner("POST", base + "/service", {})
+                for order in query(today.stack, f"""
+                        SELECT a.order_id FROM tms.trip_order_assignment a JOIN tms.transport_order o ON o.id = a.order_id
+                        WHERE a.trip_id = '{trip_id}' AND a.status = 'ACTIVE' AND o.destination_id = '{stop['destinationId']}'
+                          AND NOT EXISTS (SELECT 1 FROM tms.order_delivery d WHERE d.order_id = a.order_id
+                                          AND d.trip_id = a.trip_id)"""):
+                    today.planner("PUT", f"{base}/orders/{order[0]}/delivery",
+                                  {"result": "DELIVERED", "deliveredAt": stamp(), "receiverName": "Recepción (cierre del día)"})
+                today.planner("POST", base + "/complete", {})
+            except ApiError as failure:
+                say(f"  AVISO cierre de {number}: {failure}")
+        trip = today.trip(trip_id)["trip"]
+        if trip["status"] == "IN_TRANSIT":
+            try:
+                today.planner("POST", f"/planning/trips/{trip_id}/complete", {"version": trip["version"]})
+            except ApiError as failure:
+                say(f"  AVISO cierre de {number}: {failure}")
+        say(f"  {number}: viaje de un día anterior cerrado ({today.trip(trip_id)['trip']['status']})")
+    for exception in query(today.stack, f"""
+            SELECT e.id, e.trip_id FROM tms.trip_exception e JOIN tms.trip t ON t.id = e.trip_id
+            WHERE e.company_id = '{today.company}' AND e.status = 'OPEN' AND t.planning_date < '{today.anchor}'
+              AND t.shipment_number NOT LIKE 'VNV-H%'"""):
+        try:
+            today.planner("POST", f"/planning/trips/{exception[1]}/exceptions/{exception[0]}/resolve",
+                          {"notes": "Cerrada al reanclar la demo en un día nuevo."})
+        except ApiError as failure:
+            say(f"  AVISO incidencia {exception[0]}: {failure}")
+    if not rows:
+        say("  ningún viaje de días anteriores seguía en ruta")
+
+
+VALUE_ASSUMPTIONS = {  # FICTITIOUS figures for the «Valor generado» screen; every one is shown as an assumption
+    "costPerKm": 2.10, "currency": "PEN", "planningMinutesPerOptimizedTrip": 10, "minutesPerDocumentRead": 5,
+    "minutesPerOrderIntake": 4, "hourlyLaborCost": 25.00, "fallbackEmissionFactorKgPerKm": 0.27,
+    "aiCostPerMillionTokens": 3.00, "aiCostCurrency": "USD"}
+
+
+def step_settings(today):
+    """The company's switches, through the API and for QAS-VALLE-NORTE only (the X-Company-Id header)."""
+    admin = today.admin
+    view = admin("PUT", "/intelligence/settings", {"aiEnabled": True})
+    say(f"  IA de la empresa: companyEnabled={view.get('companyEnabled')}, instalación={view.get('installationEnabled')} "
+        f"(la instalación además necesita TMS_AI_ENABLED y su clave)")
+    try:
+        today.delay_risk()
+    except ApiError as failure:
+        say(f"  AVISO riesgo de retraso: {failure}")
+    settings = admin("GET", "/customer-notifications/settings")
+    phone, email = settings.get("provider"), settings.get("emailProvider")
+    if phone == "LOG" and email in (None, "LOG"):
+        say(f"  avisos al cliente: proveedor LOG (no se envía nada fuera del sistema); políticas encendidas: "
+            f"{sum(1 for p in settings.get('policies', []) if p.get('enabled'))}")
+    else:
+        # The demo's phones and e-mails are fictitious, but a real provider would still try to deliver: off.
+        for policy in settings.get("policies", []):
+            if not policy.get("enabled"):
+                continue
+            admin("PUT", f"/customer-notifications/policies/{policy['eventType']}", {
+                "enabled": False, "channel": policy.get("channel"), "recipientRule": policy.get("recipientRule"),
+                "templateBody": policy.get("templateBody"), "templateKey": policy.get("templateKey"),
+                "includeTrackingLink": policy.get("includeTrackingLink"),
+                "etaThresholdMinutes": policy.get("etaThresholdMinutes"), "version": policy.get("version"),
+                "channels": policy.get("channels")})
+        say(f"  avisos al cliente: el despliegue usa {phone}/{email}, no LOG -> políticas de la demo APAGADAS")
+    widget = admin("GET", "/tracking-widget")
+    if not widget.get("enabled"):
+        widget = admin("PUT", "/tracking-widget", {"enabled": True,
+                                                   "allowedOrigins": ["https://www.vallenorte.example"],
+                                                   "themeColor": "#0B6E4F", "version": widget.get("version")})
+    say(f"  widget de seguimiento: {'encendido' if widget.get('enabled') else 'APAGADO'}, clave {widget.get('widgetKey')}")
+    current = admin("GET", "/intelligence/hub/settings")
+    wanted = {k: v for k, v in VALUE_ASSUMPTIONS.items()}
+    stored = current.get("assumptions") or {}
+    if any(str(stored.get(k)) != str(v) and not (isinstance(v, float) and stored.get(k) is not None
+                                                  and float(stored.get(k)) == v) for k, v in wanted.items()):
+        admin("PUT", "/intelligence/hub/settings", {"proactiveAlerts": True, "assumptions": wanted})
+        say("  supuestos de «Valor generado» guardados (ficticios: S/ 2,10 por km, S/ 25 la hora...)")
+    else:
+        say("  supuestos de «Valor generado»: ya estaban")
+
+
+def step_today(stack, api, anchor, demo_at, password, refresh=False):
     today = Today(stack, api, anchor, demo_at, password)
+    if refresh:
+        close_previous_days(today)
     today.credentials()
     today.send_orders()
     today.plan()
@@ -719,8 +926,10 @@ def step_today(stack, api, anchor, demo_at, password):
     today.serve()
     # From here on each piece stands alone: one a deployment has not configured (the GPS connection needs
     # TMS_WEBHOOK_SECRET_KEY, for instance) is reported and the rest still runs.
-    for piece in (today.documents, today.tracking_link, today.gps_and_connectors, today.delay_risk, today.costs,
-                  today.settlement, today.claim):
+    pieces = [today.documents, today.tracking_link, today.gps_and_connectors, today.delay_risk]
+    if not refresh:  # the month's costs, invoices and the claim belong to the history: written once
+        pieces += [today.costs, today.settlement, today.claim]
+    for piece in pieces:
         try:
             piece()
         except ApiError as failure:
@@ -730,7 +939,7 @@ def step_today(stack, api, anchor, demo_at, password):
 
 # --- checklist -----------------------------------------------------------------------------------------------
 
-def step_checklist(stack, anchor, password, link_path=None):
+def step_checklist(stack, anchor, password_hint, link_path=None):
     company = query(stack, f"SELECT id FROM tms.company WHERE code = '{COMPANY}'")
     if not company:
         sys.exit(f"{COMPANY} does not exist yet.")
@@ -763,8 +972,8 @@ def step_checklist(stack, anchor, password, link_path=None):
                         AND latitude IS NULL""")
     say(f"""
 === Grupo Valle Norte · checklist de la demo ({anchor}) ===
-Ingresar en {WEB} con planificacion@ / torre@ / finanzas@ / admin@vallenorte.example
-(contraseña: la de esta corrida{'' if password else ' - ver DEMO_PASSWORD'}).
+Ingresar en {WEB or 'el frontend'} con planificacion@ / torre@ / finanzas@ / admin@vallenorte.example
+(contraseña: {password_hint}).
 
 1 Pedidos y liberación   Pedidos › filtro fecha {anchor}: {ready} pedidos READY_FOR_PLANNING (35 del pool + el urgente).
 2 Optimización          Planificación › {auto} (CD Lurín, borrador vacío) › «Planificación automática» ›
@@ -780,7 +989,7 @@ Ingresar en {WEB} con planificacion@ / torre@ / finanzas@ / admin@vallenorte.exa
                         diferencias (incidencia abierta) en {shipments['T2']}. Propuestas de ubicación pendientes:
                         {proposal} («Ubicaciones propuestas»).
 6 Cliente final         «Avisos enviados»: {notices} avisos. Encuestas: {surveys}.
-                        Enlace de seguimiento: {(WEB + link_path) if link_path else 'emitir uno en el pedido (el token sólo se ve al emitirlo)'}.
+                        Enlace de seguimiento: {((WEB or '') + link_path) if link_path else 'ya emitido antes o por emitir en el pedido (el token sólo se ve al emitirlo)'}.
                         Widget: clave wk_VallenorteDemo2026Widget, origen https://www.vallenorte.example.
 7 Finanzas              Liquidación › facturas: {', '.join(f'{n} {s}' for n, s in invoices)}.
                         Muestra para «Leer con IA»: docs/demo/valle-norte-samples/factura-F001-000123.png (CEN, VNV-H002-1).
@@ -789,52 +998,141 @@ Ingresar en {WEB} con planificacion@ / torre@ / finanzas@ / admin@vallenorte.exa
 """)
 
 
-def main():
-    parser = argparse.ArgumentParser(description="Grupo Valle Norte demo tenant (LOCAL stack only).")
-    parser.add_argument("steps", nargs="*", default=["users", "sql", "today", "live", "checklist"],
-                        choices=["users", "sql", "today", "live", "checklist"])
-    parser.add_argument("--anchor", help="the demo day (YYYY-MM-DD); default: today in Lima")
-    parser.add_argument("--demo-at", help="Lima time the demo starts (HH:MM); default: one hour from now")
-    parser.add_argument("--workdir", default=os.environ.get("SUPABASE_WORKDIR"))
-    parser.add_argument("--api", default=os.environ.get("TMS_API_URL", "http://localhost:8080"))
-    parser.add_argument("--web", default=os.environ.get("TMS_WEB_URL", "http://localhost:5173"),
-                        help="the frontend, for the links printed (default http://localhost:5173)")
-    args = parser.parse_args()
-    global WEB
-    WEB = args.web.rstrip("/")
-    ensure_local(args.api, "the TMS API")
-    anchor = dt.date.fromisoformat(args.anchor) if args.anchor else dt.datetime.now(LIMA).date()
-    if args.demo_at:
-        h, m = map(int, args.demo_at.split(":"))
+def parse_day(args, remote):
+    anchor_text = args.anchor or os.environ.get("VN_ANCHOR")
+    anchor = dt.date.fromisoformat(anchor_text) if anchor_text else dt.datetime.now(LIMA).date()
+    demo_text = args.demo_at or os.environ.get("VN_DEMO_AT") or ("11:30" if remote else None)
+    if demo_text:
+        h, m = map(int, demo_text.split(":"))
         demo_at = dt.datetime.combine(anchor, dt.time(h, m), LIMA)
     else:
         demo_at = dt.datetime.now(LIMA).replace(second=0, microsecond=0) + dt.timedelta(hours=1)
         demo_at = dt.datetime.combine(anchor, demo_at.time(), LIMA)
-    stack = local_stack(args.workdir)
-    generated = not os.environ.get("DEMO_PASSWORD")
-    password = os.environ.get("DEMO_PASSWORD") or ("Vn-" + secrets.token_urlsafe(12))
+    return anchor, demo_at
+
+
+def dry_run(stack, args, steps, anchor, demo_at):
+    """Prints the plan and the guard's verdicts; reads (never writes) to say what is already there."""
+    say("== DRY RUN: nada se escribe")
+    say(f"  destino API TMS      {args.api_base or args.api}")
+    say(f"  destino Supabase     {stack['API_URL']}")
+    say(f"  base de datos        {stack['PGENV']['PGHOST']}:{stack['PGENV']['PGPORT']} "
+        f"(usuario {stack['PGENV']['PGUSER'].split('.')[0]}..., sslmode {stack['PGENV']['PGSSLMODE']})")
+    if stack.get("REMOTE"):
+        for name in REMOTE_SECRETS:
+            say(f"  {name:30} {'presente (no se muestra)' if os.environ.get(name) else 'FALTA'}")
+        password, path = remote_password(create=False)
+        say(f"  contraseña demo      {'ya generada en ' + str(path) if password else 'se generará en ' + str(path)}")
+    say(f"  día de la demo       {anchor}  · hora de la demo {demo_at.strftime('%H:%M')} (Lima)")
+    say(f"  pasos                {' -> '.join(steps)}")
+    for name in ["valle_norte_demo_seed.sql", "valle_norte_demo_history.sql", "valle_norte_demo_live.sql"]:
+        verdicts, _ = guarded(name)
+        say(f"  guardia {name}: ACEPTADO - {len(verdicts)} sentencias, {write_count(verdicts)} escrituras")
+        for v in verdicts:
+            if v.summary.split()[0] in ("INSERT", "UPDATE", "DELETE", "DO", "CREATE"):
+                say(f"      l.{v.line:<4} {v.summary}")
+    try:
+        version = query(stack, "SELECT max(version::int) FROM tms.flyway_schema_history WHERE success "
+                               "AND version ~ '^[0-9]+$'")[0][0]
+        tenant = query(stack, f"SELECT count(*) FROM tms.company WHERE code = '{COMPANY}'")[0][0]
+        say(f"  esquema tms en V{version}; {COMPANY} {'ya existe (la corrida completa lo que falte)' if tenant != '0' else 'no existe todavía'}")
+        if version and int(version) < 93:
+            say("  AVISO: la demo espera V93 o superior (docs/operations/DEPLOY_CHECKLIST_2026-12_TMS_VS_DRIVIN.md)")
+    except SystemExit as failure:
+        say(f"  AVISO: no se pudo leer la base: {failure}")
+    try:
+        status, _ = http("GET", (args.api_base or args.api).rstrip("/") + "/actuator/health", raw=True,
+                         expect=(200, 401, 403, 404, 503))
+        say(f"  API TMS /actuator/health -> {status}")
+    except (urllib.error.URLError, OSError) as failure:
+        say(f"  AVISO: la API TMS no responde: {failure}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Grupo Valle Norte demo tenant (LOCAL stack, or REMOTE with a flag).")
+    parser.add_argument("steps", nargs="*", choices=["users", "sql", "today", "live", "settings", "checklist"])
+    parser.add_argument("--anchor", help="the demo day (YYYY-MM-DD); default VN_ANCHOR or today in Lima")
+    parser.add_argument("--demo-at", help="Lima time the demo starts (HH:MM); default VN_DEMO_AT, else one hour "
+                                          "from now (local) or 11:30 (remote)")
+    parser.add_argument("--workdir", default=os.environ.get("SUPABASE_WORKDIR"))
+    parser.add_argument("--api", default=os.environ.get("TMS_API_URL", "http://localhost:8080"))
+    parser.add_argument("--web", default=os.environ.get("TMS_WEB_URL"),
+                        help="the frontend, for the links printed (local default http://localhost:5173)")
+    parser.add_argument("--target", choices=["local", "remote"], default="local")
+    parser.add_argument("--api-base", help="remote: the TMS API base URL (https://...)")
+    parser.add_argument("--supabase-url", help="remote: the Supabase project URL (https://<ref>.supabase.co)")
+    parser.add_argument("--i-understand-this-writes-to-a-shared-environment", dest="shared_ok", action="store_true")
+    parser.add_argument("--refresh-day", action="store_true",
+                        help="re-anchor today's live scenes (close earlier days' trips, new day by the API, live SQL); "
+                             "users, seed and history are not touched")
+    parser.add_argument("--dry-run", action="store_true", help="print the plan and the guard verdicts; write nothing")
+    args = parser.parse_args()
+    remote = args.target == "remote"
+    global WEB
+    if remote:
+        if not args.shared_ok:
+            sys.exit("REFUSED: --target remote writes to a SHARED environment. Add "
+                     "--i-understand-this-writes-to-a-shared-environment (and have the written authorisation).")
+        stack = remote_stack(args)
+        api = args.api_base.rstrip("/")
+        WEB = (args.web or "").rstrip("/") or None
+    else:
+        if args.api_base or args.supabase_url or args.shared_ok:
+            sys.exit("--api-base / --supabase-url / the shared-environment flag are for --target remote only.")
+        ensure_local(args.api, "the TMS API")
+        stack = local_stack(args.workdir)
+        api = args.api
+        WEB = (args.web or "http://localhost:5173").rstrip("/")
+    anchor, demo_at = parse_day(args, remote)
+    if args.refresh_day:
+        steps = args.steps or ["today", "live", "settings", "checklist"]
+        if {"users", "sql"} & set(steps):
+            sys.exit("--refresh-day does not touch users, seed or history: drop `users` / `sql`.")
+    else:
+        steps = args.steps or ["users", "sql", "today", "live", "settings", "checklist"]
+    if args.dry_run:
+        dry_run(stack, args, steps, anchor, demo_at)
+        return
+    if remote:
+        password, password_path = remote_password(create="users" in steps)
+        if not password:
+            sys.exit(f"No demo password in {password_path}: run the full load (with `users`) first.")
+        generated, password_hint = False, f"la guardada en {password_path}"
+    else:
+        generated = not os.environ.get("DEMO_PASSWORD")
+        password = os.environ.get("DEMO_PASSWORD") or ("Vn-" + secrets.token_urlsafe(12))
+        password_hint = "la de esta corrida" if generated else "la de DEMO_PASSWORD"
     link = None
-    if "users" in args.steps:
-        say("== usuarios (Supabase Auth LOCAL)")
+    if "users" in steps:
+        say(f"== usuarios (Supabase Auth {'REMOTO' if remote else 'LOCAL'})")
         step_users(stack, password)
-    if "sql" in args.steps:
-        say("== seed SQL")
+    if "sql" in steps:
+        say("== seed SQL (con la guardia de tenant)")
         step_sql(stack, anchor, ["valle_norte_demo_seed.sql", "valle_norte_demo_history.sql"])
-    if "today" in args.steps:
-        say("== el día de hoy por la API")
-        if generated and "users" not in args.steps:
+    today = None
+    if "today" in steps or "settings" in steps:
+        if generated and "users" not in steps:
             sys.exit("`today` signs in: pass DEMO_PASSWORD, or run it together with `users`.")
-        link = getattr(step_today(stack, args.api, anchor, demo_at, password), "link_path", None)
-    if "live" in args.steps:
-        say("== seed SQL en vivo")
+    if "today" in steps:
+        say("== el día de hoy por la API" + (" (reanclado)" if args.refresh_day else ""))
+        today = step_today(stack, api, anchor, demo_at, password, refresh=args.refresh_day)
+        link = getattr(today, "link_path", None)
+    if "live" in steps:
+        say("== seed SQL en vivo (con la guardia de tenant)")
         step_sql(stack, anchor, ["valle_norte_demo_live.sql"])
-    if "checklist" in args.steps:
-        step_checklist(stack, anchor, password, link)
-    if "users" in args.steps:
-        say("Cuentas LOCALES (este script no las escribe en ningún archivo):")
+    if "settings" in steps:
+        say("== configuración de la empresa (sólo QAS-VALLE-NORTE)")
+        step_settings(today or Today(stack, api, anchor, demo_at, password))
+    if "checklist" in steps:
+        step_checklist(stack, anchor, password_hint, link)
+    if "users" in steps:
+        say(f"Cuentas {'REMOTAS' if remote else 'LOCALES'} (este script no las imprime con contraseña):")
         for email, _, role in USERS:
             say(f"  {email:45} {role}")
-        say(f"  contraseña de esta corrida: {password}" if generated else "  contraseña: la de DEMO_PASSWORD")
+        if remote:
+            say(f"  contraseña: guardada en {password_path} (chmod 600). Leerla con: cat {password_path}")
+        else:
+            say(f"  contraseña de esta corrida: {password}" if generated else "  contraseña: la de DEMO_PASSWORD")
 
 
 if __name__ == "__main__":
