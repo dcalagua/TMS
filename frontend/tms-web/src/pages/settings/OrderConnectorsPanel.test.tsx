@@ -97,7 +97,7 @@ describe("OrderConnectorsPanel", () => {
     expect(screen.getAllByText("CD-LIMA").length).toBeGreaterThan(0);
     expect(screen.getByText("Activo")).toBeInTheDocument();
     expect(screen.getByText("Inactivo")).toBeInTheDocument();
-    expect(screen.getByText("Sin clave")).toBeInTheDocument();
+    expect(screen.getByText("Falta la clave")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Nuevo conector" })).toBeInTheDocument();
   });
 

@@ -1,8 +1,8 @@
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Box, Button, Chip, MenuItem, TextField, Typography } from "@mui/material";
+import { Box, Button, Chip, MenuItem, TextField, Tooltip, Typography } from "@mui/material";
 import {
-  AddRounded, EditRounded, AutorenewRounded, BlockRounded, MenuBookRounded,
+  AddRounded, EditRounded, AutorenewRounded, BlockRounded, LoginRounded, MenuBookRounded,
 } from "@mui/icons-material";
 import type { ApiError } from "../../shared/api/httpClient";
 import {
@@ -20,6 +20,8 @@ import { fmtDateTime, fmtQuantity } from "../../lib/locale";
 import { IntegrationClientDrawer } from "./IntegrationClientDrawer";
 import { CredentialDocsDrawer } from "./IntegrationDocsDrawer";
 import { SecretRevealDrawer } from "./SecretRevealDrawer";
+import { IntegrationIntro } from "./IntegrationIntro";
+import { REQUEST_HINT, scopeLabel } from "./integrationLabels";
 
 const PAGE_SIZE = 20;
 
@@ -148,19 +150,23 @@ export function InboundPanel({ companyId, canManage }: InboundPanelProps) {
         <Box sx={{ minWidth: 0 }}>
           <Typography variant="body2" sx={{ fontWeight: 700, lineHeight: 1.3 }}>{client.name}</Typography>
           {/* El clientId es la mitad pública: se puede enseñar y copiar sin riesgo. */}
-          <Typography variant="caption" color="text.secondary" sx={{ fontFamily: "monospace" }}>
-            {client.clientId}
-          </Typography>
+          <Tooltip title={t("ID de cliente (client ID): la parte pública de la credencial. Se puede compartir; el secreto no.")}>
+            <Typography variant="caption" color="text.secondary" sx={{ fontFamily: "monospace" }}>
+              {client.clientId}
+            </Typography>
+          </Tooltip>
         </Box>
       ),
     },
     {
       key: "scopes",
-      header: t("Alcances"),
+      header: t("Qué puede hacer"),
       render: (client) => (
         <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
           {client.scopes.map((scope) => (
-            <Chip key={scope} size="small" variant="outlined" label={scope.replace("integration.", "")} />
+            <Tooltip key={scope} title={t("Permiso técnico (scope): {{scope}}", { scope })}>
+              <Chip size="small" variant="outlined" label={scopeLabel(scope)} />
+            </Tooltip>
           ))}
         </Box>
       ),
@@ -170,7 +176,7 @@ export function InboundPanel({ companyId, canManage }: InboundPanelProps) {
       header: t("Último uso"),
       // La pregunta real de esta columna es "¿esto sigue en uso?": un "nunca" en una credencial
       // de hace seis meses es una credencial que sobra.
-      render: (client) => client.lastUsedAt ? fmtDateTime(client.lastUsedAt) : t("Nunca"),
+      render: (client) => client.lastUsedAt ? fmtDateTime(client.lastUsedAt) : t("Nunca se usó"),
     },
     {
       key: "status",
@@ -182,7 +188,9 @@ export function InboundPanel({ companyId, canManage }: InboundPanelProps) {
             tone={client.active ? "done" : "cancelled"}
           />
           {client.rotationGraceEndsAt && (
-            <StatusChip label={t("Rotando")} tone="inProgress" />
+            <Tooltip title={t("Se emitió un secreto nuevo y el anterior todavía vale unas horas, para que el otro sistema alcance a cambiarlo.")}>
+              <span><StatusChip label={t("Cambiando secreto")} tone="inProgress" /></span>
+            </Tooltip>
           )}
         </Box>
       ),
@@ -219,7 +227,7 @@ export function InboundPanel({ companyId, canManage }: InboundPanelProps) {
 
   const requestColumns: DataTableColumn<IntegrationRequestView>[] = [
     {
-      key: "operation", header: t("Operación"), render: (row) => OPERATION_LABEL[row.operation] ? (
+      key: "operation", header: t("Qué llegó"), render: (row) => OPERATION_LABEL[row.operation] ? (
         <Box>
           <Typography variant="body2" sx={{ fontWeight: 600 }}>{t(OPERATION_LABEL[row.operation])}</Typography>
           <Typography variant="caption" color="text.secondary" sx={{ fontFamily: "monospace" }}>{row.operation}</Typography>
@@ -231,14 +239,18 @@ export function InboundPanel({ companyId, canManage }: InboundPanelProps) {
       header: t("Resultado"),
       render: (row) => (
         <Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
-          <StatusChip label={t(REQUEST_LABEL[row.status] ?? row.status)} tone={REQUEST_TONE[row.status]} />
-          <Typography variant="caption" color="text.secondary">{row.httpStatus}</Typography>
+          <Tooltip title={REQUEST_HINT[row.status] ? t(REQUEST_HINT[row.status]) : ""}>
+            <span><StatusChip label={t(REQUEST_LABEL[row.status] ?? row.status)} tone={REQUEST_TONE[row.status]} /></span>
+          </Tooltip>
+          <Tooltip title={t("Código técnico de respuesta (HTTP), para soporte")}>
+            <Typography variant="caption" color="text.secondary">{row.httpStatus}</Typography>
+          </Tooltip>
         </Box>
       ),
     },
     {
       key: "items",
-      header: t("Elementos"),
+      header: t("Procesados / recibidos"),
       numeric: true,
       // Éxitos y fallos juntos: un 200 con la mitad de las filas rechazadas no es un éxito.
       render: (row) => (
@@ -247,7 +259,7 @@ export function InboundPanel({ companyId, canManage }: InboundPanelProps) {
         </Typography>
       ),
     },
-    { key: "reference", header: t("Referencia externa"), render: (row) => row.externalReference ?? "-" },
+    { key: "reference", header: t("Referencia del otro sistema"), render: (row) => row.externalReference ?? "-" },
     { key: "received", header: t("Recibida"), render: (row) => fmtDateTime(row.receivedAt) },
     {
       key: "duration",
@@ -255,13 +267,20 @@ export function InboundPanel({ companyId, canManage }: InboundPanelProps) {
       numeric: true,
       render: (row) => `${fmtQuantity(row.durationMs)} ms`,
     },
-    { key: "error", header: t("Error"), render: (row) => row.errorSummary ?? "-" },
+    { key: "error", header: t("Detalle del error"), render: (row) => row.errorSummary ?? "-" },
   ];
 
   return (
     <>
+      <IntegrationIntro
+        icon={<LoginRounded />}
+        title={t("Entrada: otros sistemas que envían datos a TMS")}
+        when={t("Úsalo cuando tu ERP, tu WMS o un sistema propio deba crear pedidos, ubicaciones o confirmar despachos en TMS sin cargarlos a mano. Si usas Shopify, WooCommerce, Odoo o SAP Business One, mira antes «Tiendas y ERP»: no requiere programar.")}
+      >
+        {t("Cada sistema recibe una credencial de acceso (usuario y clave para la API). Abajo ves todo lo que cada uno envió y si se procesó bien.")}
+      </IntegrationIntro>
       <SectionHeader
-        title={t("Credenciales")}
+        title={t("Credenciales de acceso")}
         level={2}
         actions={canManage && (
           <Button size="small" variant="contained" startIcon={<AddRounded />} onClick={() => setCreating(true)}>
@@ -279,13 +298,13 @@ export function InboundPanel({ companyId, canManage }: InboundPanelProps) {
           error={clientsQuery.isError ? describeApiError(clientsQuery.error as ApiError) : null}
           onRetry={() => void clientsQuery.refetch()}
           emptyTitle={t("Sin credenciales")}
-          emptyMessage={t("Emite una credencial para que un socio pueda conectarse.")}
+          emptyMessage={t("Crea una credencial para que tu ERP, WMS u otro sistema pueda enviar datos a TMS.")}
           footer={clientsQuery.data ? <Pagination page={clientsQuery.data} onPageChange={setClientsPage} /> : undefined}
         />
       </Box>
 
       <SectionHeader
-        title={t("Bandeja de entrada")}
+        title={t("Lo que enviaron (bandeja de entrada)")}
         level={2}
         actions={
           <TextField
@@ -308,8 +327,8 @@ export function InboundPanel({ companyId, canManage }: InboundPanelProps) {
         isLoading={requestsQuery.isPending}
         error={requestsQuery.isError ? describeApiError(requestsQuery.error as ApiError) : null}
         onRetry={() => void requestsQuery.refetch()}
-        emptyTitle={t("Sin peticiones")}
-        emptyMessage={t("Todavía no ha entrado ninguna petición de integración.")}
+        emptyTitle={t("Todavía no llegó nada")}
+        emptyMessage={t("Cuando un sistema envíe pedidos u otros datos con su credencial, aparecerán aquí con su resultado.")}
         footer={requestsQuery.data ? <Pagination page={requestsQuery.data} onPageChange={setRequestsPage} /> : undefined}
       />
 
@@ -337,9 +356,9 @@ export function InboundPanel({ companyId, canManage }: InboundPanelProps) {
           notice={secret.notice}
           previousValidUntil={secret.previousSecretValidUntil}
           fields={[
-            { label: t("Client ID"), value: secret.clientId },
+            { label: t("ID de cliente (client ID)"), value: secret.clientId },
             { label: t("Secreto"), value: secret.secret },
-            { label: t("Bearer token"), value: secret.bearerToken, primary: true },
+            { label: t("Token de acceso (bearer token)"), value: secret.bearerToken, primary: true },
           ]}
           onClose={() => setSecret(null)}
         />
