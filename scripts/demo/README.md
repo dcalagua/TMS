@@ -85,3 +85,24 @@ copia el perfil y se les calcula la huella. Lo valida `PlapasaDemoSeedIntegratio
 | planner@plapasa.demo | QAS-PLAPASA | PLANNER |
 | finanzas@plapasa.demo | QAS-PLAPASA | COMPANY_ADMIN (aprueba facturas: cuatro ojos) |
 | transportista.trlit@plapasa.demo | QAS-PLAPASA (TRLIT) | CARRIER_OPERATOR |
+
+---
+
+# Demo «Grupo Valle Norte» (Perú, prospecto FICTICIO): `QAS-VALLE-NORTE`
+
+Datos para la demo comercial frente a Drivin (`docs/demo/DEMO_VS_DRIVIN.md`). Todo ficticio (dominios
+`.example`, teléfonos `+51 900…`, RUC `2099900xxxx`). Qué escena usa qué dato, usuarios y cómo aplicarlo en QAS
+(sólo con autorización): `docs/demo/VALLE_NORTE_DEMO.md`. **Sólo local**:
+
+```sh
+VN_DEMO_AT=10:00 scripts/demo/valle-norte-up.sh reset   # Supabase + backend (local,demo, simulador) + frontend + seed
+scripts/demo/valle-norte-up.sh stop
+python3 scripts/demo/valle_norte_demo.py checklist      # qué abrir en cada escena (necesita DEMO_PASSWORD sólo para `today`)
+```
+
+| Paso | Qué |
+|---|---|
+| `supabase/seeds/valle_norte_demo_seed.sql` | tenant, personas, maestros, flota, tarifas, avisos, widget |
+| `supabase/seeds/valle_norte_demo_history.sql` | 90 días de viajes completados (riesgo de retraso, KPI, encuestas) |
+| `scripts/demo/valle_norte_demo.py` | cuentas locales, el SQL y el día por la API real; imprime la lista de control |
+| `supabase/seeds/valle_norte_demo_live.sql` | posiciones, chat, verificación de carga, propuesta de ubicación, eventos Shopify |

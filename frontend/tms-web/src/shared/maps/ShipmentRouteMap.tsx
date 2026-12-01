@@ -4,6 +4,8 @@ import { t } from "../../lib/i18n";
 import { STOP_STATE_COLOR, type StopDocumentState } from "./shipmentMarkers";
 import { StopStateLegend } from "./ShipmentOverviewMap";
 import { shapeIcon, useGoogleMapCanvas, whiteLabel } from "./useGoogleMapCanvas";
+import { WidgetBoundary } from "../errors/WidgetBoundary";
+import type { ComponentProps } from "react";
 
 export interface RouteMapStop {
   id: string;
@@ -39,7 +41,7 @@ const PLANNED = "#6c757d";
  * el camión y a dónde se le dijo que fuera son dos afirmaciones distintas. Y una posición informa,
  * no mueve nada (ADR-007).
  */
-export function ShipmentRouteMap({ origin, stops, positions, height = 300 }: ShipmentRouteMapProps) {
+function ShipmentRouteMapView({ origin, stops, positions, height = 300 }: ShipmentRouteMapProps) {
   const theme = useTheme();
   const trackColor = theme.palette.info.main;
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -126,4 +128,9 @@ export function ShipmentRouteMap({ origin, stops, positions, height = 300 }: Shi
       )}
     </Box>
   );
+}
+
+/** Protegido por su propio límite: si falla, falla en su recuadro y no tumba la pantalla. */
+export function ShipmentRouteMap(props: ComponentProps<typeof ShipmentRouteMapView>) {
+  return <WidgetBoundary label="el mapa"><ShipmentRouteMapView {...props} /></WidgetBoundary>;
 }

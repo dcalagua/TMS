@@ -4,6 +4,7 @@ import com.ebim.tms.routing.domain.GeodesicDistance;
 import com.ebim.tms.routing.domain.RoutingProviderAdapter;
 import com.ebim.tms.routing.domain.TravelEstimateRow;
 import com.ebim.tms.shared.reference.GeoPoint;
+import com.ebim.tms.shared.reference.RoutingPort;
 import com.ebim.tms.shared.reference.RoutingSource;
 import com.ebim.tms.shared.reference.TravelEstimate;
 import java.math.BigDecimal;
@@ -11,6 +12,9 @@ import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.OffsetDateTime;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.stereotype.Component;
 
@@ -65,8 +69,49 @@ public class LocalGeodesicRoutingProvider implements RoutingProviderAdapter {
         BigDecimal roadKm = GeodesicDistance.estimatedRoadKm(origin, destination);
         // Stamped at the precision the cache keeps, so this answer and the one later read back from
         // tms.travel_estimate carry the same instant - see TravelEstimateRow.STORED_PRECISION.
-        return Optional.of(TravelEstimate.computed(roadKm, durationFor(roadKm), NAME, RoutingSource.FALLBACK,
+        return Optional.of(estimateAt(origin, destination,
                 OffsetDateTime.now(clock).truncatedTo(TravelEstimateRow.STORED_PRECISION)));
+    }
+
+    /**
+     * The same estimate stamped with an instant the caller already holds - what a bulk matrix uses
+     * so a quarter of a million legs share one timestamp instead of carrying one each (ADR-034 scale
+     * addendum: the timestamp was the largest part of a cached-in-memory leg).
+     */
+    TravelEstimate estimateAt(GeoPoint origin, GeoPoint destination, OffsetDateTime stampedAt) {
+        BigDecimal roadKm = GeodesicDistance.estimatedRoadKm(origin, destination);
+        return TravelEstimate.computed(roadKm, durationFor(roadKm), NAME, RoutingSource.FALLBACK, stampedAt);
+    }
+
+    /** Durations of whole minutes up to a day, shared: a large matrix repeats the same few hundred. */
+    private static final Duration[] MINUTES = new Duration[24 * 60 + 1];
+
+    static {
+        for (int minute = 0; minute < MINUTES.length; minute++) {
+            MINUTES[minute] = Duration.ofMinutes(minute);
+        }
+    }
+
+    /**
+     * The whole table, computed in memory (ADR-010 addendum). Stated rather than inherited so the
+     * contract the route optimiser relies on - an N x N in one call, every off-diagonal pair
+     * answered - is visible on the class that always serves it when no road service is configured.
+     */
+    @Override
+    public Map<RoutingPort.Leg, TravelEstimate> matrix(List<GeoPoint> origins, List<GeoPoint> destinations) {
+        Map<RoutingPort.Leg, TravelEstimate> answers = new LinkedHashMap<>();
+        for (GeoPoint origin : origins) {
+            if (origin == null) {
+                continue;
+            }
+            for (GeoPoint destination : destinations) {
+                if (destination != null && !origin.sameAs(destination)) {
+                    estimate(origin, destination)
+                            .ifPresent(answer -> answers.put(new RoutingPort.Leg(origin, destination), answer));
+                }
+            }
+        }
+        return answers;
     }
 
     /**
@@ -87,6 +132,7 @@ public class LocalGeodesicRoutingProvider implements RoutingProviderAdapter {
         BigDecimal minutes = roadKm
                 .multiply(BigDecimal.valueOf(60))
                 .divide(BigDecimal.valueOf(speedKph), 0, RoundingMode.CEILING);
-        return Duration.ofMinutes(minutes.longValueExact());
+        long whole = minutes.longValueExact();
+        return whole >= 0 && whole < MINUTES.length ? MINUTES[(int) whole] : Duration.ofMinutes(whole);
     }
 }

@@ -30,10 +30,17 @@ import org.springframework.util.unit.DataSize;
  *     allow-list rather than a block-list, and deliberately short: images and PDFs are what a proof
  *     of delivery is, and every other type is something somebody is using the store for instead
  * @param supabase the coordinates {@link Mode#SUPABASE} needs (ADR-020); ignored by the other modes
+ * @param maxVideoSize the largest video accepted (V88, ADR-020 addendum). 30 MB by default - about a
+ *     minute of 720p from a phone - and never above {@link #ABSOLUTE_MAX_VIDEO_SIZE}, the schema's own
+ *     ceiling for a VIDEO row. A video's duration cannot be enforced server-side without decoding it;
+ *     the size is the limit, and the portal asks for short clips
+ * @param allowedVideoContentTypes the video types accepted, matched against the type <em>sniffed from
+ *     the bytes</em> (see {@link EvidenceContentSniffer}), never against what the client declared
  */
 @ConfigurationProperties(prefix = "tms.storage.evidence")
 public record EvidenceStorageProperties(
-        Mode mode, String root, DataSize maxFileSize, List<String> allowedContentTypes, Supabase supabase) {
+        Mode mode, String root, DataSize maxFileSize, List<String> allowedContentTypes, Supabase supabase,
+        DataSize maxVideoSize, List<String> allowedVideoContentTypes) {
 
     /** Which store backs the feature. */
     public enum Mode {
@@ -77,6 +84,12 @@ public record EvidenceStorageProperties(
         this(mode, root, maxFileSize, allowedContentTypes, null);
     }
 
+    /** The five-setting form of before V88: video takes its defaults. */
+    public EvidenceStorageProperties(Mode mode, String root, DataSize maxFileSize, List<String> allowedContentTypes,
+            Supabase supabase) {
+        this(mode, root, maxFileSize, allowedContentTypes, supabase, null, null);
+    }
+
     public static final DataSize DEFAULT_MAX_FILE_SIZE = DataSize.ofMegabytes(5);
 
     /** Matches {@code ck_delivery_evidence_size} - the schema will refuse anything larger anyway. */
@@ -85,20 +98,38 @@ public record EvidenceStorageProperties(
     private static final List<String> DEFAULT_CONTENT_TYPES =
             List.of("image/jpeg", "image/png", "image/webp", "application/pdf");
 
+    /** V88: a phone's video - Android records MP4 or WebM, an iPhone QuickTime. */
+    public static final DataSize DEFAULT_MAX_VIDEO_SIZE = DataSize.ofMegabytes(30);
+
+    /** Matches the VIDEO branch of {@code ck_delivery_evidence_size} (V88). */
+    public static final DataSize ABSOLUTE_MAX_VIDEO_SIZE = DataSize.ofMegabytes(100);
+
+    private static final List<String> DEFAULT_VIDEO_CONTENT_TYPES =
+            List.of(EvidenceContentSniffer.MP4, EvidenceContentSniffer.WEBM, EvidenceContentSniffer.QUICKTIME);
+
     /** The one Spring binds: the record has a second, shorter constructor for the remote-less stores. */
     @ConstructorBinding
     public EvidenceStorageProperties {
         mode = mode == null ? Mode.DISABLED : mode;
         supabase = supabase == null ? new Supabase(null, null, null, null) : supabase;
-        maxFileSize = clamp(maxFileSize);
-        allowedContentTypes = normalize(allowedContentTypes);
+        maxFileSize = clamp(maxFileSize, DEFAULT_MAX_FILE_SIZE, ABSOLUTE_MAX_FILE_SIZE);
+        allowedContentTypes = normalize(allowedContentTypes, DEFAULT_CONTENT_TYPES);
+        maxVideoSize = clamp(maxVideoSize, DEFAULT_MAX_VIDEO_SIZE, ABSOLUTE_MAX_VIDEO_SIZE);
+        allowedVideoContentTypes = normalize(allowedVideoContentTypes, DEFAULT_VIDEO_CONTENT_TYPES).stream()
+                .filter(DEFAULT_VIDEO_CONTENT_TYPES::contains)
+                .toList();
+        if (allowedVideoContentTypes.isEmpty()) {
+            // Only the three containers the sniffer recognises can ever be accepted; a list naming none
+            // of them is a slip, read as the defaults rather than as "no video at all".
+            allowedVideoContentTypes = DEFAULT_VIDEO_CONTENT_TYPES;
+        }
     }
 
-    private static DataSize clamp(DataSize requested) {
+    private static DataSize clamp(DataSize requested, DataSize fallback, DataSize ceiling) {
         if (requested == null || requested.toBytes() <= 0) {
-            return DEFAULT_MAX_FILE_SIZE;
+            return fallback;
         }
-        return requested.toBytes() > ABSOLUTE_MAX_FILE_SIZE.toBytes() ? ABSOLUTE_MAX_FILE_SIZE : requested;
+        return requested.toBytes() > ceiling.toBytes() ? ceiling : requested;
     }
 
     /**
@@ -106,16 +137,16 @@ public record EvidenceStorageProperties(
      * list. An empty allow-list is never read as "allow everything": that reading turns a
      * configuration slip into an open upload endpoint.
      */
-    private static List<String> normalize(List<String> requested) {
+    private static List<String> normalize(List<String> requested, List<String> defaults) {
         if (requested == null || requested.isEmpty()) {
-            return DEFAULT_CONTENT_TYPES;
+            return defaults;
         }
         Set<String> unique = new LinkedHashSet<>();
         requested.stream()
                 .filter(type -> type != null && !type.isBlank())
                 .map(type -> type.trim().toLowerCase(Locale.ROOT))
                 .forEach(unique::add);
-        return unique.isEmpty() ? DEFAULT_CONTENT_TYPES : List.copyOf(unique);
+        return unique.isEmpty() ? defaults : List.copyOf(unique);
     }
 
     public boolean allows(String contentType) {
@@ -124,5 +155,14 @@ public record EvidenceStorageProperties(
 
     public long maxBytes() {
         return maxFileSize.toBytes();
+    }
+
+    /** Whether a type sniffed from the bytes is one of the accepted video containers. */
+    public boolean allowsVideo(String sniffedContentType) {
+        return sniffedContentType != null && allowedVideoContentTypes.contains(sniffedContentType);
+    }
+
+    public long maxVideoBytes() {
+        return maxVideoSize.toBytes();
     }
 }

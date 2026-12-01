@@ -2,6 +2,7 @@ package com.ebim.tms.shared.security;
 
 import com.ebim.tms.shared.api.ApiExceptionResponder;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
@@ -11,6 +12,7 @@ import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.security.web.header.writers.StaticHeadersWriter;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -37,7 +39,11 @@ import org.springframework.web.cors.CorsConfigurationSource;
  *
  * <h2>Exactly one route</h2>
  *
- * <p>{@code GET} of {@link PublicApiPaths#trackingLink()} is permitted; everything else under the prefix
+ * <p>{@code GET} of {@link PublicApiPaths#trackingLink()} is permitted, and - since V80 (ADR-029 addendum) -
+ * {@code POST} of {@link PublicApiPaths#trackingSurvey()}, the customer's rating, and - since V86 (ADR-029
+ * addendum 2) - {@code POST} of {@link PublicApiPaths#trackingWidgetLookup()}, and - since V93 (ADR-041,
+ * ADR-029 addendum 3) - {@code GET} of {@link PublicApiPaths#trackingProofOfDelivery()}, the delivery receipt
+ * PDF; everything else under the prefix
  * - another method, another path, a deeper path - is {@code denyAll()} and answers the same
  * {@code 404 resource-not-found} an unknown token gets. A controller added under {@code /public} without a
  * line here is refused, not published.
@@ -50,13 +56,22 @@ import org.springframework.web.cors.CorsConfigurationSource;
 @Configuration
 public class PublicTrackingSecurityConfig {
 
+    /**
+     * The largest body the anonymous area reads (security review 2026-11-30, NS-01): a survey is a rating
+     * and 500 characters, a widget lookup an order number and four digits. Anything larger is refused
+     * before a message converter buffers it.
+     */
+    static final int MAX_BODY_BYTES = 16 * 1024;
+
     @Bean
     @Order(Ordered.HIGHEST_PRECEDENCE + 3)
     public SecurityFilterChain publicTrackingSecurityFilterChain(
             HttpSecurity http,
             PublicApiPaths publicApiPaths,
             ApiExceptionResponder apiExceptionResponder,
-            CorsConfigurationSource corsConfigurationSource) throws Exception {
+            CorsConfigurationSource corsConfigurationSource,
+            TmsSecurityProperties securityProperties,
+            ObjectProvider<WidgetCorsOrigins> widgetCorsOrigins) throws Exception {
 
         // Whatever is refused in this area looks exactly like an unknown token: no 401 that would
         // invite a credential, no 403 that would confirm something exists.
@@ -65,7 +80,16 @@ public class PublicTrackingSecurityConfig {
         http
                 .securityMatcher(publicApiPaths.publicArea())
                 .csrf(csrf -> csrf.disable())
-                .cors(cors -> cors.configurationSource(corsConfigurationSource))
+                .addFilterAfter(new BoundedBodyFilter(apiExceptionResponder, MAX_BODY_BYTES),
+                        SecurityContextHolderFilter.class)
+                // V86: the widget lookup also admits the origins its key lists; the rest is the app's CORS.
+                .cors(cors -> cors.configurationSource(new WidgetAwareCorsConfigurationSource(
+                        corsConfigurationSource, publicApiPaths.trackingWidgetLookup(),
+                        securityProperties.cors().allowedOrigins(),
+                        widgetKey -> {
+                            WidgetCorsOrigins origins = widgetCorsOrigins.getIfAvailable();
+                            return origins == null ? java.util.List.of() : origins.allowedOrigins(widgetKey);
+                        })))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .formLogin(form -> form.disable())
                 .httpBasic(basic -> basic.disable())
@@ -73,6 +97,13 @@ public class PublicTrackingSecurityConfig {
                 .requestCache(cache -> cache.disable())
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.GET, publicApiPaths.trackingLink()).permitAll()
+                        // V93, ADR-041 / ADR-029 addendum 3: the delivery receipt PDF - same token, same 404.
+                        .requestMatchers(HttpMethod.GET, publicApiPaths.trackingProofOfDelivery()).permitAll()
+                        // V80, ADR-029 addendum: the one write - a rating of the link's own order.
+                        .requestMatchers(HttpMethod.POST, publicApiPaths.trackingSurvey()).permitAll()
+                        // V86, ADR-029 addendum 2: the tracking widget lookup - a public key, an order number
+                        // and four digits; the same 404 for every refusal.
+                        .requestMatchers(HttpMethod.POST, publicApiPaths.trackingWidgetLookup()).permitAll()
                         .anyRequest().denyAll())
                 .exceptionHandling(handling -> handling
                         .authenticationEntryPoint(notFound)

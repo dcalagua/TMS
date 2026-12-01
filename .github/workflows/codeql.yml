@@ -1,0 +1,84 @@
+# TMS by EBIM - static analysis (CodeQL) and dependency review.
+#
+# Separate from ci.yml on purpose, and NOT part of its required `CI` status: on a private repository
+# both CodeQL and dependency review need GitHub Code Security (Advanced Security) to be enabled for
+# the repository. Without it these jobs fail with "Code scanning is not enabled" / "Dependency review
+# is not supported", which must not block a merge. Once the licence is on, add "CodeQL" to the
+# required checks of dev/qas/main (docs/operations/PROMOTION.md section 7).
+#
+# Java runs with build-mode: none (CodeQL extracts Java without compiling it), so this needs no JDK,
+# no Maven cache and no Docker, and takes minutes rather than the backend suite's quarter hour.
+
+name: CodeQL
+
+on:
+  push:
+    branches: [dev, qas, main]
+  pull_request:
+  schedule:
+    # Mondays 06:17 UTC: new queries and new advisories reach code nobody touched this week.
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codeql-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: CodeQL (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: java-kotlin
+            build-mode: none
+          - language: javascript-typescript
+            build-mode: none
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+          queries: security-and-quality
+          config: |
+            paths-ignore:
+              - "**/node_modules/**"
+              - "frontend/tms-web/dist/**"
+              - "scripts/demo/**"
+              - "docs/**"
+
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: "/language:${{ matrix.language }}"
+
+  dependency-review:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v5
+      # Needs Settings > Code security > Dependency graph. Until a repository admin turns it on, the
+      # action can only answer "not supported". The step (not the job) tolerates that, so the check
+      # shows green with the warning instead of a red X; remove `continue-on-error` once it is on.
+      - uses: actions/dependency-review-action@v4
+        continue-on-error: true
+        with:
+          fail-on-severity: high
+          # Runtime dependencies only, matching ci.yml's npm audit --omit=dev.
+          fail-on-scopes: runtime
+          comment-summary-in-pr: on-failure

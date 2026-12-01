@@ -37,7 +37,14 @@ public enum TripExceptionType {
     DELIVERY_FAILED,
 
     /** Anything else. Requires notes - see the class comment. */
-    OTHER;
+    OTHER,
+
+    /**
+     * What was loaded is not what was planned (migration V82): the driver's load check found an
+     * order or product missing, extra or damaged. Trip-level - it is found at the dock, before any
+     * stop - and opened by {@code TripLoadCheckService}, never by a lifecycle change.
+     */
+    LOAD_DISCREPANCY;
 
     /**
      * The four types that are statements about a delivery rather than about a journey, and which

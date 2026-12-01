@@ -1,4 +1,6 @@
 import { Alert, AlertTitle, Button, Typography } from "@mui/material";
+import type { ApiError } from "../../shared/api/httpClient";
+import { describeApiError } from "../../shared/api/problemMessages";
 import type { RouteStopOptimizationView } from "../../shared/api/routesApi";
 import { t } from "../../lib/i18n";
 import { fmtDecimal } from "../../lib/locale";
@@ -42,4 +44,20 @@ export function RouteStopProposal({ proposal, onDiscard }: {
       )}
     </Alert>
   );
+}
+
+/**
+ * Por qué no se pudieron optimizar las paradas. El asistente pasa por los mismos interruptores y el
+ * mismo cupo diario que el resto de la IA (ADR-035): un 503 aquí es casi siempre la IA apagada para
+ * la empresa, y un 429 el cupo del día gastado, no «demasiados intentos». Lo demás, como siempre.
+ */
+export function describeOptimizeError(error: ApiError): string {
+  switch (error.code) {
+    case "feature-not-configured":
+      return t("IA desactivada para esta empresa o sin configurar en esta instalación. Un administrador puede activarla en Configuración de la empresa.");
+    case "rate-limited":
+      return t("Se agotó el cupo diario de IA de la empresa; se renueva a las 00:00 UTC.");
+    default:
+      return describeApiError(error);
+  }
 }

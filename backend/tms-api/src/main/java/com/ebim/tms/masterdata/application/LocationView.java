@@ -4,6 +4,8 @@ import com.ebim.tms.masterdata.domain.Location;
 import com.ebim.tms.masterdata.domain.LocationRole;
 import com.ebim.tms.masterdata.domain.LocationType;
 import com.ebim.tms.masterdata.domain.Zone;
+import com.ebim.tms.shared.geocoding.GeoPrecision;
+import com.ebim.tms.shared.geocoding.GeoSource;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -49,6 +51,15 @@ public record LocationView(
         String contactName,
         String contactPhone,
         String deliveryInstructions,
+        /** Where the receiver gets customer notices by email (V86), or null. */
+        String contactEmail,
+        /**
+         * How the coordinates were obtained (V79): MANUAL, GEOCODED or FIELD_CAPTURED, or null
+         * when not recorded. {@code geoPrecision} is set for a geocoded or captured point only.
+         */
+        GeoSource geoSource,
+        GeoPrecision geoPrecision,
+        OffsetDateTime geocodedAt,
         boolean active,
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt) {
@@ -66,7 +77,8 @@ public record LocationView(
                 zone == null ? null : zone.code(), zone == null ? null : zone.name(),
                 location.serviceTimeMinutes(), location.geofenceRadiusM(), location.externalSystem(),
                 location.externalReference(), location.contactName(), location.contactPhone(),
-                location.deliveryInstructions(),
+                location.deliveryInstructions(), location.contactEmail(),
+                location.geoSource(), location.geoPrecision(), location.geocodedAt(),
                 location.active(), location.createdAt(), location.updatedAt());
     }
 }

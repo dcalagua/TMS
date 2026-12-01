@@ -1,0 +1,18 @@
+{
+  "name": "tms_conductor_llego",
+  "language": "es",
+  "category": "UTILITY",
+  "components": [
+    {
+      "type": "BODY",
+      "text": "Hola {{1}}, el transportista {{2}} llegó a {{3}} con tu pedido {{4}}.",
+      "example": {
+        "body_text": [["María", "Transportes Rápidos", "Tienda Miraflores", "TO-000123"]]
+      }
+    },
+    {
+      "type": "FOOTER",
+      "text": "Aviso automático de tu entrega"
+    }
+  ]
+}

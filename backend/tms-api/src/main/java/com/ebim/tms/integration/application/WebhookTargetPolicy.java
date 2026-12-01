@@ -51,6 +51,17 @@ public class WebhookTargetPolicy {
      *     "invalid URL" sends somebody hunting for a typo in a URL that has none
      */
     public String requireAllowed(String candidate) {
+        return requireAllowed(candidate, false);
+    }
+
+    /**
+     * The same rule, with one deliberate widening a deployment can switch on for one kind of target: an
+     * on-premises ERP (SAP Business One Service Layer, V92) usually lives on the customer's private network,
+     * reached over a VPN. {@code allowSiteLocalNetworks} admits RFC 1918, IPv6 unique-local and carrier-grade
+     * NAT addresses - and nothing else: loopback, link-local (the cloud metadata address), the wildcard and
+     * multicast stay refused, and https stays required.
+     */
+    public String requireAllowed(String candidate, boolean allowSiteLocalNetworks) {
         String value = candidate == null ? "" : candidate.strip();
         if (value.isEmpty()) {
             throw new InvalidRequestException("targetUrl is required.");
@@ -87,7 +98,7 @@ public class WebhookTargetPolicy {
             // silently does nothing.
             throw new InvalidRequestException("targetUrl must not contain a fragment.");
         }
-        requireReachableAddress(uri.getHost());
+        requireReachableAddress(uri.getHost(), allowSiteLocalNetworks);
         return value;
     }
 
@@ -98,15 +109,20 @@ public class WebhookTargetPolicy {
      * @return null when the target is still allowed, or the reason to record against the attempt
      */
     public String rejectionReasonAtSendTime(String targetUrl) {
+        return rejectionReasonAtSendTime(targetUrl, false);
+    }
+
+    /** {@link #rejectionReasonAtSendTime(String)} with the widening of {@link #requireAllowed(String, boolean)}. */
+    public String rejectionReasonAtSendTime(String targetUrl, boolean allowSiteLocalNetworks) {
         try {
-            requireAllowed(targetUrl);
+            requireAllowed(targetUrl, allowSiteLocalNetworks);
             return null;
         } catch (InvalidRequestException refused) {
             return refused.getMessage();
         }
     }
 
-    private void requireReachableAddress(String host) {
+    private void requireReachableAddress(String host, boolean allowSiteLocalNetworks) {
         if (properties.allowPrivateNetworkTargets()) {
             return;
         }
@@ -120,7 +136,7 @@ public class WebhookTargetPolicy {
             throw new InvalidRequestException("targetUrl's host could not be resolved.");
         }
         for (InetAddress address : addresses) {
-            if (isPrivate(address)) {
+            if (isPrivate(address) && !(allowSiteLocalNetworks && isSiteLocalNetwork(address))) {
                 throw new InvalidRequestException(
                         "targetUrl must be a publicly reachable address; internal and loopback addresses are refused.");
             }
@@ -146,5 +162,18 @@ public class WebhookTargetPolicy {
         // 100.64.0.0/10, carrier-grade NAT: not site-local by the JDK's definition, not public
         // either, and used inside container platforms.
         return octets.length == 4 && (octets[0] & 0xFF) == 100 && (octets[1] & 0xC0) == 0x40;
+    }
+
+    /**
+     * A private network a company routes to over a VPN - RFC 1918, IPv6 unique local, carrier-grade NAT -
+     * and none of the addresses that are never somebody's server: loopback, link-local (metadata), the
+     * wildcard, multicast.
+     */
+    static boolean isSiteLocalNetwork(InetAddress address) {
+        if (address.isLoopbackAddress() || address.isLinkLocalAddress() || address.isAnyLocalAddress()
+                || address.isMulticastAddress()) {
+            return false;
+        }
+        return isPrivate(address);
     }
 }

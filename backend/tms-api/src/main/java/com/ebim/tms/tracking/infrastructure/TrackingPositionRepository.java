@@ -52,6 +52,13 @@ public interface TrackingPositionRepository extends JpaRepository<TrackingPositi
             @Param("tripIds") Collection<UUID> tripIds, @Param("provider") String provider);
 
     /** How far one feed has got with one shipment: the newest position time it has reported. */
+    /** The instants one feed reported for one trip within [from, to] - the backfill rule's neighbours (ADR-033). */
+    @Query("SELECT p.occurredAt FROM TrackingPosition p "
+            + "WHERE p.companyId = :companyId AND p.tripId = :tripId AND p.provider = :provider "
+            + "AND p.occurredAt BETWEEN :from AND :to")
+    List<OffsetDateTime> findInstantsBetween(@Param("companyId") UUID companyId, @Param("tripId") UUID tripId,
+            @Param("provider") String provider, @Param("from") OffsetDateTime from, @Param("to") OffsetDateTime to);
+
     interface FeedWatermark {
 
         UUID getTripId();

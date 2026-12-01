@@ -7,7 +7,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.0.7</version>
+        <version>4.0.10</version>
         <relativePath/>
     </parent>
 
@@ -24,7 +24,9 @@
         <archunit.version>1.5.0</archunit.version>
         <!-- XLSX support for the order import; see the dependency comment below. -->
         <poi.version>5.4.0</poi.version>
-        <anthropic-java.version>3.3.0</anthropic-java.version>
+        <pdfbox.version>3.0.5</pdfbox.version>
+        <!-- AI assistance (ADR-030, ADR-035); see the dependency comment below. -->
+        <anthropic-java.version>3.15.0</anthropic-java.version>
         <!--
           Latest 1.x. Testcontainers 2.0.x exists but changes API surface, and this repository
           cannot execute container tests on every machine (Docker is not always running), so a
@@ -32,6 +34,11 @@
           deliberate task for a run that can actually start containers.
         -->
         <testcontainers.version>1.21.4</testcontainers.version>
+        <!--
+          JUnit tags the default build skips. "ai-eval" is the AI eval suite (docs/ai/EVALS.md): run it
+          with scripts/ai-evals/run.sh, which passes -Dtms.test.excludedGroups=none -Dgroups=ai-eval.
+        -->
+        <tms.test.excludedGroups>ai-eval</tms.test.excludedGroups>
     </properties>
 
     <dependencyManagement>
@@ -92,6 +99,16 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
+        <!--
+          Prometheus text format at /actuator/prometheus, read by a scraper holding
+          TMS_METRICS_SCRAPE_TOKEN (MetricsScrapeSecurityConfig). Without the token the endpoint
+          answers 404 to everyone. Version from the Spring Boot BOM.
+        -->
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-prometheus</artifactId>
+            <scope>runtime</scope>
+        </dependency>
 
         <!-- API contract. -->
         <dependency>
@@ -119,9 +136,39 @@
         </dependency>
 
         <!--
+          The «Constancia de entrega» as a PDF (ADR-041 section 3): Apache PDFBox, Apache-2.0, pure
+          Java, one jar plus fontbox and commons-logging. Chosen over OpenPDF (LGPL/MPL, a fork of an
+          iText 4 line) for its licence and its maintainer, and over a headless browser for having no
+          process to run. Text uses the standard 14 fonts (WinAnsi: every Spanish character), images are
+          re-encoded as JPEG so a phone photo does not make a 10 MB receipt.
+
+          Nothing outside com.ebim.tms.shared.pdf may import org.apache.pdfbox - the renderer is a
+          file-format detail, the way POI is one of the import. ModuleBoundaryTest enforces it.
+        -->
+        <dependency>
+            <groupId>org.apache.pdfbox</groupId>
+            <artifactId>pdfbox</artifactId>
+            <version>${pdfbox.version}</version>
+        </dependency>
+
+        <!--
+          Route sequence optimisation (ADR-034): jsprit, a pure-Java VRPTW metaheuristic (ruin and
+          recreate), Apache-2.0. Chosen over Google OR-Tools because it ships no native library -
+          one jar on the JVM we already run, nothing per-platform to install on Render. Only
+          com.ebim.tms.planning.infrastructure.JspritRouteSequenceOptimizer may import it; the rest
+          of the product sees the RouteSequenceOptimizer port.
+        -->
+        <dependency>
+            <groupId>com.graphhopper</groupId>
+            <artifactId>jsprit-core</artifactId>
+            <version>2.0.0</version>
+        </dependency>
+
+        <!--
           The official Anthropic SDK, for the AI assistants (ADR-030). The browser never talks to
           Anthropic: React -> Spring Boot -> Anthropic, with the key in the backend's environment.
-          Nothing outside com.ebim.tms.ai may import com.anthropic - ModuleBoundaryTest
+          Nothing outside com.ebim.tms.ai and com.ebim.tms.intelligence.infrastructure (ADR-035)
+          may import com.anthropic - ModuleBoundaryTest
           .anthropic_sdk_stays_inside_the_ai_module enforces it, so swapping the vendor stays a
           change to one package.
         -->
@@ -172,6 +219,13 @@
 
     <build>
         <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <excludedGroups>${tms.test.excludedGroups}</excludedGroups>
+                </configuration>
+            </plugin>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>

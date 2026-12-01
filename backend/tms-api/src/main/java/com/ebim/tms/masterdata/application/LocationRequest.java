@@ -2,6 +2,8 @@ package com.ebim.tms.masterdata.application;
 
 import com.ebim.tms.masterdata.domain.LocationRole;
 import com.ebim.tms.masterdata.domain.LocationType;
+import com.ebim.tms.shared.geocoding.GeoPrecision;
+import com.ebim.tms.shared.geocoding.GeoSource;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
@@ -24,7 +26,13 @@ import java.util.UUID;
  * point of carrying it (see {@code ck_location_external_pair_complete} in V14).
  *
  * <p>{@code contactName}, {@code contactPhone} and {@code deliveryInstructions} (V75) are what the
- * carrier reads on the portal at this stop. Like every field here they are replaced by an update,
+ * carrier reads on the portal at this stop.
+ *
+ * <p>{@code contactEmail} (V86) is where the receiver gets customer notices by email (ADR-032 addendum).
+ *
+ * <p>{@code geoSource}/{@code geoPrecision} (V79) are optional and only say how the coordinates in
+ * this request were obtained - a candidate chosen from the geocoder, say. Omitted, a point that moved
+ * is recorded as MANUAL and an unchanged point keeps its provenance. Like every field here they are replaced by an update,
  * so an office form that omits them clears them.
  */
 public record LocationRequest(
@@ -51,5 +59,23 @@ public record LocationRequest(
         @Size(max = 120) String contactName,
         @Size(max = 40) @Pattern(regexp = "^[0-9+()\\s-]*$",
                 message = "only digits, spaces, +, -, ( and )") String contactPhone,
-        @Size(max = 500) String deliveryInstructions) {
+        @Size(max = 500) String deliveryInstructions,
+        GeoSource geoSource,
+        GeoPrecision geoPrecision,
+        @Size(max = 254) @Pattern(regexp = "^$|^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+                message = "must be an email address, e.g. recepcion@cliente.pe") String contactEmail) {
+
+    /**
+     * The same request without saying how the coordinates were obtained (V79) - the shape every
+     * caller that predates geocoding uses. A point that moved is then recorded as MANUAL.
+     */
+    public LocationRequest(String code, String name, LocationType type, Set<LocationRole> roles, String address,
+            String addressReference, String district, String province, String department, String country,
+            String timeZone, BigDecimal latitude, BigDecimal longitude, UUID zoneId, Integer serviceTimeMinutes,
+            String externalSystem, String externalReference, String contactName, String contactPhone,
+            String deliveryInstructions) {
+        this(code, name, type, roles, address, addressReference, district, province, department, country, timeZone,
+                latitude, longitude, zoneId, serviceTimeMinutes, externalSystem, externalReference, contactName,
+                contactPhone, deliveryInstructions, null, null, null);
+    }
 }

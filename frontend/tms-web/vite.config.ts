@@ -36,8 +36,11 @@ function serviceWorkerBuildStamp(): Plugin {
         chunk.viteMetadata?.importedCss.forEach((css) => wanted.add(css))
         chunk.imports.forEach(visit)
       }
+      // Raíces: la entrada, la app que esta monta con `import()` (bootstrap, E3), el diccionario
+      // inglés (por si el transportista usa la app en inglés) y las pantallas del portal.
       chunks
-        .filter((chunk) => chunk.isEntry || chunk.moduleIds.some((id) => id.includes('/src/pages/portal/')))
+        .filter((chunk) => chunk.isEntry || chunk.moduleIds.some((id) =>
+          id.includes('/src/pages/portal/') || id.endsWith('/src/bootstrap.tsx') || id.endsWith('/src/lib/i18n.en.ts')))
         .forEach((chunk) => visit(chunk.fileName))
       precache = [...wanted].sort().map((fileName) => `/${fileName}`)
       buildId = createHash('sha256').update(Object.keys(bundle).sort().join('\n')).digest('hex').slice(0, 12)
@@ -53,9 +56,83 @@ function serviceWorkerBuildStamp(): Plugin {
   }
 }
 
+/**
+ * `<link rel="modulepreload">` para la app que `main.tsx` monta con `import('./bootstrap')`.
+ *
+ * El arranque espera al diccionario del idioma antes de importar la app (`src/main.tsx`), y Vite
+ * solo precarga en `index.html` lo que la entrada importa de forma estática. Sin esto, el
+ * navegador descubriría el trozo de la app —y React, MUI, Supabase…— solo después de ejecutar
+ * `main`: una ida y vuelta más en cada arranque. Con esto se piden todos a la vez desde el HTML.
+ */
+function preloadBootstrap(): Plugin {
+  return {
+    name: 'etms-preload-bootstrap',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(_html, ctx) {
+        const bundle = ctx.bundle
+        if (!bundle) return
+        const chunks = Object.values(bundle).filter((item) => item.type === 'chunk')
+        const byName = new Map(chunks.map((chunk) => [chunk.fileName, chunk]))
+        const collect = (fileName: string, into: Set<string>) => {
+          if (into.has(fileName)) return
+          const chunk = byName.get(fileName)
+          if (!chunk) return
+          into.add(fileName)
+          chunk.imports.forEach((child) => collect(child, into))
+        }
+        const already = new Set<string>()
+        chunks.filter((chunk) => chunk.isEntry).forEach((chunk) => collect(chunk.fileName, already))
+        const boot = chunks.find((chunk) => chunk.facadeModuleId?.endsWith('/src/bootstrap.tsx'))
+        if (!boot) return
+        const wanted = new Set<string>()
+        collect(boot.fileName, wanted)
+        // La CSS que ya enlaza la entrada no se repite.
+        const linkedCss = new Set<string>()
+        already.forEach((fileName) => byName.get(fileName)?.viteMetadata?.importedCss.forEach((file) => linkedCss.add(file)))
+        const css = new Set<string>()
+        wanted.forEach((fileName) => byName.get(fileName)?.viteMetadata?.importedCss.forEach((file) => {
+          if (!linkedCss.has(file)) css.add(file)
+        }))
+        return [
+          ...[...wanted].filter((fileName) => !already.has(fileName)).map((fileName) => ({
+            tag: 'link', injectTo: 'head' as const, attrs: { rel: 'modulepreload', crossorigin: '', href: `/${fileName}` },
+          })),
+          ...[...css].map((fileName) => ({
+            tag: 'link', injectTo: 'head' as const, attrs: { rel: 'stylesheet', crossorigin: '', href: `/${fileName}` },
+          })),
+        ]
+      },
+    },
+  }
+}
+
+/**
+ * Los trozos de terceros (E3). Separarlos de la app tiene dos efectos: ningún trozo supera los
+ * 500 kB, y un despliegue que solo cambia pantallas no invalida en la caché del navegador
+ * React, MUI ni Supabase, que cambian una vez por trimestre.
+ *
+ * Los que solo usan pantallas perezosas (gráficos, mapas) tienen su propio trozo y siguen
+ * descargándose solo cuando se abre una de esas pantallas. Dos que no se agrupan, a propósito:
+ * - Los iconos: cada uno es un módulo diminuto, y juntarlos haría bajar en el arranque los de
+ *   todas las pantallas.
+ * - Los selectores de fecha (`@mui/x-date-pickers`): el arranque monta su `LocalizationProvider`
+ *   (ver `DatePickersProvider.tsx`), y un grupo arrastraría con él todos los selectores. Sin grupo,
+ *   el reparto automático deja el proveedor en el arranque y los selectores en las pantallas.
+ */
+const VENDOR_GROUPS = [
+  { name: 'vendor-react', priority: 40, test: /[\\/]node_modules[\\/](react|react-dom|scheduler|react-router|react-router-dom|cookie|set-cookie-parser)[\\/]/ },
+  { name: 'vendor-mui', priority: 30, test: /[\\/]node_modules[\\/](@mui[\\/](material|system|utils|styled-engine|private-theming|core-downloads-tracker|types)|@emotion|@popperjs|react-transition-group|react-is|stylis|clsx|hoist-non-react-statics|prop-types|@babel[\\/]runtime)[\\/]/ },
+  { name: 'vendor-supabase', priority: 30, test: /[\\/]node_modules[\\/](@supabase|tslib|iceberg-js)[\\/]/ },
+  { name: 'vendor-charts', priority: 30, test: /[\\/]node_modules[\\/](recharts|victory-vendor|d3-[\\w-]+|internmap|@reduxjs|redux|react-redux|reselect|immer|decimal\\.js-light|es-toolkit|eventemitter3|tiny-invariant|use-sync-external-store)[\\/]/ },
+  { name: 'vendor-leaflet', priority: 30, test: /[\\/]node_modules[\\/]leaflet[\\/]/ },
+  { name: 'vendor-data', priority: 20, test: /[\\/]node_modules[\\/](@tanstack|react-hook-form)[\\/]/ },
+]
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), serviceWorkerBuildStamp()],
+  plugins: [react(), serviceWorkerBuildStamp(), preloadBootstrap()],
   server: {
     // El backend se alcanza por URL absoluta (VITE_API_BASE_URL), no por proxy de desarrollo,
     // para que local y desplegado ejerciten exactamente el mismo camino de código.
@@ -98,6 +175,13 @@ export default defineConfig({
     // with maps, upload them from the pipeline, then delete every *.map from dist before the
     // artefact is published - never ship them inside it. Until then, `false`.
     sourcemap: false,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: VENDOR_GROUPS,
+        },
+      },
+    },
   },
   test: {
     environment: 'jsdom',

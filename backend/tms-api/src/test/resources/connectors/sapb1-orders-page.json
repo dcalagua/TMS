@@ -1,0 +1,111 @@
+{
+  "odata.metadata": "https://b1.example.invalid:50000/b1s/v1/$metadata#Orders",
+  "value": [
+    {
+      "DocEntry": 15,
+      "DocNum": 1234,
+      "CardCode": "C20000",
+      "CardName": "Distribuidora Andina S.A.C.",
+      "NumAtCard": "OC-778",
+      "DocDate": "2026-11-28",
+      "DocDueDate": "2026-12-01",
+      "CreationDate": "2026-11-28",
+      "UpdateDate": "2026-11-28",
+      "UpdateTime": "15:05:47",
+      "DocumentStatus": "bost_Open",
+      "Cancelled": "tNO",
+      "Comments": "Entregar por la puerta de servicio.",
+      "ShipToCode": "ALMACEN ATE",
+      "Address2": "Av. Nicolás Ayllón 2480\rAte\rLima\rPERU",
+      "AddressExtension": {
+        "ShipToStreet": "Av. Nicolás Ayllón",
+        "ShipToStreetNo": "2480",
+        "ShipToBlock": "Zona Industrial",
+        "ShipToBuilding": null,
+        "ShipToCity": "Ate",
+        "ShipToZipCode": "15022",
+        "ShipToCounty": "Lima",
+        "ShipToState": "15",
+        "ShipToCountry": "PE",
+        "ShipToAddressType": null,
+        "ShipToAddress2": null,
+        "ShipToAddress3": null
+      },
+      "DocumentLines": [
+        {
+          "LineNum": 0,
+          "ItemCode": "A00001",
+          "ItemDescription": "Aceite vegetal 1 L x 12",
+          "Quantity": 40.0,
+          "MeasureUnit": "Caja",
+          "UoMCode": "Manual",
+          "LineStatus": "bost_Open",
+          "RemainingOpenQuantity": 40.0
+        },
+        {
+          "LineNum": 1,
+          "ItemCode": "A00002",
+          "ItemDescription": "Arroz extra 5 kg",
+          "Quantity": 25.0,
+          "MeasureUnit": "UND",
+          "UoMCode": "Manual",
+          "LineStatus": "bost_Open",
+          "RemainingOpenQuantity": 25.0
+        },
+        {
+          "LineNum": 2,
+          "ItemCode": "A00003",
+          "ItemDescription": "Azúcar rubia 1 kg (ya entregado)",
+          "Quantity": 10.0,
+          "MeasureUnit": "UND",
+          "UoMCode": "Manual",
+          "LineStatus": "bost_Close",
+          "RemainingOpenQuantity": 0.0
+        }
+      ]
+    },
+    {
+      "DocEntry": 16,
+      "DocNum": 1235,
+      "CardCode": "C20010",
+      "CardName": "Minimarket O'Higgins E.I.R.L.",
+      "NumAtCard": null,
+      "DocDate": "2026-11-28",
+      "DocDueDate": "2026-12-02",
+      "CreationDate": "2026-11-28",
+      "UpdateDate": "2026-11-28",
+      "UpdateTime": "16:20:00",
+      "DocumentStatus": "bost_Open",
+      "Cancelled": "tNO",
+      "Comments": null,
+      "ShipToCode": null,
+      "Address2": "Jr. Junín 455\rMiraflores\rLima\rPERU",
+      "AddressExtension": {
+        "ShipToStreet": "Jr. Junín",
+        "ShipToStreetNo": "455",
+        "ShipToBlock": null,
+        "ShipToBuilding": null,
+        "ShipToCity": "Miraflores",
+        "ShipToZipCode": "15074",
+        "ShipToCounty": "Lima",
+        "ShipToState": "15",
+        "ShipToCountry": "PE",
+        "ShipToAddressType": null,
+        "ShipToAddress2": null,
+        "ShipToAddress3": null
+      },
+      "DocumentLines": [
+        {
+          "LineNum": 0,
+          "ItemCode": "A00002",
+          "ItemDescription": "Arroz extra 5 kg",
+          "Quantity": 8.0,
+          "MeasureUnit": "UND",
+          "UoMCode": "Manual",
+          "LineStatus": "bost_Open",
+          "RemainingOpenQuantity": 8.0
+        }
+      ]
+    }
+  ]
+}

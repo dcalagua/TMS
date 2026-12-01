@@ -2,9 +2,21 @@ import { createTheme, darken, lighten, getContrastRatio, type Theme } from "@mui
 // Tipos de `components.MuiPickers*` en el tema (selectores de fecha/hora de MUI X).
 import type {} from "@mui/x-date-pickers/themeAugmentation";
 
-/** La familia de la suite. Se declara una vez y se reparte a todas las variantes: MUI no
- *  hereda `fontFamily` en las que traen la suya de fábrica. */
-const FONT = "'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif";
+/**
+ * Tipografía v2 (docs/frontend/DESIGN_SYSTEM_V2.md).
+ *
+ * Dos familias de Google Fonts y ninguna más:
+ * - **Inter** para todo lo que se lee y se opera: cuerpo, tablas, formularios. Está dibujada para
+ *   tamaños de interfaz pequeños y trae cifras tabulares de verdad (`tnum`), que es lo que pide una
+ *   columna de cantidades.
+ * - **Plus Jakarta Sans** para lo que se mira: títulos de pantalla, saludo, cifras de KPI. Da el
+ *   carácter de marca sin pelear con la densidad de las tablas.
+ *
+ * Se declara una vez y se reparte a todas las variantes: MUI no hereda `fontFamily` en las que traen
+ * la suya de fábrica.
+ */
+export const FONT = "'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
+export const FONT_DISPLAY = "'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif";
 
 declare module "@mui/material/styles" {
   interface Palette { accentDeep: string; sidebarText: string }
@@ -28,6 +40,42 @@ export const BRAND = {
   gradient:     "linear-gradient(135deg, #AEEA94 0%, #5AA97F 100%)",
   gradientDeep: "linear-gradient(135deg, #5AA97F 0%, #056769 100%)",
 };
+
+/**
+ * EL ACENTO IA — solo para superficies de IA (diseño v2).
+ *
+ * Violeta → índigo → petróleo. Ninguna otra pieza del producto usa este degradado ni este violeta:
+ * reconocer «esto lo redactó un modelo» de un vistazo es una regla de confianza, no de estética, y
+ * se rompe el día que un botón cualquiera se pinta igual.
+ *
+ * - `main`: texto e iconos sobre papel claro (5.67:1 sobre blanco, AA).
+ * - `onDark`: texto e iconos sobre papel oscuro (7.56:1 sobre #172320, AA). El violeta de `main`
+ *   solo llega a ~3:1 en oscuro, por eso el par.
+ * - `gradient`: bordes, baldosas de icono y fondos decorativos. Blanco encima pasa AA en los tres
+ *   tramos (6.85, 5.0 y 5.36:1).
+ *
+ * En CSS va como variables (`--tms-ai`, `--tms-ai-soft`, `--tms-ai-gradient`) que el proveedor del
+ * tema reescribe al cambiar de modo; así `AI_ACCENT` sirve igual en claro y en oscuro.
+ */
+export const AI = {
+  main: "#6D4AE0",
+  onDark: "#B9A4FF",
+  deep: "#5B3FD0",
+  teal: "#0E7490",
+  gradient: "linear-gradient(135deg, #5B3FD0 0%, #7C4DDB 48%, #0E7490 100%)",
+  gradientSoftLight: "linear-gradient(135deg, rgba(109,74,224,.10) 0%, rgba(14,116,144,.08) 100%)",
+  gradientSoftDark: "linear-gradient(135deg, rgba(185,164,255,.14) 0%, rgba(45,212,191,.08) 100%)",
+} as const;
+
+/** Movimiento v2: rápido y con propósito. Nada pasa de 320 ms y nada rebota. */
+export const MOTION = {
+  fast: 120,
+  base: 180,
+  slow: 280,
+  page: 320,
+  ease: "cubic-bezier(.2,.7,.2,1)",
+  easeInOut: "cubic-bezier(.4,0,.2,1)",
+} as const;
 
 export type ColorMode = "light" | "dark";
 
@@ -94,12 +142,12 @@ export const surfaceRaised = (isDark: boolean): string => SURFACE_RAISED[isDark 
  * ambos ya pensados como tono profundo).
  */
 export const ACCENT_DEEP: Record<Exclude<ThemeKey, "brand">, string> = {
-  forest: "#3F8A66", indigo: "#4F46E5", cobalt: "#1D4ED8",
+  forest: "#14613F", indigo: "#4F46E5", cobalt: "#1D4ED8",
   teal: "#0F766E", graphite: "#334155", asfalto: "#28414F",
 };
 
 export const ACCENT_DEEP_DARK: Record<Exclude<ThemeKey, "brand">, string> = {
-  forest: "#6FD29A", indigo: "#A5B4FC", cobalt: "#60A5FA",
+  forest: "#6FD8A2", indigo: "#A5B4FC", cobalt: "#60A5FA",
   teal: "#5EEAD4", graphite: "#CBD5E1", asfalto: "#8CA6BD",
 };
 
@@ -187,8 +235,11 @@ export const THEMES: Record<Exclude<ThemeKey, "brand">, { light: Pal; dark: Pal 
   // El tema rompía la regla que la paleta documenta.
   //
   // #5AA97F sigue siendo la identidad: los degradados y los fondos decorativos no lo tocan.
-  forest:   { light: { p: "#2F8159", pd: "#3F8A66", pc: "#FFFFFF", s: "#3F8A66", sd: "#2F7A63", sc: "#FFFFFF" },
-              dark:  { p: "#5AA97F", pd: "#3F8A66", pc: "#0F1715", s: "#7CC09A", sd: "#3F8A66", sc: "#0F1715" } },
+  //
+  // v2: el verde de acción sube de #2F8159 (4.77:1) a #1D7A52 (5.31:1): más lejos del borde de AA
+  // con el texto blanco de un botón. En oscuro, un esmeralda más vivo con tinta oscura encima.
+  forest:   { light: { p: "#1D7A52", pd: "#14613F", pc: "#FFFFFF", s: "#2F7A63", sd: "#24614E", sc: "#FFFFFF" },
+              dark:  { p: "#4CC38A", pd: "#2E9D69", pc: "#0B1F16", s: "#7CC09A", sd: "#3F8A66", sc: "#0F1715" } },
   indigo:   { light: { p: "#6366F1", pd: "#4F46E5", pc: "#FFFFFF", s: "#4F46E5", sd: "#4338CA", sc: "#FFFFFF" },
               dark:  { p: "#818CF8", pd: "#6366F1", pc: "#13102A", s: "#818CF8", sd: "#6366F1", sc: "#13102A" } },
   cobalt:   { light: { p: "#2563EB", pd: "#1D4ED8", pc: "#FFFFFF", s: "#1E40AF", sd: "#1D4ED8", sc: "#FFFFFF" },
@@ -205,7 +256,7 @@ export const THEMES: Record<Exclude<ThemeKey, "brand">, { light: Pal; dark: Pal 
 
 // Metadatos para el selector (nombres EXACTOS de la suite + swatches deep→accent).
 export const THEME_LIST: { key: ThemeKey; label: string; sub: string; swatch: [string, string, string] }[] = [
-  { key: "forest",   label: "Bosque EBIM", sub: "Marca",      swatch: ["#0A5A52", "#2F7A63", "#5AA97F"] },
+  { key: "forest",   label: "Bosque EBIM", sub: "Marca",      swatch: ["#0B2B25", "#14613F", "#1D7A52"] },
   { key: "indigo",   label: "Índigo",      sub: "IA",         swatch: ["#312E81", "#4F46E5", "#6366F1"] },
   { key: "cobalt",   label: "Cobalto",     sub: "Enterprise", swatch: ["#172554", "#1D4ED8", "#2563EB"] },
   { key: "teal",     label: "Teal",        sub: "Tech",       swatch: ["#134E4A", "#0F766E", "#0D9488"] },
@@ -213,20 +264,26 @@ export const THEME_LIST: { key: ThemeKey; label: string; sub: string; swatch: [s
   { key: "asfalto",  label: "Asfalto",     sub: "Logística",  swatch: ["#18242E", "#28414F", "#37536B"] },
 ];
 
-// Sidebar premium: GRADIENTE de marca por tema (no negro plano), 180deg.
+/**
+ * Sidebar v2: tinta profunda tintada por el tema, no un degradado de marca saturado.
+ *
+ * El v1 bajaba del verde oscuro al verde de acción, y con cuarenta entradas el marco pesaba más que
+ * el contenido. El v2 se queda en el tercio oscuro de cada tono: el marco se lee como marco, el
+ * ítem activo (barra del acento + fondo claro) destaca sin competir, y el texto gana contraste.
+ */
 export const SIDEBAR: Record<Exclude<ThemeKey, "brand">, string> = {
-  forest:   "linear-gradient(180deg, #0A5A52 0%, #2F7A63 55%, #3F8A66 100%)",
-  indigo:   "linear-gradient(180deg, #312E81 0%, #3F37A8 55%, #4F46E5 100%)",
-  cobalt:   "linear-gradient(180deg, #172554 0%, #1E40AF 55%, #1D4ED8 100%)",
-  teal:     "linear-gradient(180deg, #134E4A 0%, #115E59 55%, #0F766E 100%)",
-  graphite: "linear-gradient(180deg, #0F172A 0%, #1E293B 55%, #334155 100%)",
-  asfalto:  "linear-gradient(180deg, #18242E 0%, #28414F 55%, #37536B 100%)",
+  forest:   "linear-gradient(180deg, #08201C 0%, #0B2B25 55%, #0E352D 100%)",
+  indigo:   "linear-gradient(180deg, #12102F 0%, #1A1745 55%, #221F58 100%)",
+  cobalt:   "linear-gradient(180deg, #0A1328 0%, #0E1C3D 55%, #12264F 100%)",
+  teal:     "linear-gradient(180deg, #071D1C 0%, #0A2928 55%, #0D3533 100%)",
+  graphite: "linear-gradient(180deg, #0A0F17 0%, #101722 55%, #172030 100%)",
+  asfalto:  "linear-gradient(180deg, #0D151B 0%, #131E27 55%, #1A2834 100%)",
 };
 
 /** Gradiente de sidebar derivado del color de marca del cliente (tema "brand"). */
 export function brandSidebar(accent: string): string {
   try {
-    return `linear-gradient(180deg, ${darken(accent, 0.58)} 0%, ${darken(accent, 0.32)} 55%, ${darken(accent, 0.12)} 100%)`;
+    return `linear-gradient(180deg, ${darken(accent, 0.84)} 0%, ${darken(accent, 0.78)} 55%, ${darken(accent, 0.72)} 100%)`;
   } catch { return SIDEBAR.forest; } // color inválido → fallback seguro
 }
 
@@ -294,11 +351,11 @@ export function getTheme(mode: ColorMode, themeKey: ThemeKey = "forest", brandAc
      */
     typography: {
       fontFamily: FONT,
-      h1: { fontFamily: FONT, fontWeight: 800, fontSize: T.hero,      lineHeight: 1.1,  letterSpacing: "-0.6px" },
-      h2: { fontFamily: FONT, fontWeight: 800, fontSize: T.kpiBig,    lineHeight: 1.15, letterSpacing: "-0.5px" },
-      h3: { fontFamily: FONT, fontWeight: 800, fontSize: T.figure,    lineHeight: 1.15, letterSpacing: "-0.5px" },
-      h4: { fontFamily: FONT, fontWeight: 800, fontSize: T.kpiCard,   lineHeight: 1.15, letterSpacing: "-0.5px" },
-      h5: { fontFamily: FONT, fontWeight: 800, fontSize: T.pageTitle, lineHeight: 1.15, letterSpacing: "-0.4px" },
+      h1: { fontFamily: FONT_DISPLAY, fontWeight: 800, fontSize: T.hero,      lineHeight: 1.1,  letterSpacing: "-0.6px" },
+      h2: { fontFamily: FONT_DISPLAY, fontWeight: 800, fontSize: T.kpiBig,    lineHeight: 1.15, letterSpacing: "-0.5px" },
+      h3: { fontFamily: FONT_DISPLAY, fontWeight: 800, fontSize: T.figure,    lineHeight: 1.15, letterSpacing: "-0.5px" },
+      h4: { fontFamily: FONT_DISPLAY, fontWeight: 800, fontSize: T.kpiCard,   lineHeight: 1.15, letterSpacing: "-0.5px" },
+      h5: { fontFamily: FONT_DISPLAY, fontWeight: 800, fontSize: T.pageTitle, lineHeight: 1.15, letterSpacing: "-0.4px" },
       h6: { fontFamily: FONT, fontWeight: 700, fontSize: T.cardTitle, lineHeight: 1.4,  letterSpacing: "-0.2px" },
       body1:     { fontFamily: FONT, fontWeight: 500, fontSize: T.body,       lineHeight: 1.5 },
       body2:     { fontFamily: FONT, fontWeight: 500, fontSize: T.label + 1,  lineHeight: 1.5 },
@@ -312,7 +369,25 @@ export function getTheme(mode: ColorMode, themeKey: ThemeKey = "forest", brandAc
       button: { fontFamily: FONT, fontWeight: 700, fontSize: T.bodyStrong, textTransform: "none" },
     },
     shape: { borderRadius: R.md },
+    // Movimiento v2: las transiciones de MUI (cajones, menús, colapsos) heredan la misma escala.
+    transitions: {
+      duration: {
+        shortest: MOTION.fast, shorter: 150, short: MOTION.base, standard: 220, complex: MOTION.slow,
+        enteringScreen: 220, leavingScreen: MOTION.base,
+      },
+    },
     components: {
+      MuiCssBaseline: {
+        styleOverrides: {
+          body: {
+            // Inter con sus alternativas de legibilidad: el 1 con base y la l con cola no se
+            // confunden con la I mayúscula en una placa o un código de pedido.
+            fontFeatureSettings: '"cv11", "ss01"',
+            textRendering: "optimizeLegibility",
+          },
+          "::selection": { backgroundColor: dark ? "rgba(76,195,138,.32)" : "rgba(29,122,82,.18)" },
+        },
+      },
       MuiButton: {
         defaultProps: { disableElevation: true },
         styleOverrides: {
@@ -451,6 +526,79 @@ export function getTheme(mode: ColorMode, themeKey: ThemeKey = "forest", brandAc
         styleOverrides: { tooltip: { fontSize: T.label, fontWeight: 600, borderRadius: R.sm } },
       },
       MuiAppBar: { styleOverrides: { root: { boxShadow: "none" } } },
+
+      // ── Superficies v2: borde fino antes que sombra pesada ────────────────────────────────
+      /** Los cajones laterales (formularios, detalle) se separan por una línea y una sombra suave. */
+      MuiDrawer: {
+        styleOverrides: {
+          // Un cajón temporal es modal: va SOBRE la barra superior (que está en `zIndex.drawer + 1`),
+          // como un diálogo. Con el apilado de fábrica la barra tapaba sus primeros 60 px - el título y
+          // el botón de cerrar de cada cajón lateral, «Pregúntale al TMS» incluido. El persistente del
+          // menú no es temporal y sigue debajo; el de móvil fija su propio `zIndex` en AppLayout.
+          root: ({ ownerState, theme: th }) =>
+            ownerState.variant === "temporary" ? { zIndex: th.zIndex.modal } : {},
+          // MUI 9 retiró `paperAnchorRight`: el ancla llega en `ownerState`.
+          paper: ({ ownerState }) => ({
+            backgroundImage: "none",
+            ...(ownerState.anchor === "right" && ownerState.variant === "temporary"
+              ? { borderLeft: `1px solid ${divider}`, boxShadow: shadow(dark, "md") }
+              : {}),
+          }),
+        },
+      },
+      MuiDialog: {
+        styleOverrides: {
+          paper: { borderRadius: R.xl, border: `1px solid ${divider}`, boxShadow: shadow(dark, "hero"), backgroundImage: "none" },
+        },
+      },
+      /** Menús, desplegables y listas de autocompletar: la misma tarjeta flotante en todo el producto. */
+      MuiPopover: {
+        styleOverrides: {
+          paper: { borderRadius: R.md, border: `1px solid ${divider}`, boxShadow: shadow(dark, "md") },
+        },
+      },
+      MuiAutocomplete: {
+        styleOverrides: {
+          paper: { borderRadius: R.md, border: `1px solid ${divider}`, boxShadow: shadow(dark, "md") },
+        },
+      },
+      MuiAlert: {
+        styleOverrides: {
+          root: { borderRadius: R.md, fontSize: T.body },
+          // El aviso suave lleva un borde de su propio tono: sobre el lienzo gris claro, un fondo
+          // pastel sin borde se confunde con una tarjeta deshabilitada.
+          standard: { border: "1px solid color-mix(in srgb, currentColor 18%, transparent)" },
+        },
+      },
+      /** Esqueletos: onda lenta y radio pequeño, para que la carga se lea como «llegando». */
+      MuiSkeleton: {
+        defaultProps: { animation: "wave" },
+        styleOverrides: {
+          root: { backgroundColor: dark ? "rgba(234,242,239,.08)" : "rgba(15,27,28,.07)" },
+          rounded: { borderRadius: R.sm },
+        },
+      },
+      MuiLinearProgress: {
+        styleOverrides: { root: { borderRadius: 999 }, bar: { borderRadius: 999 } },
+      },
+      MuiTabs: {
+        styleOverrides: { indicator: { height: 3, borderRadius: "3px 3px 0 0" } },
+      },
+      MuiTab: {
+        styleOverrides: { root: { textTransform: "none", fontWeight: 700, fontSize: T.bodyStrong, letterSpacing: "-0.005em" } },
+      },
+      MuiToggleButton: {
+        styleOverrides: { root: { textTransform: "none", fontWeight: 700 } },
+      },
+      MuiBadge: {
+        styleOverrides: { badge: { fontWeight: 800, fontVariantNumeric: "tabular-nums" } },
+      },
+      MuiAvatar: {
+        styleOverrides: { root: { fontWeight: 800, fontFamily: FONT_DISPLAY } },
+      },
+      MuiSnackbarContent: {
+        styleOverrides: { root: { borderRadius: R.md } },
+      },
     },
   });
 }

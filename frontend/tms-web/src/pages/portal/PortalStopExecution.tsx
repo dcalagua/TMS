@@ -1,6 +1,6 @@
 import { Box, Button, Paper, Typography } from "@mui/material";
 import {
-  CloudUploadRounded, DoNotDisturbOnRounded, ErrorOutlineRounded, FlagRounded, Inventory2Outlined,
+  CloudUploadRounded, PaymentsRounded, DoNotDisturbOnRounded, ErrorOutlineRounded, FlagRounded, Inventory2Outlined,
   PhotoCameraRounded, PinDropRounded, PlayArrowRounded, ReportProblemRounded,
 } from "@mui/icons-material";
 import type { ReactNode } from "react";
@@ -10,7 +10,7 @@ import { StatusChip } from "../../shared/ui/components";
 import { DELIVERY_RESULT_TONE } from "../../shared/ui/statusTones";
 import { enumLabel } from "../../lib/enums";
 import { t } from "../../lib/i18n";
-import { fmtDateTime, fmtQuantity, fmtTime } from "../../lib/locale";
+import { fmtDateTime, fmtMoney, fmtQuantity, fmtTime } from "../../lib/locale";
 import { R } from "../../theme";
 import type { ShownIncident, ShownOrder, ShownStop } from "./offline/overlay";
 import { PORTAL_STOP_ACTIONS } from "./portalExecution";
@@ -47,9 +47,11 @@ interface StopExecutionProps {
   onTransition: (transition: PortalStopTransition) => void;
   onDelivery: (order: ShownOrder) => void;
   onIncident: () => void;
+  /** V93: registrar un cobro de un pedido ya entregado (con `portal.delivery:report`). */
+  onCollect?: (order: ShownOrder) => void;
 }
 
-export function StopExecution({ stop, canExecute, canReport, busy, onTransition, onDelivery, onIncident }: StopExecutionProps) {
+export function StopExecution({ stop, canExecute, canReport, busy, onTransition, onDelivery, onIncident, onCollect }: StopExecutionProps) {
   const status = stop.executionStatus;
   if (!status) return null;
   const allowed = new Set(stop.allowedExecutionTransitions ?? []);
@@ -72,9 +74,11 @@ export function StopExecution({ stop, canExecute, canReport, busy, onTransition,
         )}
       </Box>
 
+      {/* Diseño v2: una acción principal por parada, a todo el ancho y de 56 px (el pulgar la
+          encuentra sin mirar); «No se pudo» queda debajo, contorneada, para no competir con ella. */}
       {actions.length > 0 && (
-        <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 1 }}>
-          {actions.map((action) => (
+        <Box sx={{ display: "grid", gridTemplateColumns: "1fr", gap: 1 }}>
+          {[...actions].sort((a, b) => Number(a.transition === "fail") - Number(b.transition === "fail")).map((action, index) => (
             <Button
               key={action.transition}
               variant={action.transition === "fail" ? "outlined" : "contained"}
@@ -82,7 +86,11 @@ export function StopExecution({ stop, canExecute, canReport, busy, onTransition,
               startIcon={ACTION_ICON[action.transition]}
               disabled={busy}
               onClick={() => onTransition(action.transition)}
-              sx={{ minHeight: 52, fontSize: 16, fontWeight: 800, textTransform: "none" }}
+              sx={{
+                minHeight: index === 0 && action.transition !== "fail" ? 56 : 48,
+                fontSize: index === 0 && action.transition !== "fail" ? 17 : 15, fontWeight: 800, textTransform: "none",
+                borderRadius: `${R.lg}px`, "& .MuiButton-startIcon svg": { fontSize: 22 },
+              }}
             >
               {t(action.label)}
             </Button>
@@ -96,6 +104,7 @@ export function StopExecution({ stop, canExecute, canReport, busy, onTransition,
             <OrderRow
               key={order.orderId} order={order} canReport={canReport && reached} busy={busy}
               onOpen={() => onDelivery(order)}
+              onCollect={onCollect ? () => onCollect(order) : undefined}
             />
           ))}
         </Box>
@@ -118,8 +127,13 @@ export function StopExecution({ stop, canExecute, canReport, busy, onTransition,
   );
 }
 
-function OrderRow({ order, canReport, busy, onOpen }: { order: ShownOrder; canReport: boolean; busy: boolean; onOpen: () => void }) {
+function OrderRow({ order, canReport, busy, onOpen, onCollect }: {
+  order: ShownOrder; canReport: boolean; busy: boolean; onOpen: () => void; onCollect?: () => void;
+}) {
   const delivery = order.delivery;
+  // V93: lo que el pedido pide cobrar en la puerta, y lo ya cobrado.
+  const cod = order.cashOnDelivery ?? null;
+  const handedOver = delivery !== null && (delivery.result === "DELIVERED" || delivery.result === "PARTIAL");
   return (
     <Paper component="li" variant="outlined" sx={{
       borderRadius: `${R.md}px`, px: 1.5, py: 1, display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap",
@@ -156,14 +170,32 @@ function OrderRow({ order, canReport, busy, onOpen }: { order: ShownOrder; canRe
               .join(" · ")}
           </Typography>
         )}
+        {cod && (
+          <Typography sx={{ fontSize: 14, mt: 0.25, fontWeight: 700, fontVariantNumeric: "tabular-nums", display: "flex", alignItems: "center", gap: 0.5 }}
+            color={cod.remaining > 0 ? "warning.main" : "success.main"}>
+            <PaymentsRounded aria-hidden sx={{ fontSize: 16 }} />
+            {cod.paid + cod.onCredit > 0
+              ? t("Cobrado {{paid}} de {{amount}}", { paid: fmtMoney(cod.paid + cod.onCredit, cod.currency), amount: fmtMoney(cod.amount, cod.currency) })
+              : t("Cobrar {{amount}}", { amount: fmtMoney(cod.amount, cod.currency) })}
+          </Typography>
+        )}
       </Box>
       {canReport && (
         <Button
           variant={delivery ? "outlined" : "contained"} onClick={onOpen} disabled={busy}
           aria-label={`${delivery ? t("Corregir entrega") : t("Registrar entrega")} ${order.orderNumber}`}
-          sx={{ minHeight: 48, fontWeight: 800, textTransform: "none" }}
+          sx={{ minHeight: 48, fontWeight: 800, textTransform: "none", width: { xs: "100%", sm: "auto" } }}
         >
           {delivery ? t("Corregir") : t("Registrar entrega")}
+        </Button>
+      )}
+      {canReport && onCollect && cod && handedOver && cod.remaining > 0 && (
+        <Button
+          variant="contained" color="success" onClick={onCollect} disabled={busy} startIcon={<PaymentsRounded />}
+          aria-label={`${t("Registrar cobro")} ${order.orderNumber}`}
+          sx={{ minHeight: 48, fontWeight: 800, textTransform: "none", width: { xs: "100%", sm: "auto" } }}
+        >
+          {t("Registrar cobro")}
         </Button>
       )}
     </Paper>

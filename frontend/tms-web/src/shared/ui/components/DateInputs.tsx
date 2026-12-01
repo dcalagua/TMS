@@ -1,12 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import dayjs, { type Dayjs } from "dayjs";
 import customParseFormat from "dayjs/plugin/customParseFormat";
-import "dayjs/locale/es";
-import "dayjs/locale/en-gb";
 import { alpha, type SxProps, type Theme } from "@mui/material/styles";
-import { DatePicker, DateTimePicker, LocalizationProvider, TimePicker } from "@mui/x-date-pickers";
-import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
-import { enUS, esES } from "@mui/x-date-pickers/locales";
+import { DatePicker, DateTimePicker, TimePicker } from "@mui/x-date-pickers";
 import type { PickersActionBarAction } from "@mui/x-date-pickers/PickersActionBar";
 import EventRoundedIcon from "@mui/icons-material/EventRounded";
 import ScheduleRoundedIcon from "@mui/icons-material/ScheduleRounded";
@@ -14,9 +10,22 @@ import EditCalendarRoundedIcon from "@mui/icons-material/EditCalendarRounded";
 import {
   useController, type Control, type FieldPath, type FieldValues, type RegisterOptions,
 } from "react-hook-form";
-import { getLang } from "../../../lib/i18n";
 
-dayjs.extend(customParseFormat);
+import { DatePickersProvider } from "./DatePickersProvider";
+
+/**
+ * `customParseFormat` se instala la primera vez que hace falta y no al cargar el módulo. Un efecto
+ * a nivel de módulo impedía al empaquetador descartar este fichero de quien importa el barril de
+ * componentes sin usar un selector (el inicio, el armazón), y con él los ~400 kB de
+ * `@mui/x-date-pickers` viajaban en el arranque. Los locales `es`/`en-gb` los registra
+ * `DatePickersProvider`, que el arranque monta siempre.
+ */
+let parseFormatInstalled = false;
+function ensureParseFormat(): void {
+  if (parseFormatInstalled) return;
+  dayjs.extend(customParseFormat);
+  parseFormatInstalled = true;
+}
 
 /**
  * Selectores de fecha y hora de la aplicación. Sustituyen a los `<input type="date|time|
@@ -53,6 +62,7 @@ const DISPLAY_FORMAT: Record<DateInputMode, string> = {
 
 function parse(value: string | null | undefined, mode: DateInputMode): Dayjs | null {
   if (!value) return null;
+  ensureParseFormat();
   const strict = dayjs(value, PARSE_FORMATS[mode], true);
   if (strict.isValid()) return strict;
   // Un instante ISO completo (con zona) se muestra en hora local.
@@ -248,17 +258,8 @@ export function FormDateInput<T extends FieldValues>({
   );
 }
 
-/** Proveedor único: idioma del calendario y textos ("Hoy", "Limpiar") según el idioma activo. */
-export function DatePickersProvider({ children }: { children: ReactNode }) {
-  const lang = getLang();
-  const texts = (lang === "en" ? enUS : esES).components.MuiLocalizationProvider.defaultProps.localeText;
-  return (
-    <LocalizationProvider
-      dateAdapter={AdapterDayjs}
-      adapterLocale={lang === "en" ? "en-gb" : "es"}
-      localeText={texts}
-    >
-      {children}
-    </LocalizationProvider>
-  );
-}
+/**
+ * El proveedor vive en `DatePickersProvider.tsx`: el arranque de la app lo necesita y no debe
+ * arrastrar los selectores (`DatePicker`, `DateTimePicker`…) al primer trozo que se descarga.
+ */
+export { DatePickersProvider };

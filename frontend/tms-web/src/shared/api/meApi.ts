@@ -96,6 +96,14 @@ export const CAPABILITY = {
   CARRIER_INVOICES: "CARRIER_INVOICES",
   /** ITEM 3: el scorecard de transportistas (`monitoring.transport:read`, como los KPIs). */
   CARRIER_SCORECARD_VIEW: "CARRIER_SCORECARD_VIEW",
+  /** V93 (ADR-041): «Scorecard de conductores» (`monitoring.transport:read`, como los KPIs). */
+  DRIVER_SCORECARD_VIEW: "DRIVER_SCORECARD_VIEW",
+  /** V93 (ADR-041): «Cobranza en ruta», esperado contra cobrado (`settlement.invoice:read`). */
+  CASH_ON_DELIVERY_VIEW: "CASH_ON_DELIVERY_VIEW",
+  /** Registrar un cobro de oficina, una corrección o el conteo de la caja (`settlement.payment:record`). */
+  CASH_ON_DELIVERY_RECORD: "CASH_ON_DELIVERY_RECORD",
+  /** Confirmar la liquidación de caja que contó **otra** persona (`settlement.payment:confirm`). */
+  CASH_ON_DELIVERY_CONFIRM: "CASH_ON_DELIVERY_CONFIRM",
   /** ADR-027: editar el régimen fiscal de la empresa (`settlement.tax:manage`). Leerlo es `SETTLEMENT_VIEW`. */
   TAX_REGIME_MANAGE: "TAX_REGIME_MANAGE",
   /** V71: ver los reclamos de carga y el centro de incidencias (`settlement.claim:read`). */
@@ -104,6 +112,14 @@ export const CAPABILITY = {
   CLAIMS_MANAGE: "CLAIMS_MANAGE",
   /** Aceptar, aceptar en parte o rechazar el reclamo que abrió **otra** persona (cuatro ojos). */
   CLAIMS_DECIDE: "CLAIMS_DECIDE",
+  /** ADR-032: ver las políticas de avisos al cliente, el historial y los avisos de un pedido. */
+  CUSTOMER_NOTIFICATIONS_VIEW: "CUSTOMER_NOTIFICATIONS_VIEW",
+  /** ADR-032: cambiar las políticas, reintentar un aviso fallido y el teléfono de avisos de un pedido. */
+  CUSTOMER_NOTIFICATIONS_MANAGE: "CUSTOMER_NOTIFICATIONS_MANAGE",
+  /** V77 (ADR-035): leer el copiloto IA y las explicaciones (`intelligence.copilot:read`). */
+  AI_COPILOT_VIEW: "AI_COPILOT_VIEW",
+  /** Activar o desactivar la IA para la empresa (`intelligence.settings:manage`). */
+  AI_SETTINGS_MANAGE: "AI_SETTINGS_MANAGE",
 } as const;
 
 /**

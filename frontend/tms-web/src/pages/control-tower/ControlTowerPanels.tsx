@@ -10,7 +10,7 @@ import type {
   ControlTowerBlockerView, ControlTowerExceptionView, ControlTowerStopView, ControlTowerWorkloadView,
 } from "../../shared/api/controlTowerApi";
 import { AppCard, CountUp, StatusChip } from "../../shared/ui/components";
-import { R, T } from "../../theme";
+import { FONT_DISPLAY, R, T } from "../../theme";
 import { STOP_EXECUTION_TONE, TRIP_STATUS_TONE } from "../../shared/ui/statusTones";
 import { enumLabel } from "../../lib/enums";
 import { t } from "../../lib/i18n";
@@ -72,7 +72,7 @@ export function BandMetric({ icon, title, value, sub, color = "primary.main" }: 
         </Typography>
       </Box>
       <Typography component="div" sx={{
-        fontSize: T.kpiCard, fontWeight: 800, lineHeight: 1, letterSpacing: "-0.03em",
+        fontFamily: FONT_DISPLAY, fontSize: T.kpiCard + 2, fontWeight: 800, lineHeight: 1, letterSpacing: "-0.035em",
         fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap",
         color: color.startsWith("error") ? "error.main" : "text.primary",
       }}>

@@ -28,8 +28,12 @@ import { marginHint } from "./declaredTotals";
 import { T } from "../../theme";
 import { OrderDocumentsSection } from "./OrderDocumentsSection";
 import { TrackingLinksPanel } from "./TrackingLinksPanel";
+import { OrderCashOnDeliverySection } from "./OrderCashOnDeliverySection";
 import { useCanShareTracking } from "./trackingLinks";
+import { OrderCustomerNotificationsPanel } from "./OrderCustomerNotificationsPanel";
+import { useCanSeeCustomerNotifications } from "./customerNotificationAccess";
 import { OrderGeometrySection } from "./OrderGeometrySection";
+import { OrderSourceConnector } from "./OrderSourceConnector";
 
 const FORM_ID = "order-form";
 
@@ -206,6 +210,7 @@ function OrderForm({
 }) {
   const isEdit = order !== null;
   const canShareTracking = useCanShareTracking();
+  const canSeeCustomerNotifications = useCanSeeCustomerNotifications();
   // Un pedido planificado o cancelado se abre en solo lectura: el ciclo de estados es del
   // backend, y ofrecer campos editables que él va a rechazar es una promesa que no se cumple.
   const isEditable = canManage && (order === null || order.status === "NOT_READY" || order.status === "READY_FOR_PLANNING");
@@ -665,8 +670,18 @@ function OrderForm({
           </Disclosure>
         </Step>
 
+        {/* ADR-038: la tienda u Odoo de la que llegó, si la trajo un conector. */}
+        {isEdit && <OrderSourceConnector companyId={companyId} orderId={order.id} />}
+
         {/* ADR-022 §10: lo que el pedido ocupa por geometría, tal como quedó guardado. */}
         {isEdit && <OrderGeometrySection order={order} />}
+
+        {/* V93, ADR-041: lo que el conductor cobra en la puerta. Editable con orders.order:manage hasta
+            que el pedido se anule: un importe mal escrito se corrige donde se escribió. */}
+        {isEdit && (
+          <OrderCashOnDeliverySection companyId={companyId} orderId={order.id}
+            canEdit={canManage && order.status !== "CANCELLED"} />
+        )}
 
         {/* ADR-015: los documentos del ERP, de solo lectura, solo para un pedido que ya existe. */}
         {isEdit && <OrderDocumentsSection companyId={companyId} orderId={order.id} />}
@@ -675,6 +690,11 @@ function OrderForm({
             un pedido a quien no tiene sesión es una decisión distinta de leerlo. */}
         {isEdit && canShareTracking && (
           <TrackingLinksPanel companyId={companyId} orderId={order.id} orderNumber={order.orderNumber} />
+        )}
+
+        {/* ADR-032: a quién se le escribe y qué se le mandó, tras su propia capability. */}
+        {isEdit && canSeeCustomerNotifications && (
+          <OrderCustomerNotificationsPanel companyId={companyId} orderId={order.id} />
         )}
       </Box>
     </FormDrawer>

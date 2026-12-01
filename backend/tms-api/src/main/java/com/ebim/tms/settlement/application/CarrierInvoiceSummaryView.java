@@ -20,6 +20,11 @@ import java.util.UUID;
  *                         overcharge
  * @param differenceAmount invoiced minus expected, null exactly when expected is null
  * @param matchStatus      null until the invoice has been matched at least once
+ * @param invoicedAmount   what the match compared against the expected amount: the freight before taxes
+ *                         (IGV/VAT), from the last match; null until matched. {@code totalAmount} is the
+ *                         document total WITH taxes, so expected and total are not comparable side by side -
+ *                         the E2E suite found the list showing 666.60 expected, 786.59 invoiced and a
+ *                         difference of 0
  */
 public record CarrierInvoiceSummaryView(
         UUID id,
@@ -40,7 +45,8 @@ public record CarrierInvoiceSummaryView(
         String fiscalDocumentCode,
         /** V67: due date (frozen at approval) and what was paid, for the queue's payment columns. */
         LocalDate dueDate,
-        BigDecimal paidAmount) {
+        BigDecimal paidAmount,
+        BigDecimal invoicedAmount) {
 
     public static CarrierInvoiceSummaryView of(CarrierInvoice invoice, FreightMatch match, String carrierName) {
         return new CarrierInvoiceSummaryView(invoice.id(), invoice.carrierId(), carrierName,
@@ -50,6 +56,7 @@ public record CarrierInvoiceSummaryView(
                 match == null ? null : match.expectedAmount(),
                 match == null ? null : match.differenceAmount(),
                 0, invoice.documentKind().name(), invoice.fiscalDocumentCode(), invoice.dueDate(),
-                invoice.paidAmount());
+                invoice.paidAmount(),
+                match == null ? null : match.invoicedAmount());
     }
 }

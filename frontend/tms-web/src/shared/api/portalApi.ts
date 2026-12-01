@@ -6,6 +6,7 @@ import type { DocumentKind, ReportedWithholding, WithholdingView } from './settl
 import type {
   DeliveryResult, StopExecutionStatus, TransportEventSource, TripExceptionType,
 } from './planningApi'
+import type { CashPaymentMethod } from './cashOnDeliveryApi'
 
 //
 // El portal de transportistas (ADR-018 §6). Lo usa un usuario con membresía de transportista y
@@ -127,6 +128,48 @@ export interface PortalStopOrder {
    * of the order travels on this trip (its refusal is in kilos); absent on an older cached trip.
    */
   lines?: PortalOrderLine[]
+  /**
+   * V93 (ADR-041): lo que el pedido pide cobrar en la puerta y lo ya registrado. `null` (o ausente en
+   * un viaje guardado antes) cuando no hay nada que cobrar.
+   */
+  cashOnDelivery?: PortalCashOnDelivery | null
+}
+
+/** Cobro contra entrega de un pedido, como lo ve el conductor (V93). */
+export interface PortalCashOnDelivery {
+  currency: string
+  amount: number
+  acceptedMethods: CashPaymentMethod[]
+  /** Dinero cobrado: todo menos crédito, neto de correcciones, en cualquier viaje. */
+  paid: number
+  onCredit: number
+  /** Lo que falta cobrar, nunca negativo. */
+  remaining: number
+  collections: PortalCollection[]
+}
+
+export interface PortalCollection {
+  id: string
+  kind: 'COLLECTION' | 'ADJUSTMENT'
+  method: CashPaymentMethod
+  amount: number
+  reference: string | null
+  collectedAt: string
+  hasVoucher: boolean
+  source: string
+}
+
+/** Un cobro en la puerta (V93): con la entrega, o solo (`COLLECT`). */
+export interface PortalCollectionInput {
+  method: CashPaymentMethod
+  amount: number
+  currency?: string | null
+  reference?: string | null
+  notes?: string | null
+  /** ISO-8601; cuando se cobró. */
+  collectedAt?: string | null
+  /** Foto del voucher, opcional. */
+  voucher?: Blob | null
 }
 
 /** One product of an order (V75): how many were ordered, in what unit, and what one weighs. */
@@ -178,6 +221,8 @@ export interface PortalIncident {
   reportedAt: string
   notes: string | null
   resolvedAt: string | null
+  /** V88: videos attached from the portal. Absent on an older cached trip. */
+  videoCount?: number
 }
 
 export interface PortalTripDetail {
@@ -190,6 +235,19 @@ export interface PortalTripDetail {
   stops: PortalStop[]
   /** V70. Absent on a trip cached by an older version of the portal. */
   incidents?: PortalIncident[]
+  /**
+   * ADR-037: the office changed the stop order after departure (re-optimised on the road, or added an
+   * urgent stop). `stops` already come in the new order; this is what the banner says. Null otherwise.
+   */
+  routeChange?: PortalRouteChange | null
+}
+
+/** Mirrors `PortalTripDetailView.RouteChange`. */
+export interface PortalRouteChange {
+  changedAt: string
+  source: 'OPTIMIZED' | 'MANUAL'
+  baselineKm: number | null
+  resultKm: number | null
 }
 
 /** The stop moves a carrier makes from the portal (V70). Skipping a stop is the office's decision. */
@@ -221,6 +279,10 @@ export interface PortalDeliveryInput {
   refusedLines?: { orderLineId: string; quantity: number; notes?: string | null }[] | null
   photos: Blob[]
   signature?: Blob | null
+  /** V88: one short clip (MP4, WebM or MOV - the server sniffs the bytes). */
+  video?: Blob | null
+  /** V93: the payment taken at the door, in the same request (one offline entry). */
+  collection?: PortalCollectionInput | null
 }
 
 /**
@@ -231,10 +293,26 @@ export type PortalExecutionAction =
   | { type: 'STOP'; stopId: string; transition: PortalStopTransition; occurredAt: string;
       notes?: string | null; exceptionType?: TripExceptionType | null;
       /** V75, «Llegué» only: where the phone was, when the browser allowed it. Both or neither. */
-      latitude?: number | null; longitude?: number | null }
+      latitude?: number | null; longitude?: number | null;
+      /** V88, «No se pudo atender» only: a video of what the driver found. */
+      video?: Blob | null }
   | { type: 'DELIVERY'; stopId: string; orderId: string; input: PortalDeliveryInput }
   | { type: 'INCIDENT'; tripStopId: string | null; exceptionType: TripExceptionType; occurredAt: string;
-      notes?: string | null }
+      notes?: string | null;
+      /** V88: a video of the problem, sent in the same request (multipart). */
+      video?: Blob | null }
+  /** V93: a payment for an order already delivered at this stop. */
+  | { type: 'COLLECT'; stopId: string; orderId: string; input: PortalCollectionInput }
+
+/** The video an action carries, if any (V88): the offline queue caps its size. */
+export function actionVideo(action: PortalExecutionAction): Blob | null {
+  switch (action.type) {
+    case 'DELIVERY': return action.input.video ?? null
+    case 'STOP': return action.transition === 'fail' ? action.video ?? null : null
+    case 'INCIDENT': return action.video ?? null
+    case 'COLLECT': return null
+  }
+}
 
 export interface PortalReportInput {
   status: DocumentDeliveryStatus
@@ -318,6 +396,52 @@ export function buildDeliveryFormData(input: PortalDeliveryInput): FormData {
     formData.append('photos', photo, fileNameOf(photo, `foto-${index + 1}.jpg`))
   })
   if (input.signature) formData.append('signature', input.signature, 'firma.png')
+  if (input.video) formData.append('video', input.video, fileNameOf(input.video, videoFileName(input.video)))
+  // V93: the payment taken at the door travels with the delivery.
+  if (input.collection) {
+    const collection = input.collection
+    formData.append('collectionMethod', collection.method)
+    formData.append('collectionAmount', String(collection.amount))
+    if (collection.currency) formData.append('collectionCurrency', collection.currency)
+    if (collection.reference) formData.append('collectionReference', collection.reference)
+    if (collection.voucher) formData.append('voucher', collection.voucher, fileNameOf(collection.voucher, 'voucher.jpg'))
+  }
+  return formData
+}
+
+/** The multipart body of a standalone collection (V93). Exported for tests: the part names are the contract. */
+export function buildCollectionFormData(input: PortalCollectionInput): FormData {
+  const formData = new FormData()
+  formData.append('method', input.method)
+  formData.append('amount', String(input.amount))
+  if (input.currency) formData.append('currency', input.currency)
+  if (input.reference) formData.append('reference', input.reference)
+  if (input.notes) formData.append('notes', input.notes)
+  if (input.collectedAt) formData.append('collectedAt', input.collectedAt)
+  if (input.voucher) formData.append('voucher', input.voucher, fileNameOf(input.voucher, 'voucher.jpg'))
+  return formData
+}
+
+/** A name with the extension of the recorded type; the server sniffs the bytes anyway. */
+function videoFileName(video: Blob): string {
+  const type = video.type.toLowerCase()
+  return type.includes('webm') ? 'video.webm' : type.includes('quicktime') ? 'video.mov' : 'video.mp4'
+}
+
+/**
+ * The multipart body of an incident or a failed stop with a video (V88). Exported for tests: the part
+ * names are the contract (`CARRIER_APP_API_V1.md` §7c).
+ */
+export function buildProblemFormData(fields: {
+  exceptionType: TripExceptionType | null | undefined; occurredAt: string; notes?: string | null;
+  tripStopId?: string | null; video: Blob
+}): FormData {
+  const formData = new FormData()
+  if (fields.exceptionType) formData.append('exceptionType', fields.exceptionType)
+  formData.append('occurredAt', fields.occurredAt)
+  if (fields.notes) formData.append('notes', fields.notes)
+  if (fields.tripStopId) formData.append('tripStopId', fields.tripStopId)
+  formData.append('video', fields.video, fileNameOf(fields.video, videoFileName(fields.video)))
   return formData
 }
 
@@ -330,10 +454,21 @@ export function sendPortalExecution(
   tripId: string,
   action: PortalExecutionAction,
   idempotencyKey: string,
+  /** V88: the upload's progress, 0..1, for an action that carries a video. */
+  onUploadProgress?: (fraction: number) => void,
 ): Promise<PortalTripDetail> {
   const headers = { [IDEMPOTENCY_KEY_HEADER]: idempotencyKey }
   switch (action.type) {
     case 'STOP':
+      if (action.transition === 'fail' && action.video) {
+        return apiUpload<PortalTripDetail>(`/portal/trips/${tripId}/stops/${action.stopId}/fail`, {
+          companyId, headers, onUploadProgress,
+          formData: buildProblemFormData({
+            exceptionType: action.exceptionType, occurredAt: action.occurredAt, notes: action.notes,
+            video: action.video,
+          }),
+        })
+      }
       return apiRequest<PortalTripDetail>(`/portal/trips/${tripId}/stops/${action.stopId}/${action.transition}`, {
         method: 'POST',
         companyId,
@@ -350,9 +485,23 @@ export function sendPortalExecution(
     case 'DELIVERY':
       return apiUpload<PortalTripDetail>(
         `/portal/trips/${tripId}/stops/${action.stopId}/orders/${action.orderId}/delivery`,
-        { companyId, headers, formData: buildDeliveryFormData(action.input) },
+        { companyId, headers, formData: buildDeliveryFormData(action.input), onUploadProgress },
+      )
+    case 'COLLECT':
+      return apiUpload<PortalTripDetail>(
+        `/portal/trips/${tripId}/stops/${action.stopId}/orders/${action.orderId}/collections`,
+        { companyId, headers, formData: buildCollectionFormData(action.input) },
       )
     case 'INCIDENT':
+      if (action.video) {
+        return apiUpload<PortalTripDetail>(`/portal/trips/${tripId}/incidents`, {
+          companyId, headers, onUploadProgress,
+          formData: buildProblemFormData({
+            exceptionType: action.exceptionType, occurredAt: action.occurredAt, notes: action.notes,
+            tripStopId: action.tripStopId, video: action.video,
+          }),
+        })
+      }
       return apiRequest<PortalTripDetail>(`/portal/trips/${tripId}/incidents`, {
         method: 'POST',
         companyId,
@@ -438,4 +587,42 @@ export function fetchPortalInvoices(companyId: string, signal?: AbortSignal): Pr
 /** `portal.invoice:read`. */
 export function fetchPortalInvoice(companyId: string, invoiceId: string, signal?: AbortSignal): Promise<PortalInvoiceDetail> {
   return apiRequest<PortalInvoiceDetail>(`/portal/invoices/${invoiceId}`, { companyId, signal })
+}
+
+// --- ubicación compartida (ADR-033) ----------------------------------------------------------
+
+/** Una ubicación del teléfono, tal como la midió `watchPosition`. */
+export interface PortalPositionInput {
+  /** ISO-8601: cuándo la midió el teléfono, no cuándo se envía. */
+  recordedAt: string
+  latitude: number
+  longitude: number
+  accuracyM?: number | null
+  speedKph?: number | null
+  headingDegrees?: number | null
+}
+
+/** Mirrors `PortalPositionResult`: guardadas, omitidas (repetidas, muy seguidas o imprecisas) y rechazadas. */
+export interface PortalPositionResult {
+  recorded: number
+  skipped: number
+  refused: number
+}
+
+/**
+ * `portal.stop:execute`. Solo con el viaje en ruta (409 si no). El mismo endpoint que usa la app
+ * Android del conductor (`docs/integrations/CARRIER_APP_API_V1.md`), con `source: PORTAL_WEB`.
+ */
+export function reportPortalPositions(
+  companyId: string,
+  tripId: string,
+  positions: PortalPositionInput[],
+  idempotencyKey: string,
+): Promise<PortalPositionResult> {
+  return apiRequest<PortalPositionResult>(`/portal/trips/${tripId}/positions`, {
+    method: 'POST',
+    companyId,
+    headers: { [IDEMPOTENCY_KEY_HEADER]: idempotencyKey },
+    body: { source: 'PORTAL_WEB', positions },
+  })
 }

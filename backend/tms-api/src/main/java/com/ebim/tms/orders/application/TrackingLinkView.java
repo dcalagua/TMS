@@ -10,6 +10,7 @@ import java.util.UUID;
  *
  * @param state {@code ACTIVE}, {@code EXPIRED} or {@code REVOKED}, judged against the effective expiry
  * @param expiresAt the effective expiry: the earlier of the hard cap and seven days after the order closed
+ * @param issuedFor {@code OFFICE} or {@code CUSTOMER_NOTIFICATION} (V80, ADR-032)
  */
 public record TrackingLinkView(
         UUID id,
@@ -21,7 +22,8 @@ public record TrackingLinkView(
         String revokeReason,
         OffsetDateTime lastViewedAt,
         long viewCount,
-        long version) {
+        long version,
+        String issuedFor) {
 
     public static final String ACTIVE = "ACTIVE";
     public static final String EXPIRED = "EXPIRED";
@@ -30,6 +32,7 @@ public record TrackingLinkView(
     static TrackingLinkView of(TrackingLink link, OffsetDateTime effectiveExpiry, OffsetDateTime now) {
         String state = link.isRevoked() ? REVOKED : effectiveExpiry.isAfter(now) ? ACTIVE : EXPIRED;
         return new TrackingLinkView(link.id(), state, link.createdAt(), link.createdBy(), effectiveExpiry,
-                link.revokedAt(), link.revokeReason(), link.lastViewedAt(), link.viewCount(), link.version());
+                link.revokedAt(), link.revokeReason(), link.lastViewedAt(), link.viewCount(), link.version(),
+                link.issuedFor());
     }
 }

@@ -46,7 +46,10 @@ class SecretExposureTest {
             "com.ebim.tms.integration.application.IntegrationClientSecretView",
             // ADR-029: a customer tracking link's token, shown to the person who generated it and stored
             // only as its SHA-256. Every other view of a link (TrackingLinkView) carries neither.
-            "com.ebim.tms.orders.application.IssuedTrackingLinkView");
+            "com.ebim.tms.orders.application.IssuedTrackingLinkView",
+            // ADR-007 addendum (V85): a generic GPS webhook's signing secret, shown once when the
+            // connection is created or the secret rotated; GpsConnectionView carries only the hint.
+            "com.ebim.tms.tracking.application.GpsConnectionSecretView");
 
     /** Component names that carry something usable. A hint or a fingerprint carries nothing. */
     private static final Set<String> SAFE_SUFFIXES = Set.of("hint", "algorithm", "rotatedat",

@@ -4,6 +4,8 @@ import com.ebim.tms.integration.application.WebhookDeliveryQueue.ClaimedDelivery
 import com.ebim.tms.integration.domain.WebhookAttemptOutcome;
 import com.ebim.tms.integration.domain.WebhookSecrets;
 import com.ebim.tms.shared.web.CorrelationId;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
@@ -60,21 +62,31 @@ public class WebhookDispatchService {
     public static final String HEADER_CORRELATION_ID = "X-Correlation-Id";
     static final String USER_AGENT = "TMS-by-EBIM-Webhooks/1.0";
 
+    /**
+     * One per attempt, tagged {@code outcome}: {@code delivered}, {@code retry} (retryable, another try
+     * is scheduled), {@code exhausted} (retryable, but out of attempts - the delivery is now FAILED) and
+     * {@code rejected} (permanent: a 4xx, or a target the policy refuses at send time). No subscription,
+     * company or URL as a tag: a partner's name is not something a metrics scraper should read.
+     */
+    static final String ATTEMPTS_METRIC = "tms.webhook.attempts";
+
     private final WebhookDeliveryQueue queue;
     private final WebhookTargetPolicy targetPolicy;
     private final WebhookSender sender;
     private final WebhookProperties properties;
     private final WebhookBackoff backoff;
     private final Clock clock;
+    private final MeterRegistry meterRegistry;
 
     public WebhookDispatchService(WebhookDeliveryQueue queue, WebhookTargetPolicy targetPolicy, WebhookSender sender,
-            WebhookProperties properties, Clock clock) {
+            WebhookProperties properties, Clock clock, MeterRegistry meterRegistry) {
         this.queue = queue;
         this.targetPolicy = targetPolicy;
         this.sender = sender;
         this.properties = properties;
         this.backoff = new WebhookBackoff(properties);
         this.clock = clock;
+        this.meterRegistry = meterRegistry;
     }
 
     /**
@@ -124,6 +136,16 @@ public class WebhookDispatchService {
                 ? backoff.nextAttemptAt(claimed.attemptNumber(), OffsetDateTime.now(clock)).orElse(null)
                 : null;
         queue.record(claimed, result, outcome, sentAt, retryAt);
+        Counter.builder(ATTEMPTS_METRIC).tag("outcome", metricOutcome(outcome, retryAt))
+                .register(meterRegistry).increment();
+    }
+
+    static String metricOutcome(WebhookAttemptOutcome outcome, OffsetDateTime retryAt) {
+        return switch (outcome) {
+            case DELIVERED -> "delivered";
+            case RETRYABLE_FAILURE -> retryAt != null ? "retry" : "exhausted";
+            case PERMANENT_FAILURE -> "rejected";
+        };
     }
 
     /**

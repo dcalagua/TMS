@@ -8,7 +8,11 @@ import com.ebim.tms.planning.application.EvidenceUpload;
 import com.ebim.tms.planning.application.PortalArrivalRequest;
 import com.ebim.tms.planning.application.PortalDeliveryCommand;
 import com.ebim.tms.planning.application.PortalDocumentView;
+import com.ebim.tms.planning.application.CodCollectionService;
 import com.ebim.tms.planning.application.PortalExecutionService;
+import com.ebim.tms.planning.application.PortalPositionRequest;
+import com.ebim.tms.planning.application.PortalPositionResult;
+import com.ebim.tms.planning.application.PortalPositionService;
 import com.ebim.tms.planning.application.PortalTripDetailView;
 import com.ebim.tms.planning.application.PortalTripService;
 import com.ebim.tms.planning.application.PortalTripSummaryView;
@@ -18,8 +22,10 @@ import com.ebim.tms.planning.application.TripStopFailureRequest;
 import com.ebim.tms.planning.domain.DeliveryResult;
 import com.ebim.tms.planning.domain.DocumentDeliveryReason;
 import com.ebim.tms.planning.domain.DocumentDeliveryStatus;
+import com.ebim.tms.planning.domain.TripExceptionType;
 import com.ebim.tms.shared.api.ApiHeaders;
 import com.ebim.tms.shared.api.InvalidRequestException;
+import com.ebim.tms.shared.reference.CashPaymentMethod;
 import com.ebim.tms.shared.security.CompanyScope;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -75,13 +81,15 @@ public class PortalTripController {
     private final PortalTripService portal;
     private final DocumentReportService reports;
     private final PortalExecutionService execution;
+    private final PortalPositionService positions;
     private final ObjectMapper objectMapper;
 
     public PortalTripController(PortalTripService portal, DocumentReportService reports,
-            PortalExecutionService execution, ObjectMapper objectMapper) {
+            PortalExecutionService execution, PortalPositionService positions, ObjectMapper objectMapper) {
         this.portal = portal;
         this.reports = reports;
         this.execution = execution;
+        this.positions = positions;
         this.objectMapper = objectMapper;
     }
 
@@ -192,6 +200,30 @@ public class PortalTripController {
         return execution.fail(scope, tripId, stopId, idempotencyKey, request);
     }
 
+    /**
+     * The same failure with a video of what the driver found (V88): {@code multipart/form-data} with the
+     * fields of {@link TripStopFailureRequest} and one {@code video} part (MP4, WebM or MOV, sniffed from
+     * the bytes, up to {@code tms.storage.evidence.max-video-size}). One request, so the offline queue
+     * holds one entry and one {@code Idempotency-Key}.
+     */
+    @PostMapping(path = "/{tripId}/stops/{stopId}/fail", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('portal.stop:execute')")
+    @Operation(summary = "I could not serve a stop of my trip, with the reason and a video")
+    @Parameter(name = "X-Company-Id", in = ParameterIn.HEADER, required = true,
+            description = "Id of a company the caller is a member of")
+    public PortalTripDetailView failWithVideo(CompanyScope scope, @PathVariable UUID tripId,
+            @PathVariable UUID stopId,
+            @RequestHeader(name = ApiHeaders.IDEMPOTENCY_KEY, required = false) String idempotencyKey,
+            @RequestParam("exceptionType") TripExceptionType exceptionType,
+            @RequestParam(name = "occurredAt", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime occurredAt,
+            @RequestParam(name = "notes", required = false) String notes,
+            @RequestParam(name = "video", required = false) MultipartFile video) {
+        requireLength("notes", notes, 500);
+        return execution.fail(scope, tripId, stopId, idempotencyKey,
+                new TripStopFailureRequest(occurredAt, exceptionType, notes), uploadOrNull(video));
+    }
+
     @PostMapping("/{tripId}/incidents")
     @PreAuthorize("hasAuthority('portal.stop:execute')")
     @Operation(summary = "Report an incident on my trip or one of its stops")
@@ -201,6 +233,43 @@ public class PortalTripController {
             @RequestHeader(name = ApiHeaders.IDEMPOTENCY_KEY, required = false) String idempotencyKey,
             @Valid @RequestBody TripExceptionRequest request) {
         return execution.reportIncident(scope, tripId, idempotencyKey, request);
+    }
+
+    /** The same incident with a video of it (V88), as {@link #failWithVideo} does for a failed stop. */
+    @PostMapping(path = "/{tripId}/incidents", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('portal.stop:execute')")
+    @Operation(summary = "Report an incident on my trip or one of its stops, with a video")
+    @Parameter(name = "X-Company-Id", in = ParameterIn.HEADER, required = true,
+            description = "Id of a company the caller is a member of")
+    public PortalTripDetailView reportIncidentWithVideo(CompanyScope scope, @PathVariable UUID tripId,
+            @RequestHeader(name = ApiHeaders.IDEMPOTENCY_KEY, required = false) String idempotencyKey,
+            @RequestParam(name = "tripStopId", required = false) UUID tripStopId,
+            @RequestParam("exceptionType") TripExceptionType exceptionType,
+            @RequestParam(name = "occurredAt", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime occurredAt,
+            @RequestParam(name = "notes", required = false) String notes,
+            @RequestParam(name = "video", required = false) MultipartFile video) {
+        requireLength("notes", notes, 1000);
+        return execution.reportIncident(scope, tripId, idempotencyKey,
+                new TripExceptionRequest(tripStopId, exceptionType, occurredAt, notes), uploadOrNull(video));
+    }
+
+    /**
+     * Where my phone is while my trip is on the road (ADR-033): one to fifty positions, oldest
+     * first, written through the tracking intake. Requires {@code Idempotency-Key}; a replay stores
+     * nothing twice. A position informs the office's map and never moves the trip or a stop.
+     */
+    @PostMapping("/{tripId}/positions")
+    @PreAuthorize("hasAuthority('portal.stop:execute')")
+    @Operation(summary = "Share my phone's position while my trip is on the road",
+            description = "Only while the trip is IN_TRANSIT (409 otherwise). Points inside the sampling interval, "
+                    + "replays and imprecise fixes are skipped, never refused.")
+    @Parameter(name = "X-Company-Id", in = ParameterIn.HEADER, required = true,
+            description = "Id of a company the caller is a member of")
+    public PortalPositionResult reportPositions(CompanyScope scope, @PathVariable UUID tripId,
+            @RequestHeader(name = ApiHeaders.IDEMPOTENCY_KEY, required = false) String idempotencyKey,
+            @Valid @RequestBody PortalPositionRequest request) {
+        return positions.report(scope, tripId, idempotencyKey, request);
     }
 
     /**
@@ -228,7 +297,13 @@ public class PortalTripController {
             @RequestParam(name = "refusedPallets", required = false) BigDecimal refusedPallets,
             @RequestParam(name = "refusedLines", required = false) String refusedLines,
             @RequestParam(name = "photos", required = false) List<MultipartFile> photos,
-            @RequestParam(name = "signature", required = false) MultipartFile signature) {
+            @RequestParam(name = "signature", required = false) MultipartFile signature,
+            @RequestParam(name = "video", required = false) MultipartFile video,
+            @RequestParam(name = "collectionMethod", required = false) CashPaymentMethod collectionMethod,
+            @RequestParam(name = "collectionAmount", required = false) BigDecimal collectionAmount,
+            @RequestParam(name = "collectionCurrency", required = false) String collectionCurrency,
+            @RequestParam(name = "collectionReference", required = false) String collectionReference,
+            @RequestParam(name = "voucher", required = false) MultipartFile voucher) {
         requireLength("receiverName", receiverName, 120);
         requireLength("receiverDocument", receiverDocument, 60);
         requireLength("notes", notes, 1000);
@@ -238,10 +313,46 @@ public class PortalTripController {
                     .forEach(uploads::add);
         }
         EvidenceUpload signatureUpload = signature == null || signature.isEmpty() ? null : toUpload(signature);
+        // V93 (ADR-041): the payment taken at the door, when the form carries one.
+        CodCollectionService.CollectionCommand collection = collectionMethod == null && collectionAmount == null
+                ? null
+                : new CodCollectionService.CollectionCommand(collectionMethod, collectionAmount, collectionCurrency,
+                        collectionReference, null, deliveredAt, uploadOrNull(voucher));
         return execution.recordDelivery(scope, tripId, stopId, orderId, idempotencyKey,
                 new PortalDeliveryCommand(result, deliveredAt, receiverName, receiverDocument, notes,
                         refusedWeightKg, refusedVolumeM3, refusedPallets, refusedLinesOf(refusedLines), uploads,
-                        signatureUpload));
+                        signatureUpload, uploadOrNull(video)), collection);
+    }
+
+    /**
+     * A payment taken at the door for an order already delivered at this stop (V93, ADR-041): a split
+     * payment's second part, or money that came after the goods. {@code multipart/form-data} for the
+     * optional photo of the voucher; offline-safe with its {@code Idempotency-Key} like every portal
+     * action. TMS records it and moves no money (D-01).
+     */
+    @PostMapping(path = "/{tripId}/stops/{stopId}/orders/{orderId}/collections",
+            consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('portal.delivery:report')")
+    @Operation(summary = "Record a payment collected on delivery for an order of my trip",
+            description = "method CASH|TRANSFER|YAPE_PLIN|CHECK|CREDIT, amount > 0 in the order's currency, optional "
+                    + "reference and voucher photo. Refused when the order has nothing to collect, was not handed "
+                    + "over, or would be collected above its amount.")
+    @Parameter(name = "X-Company-Id", in = ParameterIn.HEADER, required = true,
+            description = "Id of a company the caller is a member of")
+    public PortalTripDetailView collect(CompanyScope scope, @PathVariable UUID tripId, @PathVariable UUID stopId,
+            @PathVariable UUID orderId,
+            @RequestHeader(name = ApiHeaders.IDEMPOTENCY_KEY, required = false) String idempotencyKey,
+            @RequestParam("method") CashPaymentMethod method,
+            @RequestParam("amount") BigDecimal amount,
+            @RequestParam(name = "currency", required = false) String currency,
+            @RequestParam(name = "reference", required = false) String reference,
+            @RequestParam(name = "notes", required = false) String notes,
+            @RequestParam(name = "collectedAt", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime collectedAt,
+            @RequestParam(name = "voucher", required = false) MultipartFile voucher) {
+        return execution.collect(scope, tripId, stopId, orderId, idempotencyKey,
+                new CodCollectionService.CollectionCommand(method, amount, currency, reference, notes, collectedAt,
+                        uploadOrNull(voucher)));
     }
 
     /**
@@ -277,6 +388,10 @@ public class PortalTripController {
         if (value != null && value.length() > max) {
             throw new InvalidRequestException(field + " must be at most " + max + " characters.");
         }
+    }
+
+    private static EvidenceUpload uploadOrNull(MultipartFile file) {
+        return file == null || file.isEmpty() ? null : toUpload(file);
     }
 
     /** As {@code TripDeliveryController.toUpload}: the bare file name, never a path. */

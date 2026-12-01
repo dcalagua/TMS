@@ -17,6 +17,10 @@ export const NOTIFICATION_TYPES = [
   "DELIVERY_FAILED",
   "TRIP_DISPATCHED",
   "TRIP_READY_TO_CLOSE",
+  "TRIP_MESSAGE_RECEIVED",
+  // V90: alertas proactivas de la IA (ADR-035, adenda «AI hub»).
+  "AI_DELAY_RISK_HIGH",
+  "AI_CRITICAL_FINDING",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 

@@ -105,5 +105,11 @@ public enum AuditAggregateType {
     FLEET_DOCUMENT,
 
     /** A company's policy for one fleet document type: mandatory, block or warn (V72). */
-    FLEET_DOCUMENT_POLICY
+    FLEET_DOCUMENT_POLICY,
+
+    /** A company's telematics vendor account and its device mapping (V85, ADR-007 addendum). */
+    GPS_PROVIDER_CONNECTION,
+
+    /** A driver's cash hand-over for one trip and currency (V93, ADR-041). */
+    COD_HANDOVER
 }

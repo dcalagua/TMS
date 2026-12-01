@@ -29,6 +29,7 @@ import { fmtAreaM2, fmtDate, fmtDateTime, fmtDecimal, fmtMetres, fmtTime, fmtVol
 import { R, T, type StatusTone } from "../../theme";
 import { TripDriverDrawer } from "./TripDriverDrawer";
 import { TripVehicleDrawer } from "./TripVehicleDrawer";
+import { RouteSequenceTools } from "../trips/routeOptimization/RouteSequenceTools";
 
 interface TripDetailDrawerProps {
   companyId: string;
@@ -483,6 +484,11 @@ export function TripDetailDrawer({
                       <ToggleButton value="list">{t("Lista")}</ToggleButton>
                       <ToggleButton value="map">{t("Mapa")}</ToggleButton>
                     </ToggleButtonGroup>
+                    {/* ADR-034: optimizar o editar a mano la secuencia, con su comparación antes/después. */}
+                    <RouteSequenceTools
+                      companyId={companyId} tripId={tripId} status={detail.trip.status} stops={detail.stops}
+                      canManage={canManage} onChanged={applyDetail}
+                    />
                     {/* V43. Explícito y no automático: recalcular necesita que alguien lo pida,
                         porque un proceso de fondo necesitaría un actor a quien atribuirlo (D4). */}
                     {canRecomputeEta && (

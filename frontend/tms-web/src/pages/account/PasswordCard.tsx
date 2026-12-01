@@ -4,7 +4,7 @@ import { Alert, Box, Button, TextField, Typography } from "@mui/material";
 import { KeyRounded } from "@mui/icons-material";
 import { useAuth } from "../../shared/auth/AuthContext";
 import { getRememberSession } from "../../shared/auth/supabaseClient";
-import { AppCard } from "../../shared/ui/components";
+import { AppCard } from "../../shared/ui/components/layout";
 import { notifySuccess } from "../../lib/ui";
 import { t } from "../../lib/i18n";
 

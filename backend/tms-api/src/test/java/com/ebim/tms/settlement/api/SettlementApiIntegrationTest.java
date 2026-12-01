@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.ebim.tms.database.DockerAvailability;
 import com.ebim.tms.database.PostgresTestDatabase;
 import com.ebim.tms.shared.api.ApiHeaders;
+import com.ebim.tms.shared.api.PageQuery;
 import com.ebim.tms.shared.security.TestJwts;
 import com.jayway.jsonpath.JsonPath;
 import java.sql.Connection;
@@ -435,6 +436,22 @@ class SettlementApiIntegrationTest {
         }
 
         @Test
+        @DisplayName("the queue answers without page or size, and caps an oversized page (E2E finding)")
+        void queueDefaultsAndCapsPaging() throws Exception {
+            receive(invoiceBody(carrierA, nextNumber("PAGE"), "1450.00", tripA, "1450.00"), COMPANY_A);
+
+            // Both are optional query parameters: omitting them used to be a 500 (NullPointerException).
+            mockMvc.perform(asViewer(get(INVOICES), COMPANY_A))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.page").value(PageQuery.DEFAULT_PAGE))
+                    .andExpect(jsonPath("$.size").value(PageQuery.DEFAULT_SIZE))
+                    .andExpect(jsonPath("$.content").isNotEmpty());
+            mockMvc.perform(asViewer(get(INVOICES).param("size", "100000"), COMPANY_A))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.size").value(PageQuery.MAX_SIZE));
+        }
+
+        @Test
         @DisplayName("a viewer can read the queue and change nothing")
         void viewerIsReadOnly() throws Exception {
             String id = receive(invoiceBody(carrierA, nextNumber("VIEW"), "1450.00", tripA, "1450.00"), COMPANY_A);
@@ -536,6 +553,35 @@ class SettlementApiIntegrationTest {
     }
 
     // --- tenancy -------------------------------------------------------------------
+
+    @Nested
+    @DisplayName("the invoice list (workstream E2)")
+    class Listing {
+
+        @Test
+        @DisplayName("answers without ?page (it used to be a 500), newest first, and carrier + status filter together")
+        void listDefaultsSortsAndFilters() throws Exception {
+            String id = receive(invoiceBody(carrierA, nextNumber("LST"), "1450.00", tripA, "1450.00"), COMPANY_A);
+
+            String page = mockMvc.perform(asAdmin(get(INVOICES), COMPANY_A))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.page").value(0))
+                    .andExpect(jsonPath("$.size").value(25))
+                    .andReturn().getResponse().getContentAsString();
+            java.util.List<String> dates = com.jayway.jsonpath.JsonPath.read(page, "$.content[*].invoiceDate");
+            org.assertj.core.api.Assertions.assertThat(dates)
+                    .isSortedAccordingTo(java.util.Comparator.<String>naturalOrder().reversed());
+
+            mockMvc.perform(asAdmin(get(INVOICES), COMPANY_A).param("carrierId", carrierA)
+                            .param("status", "RECEIVED", "MATCHING", "MATCHED", "DISCREPANCY", "UNDER_REVIEW", "APPROVED"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.content[?(@.id == '" + id + "')]").exists());
+            // A status the invoice is not in, with its carrier: the status is no longer dropped.
+            mockMvc.perform(asAdmin(get(INVOICES), COMPANY_A).param("carrierId", carrierA).param("status", "PAID"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.content[?(@.id == '" + id + "')]").doesNotExist());
+        }
+    }
 
     @Nested
     @DisplayName("tenancy")

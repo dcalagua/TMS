@@ -1,5 +1,7 @@
 package com.ebim.tms.masterdata.domain;
 
+import com.ebim.tms.shared.geocoding.GeoPrecision;
+import com.ebim.tms.shared.geocoding.GeoSource;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -113,6 +115,24 @@ public class Location {
     private Integer geofenceRadiusM;
 
     /**
+     * How the coordinates were obtained (migration V79), or null when not recorded - every point
+     * older than V79. Kept in step with the coordinates by this class: a point that moves without
+     * saying how becomes {@link GeoSource#MANUAL}, a point that is cleared loses its provenance.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "geo_source")
+    private GeoSource geoSource;
+
+    /** How fine a geocoded or field-captured point is (V79); null for a manual one. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "geo_precision")
+    private GeoPrecision geoPrecision;
+
+    /** When a geocoded point was applied (V79); null for every other source. */
+    @Column(name = "geocoded_at")
+    private OffsetDateTime geocodedAt;
+
+    /**
      * Who receives at this place, how to reach them and what the driver must know on arrival
      * (migration V75): "ask for Rosa at the warehouse", "unload at the back gate, no trucks over 8
      * tonnes before 10:00". Shown to the carrier on the portal's stop. Office-maintained; the
@@ -126,6 +146,10 @@ public class Location {
 
     @Column(name = "delivery_instructions")
     private String deliveryInstructions;
+
+    /** Where the receiver gets customer notices by email (V86, ADR-032 addendum). Office-maintained. */
+    @Column(name = "contact_email")
+    private String contactEmail;
 
     @Column(name = "external_system")
     private String externalSystem;
@@ -180,6 +204,9 @@ public class Location {
         this.externalReference = externalReference;
         this.createdBy = actorId;
         this.updatedBy = actorId;
+        if (hasCoordinates()) {
+            this.geoSource = GeoSource.MANUAL;
+        }
     }
 
     public UUID id() {
@@ -278,6 +305,20 @@ public class Location {
         this.updatedBy = actorId;
     }
 
+    /**
+     * Sets or clears the receiver's email for customer notices (V86). Separate from
+     * {@link #setDeliveryContact} for the same reason that one is separate from the constructor: the
+     * integration intake carries none of it and must leave it alone.
+     */
+    public void setContactEmail(String contactEmail, UUID actorId) {
+        this.contactEmail = contactEmail;
+        this.updatedBy = actorId;
+    }
+
+    public String contactEmail() {
+        return contactEmail;
+    }
+
     public String contactName() {
         return contactName;
     }
@@ -365,13 +406,74 @@ public class Location {
         this.department = department;
         this.country = country;
         this.timeZone = timeZone;
+        boolean moved = !sameCoordinate(this.latitude, latitude) || !sameCoordinate(this.longitude, longitude);
         this.latitude = latitude;
         this.longitude = longitude;
+        if (moved) {
+            // A point that moved without saying how was typed, clicked or sent (V79). The caller
+            // that knows better - a chosen geocoder candidate - says so afterwards through
+            // recordCoordinateProvenance. A cleared point has nothing left to describe.
+            resetProvenanceForNewPoint();
+        }
         this.zoneId = zoneId;
         this.serviceTimeMinutes = serviceTimeMinutes;
         this.externalSystem = externalSystem;
         this.externalReference = externalReference;
         this.updatedBy = actorId;
+    }
+
+    /**
+     * Applies a geocoded point (V79): the coordinates, {@link GeoSource#GEOCODED}, the match's
+     * precision and when. The one write path the geocoding endpoints use.
+     */
+    public void applyGeocodedPoint(BigDecimal latitude, BigDecimal longitude, GeoPrecision precision,
+            OffsetDateTime at, UUID actorId) {
+        if (latitude == null || longitude == null || precision == null || at == null) {
+            throw new IllegalArgumentException("a geocoded point needs both coordinates, a precision and a time");
+        }
+        this.latitude = latitude;
+        this.longitude = longitude;
+        this.geoSource = GeoSource.GEOCODED;
+        this.geoPrecision = precision;
+        this.geocodedAt = at;
+        this.updatedBy = actorId;
+    }
+
+    /**
+     * Says how the current point was obtained, when the caller knows (V79). Ignored when the
+     * location has no point - provenance of nothing is nothing - and when {@code source} is null.
+     * {@link GeoSource#MANUAL} carries no precision; {@code geocodedAt} belongs to a geocoded point.
+     */
+    public void recordCoordinateProvenance(GeoSource source, GeoPrecision precision, OffsetDateTime at) {
+        if (source == null || !hasCoordinates()) {
+            return;
+        }
+        this.geoSource = source;
+        this.geoPrecision = source == GeoSource.MANUAL ? null : precision;
+        this.geocodedAt = source == GeoSource.GEOCODED ? at : null;
+    }
+
+    private void resetProvenanceForNewPoint() {
+        this.geoSource = hasCoordinates() ? GeoSource.MANUAL : null;
+        this.geoPrecision = null;
+        this.geocodedAt = null;
+    }
+
+    /** Scale-insensitive: -12.0463 and -12.046300 are the same latitude. */
+    private static boolean sameCoordinate(BigDecimal a, BigDecimal b) {
+        return a == null ? b == null : b != null && a.compareTo(b) == 0;
+    }
+
+    public GeoSource geoSource() {
+        return geoSource;
+    }
+
+    public GeoPrecision geoPrecision() {
+        return geoPrecision;
+    }
+
+    public OffsetDateTime geocodedAt() {
+        return geocodedAt;
     }
 
     /**

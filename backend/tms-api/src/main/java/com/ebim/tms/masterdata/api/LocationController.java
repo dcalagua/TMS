@@ -8,6 +8,12 @@ import com.ebim.tms.masterdata.application.LocationFrequencyRequest;
 import com.ebim.tms.masterdata.application.LocationFrequencyService;
 import com.ebim.tms.masterdata.application.LocationFrequencyView;
 import com.ebim.tms.masterdata.application.GeofenceRequest;
+import com.ebim.tms.masterdata.application.GeocodeApplyRequest;
+import com.ebim.tms.masterdata.application.GeocodeMissingReport;
+import com.ebim.tms.masterdata.application.GeocodeMissingRequest;
+import com.ebim.tms.masterdata.application.GeocodePreviewRequest;
+import com.ebim.tms.masterdata.application.GeocodePreviewView;
+import com.ebim.tms.masterdata.application.LocationGeocodingService;
 import com.ebim.tms.masterdata.application.LocationRequest;
 import com.ebim.tms.masterdata.application.LocationService;
 import com.ebim.tms.masterdata.application.LocationView;
@@ -60,12 +66,57 @@ public class LocationController {
     private final LocationService locationService;
     private final LocationFrequencyService locationFrequencyService;
     private final LocationEligibilityService locationEligibilityService;
+    private final LocationGeocodingService locationGeocodingService;
 
     public LocationController(LocationService locationService, LocationFrequencyService locationFrequencyService,
-            LocationEligibilityService locationEligibilityService) {
+            LocationEligibilityService locationEligibilityService, LocationGeocodingService locationGeocodingService) {
         this.locationService = locationService;
         this.locationFrequencyService = locationFrequencyService;
         this.locationEligibilityService = locationEligibilityService;
+        this.locationGeocodingService = locationGeocodingService;
+    }
+
+    /**
+     * Candidates for an address (migration V79, ADR-010 addendum). Writes nothing.
+     *
+     * <p>Gated by {@code masterdata.location:manage} rather than {@code :read}: it exists to set a
+     * location's coordinates, and it spends a call against an external service with a usage policy,
+     * which is not something a read-only role should be able to trigger in a loop. With geocoding
+     * off it answers {@code available=false} rather than an error.
+     */
+    @PostMapping("/geocode-preview")
+    @PreAuthorize("hasAuthority('masterdata.location:manage')")
+    @Operation(summary = "Look up an address and return candidate coordinates; writes nothing")
+    @Parameter(name = "X-Company-Id", in = ParameterIn.HEADER, required = true,
+            description = "Id of a company the caller is a member of")
+    public GeocodePreviewView geocodePreview(CompanyScope scope, @Valid @RequestBody GeocodePreviewRequest request) {
+        return locationGeocodingService.preview(scope, request);
+    }
+
+    /** Applies the candidate a person chose: coordinates, GEOCODED and its precision (V79). Audited. */
+    @PostMapping("/{id}/geocode")
+    @PreAuthorize("hasAuthority('masterdata.location:manage')")
+    @Operation(summary = "Apply a chosen geocoding candidate to a location")
+    @Parameter(name = "X-Company-Id", in = ParameterIn.HEADER, required = true,
+            description = "Id of a company the caller is a member of")
+    public LocationView geocode(CompanyScope scope, @PathVariable UUID id,
+            @Valid @RequestBody GeocodeApplyRequest request) {
+        return locationGeocodingService.apply(scope, id, request);
+    }
+
+    /**
+     * Geocodes one bounded batch of this company's active locations that have no coordinates
+     * (V79). Applies only unambiguous street-or-better matches; reports the rest. Audited per
+     * location written. Resume with the report's {@code nextAfterCode}.
+     */
+    @PostMapping("/geocode-missing")
+    @PreAuthorize("hasAuthority('masterdata.location:manage')")
+    @Operation(summary = "Geocode a bounded batch of locations without coordinates and report the outcome")
+    @Parameter(name = "X-Company-Id", in = ParameterIn.HEADER, required = true,
+            description = "Id of a company the caller is a member of")
+    public GeocodeMissingReport geocodeMissing(CompanyScope scope,
+            @Valid @RequestBody(required = false) GeocodeMissingRequest request) {
+        return locationGeocodingService.geocodeMissing(scope, request);
     }
 
     @GetMapping

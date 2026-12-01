@@ -1,0 +1,50 @@
+-- PROPOSAL ONLY - not a migration, deliberately outside db/migration and without a .sql extension.
+-- Workstream E2 (docs/performance/SCALE_10K_2026-12.md section 4.2). Needs an ADR-005 addendum and a
+-- security review before an integrator gives it a version number.
+--
+-- What it does: rewrites every policy in schema tms so that each call to tms.current_company_id()
+-- and tms.current_carrier_id() becomes a scalar subquery, (SELECT tms.current_company_id()). The
+-- predicate is the same predicate; only its evaluation changes. A bare call is a non-inlinable SQL
+-- function (it carries SET search_path) evaluated once PER ROW, and its default cost of 100 inflates
+-- every estimate into the millions, which also triggers JIT. As a scalar subquery it is an InitPlan
+-- evaluated ONCE per statement. Measured on the scale dataset, as tms_app, JIT off:
+--   count of one company's 310,000 orders           776 ms -> 108 ms
+--   30-day status count of the same                 920 ms -> 119 ms
+-- and the owner's (no RLS) time for the same reads is ~100-145 ms, i.e. RLS becomes ~free.
+--
+-- Why it is safe to the letter: (SELECT f()) returns exactly f() - both functions are STABLE and read
+-- only session settings, which cannot change inside one statement. No policy gains or loses a row.
+-- The loop touches only the text of the expressions it rewrites and keeps USING and WITH CHECK
+-- separately, so a policy with only one of them keeps only one.
+
+DO $$
+DECLARE
+    p record;
+    using_expr text;
+    check_expr text;
+    statement text;
+BEGIN
+    FOR p IN
+        SELECT pol.polname, cls.relname,
+               pg_get_expr(pol.polqual, pol.polrelid) AS qual,
+               pg_get_expr(pol.polwithcheck, pol.polrelid) AS withcheck
+        FROM pg_policy pol
+        JOIN pg_class cls ON cls.oid = pol.polrelid
+        JOIN pg_namespace nsp ON nsp.oid = cls.relnamespace
+        WHERE nsp.nspname = 'tms'
+    LOOP
+        using_expr := regexp_replace(p.qual, 'tms\.current_(company|carrier)_id\(\)', '(SELECT tms.current_\1_id())', 'g');
+        check_expr := regexp_replace(p.withcheck, 'tms\.current_(company|carrier)_id\(\)', '(SELECT tms.current_\1_id())', 'g');
+        IF using_expr IS DISTINCT FROM p.qual OR check_expr IS DISTINCT FROM p.withcheck THEN
+            statement := format('ALTER POLICY %I ON tms.%I', p.polname, p.relname);
+            IF using_expr IS NOT NULL THEN
+                statement := statement || format(' USING (%s)', using_expr);
+            END IF;
+            IF check_expr IS NOT NULL THEN
+                statement := statement || format(' WITH CHECK (%s)', check_expr);
+            END IF;
+            EXECUTE statement;
+        END IF;
+    END LOOP;
+END
+$$;

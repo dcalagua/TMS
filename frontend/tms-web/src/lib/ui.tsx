@@ -16,7 +16,7 @@ interface ConfirmReq {
   severity: Severity; resolve: (v: boolean) => void;
 }
 interface PromptReq {
-  id: number; title: string; message?: string; label?: string; placeholder?: string;
+  id: number; title: string; message?: string; label?: string; placeholder?: string; initialValue?: string;
   required: boolean; requiredMessage: string; maxLength?: number;
   confirmText: string; cancelText: string; severity: Severity;
   resolve: (v: string | null) => void;
@@ -85,6 +85,8 @@ export interface PromptDialogOptions {
   text?: string;
   inputLabel?: string;
   inputPlaceholder?: string;
+  /** Texto con el que se abre el campo (p. ej. una propuesta que la persona revisa y edita). */
+  initialValue?: string;
   /** Rechaza una respuesta vacía dentro del diálogo, sin perder la acción. */
   required?: boolean;
   requiredMessage?: string;
@@ -113,6 +115,7 @@ export function promptDialog(opts: PromptDialogOptions): Promise<string | null> 
       message: opts.text,
       label: opts.inputLabel,
       placeholder: opts.inputPlaceholder,
+      initialValue: opts.initialValue,
       required: opts.required === true,
       requiredMessage: opts.requiredMessage ?? t("Este campo es obligatorio"),
       maxLength: opts.maxLength,
@@ -136,7 +139,7 @@ export function UiHost() {
   useEffect(() => {
     toastListener = (v) => { setToastState(v); setOpen(true); };
     confirmListener = (v) => setConfirmState(v);
-    promptListener = (v) => { setPromptState(v); setPromptValue(""); setPromptError(null); };
+    promptListener = (v) => { setPromptState(v); setPromptValue(v.initialValue ?? ""); setPromptError(null); };
     return () => { toastListener = null; confirmListener = null; promptListener = null; };
   }, []);
 

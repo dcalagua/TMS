@@ -57,6 +57,20 @@ tms:
       auto-advance:
         # Same reason: the waterfall sweep is driven by calling TenderWaterfallSweep.sweepAll().
         enabled: false
+  customer-notifications:
+    # Same reason (V80): tests drive CustomerNotificationDispatchService.dispatchDue() by hand.
+    dispatch-enabled: false
+  push:
+    # Same reason (V88): tests drive DriverPushDispatchService.dispatchDue() by hand.
+    dispatch-enabled: false
+  performance:
+    read-cache:
+      # Off (workstream E2): an integration test changes data and reads it back at once, and a
+      # 15-60 s read cache would hand it the answer from before its own change. TenantReadCacheTest
+      # covers the cache; ScaleEndpointsPerformanceTest runs with the production TTLs.
+      control-tower-ttl: 0s
+      kpi-ttl: 0s
+      delay-risk-ttl: 0s
 
 logging:
   level:

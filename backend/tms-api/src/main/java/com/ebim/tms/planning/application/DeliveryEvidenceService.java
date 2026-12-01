@@ -57,11 +57,14 @@ public class DeliveryEvidenceService {
     private final AuditRecorder auditRecorder;
     private final AuditActorProvider auditActorProvider;
     private final TripViewAssembler assembler;
+    private final VideoEvidenceGate videoGate;
 
+    @SuppressWarnings("java:S107")
     public DeliveryEvidenceService(TripRepository tripRepository, TripDeliveryService deliveryService,
             DeliveryEvidenceRepository evidenceRepository, EvidenceStoragePort storage,
             EvidenceStorageProperties properties, AuditRecorder auditRecorder,
-            AuditActorProvider auditActorProvider, TripViewAssembler assembler) {
+            AuditActorProvider auditActorProvider, TripViewAssembler assembler, VideoEvidenceGate videoGate) {
+        this.videoGate = videoGate;
         this.tripRepository = tripRepository;
         this.deliveryService = deliveryService;
         this.evidenceRepository = evidenceRepository;
@@ -87,12 +90,15 @@ public class DeliveryEvidenceService {
                 .orElseThrow(() -> new ResourceNotFoundException("Trip not found."));
         OrderDelivery delivery = deliveryService.requireDelivery(scope, tripId, deliveryId);
 
-        String contentType = requireAcceptedType(upload);
+        // V88: a video is typed by its bytes and held to its own limit; everything else by the allow-list.
+        EvidenceUpload accepted = evidenceType == EvidenceType.VIDEO ? videoGate.sniffed(upload) : upload;
+        String contentType = evidenceType == EvidenceType.VIDEO ? accepted.contentType() : requireAcceptedType(upload);
+        long maxBytes = evidenceType == EvidenceType.VIDEO ? videoGate.maxBytes() : properties.maxBytes();
         String fileName = upload.fileName();
 
         StoredObject stored;
-        try (InputStream content = upload.content()) {
-            stored = storage.store(scope.companyId(), contentType, fileName, content, properties.maxBytes());
+        try (InputStream content = accepted.content()) {
+            stored = storage.store(scope.companyId(), contentType, fileName, content, maxBytes);
         } catch (IOException unreadable) {
             throw new InvalidRequestException("The uploaded file could not be read. Try uploading it again.");
         }
@@ -154,6 +160,10 @@ public class DeliveryEvidenceService {
      * good ones are stored. A signature must be an image whatever the allow-list admits.
      */
     public void requireAcceptable(EvidenceType evidenceType, EvidenceUpload upload) {
+        if (evidenceType == EvidenceType.VIDEO) {
+            // Sniffed by the caller (VideoEvidenceGate) and again by attach: nothing to read here.
+            return;
+        }
         String contentType = requireAcceptedType(upload);
         if (evidenceType == EvidenceType.SIGNATURE && !contentType.startsWith("image/")) {
             throw new InvalidRequestException("A signature must be an image.");

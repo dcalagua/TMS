@@ -12,6 +12,7 @@ import { describeApiError } from "../../shared/api/problemMessages";
 import { confirmDialog, notifyError, notifySuccess } from "../../lib/ui";
 import { enumLabel } from "../../lib/enums";
 import { t } from "../../lib/i18n";
+import { fmtDateTime } from "../../lib/locale";
 import { T } from "../../theme";
 
 interface AvailabilityDrawerProps {
@@ -200,7 +201,7 @@ export function AvailabilityDrawer({
                 <Box sx={{ flex: 1, minWidth: 0, display: "grid", gap: 0.5 }}>
                   <Box><StatusChip label={enumLabel("unavailabilityReason", block.reason)} /></Box>
                   <Typography sx={{ fontSize: T.body - 0.5, fontVariantNumeric: "tabular-nums" }}>
-                    {new Date(block.startsAt).toLocaleString()} → {new Date(block.endsAt).toLocaleString()}
+                    {fmtDateTime(block.startsAt)} → {fmtDateTime(block.endsAt)}
                   </Typography>
                   {block.notes && (
                     <Typography sx={{ fontSize: T.micro + 0.5, color: "text.secondary" }}>{block.notes}</Typography>

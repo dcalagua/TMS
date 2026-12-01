@@ -31,6 +31,8 @@ The requirement is now concrete. This ADR states how the feature lives with the 
   values.
 - The first port is `shared.reference.StopSequenceAdvisorPort`, implemented by
   `ai.infrastructure.AnthropicStopSequenceAdvisor`. `masterdata` asks it and never imports `ai`.
+  Since 2026-11-30 callers receive it through ADR-035's metering decorator (see "Addendum -
+  metered and gated by ADR-035" below).
 - `ModuleBoundaryTest.anthropic_sdk_stays_inside_the_ai_module` forbids `com.anthropic` anywhere
   else. Changing the model, the vendor or the SDK version is a change to one package.
 - The Planificación assistant will be another port answered by the same module.
@@ -107,11 +109,41 @@ Planificación assistant needs its own section here (or its own ADR) before it i
 - A new runtime dependency (`anthropic-java` 3.3.0 with OkHttp and the Kotlin stdlib); Jackson 2 was
   already on the classpath through Flyway.
 - Cost and latency per click: one model call, typically seconds to tens of seconds; the worst case is
-  `timeout x (max-retries + 1)`. There is no per-company quota yet; if usage grows, add one here.
-- Tests never call Anthropic: the integration test replaces the port with a controllable fake; the
+  `timeout x (max-retries + 1)`. The per-company quota is ADR-035's daily token budget (addendum below).
+- Tests never call Anthropic: the integration test replaces the provider bean with a controllable fake
+  (behind the real metering decorator since the ADR-035 addendum); the
   adapter's unit test covers the message (numbers only), the configuration and the unconfigured path.
 - The model can be wrong; the planner sees both totals and decides. Distances are estimates while no
   routing provider is configured (ADR-010), and the form says so.
+
+## Addendum - metered and gated by ADR-035 (2026-11-30)
+
+ADR-035 (AI assistance core) arrived after this ADR with an installation switch (`tms.ai.enabled`), a
+per-company switch (`company_settings.ai_enabled`), a daily token budget per company and the
+append-only usage ledger `tms.ai_usage`. «Optimizar paradas» now goes through all four, like every
+other AI feature. No migration and no new permission.
+
+- **The port carries the company.** `StopSequenceAdvisorPort` is now
+  `requireAvailable(CompanyScope)` + `advise(CompanyScope, StopSequenceQuestion)`, and
+  `StopSequenceAdvice` carries the input/output tokens the SDK response reports. A failure after the
+  provider answered (refusal, `max_tokens`, no or unreadable answer) is
+  `StopSequenceAdvisorPort.AdviceFailedException` - still `502 ai-unavailable` - carrying the tokens
+  it cost; a failure before an answer (network, timeout, HTTP error) carries none.
+- **The provider stays here, the gates live in `intelligence`.** `AnthropicStopSequenceAdvisor` is
+  registered as `StopSequenceAdvisorPort.PROVIDER_BEAN` and only checks its key.
+  `intelligence.infrastructure.MeteredStopSequenceAdvisor` (`@Primary`, the bean `masterdata`
+  receives) asks `AiAssistant` for the company's availability and budget, delegates, and writes one
+  `tms.ai_usage` row per call with feature `ROUTE_STOP_SEQUENCE` and the real tokens and outcome
+  (`OK`; `FAILED` for an answer that is not a permutation, which the caller still refuses with 502;
+  `REFUSED` / `CUT_OFF` / `FAILED` for a provider failure; `BUDGET_EXHAUSTED` for a refusal at the
+  gate). `masterdata` and `ai` still never import `intelligence` (`ModuleBoundaryTest`).
+- **What the planner sees.** `503 feature-not-configured` when there is no key, when
+  `tms.ai.enabled=false`, or when the company has AI switched off (the detail says which); the route
+  form shows «IA desactivada para esta empresa o sin configurar en esta instalación…». `429
+  rate-limited` when the company's daily budget is spent; the form says the AI quota resets at 00:00
+  UTC. Everything else is unchanged.
+- **Behaviour change to note at deployment:** a key alone no longer turns the route assistant on.
+  It also needs `TMS_AI_ENABLED=true` and the company's own switch, as every ADR-035 feature does.
 
 ## Alternatives considered
 

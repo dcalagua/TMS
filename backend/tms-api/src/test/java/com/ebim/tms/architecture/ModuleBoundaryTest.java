@@ -113,17 +113,57 @@ class ModuleBoundaryTest {
                     .allowEmptyShould(true);
 
     /**
+     * The PDF library is a file-format detail of the delivery receipt (ADR-041 section 3), the way POI is
+     * one of the import: only {@code shared.pdf} draws a PDF, and every module hands it a
+     * {@code DeliveryReceipt} of words and images. Swapping PDFBox is then a change to one package.
+     */
+    @ArchTest
+    static final ArchRule pdf_library_stays_inside_shared_pdf =
+            noClasses()
+                    .that().resideOutsideOfPackage(ROOT + ".shared.pdf..")
+                    .should().dependOnClassesThat().resideInAnyPackage("org.apache.pdfbox..")
+                    .because("Apache PDFBox is a file-format detail of the delivery receipt, not an "
+                            + "architectural building block")
+                    .allowEmptyShould(true);
+
+    /**
      * The Anthropic SDK is a vendor detail of the AI module (ADR-030), the way Apache POI is a
      * file-format detail of the import. Everything else asks a port in {@code shared.reference}; so
-     * changing the model, the vendor or the SDK version is a change to {@code com.ebim.tms.ai} alone.
+     * changing the model, the vendor or the SDK version is a change to {@code com.ebim.tms.ai} and the
+     * ADR-035 adapter package {@code intelligence.infrastructure} alone.
      */
     @ArchTest
     static final ArchRule anthropic_sdk_stays_inside_the_ai_module =
             noClasses()
-                    .that().resideOutsideOfPackages(ROOT + ".ai..")
+                    .that().resideOutsideOfPackages(ROOT + ".ai..", ROOT + ".intelligence.infrastructure..")
                     .should().dependOnClassesThat().resideInAnyPackage("com.anthropic..")
                     .because("the AI provider's SDK is a vendor detail of the ai module, reached "
-                            + "through ports in shared.reference")
+                            + "through ports in shared.reference");
+
+    /**
+     * ADR-035: {@code intelligence} composes facts from other modules, so it is deliberately absent
+     * from {@link #BUSINESS_MODULES} - it must read them. What it may NOT do is reach past their
+     * application services into their persistence, which is where tenant predicates are enforced.
+     * And nothing may depend on it (the cycle rule above), so AI can be removed without touching a
+     * business module.
+     */
+    @ArchTest
+    static final ArchRule intelligence_reads_other_modules_through_their_application_layer =
+            noClasses()
+                    .that().resideInAPackage(ROOT + ".intelligence..")
+                    .should().dependOnClassesThat().resideInAnyPackage(
+                            BUSINESS_MODULES.stream().map(module -> ROOT + "." + module + ".infrastructure..")
+                                    .toArray(String[]::new))
+                    .because("AI features read facts through the owning module's application services, "
+                            + "never its repositories (ADR-035)")
+                    .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule no_business_module_depends_on_intelligence =
+            noClasses()
+                    .that().resideInAnyPackage(businessPackages())
+                    .should().dependOnClassesThat().resideInAPackage(ROOT + ".intelligence..")
+                    .because("AI assistance is an optional layer on top of the modules (ADR-035)")
                     .allowEmptyShould(true);
 
     private static String[] businessPackages() {

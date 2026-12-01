@@ -1,5 +1,7 @@
-import { Alert, Box, Chip, Divider, Tooltip, Typography } from "@mui/material";
-import { RouteRounded, InfoOutlined } from "@mui/icons-material";
+import type { ReactNode } from "react";
+import { Alert, Box, Divider, Typography } from "@mui/material";
+import { RouteRounded } from "@mui/icons-material";
+import { RoutingProvenanceBadge } from "../../shared/maps/RoutingProvenanceBadge";
 import { WorkspaceCard, WorkspaceCardScroll } from "./WorkspaceCard";
 import type { TripRouteMetrics } from "../../shared/api/planningApi";
 import { fmtDecimal } from "../../lib/locale";
@@ -18,7 +20,11 @@ import { t } from "../../lib/i18n";
  * Un destino sin coordenadas no rompe la pantalla: se pierde ese tramo y el total sale corto. Un
  * total corto y silencioso es peor que uno que dice cuánto le falta.
  */
-export function TripRouteCard({ routing }: { routing: TripRouteMetrics }) {
+export function TripRouteCard({ routing, tools }: {
+  routing: TripRouteMetrics;
+  /** ADR-034: «Optimizar secuencia» y «Editar ruta», cuando el viaje aún admite reordenarse. */
+  tools?: ReactNode;
+}) {
   const hasLegs = routing.legs.length > 0;
   const drivingMinutes = routing.legs.reduce(
     (sum, leg) => sum + (Number.isFinite(leg.travelMinutes) ? leg.travelMinutes : 0), 0);
@@ -29,15 +35,12 @@ export function TripRouteCard({ routing }: { routing: TripRouteMetrics }) {
       title={t("Recorrido")}
       cardMaxHeight={320}
       actions={
-        routing.estimated ? (
-          <Tooltip title={t("Sin proveedor de rutas configurado: las distancias se estiman a partir de las coordenadas.")}>
-            <Chip size="small" color="warning" variant="outlined" label={t("Estimado")} icon={<InfoOutlined />} sx={{ fontWeight: 700 }} />
-          </Tooltip>
-        ) : routing.provider ? (
-          <Chip size="small" variant="outlined" label={routing.provider} />
-        ) : null
+        // ADR-010 adenda: «Distancia por carretera» cuando todos los tramos los midió un proveedor
+        // de rutas (OSRM), «Estimación en línea recta» en cuanto uno solo es una estimación.
+        hasLegs ? <RoutingProvenanceBadge estimated={routing.estimated} provider={routing.provider} /> : null
       }
     >
+      {tools && <Box sx={{ mb: 1.5 }}>{tools}</Box>}
       {!hasLegs ? (
         <Typography variant="body2" color="text.secondary">
           {t("Este viaje todavía no tiene paradas con coordenadas para medir.")}
@@ -91,6 +94,8 @@ export function TripRouteCard({ routing }: { routing: TripRouteMetrics }) {
                   sx={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}
                 >
                   {fmtDecimal(leg.distanceKm)} {t("km")} · {formatMinutes(leg.travelMinutes)}
+                  {/* Con un proveedor configurado, un tramo que no pudo medir se estima: se dice aquí. */}
+                  {leg.estimated && routing.legs.some((l) => !l.estimated) ? ` · ${t("línea recta")}` : ""}
                 </Typography>
               </Box>
             ))}

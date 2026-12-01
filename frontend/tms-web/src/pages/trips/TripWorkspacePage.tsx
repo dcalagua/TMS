@@ -10,13 +10,15 @@ import {
   PlaceRounded, BuildRounded, CheckRounded, SkipNextRounded, ReportProblemRounded,
   InventoryRounded, AttachFileRounded, DownloadRounded, BadgeRounded, EditRounded,
   HourglassTopRounded, LocalShippingOutlined, MapOutlined, PlaceOutlined, ReportProblemOutlined,
-  HistoryRounded, Inventory2Outlined, PrintRounded, ShareRounded, GavelRounded,
+  HistoryRounded, Inventory2Outlined, PrintRounded, ShareRounded, GavelRounded, PlayCircleRounded,
 } from "@mui/icons-material";
-import type { ApiError } from "../../shared/api/httpClient";
+import type { ApiError, DownloadedFile } from "../../shared/api/httpClient";
+import { VideoPlayerDialog } from "../../shared/ui/VideoPlayerDialog";
 import {
   arriveAtStop, cancelTrip, completeStop, completeTrip, dispatchTrip, failStop,
   fetchTripEvents, markTripReady, recordDelivery, reportTripException, resolveTripException,
   skipStop, startStopService, uploadDeliveryEvidence, downloadDeliveryEvidence,
+  downloadIncidentEvidence, fetchIncidentEvidence,
   type DeliveryEvidenceView, type OrderDeliveryView, type TripDetailView, type TripExceptionView,
   type TripStopView,
 } from "../../shared/api/planningApi";
@@ -50,12 +52,17 @@ import { TripTrackingCard } from "./TripTrackingCard";
 import { TripWarehouseCard } from "./TripWarehouseCard";
 import { TripDocumentsCard } from "./TripDocumentsCard";
 import { TripRouteCard } from "./TripRouteCard";
+import { RouteSequenceTools } from "./routeOptimization/RouteSequenceTools";
 import { TripEmissionCard } from "./TripEmissionCard";
 import { findingText } from "../fleet/fleetDocumentText";
 import { TenderWaterfallCard } from "./TenderWaterfallCard";
 import { WorkspaceCard } from "./WorkspaceCard";
 import { ShareTrackingDrawer } from "./ShareTrackingDrawer";
+import { TripChatButton } from "./TripChatDrawer";
+import { TripLoadCheckCard } from "./TripLoadCheckCard";
 import { useCanShareTracking } from "../orders/trackingLinks";
+import { DelayRiskBadge } from "../../shared/ui/DelayRiskBadge";
+import { canReadDelayRisk, useDelayRisk } from "../../shared/ui/useDelayRisk";
 import { R, STATUS, neutralSoft, type StatusTone } from "../../theme";
 
 function formatServiceWindow(start: string | null, end: string | null): string | null {
@@ -177,6 +184,10 @@ export function TripWorkspacePage() {
   const [evidenceFor, setEvidenceFor] = useState<{
     deliveryId: string; orderNumber: string; stopLabel: string; result: OrderDeliveryView["result"];
   } | null>(null);
+  /** V88: el video de una entrega o de una incidencia que se está viendo. */
+  const [video, setVideo] = useState<{
+    title: string; fallbackName: string; load: (signal: AbortSignal) => Promise<DownloadedFile>;
+  } | null>(null);
   /** ADR-029: el pedido de una parada cuyo enlace de seguimiento se está compartiendo. */
   const [shareFor, setShareFor] = useState<{ orderId: string; orderNumber: string; stopLabel: string } | null>(null);
   const canShareTracking = useCanShareTracking();
@@ -219,6 +230,19 @@ export function TripWorkspacePage() {
       label: tracking.vehicleLicensePlate ?? tracking.vehicleCode ?? tracking.shipmentNumber,
     };
   }, [trackingQuery.data]);
+
+  /** ADR-036: el riesgo de retraso predicho de cada parada pendiente. Solo para un viaje que todavía
+   * va a salir o está en ruta, y solo si la persona puede leer el copiloto y el monitoreo. Informa:
+   * no cambia el viaje ni avisa al cliente. */
+  const riskEligible = !!detail && ["CONFIRMED", "READY_FOR_DISPATCH", "IN_TRANSIT"].includes(detail.trip.status)
+    && canReadDelayRisk(hasPermission);
+  // Solo este viaje (E2): el resto del día no se dibuja aquí.
+  const delayRisk = useDelayRisk(companyId, detail?.trip.planningDate ?? null, riskEligible, undefined,
+    { tripId: detail?.trip.id });
+  const stopRisks = useMemo(() => {
+    const tripRisk = detail ? delayRisk.byTrip.get(detail.trip.id) : undefined;
+    return new Map((tripRisk?.stops ?? []).map((stop) => [stop.stopId, stop] as const));
+  }, [delayRisk.byTrip, detail]);
 
   function refresh() {
     void queryClient.invalidateQueries({ queryKey });
@@ -630,6 +654,8 @@ export function TripWorkspacePage() {
                 </Button>
               </>
             )}
+            {/* V82: el chat con el transportista del viaje, con lo que aún no se leyó. */}
+            <TripChatButton companyId={companyId} tripId={trip.id} shipmentNumber={trip.shipmentNumber} canWrite={canExecute} />
             {/* La hoja de ruta se abre en otra pestaña: imprimirla no saca a nadie del viaje. */}
             <Button
               component={Link} to={`/trips/${trip.id}/print`} target="_blank" rel="noopener"
@@ -788,6 +814,14 @@ export function TripWorkspacePage() {
                               </Typography>
                             )}
                           </Box>
+                          {stopRisks.get(stop.id)?.probability != null && (() => {
+                            const risk = stopRisks.get(stop.id)!;
+                            return (
+                              <DelayRiskBadge probability={risk.probability} band={risk.band}
+                                provenance={risk.provenance} sampleSize={risk.sampleSize} factors={risk.factors}
+                                expectedDelayMinutes={risk.expectedDelayMinutes} />
+                            );
+                          })()}
                           <StatusChip
                             label={enumLabel("stopExecutionStatus", stop.executionStatus)}
                             tone={STOP_EXECUTION_TONE[stop.executionStatus]}
@@ -819,6 +853,17 @@ export function TripWorkspacePage() {
                           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
                             {stop.executionNotes}
                           </Typography>
+                        )}
+
+                        {/* V82: la constancia de entrega imprimible, cuando ya hay algo registrado. */}
+                        {stopDeliveries.length > 0 && (
+                          <Button
+                            component={Link} to={`/trips/${trip.id}/stops/${stop.id}/pod`} target="_blank" rel="noopener"
+                            size="small" startIcon={<PrintRounded />} onClick={(event) => event.stopPropagation()}
+                            sx={{ mt: 0.5, textTransform: "none" }}
+                          >
+                            {t("Constancia de entrega")}
+                          </Button>
                         )}
 
                         {/* Los pedidos de esta parada y qué se entregó de cada uno. Un pedido sin
@@ -864,7 +909,24 @@ export function TripWorkspacePage() {
                                         sx={{ fontWeight: recorded.source === "CARRIER_PORTAL" ? 700 : 400 }}>
                                         {[enumLabel("transportEventSource", recorded.source), recorded.recordedByName].filter(Boolean).join(" · ")}
                                       </Typography>
-                                      {recorded.evidence.map((evidence) => (
+                                      {recorded.evidence.map((evidence) => evidence.evidenceType === "VIDEO" ? (
+                                        <Tooltip key={evidence.id} title={t("Ver video")}>
+                                          <IconButton
+                                            size="small" color="primary"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              setVideo({
+                                                title: `${t("Video de la entrega")} · ${assignment.orderNumber}`,
+                                                fallbackName: evidence.originalFilename ?? `video-${evidence.id}`,
+                                                load: () => downloadDeliveryEvidence(companyId, trip.id, recorded.id, evidence.id),
+                                              });
+                                            }}
+                                            aria-label={t("Ver video")}
+                                          >
+                                            <PlayCircleRounded fontSize="small" />
+                                          </IconButton>
+                                        </Tooltip>
+                                      ) : (
                                         <Tooltip key={evidence.id} title={evidence.originalFilename ?? enumLabel("evidenceType", evidence.evidenceType)}>
                                           <IconButton
                                             size="small"
@@ -1009,6 +1071,28 @@ export function TripWorkspacePage() {
                         tone={exception.status === "OPEN" ? "overdue" : "done"}
                       />
                       <Box sx={{ flex: 1 }} />
+                      {(exception.videoCount ?? 0) > 0 && (
+                        <Button
+                          size="small" variant="outlined" color="inherit" sx={QUIET_OUTLINE}
+                          startIcon={<PlayCircleRounded />}
+                          aria-label={`${t("Ver video")} · ${enumLabel("tripExceptionType", exception.exceptionType)}`}
+                          onClick={() => setVideo({
+                            title: `${t("Video de la incidencia")} · ${enumLabel("tripExceptionType", exception.exceptionType)}`,
+                            fallbackName: `incidencia-${exception.id}`,
+                            // El más reciente: el transportista graba uno por reporte.
+                            load: async (signal) => {
+                              const videos = await fetchIncidentEvidence(companyId, trip.id, exception.id, signal);
+                              const latest = videos.filter((item) => item.evidenceType === "VIDEO").at(-1);
+                              if (!latest) throw new Error("no video");
+                              return downloadIncidentEvidence(companyId, trip.id, exception.id, latest.id, signal);
+                            },
+                          })}
+                        >
+                          {(exception.videoCount ?? 0) > 1
+                            ? t("{{n}} video(s) adjunto(s)", { n: exception.videoCount ?? 0 })
+                            : t("Ver video")}
+                        </Button>
+                      )}
                       {canClaim && trip.carrierId !== null && (
                         <Button
                           size="small" variant="outlined" color="inherit" sx={QUIET_OUTLINE}
@@ -1054,7 +1138,19 @@ export function TripWorkspacePage() {
         {/* Columna derecha: lo que se lee — recorrido, rastreo, almacén, documentos, dinero y ofertas. */}
         <Box sx={{ display: "grid", gap: 2, minWidth: 0 }}>
           {/* Primero el recorrido: es la pregunta que se hace antes de salir, no después. */}
-          <TripRouteCard routing={detail.routing} />
+          <TripRouteCard
+            routing={detail.routing}
+            tools={
+              <RouteSequenceTools
+                companyId={companyId} tripId={trip.id} status={trip.status} stops={detail.stops}
+                canManage={hasPermission("planning.trip:manage")}
+                onChanged={(next) => { queryClient.setQueryData(queryKey, next); refresh(); }}
+              />
+            }
+          />
+
+          {/* V82: lo que el conductor confirmó de la carga antes de la primera parada. */}
+          <TripLoadCheckCard companyId={companyId} tripId={trip.id} />
 
           {canReadEmissions && <TripEmissionCard companyId={companyId} tripId={trip.id} version={trip.version} />}
 
@@ -1123,6 +1219,11 @@ export function TripWorkspacePage() {
           onClose={() => setDelivery(null)}
           onSubmit={submitDelivery}
         />
+      )}
+
+      {video && (
+        <VideoPlayerDialog title={video.title} load={video.load} fallbackName={video.fallbackName}
+          onClose={() => setVideo(null)} />
       )}
 
       {evidenceFor && (

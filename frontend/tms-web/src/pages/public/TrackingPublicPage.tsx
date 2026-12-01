@@ -1,15 +1,15 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
-import { Alert, Box, Button, ButtonGroup, Paper, Skeleton, Typography } from "@mui/material";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { Alert, Box, Button, ButtonGroup, Paper, Rating, Skeleton, TextField, Typography } from "@mui/material";
 import {
   CheckCircleRounded, DoNotDisturbOnRounded, HighlightOffRounded, Inventory2Outlined,
-  LocalShippingRounded, PlaceRounded, RadioButtonUncheckedRounded, ScheduleRounded,
+  LocalShippingRounded, PictureAsPdfRounded, PlaceRounded, RadioButtonUncheckedRounded, ScheduleRounded,
 } from "@mui/icons-material";
 import { ApiError } from "../../shared/api/httpClient";
 import {
-  fetchPublicTracking, type CustomerTrackingStatus, type PublicTrackingStep, type PublicTrackingView,
-  type TrackingStepCode,
+  fetchPublicTracking, proofOfDeliveryUrl, submitDeliverySurvey, type CustomerTrackingStatus, type PublicTrackingStep,
+  type PublicTrackingSurvey, type PublicTrackingView, type TrackingStepCode,
 } from "../../shared/api/trackingLinksApi";
 import { ProductLockup } from "../../shared/ui/EbimLogo";
 import { STATUS, type StatusKey } from "../../theme";
@@ -117,7 +117,22 @@ export function TrackingPublicPage() {
         ) : query.isError ? (
           <TrackingError error={query.error} />
         ) : (
-          <TrackingCard view={query.data} />
+          <>
+            <TrackingCard view={query.data} />
+            {query.data.proofOfDelivery && (
+              // ADR-041 §3: la «Constancia de entrega» en PDF, generada por el servidor para este mismo token.
+              <Button
+                component="a" href={proofOfDeliveryUrl(token)} download rel="noreferrer"
+                variant="contained" fullWidth size="large" startIcon={<PictureAsPdfRounded />}
+                sx={{ mt: 2, minHeight: 52, borderRadius: 3, fontWeight: 800 }}
+              >
+                {t("Descargar constancia")}
+              </Button>
+            )}
+            {query.data.survey && (query.data.survey.available || query.data.survey.submitted) && (
+              <SurveyCard token={token} survey={query.data.survey} />
+            )}
+          </>
         )}
 
         <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 3, textAlign: "center" }}>
@@ -158,7 +173,8 @@ function TrackingError({ error }: { error: unknown }) {
   );
 }
 
-function TrackingCard({ view }: { view: PublicTrackingView }) {
+/** La tarjeta del pedido. También la usa el widget de seguimiento (`/w/:widgetKey`), sin el aviso de vencimiento. */
+export function TrackingCard({ view, showExpiry = true }: { view: PublicTrackingView; showExpiry?: boolean }) {
   const copy = STATUS_COPY[view.status];
   const zone = view.timeZone;
 
@@ -207,8 +223,12 @@ function TrackingCard({ view }: { view: PublicTrackingView }) {
 
       <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 2 }}>
         {t("Actualizado a las {{time}} · horas de {{zone}}", { time: formatTime(view.generatedAt, zone), zone })}
-        <br />
-        {t("Este enlace vence el {{date}}.", { date: formatDateTime(view.expiresAt, zone) })}
+        {showExpiry && (
+          <>
+            <br />
+            {t("Este enlace vence el {{date}}.", { date: formatDateTime(view.expiresAt, zone) })}
+          </>
+        )}
       </Typography>
     </Paper>
   );
@@ -298,5 +318,88 @@ function TimelineStep({ step, last, zone }: { step: PublicTrackingStep; last: bo
         )}
       </Box>
     </Box>
+  );
+}
+
+const COMMENT_MAX = 500;
+
+/**
+ * La encuesta de entrega (ADR-032, addendum de ADR-029): cinco estrellas y un comentario opcional, una
+ * vez por pedido. Sale por el mismo enlace y sin sesión; lo que se manda es la nota y el texto, nada más.
+ */
+function SurveyCard({ token, survey }: { token: string; survey: PublicTrackingSurvey }) {
+  const [rating, setRating] = useState<number | null>(null);
+  const [comment, setComment] = useState("");
+  const [sent, setSent] = useState<number | null>(survey.submitted ? survey.rating ?? 0 : null);
+
+  const submit = useMutation({
+    mutationFn: () => submitDeliverySurvey(token, {
+      rating: rating ?? 0,
+      ...(comment.trim() === "" ? {} : { comment: comment.trim() }),
+    }),
+    onSuccess: (result) => setSent(result.rating),
+  });
+
+  if (sent !== null) {
+    return (
+      <Paper variant="outlined" component="section" aria-labelledby="survey-title" sx={{ p: 2.5, mt: 2, borderRadius: 3, textAlign: "center" }}>
+        <Typography id="survey-title" component="h2" variant="h6" sx={{ fontWeight: 800 }}>
+          {t("¡Gracias por tu opinión!")}
+        </Typography>
+        {sent > 0 && (
+          <Rating value={sent} readOnly size="large" sx={{ mt: 1 }}
+            aria-label={t("{{value}} de 5 estrellas", { value: sent })} />
+        )}
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+          {t("Nos ayuda a mejorar cada entrega.")}
+        </Typography>
+      </Paper>
+    );
+  }
+
+  const status = submit.error instanceof ApiError ? submit.error.status : 0;
+  const errorMessage = !submit.isError
+    ? null
+    : status === 404
+      ? t("Esta encuesta ya no está disponible.")
+      : status === 429
+        ? t("Demasiadas consultas seguidas. Espera unos minutos y vuelve a abrir el enlace.")
+        : t("No pudimos enviar tu opinión. Revisa tu conexión y vuelve a intentarlo.");
+
+  return (
+    <Paper variant="outlined" component="section" aria-labelledby="survey-title" sx={{ p: 2.5, mt: 2, borderRadius: 3 }}>
+      <Typography id="survey-title" component="h2" variant="h6" sx={{ fontWeight: 800 }}>
+        {t("¿Cómo fue tu entrega?")}
+      </Typography>
+      <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+        {t("Califica de 1 a 5 estrellas. Toma unos segundos.")}
+      </Typography>
+      <Box sx={{ display: "flex", justifyContent: "center", my: 1.5 }}>
+        <Rating
+          name="delivery-rating"
+          value={rating}
+          onChange={(_, value) => setRating(value)}
+          size="large"
+          getLabelText={(value) => t("{{value}} de 5 estrellas", { value })}
+          sx={{ fontSize: "2.75rem", "& .MuiRating-icon": { px: 0.25 } }}
+        />
+      </Box>
+      <TextField
+        label={t("Comentario (opcional)")}
+        multiline minRows={3} fullWidth
+        value={comment}
+        onChange={(event) => setComment(event.target.value.slice(0, COMMENT_MAX))}
+        helperText={`${comment.length} / ${COMMENT_MAX}`}
+        slotProps={{ htmlInput: { maxLength: COMMENT_MAX } }}
+      />
+      {errorMessage && <Alert severity="warning" sx={{ mt: 1.5, borderRadius: 2 }} role="alert">{errorMessage}</Alert>}
+      <Button
+        variant="contained" size="large" fullWidth sx={{ mt: 1.5, minHeight: 48 }}
+        disabled={rating === null || submit.isPending}
+        onClick={() => submit.mutate()}
+      >
+        {submit.isPending ? t("Enviando...") : t("Enviar")}
+      </Button>
+    </Paper>
   );
 }

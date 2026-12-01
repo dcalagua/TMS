@@ -12,9 +12,12 @@ import { R } from "../../theme";
 import { usePortalOffline } from "./offline/offlineContext";
 import { haptic } from "./offline/network";
 import {
-  ExecutionRejectedError, STOP_FAILURE_REASONS, usePortalExecution, type ExecutionOutcome,
+  ExecutionRejectedError, STOP_FAILURE_REASONS, describeVideoProblem, usePortalExecution, type ExecutionOutcome,
 } from "./portalExecution";
 import { READABLE_INPUTS, SAFE_AREA, TOUCH_TARGET } from "./portalUi";
+import { ProblemAssistBox } from "./ProblemAssistBox";
+import { VideoCapture } from "../../shared/ui/VideoCapture";
+import { videoProblem } from "../../lib/videos";
 
 /** Los tipos que el servidor solo acepta sobre una parada (`TripExceptionType.requiresStop`). */
 const STOP_ONLY: TripExceptionType[] = ["CUSTOMER_CLOSED", "DELIVERY_REJECTED", "ADDRESS_NOT_FOUND", "DELIVERY_FAILED"];
@@ -31,6 +34,8 @@ interface PortalProblemDrawerProps {
   mode: "incident" | "fail";
   /** La parada de la que se trata, o null para una incidencia del viaje entero. */
   stop: { id: string; label: string } | null;
+  /** V88: si este sistema guarda evidencias, se ofrece grabar un video del problema. */
+  evidenceEnabled?: boolean;
   onClose: () => void;
   onSaved?: (outcome: ExecutionOutcome) => void;
 }
@@ -40,7 +45,7 @@ interface PortalProblemDrawerProps {
  * o que una parada no se pudo atender. Mismos tipos que la oficina, y «Otra» exige contarlo.
  */
 export function PortalProblemDrawer({
-  companyId, tripId, shipmentNumber, mode, stop, onClose, onSaved,
+  companyId, tripId, shipmentNumber, mode, stop, evidenceEnabled = false, onClose, onSaved,
 }: PortalProblemDrawerProps) {
   const offline = usePortalOffline();
   const run = usePortalExecution(companyId, tripId, shipmentNumber);
@@ -52,6 +57,23 @@ export function PortalProblemDrawer({
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  // V88: un video del problema - la puerta cerrada, la carga dañada - con su error y su avance.
+  const [video, setVideo] = useState<File | null>(null);
+  const [videoError, setVideoError] = useState<string | null>(null);
+  const [progress, setProgress] = useState<number | null>(null);
+
+  function pickVideo(next: File | null) {
+    setVideoError(null);
+    if (next === null) { setVideo(null); return; }
+    const problem = videoProblem(next, !offline.online || offline.hasQueuedExecution(tripId));
+    if (problem) {
+      setVideo(null);
+      setVideoError(describeVideoProblem(problem));
+      haptic([80, 50, 80]);
+      return;
+    }
+    setVideo(next);
+  }
 
   const types = mode === "fail" ? STOP_FAILURE_REASONS
     : TRIP_EXCEPTION_TYPES.filter((candidate) => stop !== null || !STOP_ONLY.includes(candidate));
@@ -63,17 +85,19 @@ export function PortalProblemDrawer({
     if (type === "OTHER" && notes.trim() === "") { setError(t("Con «Otra», cuenta qué pasó.")); haptic([80, 50, 80]); return; }
     setError(null);
     happenedAt.current ??= new Date().toISOString();
+    const attached = evidenceEnabled ? video : null;
     const action: PortalExecutionAction = mode === "fail" && stop
       ? { type: "STOP", stopId: stop.id, transition: "fail", occurredAt: happenedAt.current, exceptionType: type,
-        notes: notes.trim() || null }
+        notes: notes.trim() || null, video: attached }
       : { type: "INCIDENT", tripStopId: stop?.id ?? null, exceptionType: type, occurredAt: happenedAt.current,
-        notes: notes.trim() || null };
+        notes: notes.trim() || null, video: attached };
     const label = mode === "fail"
       ? `${t("No atendida")} · ${stop?.label ?? ""}`
       : `${t("Incidencia")} · ${enumLabel("tripExceptionType", type)}`;
     setSubmitting(true);
+    if (attached) setProgress(0);
     try {
-      const outcome = await run(action, label, idempotencyKey, happenedAt.current);
+      const outcome = await run(action, label, idempotencyKey, happenedAt.current, { onUploadProgress: setProgress });
       haptic([30, 40, 30]);
       onSaved?.(outcome);
       onClose();
@@ -82,6 +106,7 @@ export function PortalProblemDrawer({
       setError(failure instanceof ExecutionRejectedError ? failure.message : t("No se pudo guardar."));
     } finally {
       setSubmitting(false);
+      setProgress(null);
     }
   }
 
@@ -130,6 +155,15 @@ export function PortalProblemDrawer({
             {t("Sin conexión. Se guardará en el teléfono y se enviará al recuperar señal.")}
           </Alert>
         )}
+        <ProblemAssistBox
+          companyId={companyId} tripId={tripId} stopId={stop?.id ?? null}
+          context={mode === "fail" ? "STOP_FAILURE" : "INCIDENT"} options={types}
+          onApply={(category, description) => {
+            setType(category as TripExceptionType);
+            if (description) setNotes(description.slice(0, 500));
+            setError(null);
+          }}
+        />
         <Box role="group" aria-labelledby="problem-type-label">
           <Typography component="h3" id="problem-type-label" sx={{ fontWeight: 800, fontSize: 17, mb: 1 }}>
             {t("¿Qué pasó?")}
@@ -159,6 +193,12 @@ export function PortalProblemDrawer({
           value={notes} onChange={(e) => setNotes(e.target.value)}
           slotProps={{ htmlInput: { maxLength: 500 } }}
         />
+        {evidenceEnabled && (
+          <Box>
+            <Typography component="h3" sx={{ fontWeight: 800, fontSize: 17, mb: 1 }}>{t("Video (opcional)")}</Typography>
+            <VideoCapture value={video} onChange={pickVideo} disabled={submitting} error={videoError} progress={progress} />
+          </Box>
+        )}
       </Box>
 
       <Box sx={{

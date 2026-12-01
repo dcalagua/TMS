@@ -4,6 +4,7 @@ import com.ebim.tms.integration.domain.WebhookSecretCipher;
 import com.ebim.tms.integration.domain.WebhookSecrets;
 import com.ebim.tms.integration.domain.WebhookSubscription;
 import com.ebim.tms.shared.api.FeatureNotConfiguredException;
+import com.ebim.tms.shared.reference.CredentialSealPort;
 import org.springframework.stereotype.Component;
 
 /**
@@ -21,7 +22,7 @@ import org.springframework.stereotype.Component;
  * classes that touch this feature all conditional.
  */
 @Component
-public class WebhookSecretVault {
+public class WebhookSecretVault implements CredentialSealPort {
 
     private final WebhookSecretCipher cipher;
 
@@ -29,8 +30,27 @@ public class WebhookSecretVault {
         this.cipher = properties.configured() ? buildCipher(properties.secretKey()) : null;
     }
 
+    @Override
     public boolean configured() {
         return cipher != null;
+    }
+
+    /**
+     * Seals another module's recoverable credential with the same key and scheme (V85: GPS vendor
+     * accounts). One key, one cipher, one class that can decrypt - see {@link CredentialSealPort}.
+     */
+    @Override
+    public String seal(String plaintext) {
+        return requireCipher().encrypt(plaintext);
+    }
+
+    /**
+     * The plaintext of a sealed secret, for the one call that needs it (verifying a webhook signature,
+     * opening an Odoo or GPS vendor session). Never logged, stored or put in a view.
+     */
+    @Override
+    public String open(String ciphertext) {
+        return requireCipher().decrypt(ciphertext);
     }
 
     /** Generates a signing secret and returns it with the ciphertext and hint to persist. */
@@ -49,6 +69,17 @@ public class WebhookSecretVault {
      */
     public String reveal(WebhookSubscription subscription) {
         return requireCipher().decrypt(subscription.secretCiphertext());
+    }
+
+    /**
+     * Encrypts a secret a person typed - an order connector's shop signing secret or Odoo API key
+     * (V87, ADR-038). The same key and scheme as the webhook signing secrets: one place in the
+     * application can decrypt either, and it is this class.
+     */
+    public SealedSecret sealWithHint(String plaintext) {
+        WebhookSecretCipher active = requireCipher();
+        return new SealedSecret(active.encrypt(plaintext), WebhookSecretCipher.ALGORITHM,
+                WebhookSecrets.hint(plaintext));
     }
 
     /** Refuses rather than pretends: a deployment with no key cannot hold a secret at all. */
@@ -79,5 +110,9 @@ public class WebhookSecretVault {
 
     /** A freshly issued secret: the value to show once, the ciphertext to store, the hint to render. */
     public record NewSecret(String secret, String ciphertext, String hint) {
+    }
+
+    /** A secret someone else issued, sealed for storage: ciphertext, algorithm and the hint to render. */
+    public record SealedSecret(String ciphertext, String algorithm, String hint) {
     }
 }

@@ -10,7 +10,7 @@ export { Pagination, PAGE_SIZE_OPTIONS } from "./Pagination";
 export { StatusChip, ActiveBadge } from "./StatusChip";
 export { TableSearch } from "./TableSearch";
 export { Toolbar, FilterChips, type FilterChip } from "./Toolbar";
-export { EmptyState, ErrorState, LoadingState, Skeleton, SkeletonTable } from "./states";
+export { EmptyState, ErrorState, LoadingState, QueryErrorState, Skeleton, SkeletonTable, StaleDataNotice } from "./states";
 export {
   AppCard, SectionHeader, DetailItem, DetailGrid, CapacityBar,
   type AppCardProps, type CapacityUnit, type CapacityDimension,

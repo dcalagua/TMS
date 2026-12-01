@@ -7,11 +7,12 @@ import {
 import {
   ArrowBackRounded, ArrowForwardRounded, LockOutlined, MailOutlineRounded, VisibilityOffRounded, VisibilityRounded,
 } from "@mui/icons-material";
-import { useAuth } from "../shared/auth/AuthContext";
+import { consumeSessionExpired, useAuth } from "../shared/auth/AuthContext";
+import { returnPath } from "../shared/auth/returnPath";
 import { getRememberSession } from "../shared/auth/supabaseClient";
 import { AuthShell, LabelledField } from "../shared/ui/AuthShell";
 import { authFieldSx } from "../shared/ui/authStyles";
-import { R, T } from "../theme";
+import { FONT_DISPLAY, R, T } from "../theme";
 import { t } from "../lib/i18n";
 
 interface LoginFormValues {
@@ -24,13 +25,13 @@ interface ResetFormValues {
   email: string;
 }
 
-interface LocationState {
-  from?: { pathname: string };
-}
-
-const titleSx = { fontSize: 30, fontWeight: 800, letterSpacing: "-0.02em", lineHeight: 1.15, mb: 1 } as const;
+const titleSx = { fontFamily: FONT_DISPLAY, fontSize: 30, fontWeight: 800, letterSpacing: "-0.03em", lineHeight: 1.15, mb: 1 } as const;
 const subtitleSx = { fontSize: 14, lineHeight: 1.5, color: "text.secondary", mb: 3.75 } as const;
-const submitSx = { py: 1.5, borderRadius: `${R.md}px`, fontSize: 15, fontWeight: 700 } as const;
+const submitSx = {
+  py: 1.5, minHeight: 48, borderRadius: `${R.md}px`, fontSize: 15, fontWeight: 700,
+  boxShadow: "0 10px 24px -14px rgba(20,97,63,.8)",
+  "&:hover": { boxShadow: "0 12px 28px -14px rgba(20,97,63,.9)" },
+} as const;
 const linkSx = { fontSize: T.bodyStrong, fontWeight: 700, color: "accentDeep", textUnderlineOffset: 3 } as const;
 
 /**
@@ -47,8 +48,7 @@ export function LoginPage() {
   const [email, setEmail] = useState("");
 
   if (status === "signedIn") {
-    const redirectTo = (location.state as LocationState | null)?.from?.pathname ?? "/";
-    return <Navigate to={redirectTo} replace />;
+    return <Navigate to={returnPath(location.state)} replace />;
   }
 
   return (
@@ -64,6 +64,8 @@ function SignInForm({ initialEmail, onForgot }: { initialEmail: string; onForgot
   const { signIn } = useAuth();
   const [formError, setFormError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
+  // Leído una vez al montar: el aviso de sesión expirada no reaparece tras un intento fallido.
+  const [sessionExpired] = useState(consumeSessionExpired);
   const { register, handleSubmit, getValues, formState: { errors, isSubmitting } } = useForm<LoginFormValues>({
     defaultValues: { email: initialEmail, password: "", remember: getRememberSession() },
   });
@@ -83,6 +85,11 @@ function SignInForm({ initialEmail, onForgot }: { initialEmail: string; onForgot
         {t("Ingresa con el correo y la contraseña que te asignó el administrador de tu compañía.")}
       </Typography>
 
+      {sessionExpired && !formError && (
+        <Alert severity="info" sx={{ mb: 2.5, borderRadius: `${R.md}px` }}>
+          {t("Tu sesión expiró. Vuelve a entrar y te llevamos a la pantalla donde estabas.")}
+        </Alert>
+      )}
       {formError && <Alert severity="error" sx={{ mb: 2.5, borderRadius: `${R.md}px` }}>{formError}</Alert>}
 
       <Box component="form" onSubmit={(event) => void handleSubmit(onSubmit)(event)} noValidate>

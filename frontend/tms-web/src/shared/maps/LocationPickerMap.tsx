@@ -5,11 +5,14 @@ import {
 import { SearchRounded } from "@mui/icons-material";
 import { useTheme } from "@mui/material/styles";
 import {
-  DARK_TILE_FILTER, DEFAULT_CENTER, L, needsDarkTileFilter, pinIcon, tileLayer, ZOOM_ADDRESS, ZOOM_COUNTRY,
+  DARK_TILE_FILTER, DEFAULT_CENTER, L, needsDarkTileFilter, pinIcon, stopIcon, tileLayer, ZOOM_ADDRESS,
+  ZOOM_COUNTRY,
 } from "./leafletMap";
 import { geocodeAddress, GeocoderUnavailableError, type GeocodeResult } from "./geocoding";
 import type { MapLoadStatus } from "./types";
 import { t } from "../../lib/i18n";
+import { WidgetBoundary } from "../errors/WidgetBoundary";
+import type { ComponentProps } from "react";
 
 export interface LocationPickerMapProps {
   /** `null` significa que aún no se eligieron coordenadas: el mapa centra una vista por defecto sin marcador. */
@@ -20,6 +23,12 @@ export interface LocationPickerMapProps {
   /** Prellena la caja de búsqueda, p. ej. desde los campos de dirección. Se lee una vez, al montar. */
   initialSearchValue?: string;
   height?: number;
+  /**
+   * Candidatos de geocodificación a dibujar como marcadores numerados (V79). Hacer clic en uno
+   * llama a `onCandidateSelect` con su índice; el formulario decide qué hacer con él.
+   */
+  candidates?: { lat: number; lng: number; label: string }[];
+  onCandidateSelect?: (index: number) => void;
 }
 
 /**
@@ -35,8 +44,8 @@ export interface LocationPickerMapProps {
  * Los dos campos de latitud y longitud siguen siendo la fuente de verdad: este componente
  * escribe en ellos y los lee, y nunca guarda estado de coordenadas propio.
  */
-export function LocationPickerMap({
-  latitude, longitude, onChange, initialSearchValue, height = 260,
+function LocationPickerMapView({
+  latitude, longitude, onChange, initialSearchValue, height = 260, candidates, onCandidateSelect,
 }: LocationPickerMapProps) {
   const theme = useTheme();
   const pinColor = theme.palette.primary.main;
@@ -128,6 +137,39 @@ export function LocationPickerMap({
   useEffect(() => {
     markerRef.current?.setIcon(pinIcon(pinColor));
   }, [pinColor]);
+
+  // V79: los candidatos del geocodificador, numerados como en la lista. Se redibujan enteros
+  // cuando cambian, y el mapa se encuadra sobre ellos para que se vea cuán lejos están entre sí:
+  // dos candidatos a cuarenta kilómetros son la razón de que haya que elegir.
+  const onCandidateSelectRef = useRef(onCandidateSelect);
+  onCandidateSelectRef.current = onCandidateSelect;
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !candidates || candidates.length === 0) return;
+    const layer = L.layerGroup().addTo(map);
+    candidates.forEach((candidate, index) => {
+      L.marker([candidate.lat, candidate.lng], {
+        icon: stopIcon(String(index + 1), false, pinColor),
+        title: candidate.label,
+        keyboard: true,
+      })
+        .on("click", () => onCandidateSelectRef.current?.(index))
+        .addTo(layer);
+    });
+    try {
+      if (candidates.length === 1) {
+        map.setView([candidates[0].lat, candidates[0].lng], ZOOM_ADDRESS);
+      } else {
+        map.fitBounds(L.latLngBounds(candidates.map((c) => [c.lat, c.lng] as [number, number])), {
+          padding: [28, 28], maxZoom: ZOOM_ADDRESS,
+        });
+      }
+    } catch {
+      // Un contenedor sin medidas todavía (drawer a medio abrir) no sabe encuadrar; los
+      // marcadores ya están y el ResizeObserver de arriba repinta.
+    }
+    return () => { layer.remove(); };
+  }, [candidates, pinColor]);
 
   function applyResult(result: GeocodeResult) {
     setResults([]);
@@ -256,4 +298,9 @@ export function LocationPickerMap({
       </Typography>
     </Box>
   );
+}
+
+/** Protegido por su propio límite: si falla, falla en su recuadro y no tumba la pantalla. */
+export function LocationPickerMap(props: ComponentProps<typeof LocationPickerMapView>) {
+  return <WidgetBoundary label="el mapa"><LocationPickerMapView {...props} /></WidgetBoundary>;
 }

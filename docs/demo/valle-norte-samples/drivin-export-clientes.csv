@@ -1,0 +1,17 @@
+Código cliente,Nombre,Dirección,Comuna/Distrito,Ciudad,Latitud,Longitud,Ventana horaria,Tiempo de servicio (min),Contacto,Teléfono,Email,Observaciones
+VN-C001,Bodega Santa Rosa,Av. Túpac Amaru 1550,COMAS,Lima,-11.9367,-77.0563,08:00-12:00,15,Rosa Quispe,+51 900 000 101,compras@santarosa.example,Dejar en almacén posterior
+VN-C002,Minimarket Los Andes,Jr. Los Andes 245,Independencia,Lima,,,09:00-13:00,10,Luis Huamán,900000102,,
+VN-C003,Panadería El Trigal,Av. Universitaria 3020,distrito de los olivos,Lima,-11.9701,-77.0731,07:00-10:00,20,Ana Torres,+51 900 000 103,pedidos@eltrigal.example,Tocar timbre
+VN-C004,Distribuidora Norte Chico,Av. Gerardo Unger 4580,Independencia,Lima,-11.9946,-77.0603,08:00-17:00,30,Jorge Ramos,900000104,ventas@nortechico.example,Ingreso por puerta 2
+VN-C005,Market Carabayllo Central,Av. Universitaria Norte 9050,CARABAYLLO,Lima,,,8 a 13,15,Elena Vargas,900000105,,
+VN-C006,Abarrotes Doña Juana,Calle Los Pinos 178,San Martín de Porres,Lima,-12.0089,-77.0745,09:00-12:00,10,Juana Flores,900000106,,No recibe sábados
+VN-C007,Supermercado Puente Piedra,Panamericana Norte Km 31,PUENTE PIEDRA,Lima,-11.8667,-77.0750,07:00-15:00,45,Mario Castillo,900000107,recepcion@sppiedra.example,Andén 3
+VN-C008,Bodega El Progreso,Av. El Progreso 920,Carabayllo,Lima,,,10:00-14:00,10,Pedro Salas,900000108,,
+VN-C009,Ferretería Los Olivos,Av. Antúnez de Mayolo 1210,Los Olivos,Lima,-11.9915,-77.0718,08:30-12:30,20,Carla Rojas,900000109,ferreteria@losolivos.example,
+VN-C010,Farmacia Comas Salud,Av. Belaúnde 330,Comas,Lima,-11.9450,-77.0490,todo el día,10,Rocío Medina,900000110,,Ventana a confirmar
+VN-C011,Minimarket San Felipe,Jr. San Felipe 77,Comas,Lima,,,09:00-13:00,veinte,Diego León,900000111,,
+VN-C012,Licorería La Esquina,Av. Naranjal 455,Los Olivos,Lima,-11.9802,-77.0640,14:00-20:00,15,Iván Paredes,900000112,laesquina@correo,
+VN-C013,Bodega Santa Rosa,Av. Túpac Amaru 1550,COMAS,Lima,,,08:00-12:00,15,Rosa Quispe,900000101,,Mismo local que VN-C001
+VN-C002,Minimarket Los Andes (duplicado),Jr. Los Andes 245,Independencia,Lima,,,09:00-13:00,10,Luis Huamán,900000102,,Fila repetida en la exportación
+VN-C015,Tienda Mi Barrio,Av. Revolución 1880,Collique,Lima,-11.9180,-77.0390,08:00-11:00,10,Sofía Chávez,900000115,,
+VN-C016,Mayorista Ventanilla,Av. Néstor Gambetta 6400,Ventanilla,Callao,-11.8790,-77.1290,06:00-14:00,60,Raúl Gamarra,900000116,compras@mventanilla.example,Camión máx. 8 t

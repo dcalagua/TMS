@@ -103,6 +103,8 @@ public class ExternalDispatchService implements WarehouseExecutionPort {
     private final Clock clock;
     /** ADR-018: a dispatch is what makes a trip's documents visible to its carrier. */
     private final DocumentDeliveryTracker documentDeliveries;
+    /** V88 (ADR-039): the dispatch that makes the trip visible rings the carrier's phones, once. */
+    private final DriverPushTrigger driverPush;
 
     @SuppressWarnings("java:S107")
     public ExternalDispatchService(ExternalDispatchRepository dispatches, ExternalDispatchOrderRepository dispatchOrders,
@@ -113,7 +115,9 @@ public class ExternalDispatchService implements WarehouseExecutionPort {
             CompanySettingsPort companySettings, OrderPlanningPort orderPlanningPort,
             OrderReferencePort orderReferencePort, CarrierLookupPort carrierLookupPort,
             VehicleLookupPort vehicleLookupPort, DriverLookupPort driverLookupPort, OriginLookupPort originLookupPort,
-            ObjectMapper objectMapper, Clock clock, DocumentDeliveryTracker documentDeliveries) {
+            ObjectMapper objectMapper, Clock clock, DocumentDeliveryTracker documentDeliveries,
+            DriverPushTrigger driverPush) {
+        this.driverPush = driverPush;
         this.dispatches = dispatches;
         this.dispatchOrders = dispatchOrders;
         this.milestones = milestones;
@@ -195,6 +199,7 @@ public class ExternalDispatchService implements WarehouseExecutionPort {
         trip.ifPresent(value -> recordOnTimeline(scope, value, stored, discrepancies.size()));
         // After the document is stored: the visibility rule (ADR-018 section 3) reads it.
         trip.ifPresent(value -> documentDeliveries.trackTrip(scope, value.id()));
+        trip.ifPresent(value -> driverPush.tripVisibleToCarrier(scope, value, command.actualDispatchAt()));
         return resultOf(stored, outcome.name(), true);
     }
 

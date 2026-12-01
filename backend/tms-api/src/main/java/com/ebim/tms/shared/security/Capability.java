@@ -88,6 +88,13 @@ public enum Capability {
      */
     CARRIER_SCORECARD_VIEW(Permission.MONITORING_TRANSPORT_READ),
 
+    /**
+     * The driver scorecard (ADR-041 section 2): the carrier scorecard's sibling per driver, behind the
+     * same permission for the same reason. Its cash-on-delivery column needs {@code settlement.invoice:read}
+     * as well and is answered null without it.
+     */
+    DRIVER_SCORECARD_VIEW(Permission.MONITORING_TRANSPORT_READ),
+
     /** The document delivery monitor (ADR-018). */
     DOCUMENT_DELIVERY_VIEW(Permission.PLANNING_DOCUMENT_DELIVERY_READ),
     DOCUMENT_DELIVERY_MANAGE(Permission.PLANNING_DOCUMENT_DELIVERY_RETURN),
@@ -180,6 +187,15 @@ public enum Capability {
     PAYMENT_CONFIRM(Permission.SETTLEMENT_PAYMENT_CONFIRM),
 
     /**
+     * «Cobranza en ruta» (V93, ADR-041): reading expected against collected, recording a payment, a
+     * correction or the driver's cash hand-over, and confirming somebody else's count. No permission of
+     * its own: the same finance authorities that read invoices and record and confirm payments (four eyes).
+     */
+    CASH_ON_DELIVERY_VIEW(Permission.SETTLEMENT_INVOICE_READ),
+    CASH_ON_DELIVERY_RECORD(Permission.SETTLEMENT_PAYMENT_RECORD),
+    CASH_ON_DELIVERY_CONFIRM(Permission.SETTLEMENT_PAYMENT_CONFIRM),
+
+    /**
      * Resource scheduling (migration V47). Its own capability rather than folded into the fleet
      * masters: maintaining a truck's record and planning its day are different jobs, done by
      * different people, on different screens.
@@ -223,7 +239,16 @@ public enum Capability {
             Permission.IAM_USER_MANAGE,
             Permission.IAM_MEMBERSHIP_MANAGE),
 
-    AUDIT_VIEW(Permission.AUDIT_LOG_READ);
+    // V80, ADR-032: «Avisos al cliente» and «Avisos enviados».
+    CUSTOMER_NOTIFICATIONS_VIEW(Permission.NOTIFICATION_CUSTOMER_MESSAGE_READ,
+            Permission.NOTIFICATION_CUSTOMER_POLICY_MANAGE),
+    CUSTOMER_NOTIFICATIONS_MANAGE(Permission.NOTIFICATION_CUSTOMER_POLICY_MANAGE),
+
+    AUDIT_VIEW(Permission.AUDIT_LOG_READ),
+
+    /** AI assistance (migration V77, ADR-035): the copilot panels, and the company's AI switch. */
+    AI_COPILOT_VIEW(Permission.INTELLIGENCE_COPILOT_READ),
+    AI_SETTINGS_MANAGE(Permission.INTELLIGENCE_SETTINGS_MANAGE);
 
     private final Set<Permission> permissions;
 

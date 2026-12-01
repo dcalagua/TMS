@@ -52,9 +52,12 @@ public class OrderIntakeService implements OrderIntakePort {
     private final OriginLookupPort originLookupPort;
     private final DestinationLookupPort destinationLookupPort;
     private final Validator validator;
+    private final CashOnDeliveryService cashOnDelivery;
 
     public OrderIntakeService(OrderService orderService, TransportOrderRepository transportOrderRepository,
-            OriginLookupPort originLookupPort, DestinationLookupPort destinationLookupPort, Validator validator) {
+            OriginLookupPort originLookupPort, DestinationLookupPort destinationLookupPort, Validator validator,
+            CashOnDeliveryService cashOnDelivery) {
+        this.cashOnDelivery = cashOnDelivery;
         this.orderService = orderService;
         this.transportOrderRepository = transportOrderRepository;
         this.originLookupPort = originLookupPort;
@@ -77,6 +80,7 @@ public class OrderIntakeService implements OrderIntakePort {
             OrderRequest request = toRequest(command, externalSource, externalReference, originId, destinationId, null);
             validate(request);
             OrderDetailView created = orderService.create(scope, request);
+            applyCashOnDelivery(scope, created.id(), command);
             return finish(scope, created, IntakeOutcome.CREATED, command.markReadyForPlanning());
         }
 
@@ -93,11 +97,27 @@ public class OrderIntakeService implements OrderIntakePort {
             // updated_at stable, which matters when a partner replays a week of traffic after an
             // outage: an "update" that changes nothing should not look like one to anybody
             // watching the order.
+            applyCashOnDelivery(scope, current.id(), command);
             return finish(scope, current, IntakeOutcome.UNCHANGED, command.markReadyForPlanning());
         }
 
         OrderDetailView updated = orderService.update(scope, order.id(), request);
+        applyCashOnDelivery(scope, updated.id(), command);
         return finish(scope, updated, IntakeOutcome.UPDATED, command.markReadyForPlanning());
+    }
+
+    /**
+     * V93 (ADR-041): the order's cash-on-delivery terms, when the payload carries them. Absent leaves them
+     * as they are; the same terms again change nothing (no version, no audit event), so a redelivered
+     * order stays UNCHANGED in every respect.
+     */
+    private void applyCashOnDelivery(CompanyScope scope, UUID orderId, OrderIntakeCommand command) {
+        OrderIntakeCommand.CashOnDelivery terms = command.cashOnDelivery();
+        if (terms == null) {
+            return;
+        }
+        cashOnDelivery.set(scope, orderId, new CashOnDeliveryService.CashOnDeliveryRequest(terms.currency(),
+                terms.amount(), terms.acceptedMethods(), terms.notes()), CashOnDeliveryService.Source.INTEGRATION);
     }
 
     /**

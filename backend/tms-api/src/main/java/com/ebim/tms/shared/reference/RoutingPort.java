@@ -50,6 +50,38 @@ public interface RoutingPort {
     Map<Leg, TravelEstimate> matrix(UUID companyId, List<GeoPoint> origins, List<GeoPoint> destinations);
 
     /**
+     * {@link #estimate} for a known list of legs - a trip's run, origin to last stop - answered in one
+     * cache read rather than one per leg (workstream E2: the trip workspace read the cache once per
+     * stop, ~30 statements per view). Each leg's answer is the one {@link #estimate} gives it; a leg
+     * this port cannot measure is absent. The default asks leg by leg.
+     */
+    default Map<Leg, TravelEstimate> legs(UUID companyId, List<Leg> legs) {
+        Map<Leg, TravelEstimate> answers = new java.util.LinkedHashMap<>();
+        for (Leg leg : legs) {
+            estimate(companyId, leg.origin(), leg.destination()).ifPresent(answer -> answers.put(leg, answer));
+        }
+        return answers;
+    }
+
+    /**
+     * A local, uncached estimate from a point that moves (ADR-033): a vehicle's last reported
+     * position to its next stop.
+     *
+     * <p>Not {@link #estimate}: that one caches every answer per company, which is right for a
+     * stop-to-stop leg asked again tomorrow and wrong for a position that will never be asked
+     * about twice - the live map polls every 20-30 seconds per vehicle, and caching those pairs
+     * would grow {@code tms.travel_estimate} by a row per vehicle per poll and call a paid vendor
+     * just as often. The answer is always the local geodesic estimate, stamped
+     * {@link RoutingSource#FALLBACK}, so an ETA built on it is visibly an estimate (ADR-010).
+     *
+     * <p>Empty by default, which a caller reads as "unknown" - an implementation that cannot
+     * answer cheaply says so rather than paying for the question.
+     */
+    default Optional<TravelEstimate> quickEstimate(GeoPoint origin, GeoPoint destination) {
+        return Optional.empty();
+    }
+
+    /**
      * An ordered pair of points - the key of a matrix answer.
      *
      * <p>A record rather than a string key so that a caller cannot accidentally look up a leg with

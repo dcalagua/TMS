@@ -14,9 +14,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.ebim.tms.orders.application.PublicSurveyView;
 import com.ebim.tms.orders.application.PublicTrackingService;
 import com.ebim.tms.orders.application.PublicTrackingView;
 import com.ebim.tms.orders.application.TrackingLinkProperties;
+import com.ebim.tms.orders.application.TrackingWidgetLookupService;
+import com.ebim.tms.orders.application.TrackingWidgetProperties;
 import com.ebim.tms.orders.domain.CustomerTrackingStatus;
 import com.ebim.tms.orders.domain.TrackingToken;
 import com.ebim.tms.shared.api.ApiExceptionHandler;
@@ -71,9 +74,11 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
     ApiExceptionHandler.class,
     WebConfig.class,
     PublicTrackingRateLimiter.class,
+    TrackingWidgetRateLimiter.class,
     SecurityTestConfiguration.class
 })
-@EnableConfigurationProperties({TmsSecurityProperties.class, TrackingLinkProperties.class})
+@EnableConfigurationProperties({TmsSecurityProperties.class, TrackingLinkProperties.class,
+    TrackingWidgetProperties.class})
 @TestPropertySource(properties = {
     "tms.tracking-links.rate-limit.requests-per-minute=5",
     "tms.tracking-links.rate-limit.misses-per-ten-minutes=3",
@@ -88,13 +93,107 @@ class PublicTrackingSecurityTest {
     /** Everything the page may receive - and nothing else. A new key here is a disclosure decision. */
     private static final Set<String> TOP_LEVEL_KEYS = Set.of("companyName", "orderNumber", "reference",
             "destinationName", "status", "timeline", "arrivalWindow", "carrierName", "vehiclePlate",
-            "proofOfDelivery", "timeZone", "expiresAt", "generatedAt");
+            "proofOfDelivery", "timeZone", "expiresAt", "generatedAt",
+            // V80, ADR-029 addendum: whether the page may ask for a rating - the stars only, never the comment.
+            "survey");
 
     @Autowired
     private MockMvc mockMvc;
 
     @MockitoBean
     private PublicTrackingService service;
+
+    /** The widget lookup (V86) shares the controller; its own chain tests are TrackingWidgetSecurityTest. */
+    @MockitoBean
+    private TrackingWidgetLookupService widgetLookups;
+
+    // --- the survey route (V80, ADR-029 addendum) -------------------------------------------------
+
+    @Test
+    @DisplayName("the survey POST is served anonymously: 201 for a new rating, 200 for a repeat, no-store")
+    void surveyIsServed() throws Exception {
+        String token = TrackingToken.generate().value();
+        OffsetDateTime at = OffsetDateTime.of(2026, 12, 1, 10, 0, 0, 0, ZoneOffset.ofHours(-5));
+        when(service.submitSurvey(org.mockito.ArgumentMatchers.eq(token), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(new PublicSurveyView(5, "Muy puntuales", at, false))
+                .thenReturn(new PublicSurveyView(5, "Muy puntuales", at, true));
+
+        mockMvc.perform(from(post(PUBLIC + token + "/survey"))
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\"rating\":5,\"comment\":\"Muy puntuales\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, org.hamcrest.Matchers.containsString("no-store")))
+                .andExpect(header().string("Referrer-Policy", "no-referrer"))
+                .andExpect(jsonPath("$.rating").value(5))
+                .andExpect(jsonPath("$.alreadySubmitted").value(false));
+        mockMvc.perform(from(post(PUBLIC + token + "/survey"))
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\"rating\":1}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.alreadySubmitted").value(true));
+    }
+
+    @Test
+    @DisplayName("a survey outside 1-5 or with a comment over 500 characters is a 400, before the service is asked")
+    void surveyIsValidated() throws Exception {
+        String token = TrackingToken.generate().value();
+        for (String body : List.of("{\"rating\":0}", "{\"rating\":6}", "{}",
+                "{\"rating\":4,\"comment\":\"" + "x".repeat(501) + "\"}")) {
+            mockMvc.perform(from(post(PUBLIC + token + "/survey"))
+                            .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isBadRequest());
+        }
+        verify(service, never()).submitSurvey(anyString(), org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    @DisplayName("security review NS-01: an oversized anonymous body is 413 before any converter or service sees it")
+    void oversizedAnonymousBodiesAreRefused() throws Exception {
+        String token = TrackingToken.generate().value();
+        String huge = "{\"rating\":4,\"comment\":\"" + "x".repeat(20_000) + "\"}";
+        mockMvc.perform(from(post(PUBLIC + token + "/survey"))
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content(huge))
+                .andExpect(status().isPayloadTooLarge())
+                .andExpect(jsonPath("$.code").value("payload-too-large"));
+        mockMvc.perform(from(post(PUBLIC + "widget/wk_" + "a".repeat(24) + "/lookup"))
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\"orderNumber\":\"" + "9".repeat(20_000) + "\",\"verification\":\"1234\"}"))
+                .andExpect(status().isPayloadTooLarge());
+        verify(service, never()).submitSurvey(anyString(), org.mockito.ArgumentMatchers.any());
+        verify(widgetLookups, never()).lookup(anyString(), org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    @DisplayName("a refused survey is the same 404 as a dead link, counts as a miss, and only POST is open")
+    void surveyRefusalsLookLikeADeadLink() throws Exception {
+        String address = nextAddress();
+        String token = TrackingToken.generate().value();
+        when(service.submitSurvey(anyString(), org.mockito.ArgumentMatchers.any()))
+                .thenThrow(new ResourceNotFoundException("gone"));
+        for (int i = 0; i < 3; i++) {
+            mockMvc.perform(at(post(PUBLIC + token + "/survey"), address)
+                            .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                            .content("{\"rating\":3}"))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value("resource-not-found"));
+        }
+        // Three misses brake the address, exactly as three dead links do.
+        mockMvc.perform(at(post(PUBLIC + token + "/survey"), address)
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\"rating\":3}"))
+                .andExpect(status().isTooManyRequests());
+        // The survey path takes no other verb, and no deeper path.
+        for (MockHttpServletRequestBuilder request : List.of(get(PUBLIC + token + "/survey"),
+                put(PUBLIC + token + "/survey"), delete(PUBLIC + token + "/survey"),
+                post(PUBLIC + token + "/survey/extra"), post(PUBLIC + token + "/rating"))) {
+            mockMvc.perform(from(request))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value("resource-not-found"));
+        }
+    }
 
     @Test
     @DisplayName("a valid token is served anonymously, no-store, noindex, no-referrer, and with exactly the published keys")
@@ -224,6 +323,92 @@ class PublicTrackingSecurityTest {
         mockMvc.perform(at(get(PUBLIC + token), nextAddress())).andExpect(status().isTooManyRequests());
     }
 
+    // --- the delivery receipt PDF (V93, ADR-041 section 3, ADR-029 addendum 3) -------------------------
+
+    @Test
+    @DisplayName("the receipt PDF is served anonymously as an attachment, no-store, noindex, no-referrer")
+    void receiptIsServed() throws Exception {
+        String token = TrackingToken.generate().value();
+        byte[] pdf = "%PDF-1.7 fake".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        when(service.receipt(token)).thenReturn(
+                new com.ebim.tms.orders.application.PublicTrackingProjector.ReceiptFile("constancia-PED-1.pdf", pdf));
+
+        byte[] body = mockMvc.perform(from(get(PUBLIC + token + "/proof-of-delivery")))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "application/pdf"))
+                .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION,
+                        org.hamcrest.Matchers.containsString("attachment")))
+                .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION,
+                        org.hamcrest.Matchers.containsString("constancia-PED-1.pdf")))
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, org.hamcrest.Matchers.containsString("no-store")))
+                .andExpect(header().string("X-Robots-Tag", "noindex, nofollow"))
+                .andExpect(header().string("Referrer-Policy", "no-referrer"))
+                .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE))
+                .andReturn().getResponse().getContentAsByteArray();
+        assertThat(body).isEqualTo(pdf);
+        // A bearer token neither helps nor hurts here either.
+        mockMvc.perform(from(get(PUBLIC + token + "/proof-of-delivery"))
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer not.a.jwt"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("a refused receipt is the page's 404, counts as a miss, and only GET is open on the path")
+    void receiptRefusalsLookLikeADeadLink() throws Exception {
+        String address = nextAddress();
+        String token = TrackingToken.generate().value();
+        when(service.receipt(anyString())).thenThrow(new ResourceNotFoundException(
+                "This tracking link does not exist or is no longer available."));
+        when(service.view(anyString())).thenThrow(new ResourceNotFoundException(
+                "This tracking link does not exist or is no longer available."));
+
+        String receipt = mockMvc.perform(at(get(PUBLIC + token + "/proof-of-delivery"), address))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("resource-not-found"))
+                .andReturn().getResponse().getContentAsString();
+        String page = mockMvc.perform(from(get(PUBLIC + TrackingToken.generate().value())))
+                .andExpect(status().isNotFound())
+                .andReturn().getResponse().getContentAsString();
+        for (String field : List.of("$.code", "$.title", "$.detail", "$.status", "$.type")) {
+            Object first = JsonPath.read(receipt, field);
+            Object second = JsonPath.read(page, field);
+            assertThat(first).as(field).isEqualTo(second);
+        }
+        // A malformed token is the same 404.
+        mockMvc.perform(at(get(PUBLIC + "short/proof-of-delivery"), address)).andExpect(status().isNotFound());
+        mockMvc.perform(at(get(PUBLIC + TrackingToken.generate().value() + "/proof-of-delivery"), address))
+                .andExpect(status().isNotFound());
+        // Three misses brake the address, as on the page.
+        mockMvc.perform(at(get(PUBLIC + token + "/proof-of-delivery"), address))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().exists(HttpHeaders.RETRY_AFTER));
+        // No other verb, no deeper path.
+        for (MockHttpServletRequestBuilder request : List.of(post(PUBLIC + token + "/proof-of-delivery"),
+                put(PUBLIC + token + "/proof-of-delivery"), delete(PUBLIC + token + "/proof-of-delivery"),
+                get(PUBLIC + token + "/proof-of-delivery/extra"), get(PUBLIC + token + "/receipt"))) {
+            mockMvc.perform(from(request))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value("resource-not-found"));
+        }
+    }
+
+    @Test
+    @DisplayName("an address over its quota gets 429 on the receipt before anything is rendered")
+    void receiptIsRateLimited() throws Exception {
+        String address = nextAddress();
+        when(service.receipt(anyString())).thenReturn(
+                new com.ebim.tms.orders.application.PublicTrackingProjector.ReceiptFile("c.pdf", new byte[] {1}));
+        for (int i = 0; i < 5; i++) {
+            mockMvc.perform(at(get(PUBLIC + TrackingToken.generate().value() + "/proof-of-delivery"), address))
+                    .andExpect(status().isOk());
+        }
+        String throttled = TrackingToken.generate().value();
+        mockMvc.perform(at(get(PUBLIC + throttled + "/proof-of-delivery"), address))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("rate-limited"));
+        verify(service, never()).receipt(throttled);
+    }
+
     private static MockHttpServletRequestBuilder from(MockHttpServletRequestBuilder builder) {
         return at(builder, nextAddress());
     }
@@ -249,6 +434,6 @@ class PublicTrackingSecurityTest {
                 new PublicTrackingView.ArrivalWindow(at.minusHours(1), at, "ESTIMATE"),
                 "Transportes Andinos", "•••-123",
                 new PublicTrackingView.ProofOfDelivery("María L.", at),
-                "America/Guayaquil", at.plusDays(7), at);
+                "America/Guayaquil", at.plusDays(7), at, new PublicTrackingView.Survey(true, false, null));
     }
 }

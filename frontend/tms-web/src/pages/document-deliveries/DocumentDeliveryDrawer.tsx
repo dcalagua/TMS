@@ -12,6 +12,8 @@ import {
 import type { ApiError } from "../../shared/api/httpClient";
 import { describeApiError } from "../../shared/api/problemMessages";
 import { DocumentStatusChip } from "../../shared/ui/DocumentStatusChip";
+import { AiDocumentReader } from "../../shared/ui/AiDocumentReader";
+import { cargoRemark } from "../../shared/ui/aiDocuments";
 import { EvidenceGallery } from "../../shared/ui/EvidenceGallery";
 import { FormDrawer, LoadingState, StatusChip } from "../../shared/ui/components";
 import { DetailSection, KeyFacts, VerdictBanner } from "../../shared/ui/components/DetailLayout";
@@ -58,13 +60,15 @@ export function DocumentDeliveryDrawer({ companyId, row, canManage, onClose }: D
   const typeLabel = enumLabel("deliveryDocumentType", delivery.documentType);
   const returnable = canManage && canConfirmReturn(delivery);
 
-  async function confirmReturn() {
+  /** `proposedRemark`: la observación que propuso la lectura con IA del cargo; la persona la edita. */
+  async function confirmReturn(proposedRemark?: string) {
     if (busy) return;
     const remark = await promptDialog({
       title: t("¿Confirmar cargo recibido?"),
       text: t("Confirma que el cargo firmado de {{doc}} volvió a la oficina. Después, el transportista ya no podrá cambiar su reporte.",
         { doc: `${typeLabel} ${delivery.documentNumber}` }),
       inputLabel: t("Observación (opcional)"),
+      initialValue: proposedRemark,
       maxLength: 500,
       confirmLabel: t("Confirmar cargo"),
     });
@@ -114,6 +118,20 @@ export function DocumentDeliveryDrawer({ companyId, row, canManage, onClose }: D
             message={t(INCONSISTENCY_TEXT[delivery.inconsistency])}
           />
         )}
+
+        {/* IA-2: leer la foto del cargo - firma, sello, quién y cuándo - y cruzarlo con este
+            documento. «Confirmar con estos datos» abre la misma confirmación, con la observación
+            propuesta; nada se confirma sin que la persona la acepte. */}
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flexWrap: "wrap" }}>
+          <AiDocumentReader
+            companyId={companyId}
+            documentType="SIGNED_CARGO"
+            context={{ documentDeliveryId: row.id }}
+            buttonLabel={t("Leer cargo con IA")}
+            onApply={returnable ? (view) => void confirmReturn(cargoRemark(view)) : undefined}
+            applyLabel={t("Confirmar con estos datos")}
+          />
+        </Box>
 
         <KeyFacts columns={3} items={[
           { label: t("Envío"), value: delivery.shipmentNumber },

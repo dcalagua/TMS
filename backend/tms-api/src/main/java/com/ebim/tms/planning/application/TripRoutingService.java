@@ -48,6 +48,22 @@ public class TripRoutingService {
             return TripRouteMetrics.NONE;
         }
 
+        // Every leg first, then one read for all of them (workstream E2): asked leg by leg this was a
+        // cache query per stop on every view of the trip workspace.
+        List<RoutingPort.Leg> run = new ArrayList<>();
+        GeoPoint cursor = pointOf(origin);
+        for (TripStop stop : stops) {
+            GeoPoint to = pointOf(destinations.get(stop.destinationId()));
+            if (cursor != null && to != null) {
+                run.add(new RoutingPort.Leg(cursor, to));
+            }
+            if (to != null) {
+                cursor = to;
+            }
+        }
+        Map<RoutingPort.Leg, TravelEstimate> measured = run.isEmpty()
+                ? Map.of() : routingPort.legs(trip.companyId(), run);
+
         GeoPoint from = pointOf(origin);
         String fromLabel = labelOf(origin, "Origin");
         Integer fromSequence = null;
@@ -64,7 +80,8 @@ public class TripRoutingService {
             GeoPoint to = pointOf(destination);
             String toLabel = labelOf(destination, "Stop " + stop.sequence());
 
-            Optional<TravelEstimate> estimate = routingPort.estimate(trip.companyId(), from, to);
+            Optional<TravelEstimate> estimate = from == null || to == null
+                    ? Optional.empty() : Optional.ofNullable(measured.get(new RoutingPort.Leg(from, to)));
             if (estimate.isEmpty()) {
                 unmeasurable++;
             } else {

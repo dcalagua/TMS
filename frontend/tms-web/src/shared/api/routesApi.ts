@@ -139,7 +139,11 @@ export interface RouteStopOptimizationView {
   model: string
 }
 
-/** Las paradas sin coordenadas (y el origen) se rechazan con `missing-coordinates`; sin API key, `feature-not-configured`. */
+/**
+ * Las paradas sin coordenadas (y el origen) se rechazan con `missing-coordinates`; sin API key o con la
+ * IA apagada para la instalación o la empresa, `feature-not-configured`; con el cupo diario de IA
+ * gastado, `rate-limited` (ADR-035).
+ */
 export function optimizeRouteStops(
   companyId: string, request: RouteStopOptimizationRequest,
 ): Promise<RouteStopOptimizationView> {

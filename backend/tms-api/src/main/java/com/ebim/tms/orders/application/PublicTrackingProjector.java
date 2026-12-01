@@ -1,15 +1,20 @@
 package com.ebim.tms.orders.application;
 
+import com.ebim.tms.orders.domain.CustomerTrackingStatus;
+import com.ebim.tms.orders.domain.DeliverySurvey;
 import com.ebim.tms.orders.domain.PublicDisclosure;
 import com.ebim.tms.orders.domain.TrackingLink;
 import com.ebim.tms.orders.domain.TrackingTimeline;
 import com.ebim.tms.orders.domain.TransportOrder;
+import com.ebim.tms.orders.infrastructure.DeliverySurveyRepository;
 import com.ebim.tms.orders.infrastructure.TrackingLinkRepository;
 import com.ebim.tms.orders.infrastructure.TransportOrderRepository;
 import com.ebim.tms.shared.reference.CarrierLookupPort;
 import com.ebim.tms.shared.reference.DestinationLookupPort;
 import com.ebim.tms.shared.reference.MasterReference;
+import com.ebim.tms.shared.pdf.DeliveryReceiptPdf;
 import com.ebim.tms.shared.reference.OrderTrackingPort;
+import com.ebim.tms.shared.reference.ProofOfDeliveryPort;
 import com.ebim.tms.shared.reference.OrderTrackingPort.OrderTrackingLeg;
 import com.ebim.tms.shared.reference.VehicleCapacityReference;
 import com.ebim.tms.shared.reference.VehicleLookupPort;
@@ -47,10 +52,16 @@ public class PublicTrackingProjector {
     private final CompanySettingsPort settings;
     private final TrackingLinkProperties properties;
     private final Clock clock;
+    private final DeliverySurveyRepository surveys;
+    private final ProofOfDeliveryPort proofOfDelivery;
 
+    @SuppressWarnings("java:S107")
     public PublicTrackingProjector(TrackingLinkRepository links, TransportOrderRepository orders,
             OrderTrackingPort orderTracking, DestinationLookupPort destinations, CarrierLookupPort carriers,
-            VehicleLookupPort vehicles, CompanySettingsPort settings, TrackingLinkProperties properties, Clock clock) {
+            VehicleLookupPort vehicles, CompanySettingsPort settings, TrackingLinkProperties properties, Clock clock,
+            DeliverySurveyRepository surveys, ProofOfDeliveryPort proofOfDelivery) {
+        this.proofOfDelivery = proofOfDelivery;
+        this.surveys = surveys;
         this.links = links;
         this.orders = orders;
         this.orderTracking = orderTracking;
@@ -62,8 +73,13 @@ public class PublicTrackingProjector {
         this.clock = clock;
     }
 
-    @Transactional
-    public Optional<PublicTrackingView> project(CompanyScope scope, UUID linkId) {
+    /** A link that works right now, with what was read to decide so. */
+    private record LiveLink(TrackingLink link, TransportOrder order, TrackingTimeline timeline,
+            OffsetDateTime expiresAt, OffsetDateTime now) {
+    }
+
+    /** Every reason a link does not work - revoked, expired, order gone - is the same empty (T6). */
+    private Optional<LiveLink> live(CompanyScope scope, UUID linkId) {
         UUID companyId = scope.companyId();
         Optional<TrackingLink> found = links.findByIdAndCompanyId(linkId, companyId);
         if (found.isEmpty() || found.get().isRevoked()) {
@@ -83,6 +99,73 @@ public class PublicTrackingProjector {
         if (!expiresAt.isAfter(now)) {
             return Optional.empty();
         }
+        return Optional.of(new LiveLink(link, order, timeline, expiresAt, now));
+    }
+
+    /**
+     * The order may be rated once it reached a delivery outcome - delivered, partly, rejected or not
+     * delivered. A cancelled order was never handed over, and a running one has nothing to rate yet.
+     */
+    static boolean surveyable(CustomerTrackingStatus status) {
+        return status == CustomerTrackingStatus.DELIVERED || status == CustomerTrackingStatus.PARTIALLY_DELIVERED
+                || status == CustomerTrackingStatus.REJECTED || status == CustomerTrackingStatus.NOT_DELIVERED;
+    }
+
+    private PublicTrackingView.Survey surveyOf(UUID companyId, UUID orderId, CustomerTrackingStatus status) {
+        Optional<DeliverySurvey> onFile = surveys.findByCompanyIdAndOrderId(companyId, orderId);
+        if (onFile.isPresent()) {
+            return new PublicTrackingView.Survey(false, true, onFile.get().rating());
+        }
+        return new PublicTrackingView.Survey(surveyable(status), false, null);
+    }
+
+    /**
+     * The one write of the anonymous area (V80, ADR-029 addendum): a rating for the link's order. Same
+     * checks as a read - the link must work right now - plus the order must be surveyable. Idempotent:
+     * when a rating is on file for the order (through this link or another), it is returned unchanged.
+     *
+     * @return empty for every refusal, which the caller turns into the same 404 a dead link gets
+     */
+    @Transactional
+    public Optional<PublicSurveyView> submitSurvey(CompanyScope scope, UUID linkId, PublicSurveyRequest request) {
+        Optional<LiveLink> found = live(scope, linkId);
+        if (found.isEmpty()) {
+            return Optional.empty();
+        }
+        LiveLink live = found.get();
+        UUID companyId = scope.companyId();
+        Optional<DeliverySurvey> existing = surveys.findByCompanyIdAndOrderId(companyId, live.order().id());
+        if (existing.isPresent()) {
+            return Optional.of(toView(existing.get(), true));
+        }
+        if (!surveyable(live.timeline().status())) {
+            return Optional.empty();
+        }
+        // Validated by the entity's factory (rating range, comment length) before the statement runs.
+        DeliverySurvey candidate = DeliverySurvey.submit(companyId, live.order().id(), live.link().id(),
+                request.rating(), request.comment(), live.now());
+        int inserted = surveys.insertIfAbsent(companyId, candidate.orderId(), candidate.trackingLinkId(),
+                candidate.rating(), candidate.comment(), candidate.createdAt());
+        return surveys.findByCompanyIdAndOrderId(companyId, live.order().id())
+                .map(onFile -> toView(onFile, inserted == 0));
+    }
+
+    private static PublicSurveyView toView(DeliverySurvey survey, boolean alreadySubmitted) {
+        return new PublicSurveyView(survey.rating(), survey.comment(), survey.createdAt(), alreadySubmitted);
+    }
+
+    @Transactional
+    public Optional<PublicTrackingView> project(CompanyScope scope, UUID linkId) {
+        Optional<LiveLink> found = live(scope, linkId);
+        if (found.isEmpty()) {
+            return Optional.empty();
+        }
+        UUID companyId = scope.companyId();
+        TrackingLink link = found.get().link();
+        TransportOrder order = found.get().order();
+        TrackingTimeline timeline = found.get().timeline();
+        OffsetDateTime expiresAt = found.get().expiresAt();
+        OffsetDateTime now = found.get().now();
         links.recordView(link.id(), companyId, now);
 
         OrderTrackingLeg leg = timeline.currentLeg();
@@ -107,7 +190,40 @@ public class PublicTrackingProjector {
                 proofOfDelivery(leg),
                 scope.zoneId().getId(),
                 expiresAt,
-                now));
+                now,
+                surveyOf(companyId, order.id(), timeline.status())));
+    }
+
+    /** The «Constancia de entrega» PDF, named and rendered. */
+    public record ReceiptFile(String fileName, byte[] content) {
+    }
+
+    /**
+     * The order's «Constancia de entrega» as a PDF (V93, ADR-041 section 3): same live-link checks as the
+     * page, then the latest handover planning recorded for the order. Empty - the same 404 as a dead link -
+     * while the order has not been handed over. The disclosure is the page's: receiver as first name and
+     * initial, plate per {@code tracking_plate_display}, no driver, no address, no internal id.
+     */
+    @Transactional(readOnly = true)
+    public Optional<ReceiptFile> receipt(CompanyScope scope, UUID linkId) {
+        Optional<LiveLink> found = live(scope, linkId);
+        if (found.isEmpty()) {
+            return Optional.empty();
+        }
+        UUID companyId = scope.companyId();
+        TransportOrder order = found.get().order();
+        Optional<ProofOfDeliveryPort.ProofOfDeliveryRecord> record =
+                proofOfDelivery.latestHandoverOf(order.id(), companyId);
+        if (record.isEmpty()) {
+            return Optional.empty();
+        }
+        ProofOfDeliveryPort.ProofOfDeliveryRecord pod = record.get();
+        DeliveryReceiptComposer.Facts facts = new DeliveryReceiptComposer.Facts(scope.companyName(),
+                order.orderNumber(), firstNonBlank(order.externalReference(), order.customerReference()),
+                destinationName(order.destinationId(), companyId), carrierName(pod.carrierId(), companyId),
+                plate(pod.vehicleId(), companyId), scope.zoneId(), found.get().now());
+        byte[] pdf = DeliveryReceiptPdf.render(DeliveryReceiptComposer.compose(facts, pod));
+        return Optional.of(new ReceiptFile(DeliveryReceiptComposer.fileName(order.orderNumber()), pdf));
     }
 
     private String destinationName(UUID destinationId, UUID companyId) {

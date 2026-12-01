@@ -62,8 +62,9 @@ class AnthropicStopSequenceAdvisorTest {
         AnthropicStopSequenceAdvisor advisor =
                 new AnthropicStopSequenceAdvisor(new AnthropicProperties("  ", null, null, null, null, null));
 
-        assertThat(advisor.isAvailable()).isFalse();
-        assertThatThrownBy(() -> advisor.advise(question())).isInstanceOf(FeatureNotConfiguredException.class);
+        // The provider never looks at the company (the metering decorator does), so no scope is needed.
+        assertThatThrownBy(() -> advisor.requireAvailable(null)).isInstanceOf(FeatureNotConfiguredException.class);
+        assertThatThrownBy(() -> advisor.advise(null, question())).isInstanceOf(FeatureNotConfiguredException.class);
     }
 
     @Test

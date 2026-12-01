@@ -6,6 +6,8 @@ import {
   STOP_STATE_COLOR, STOP_STATE_LABEL, STOP_STATE_ORDER, type StopDocumentState,
 } from "./shipmentMarkers";
 import { shapeIcon, useGoogleMapCanvas, whiteLabel } from "./useGoogleMapCanvas";
+import { WidgetBoundary } from "../errors/WidgetBoundary";
+import type { ComponentProps } from "react";
 
 /**
  * Un punto del mapa de conjunto. Un origen o una parada de un envío; `groupId` es el envío, que
@@ -71,7 +73,7 @@ function LegendItem({ color, label, square }: { color: string; label: string; sq
  * Sin clave de Google Maps, o si el script no carga, pinta el aviso de los demás mapas y una
  * lista accesible con lo mismo que diría el mapa, envío por envío.
  */
-export function ShipmentOverviewMap({ points, selectedGroupId = null, onSelectGroup, height = 420 }: ShipmentOverviewMapProps) {
+function ShipmentOverviewMapView({ points, selectedGroupId = null, onSelectGroup, height = 420 }: ShipmentOverviewMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const { status, canvas } = useGoogleMapCanvas(containerRef);
   const markersRef = useRef<google.maps.Marker[]>([]);
@@ -218,4 +220,9 @@ function OverviewFallback({ points, selectedGroupId, onSelectGroup, configured }
       )}
     </Box>
   );
+}
+
+/** Protegido por su propio límite: si falla, falla en su recuadro y no tumba la pantalla. */
+export function ShipmentOverviewMap(props: ComponentProps<typeof ShipmentOverviewMapView>) {
+  return <WidgetBoundary label="el mapa"><ShipmentOverviewMapView {...props} /></WidgetBoundary>;
 }

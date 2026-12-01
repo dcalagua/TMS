@@ -1,0 +1,29 @@
+{
+  "name": "tms_entrega_fallida",
+  "language": "es",
+  "category": "UTILITY",
+  "components": [
+    {
+      "type": "BODY",
+      "text": "Hola {{1}}, hoy no pudimos entregar tu pedido {{2}}. {{3}} te contactará para coordinar una nueva visita.",
+      "example": {
+        "body_text": [["María", "TO-000123", "Distribuidora Andina"]]
+      }
+    },
+    {
+      "type": "FOOTER",
+      "text": "Aviso automático de tu entrega"
+    },
+    {
+      "type": "BUTTONS",
+      "buttons": [
+        {
+          "type": "URL",
+          "text": "Ver detalle",
+          "url": "__PUBLIC_BASE_URL__/t/{{1}}",
+          "example": ["__PUBLIC_BASE_URL__/t/AbC123dEf456gHi789"]
+        }
+      ]
+    }
+  ]
+}

@@ -248,6 +248,21 @@ export function fetchOrders(params: OrderListParams): Promise<PageResponse<Order
   return apiRequest<PageResponse<OrderView>>('/orders', { companyId, signal, query })
 }
 
+/** Pedidos por estado bajo los filtros de la lista, con el estado ignorado (E2, `GET /orders/status-counts`). */
+export interface OrderStatusCounts {
+  counts: Record<OrderStatus, number>
+  total: number
+}
+
+/**
+ * Los ocho contadores de las pestañas de estado en una sola petición y una sola lectura agrupada:
+ * antes eran ocho `?size=1&status=X`, cada uno un COUNT sobre todo el historial de pedidos.
+ */
+export function fetchOrderStatusCounts(params: Omit<OrderListParams, 'page' | 'size' | 'sort' | 'status'>): Promise<OrderStatusCounts> {
+  const { companyId, signal, ...query } = params
+  return apiRequest<OrderStatusCounts>('/orders/status-counts', { companyId, signal, query })
+}
+
 export function fetchOrder(companyId: string, id: string, signal?: AbortSignal): Promise<OrderDetailView> {
   return apiRequest<OrderDetailView>(`/orders/${id}`, { companyId, signal })
 }

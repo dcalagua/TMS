@@ -19,6 +19,7 @@ import { confirmDialog, notifyError, notifySuccess } from "../../lib/ui";
 import { enumLabel } from "../../lib/enums";
 import { t } from "../../lib/i18n";
 import { fmtDate, fmtDateTime, fmtDecimal } from "../../lib/locale";
+import { DiscrepancyAiExplainer } from "./DiscrepancyAiExplainer";
 import { R, T } from "../../theme";
 
 /**
@@ -40,6 +41,8 @@ interface InvoiceWorkspaceDrawerProps {
   invoiceId: string;
   onClose: () => void;
   onChanged: () => void;
+  /** IA-3 (ADR-035): muestra "Explicar con IA" en cada diferencia abierta (`AI_COPILOT_VIEW`). */
+  canExplainWithAi?: boolean;
 }
 
 /**
@@ -57,7 +60,7 @@ interface InvoiceWorkspaceDrawerProps {
  * medición.
  */
 export function InvoiceWorkspaceDrawer({
-  companyId, invoiceId, onClose, onChanged,
+  companyId, invoiceId, onClose, onChanged, canExplainWithAi = false,
 }: InvoiceWorkspaceDrawerProps) {
   const [busy, setBusy] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
@@ -489,6 +492,9 @@ export function InvoiceWorkspaceDrawer({
                           {t("Rechazar")}
                         </Button>
                       </Box>
+                    )}
+                    {discrepancy.status === "OPEN" && canExplainWithAi && (
+                      <DiscrepancyAiExplainer companyId={companyId} discrepancyId={discrepancy.id} />
                     )}
                   </Box>
                 ))}

@@ -64,6 +64,20 @@ public interface TransportOrderRepository
 
     boolean existsByCompanyIdAndExternalSourceAndExternalReference(UUID companyId, String externalSource, String externalReference);
 
+    /**
+     * The orders a tracking widget lookup may mean (V86): the one with this TMS number, or those with this
+     * external reference - each predicate on an index (V10's unique order number, V86's partial
+     * {@code (company_id, external_reference)}). Newest first; the caller bounds the page.
+     */
+    @Query("""
+            select o from TransportOrder o
+             where o.companyId = :companyId
+               and (o.orderNumber = :orderNumber or o.externalReference = :reference)
+             order by o.createdAt desc
+            """)
+    List<TransportOrder> findWidgetCandidates(@Param("companyId") UUID companyId,
+            @Param("orderNumber") String orderNumber, @Param("reference") String reference, Pageable page);
+
     /** One order by its TMS number, company-scoped - the integration read of WAREHOUSE_EXECUTION_V1 7.4. */
     Optional<TransportOrder> findByCompanyIdAndOrderNumber(UUID companyId, String orderNumber);
 

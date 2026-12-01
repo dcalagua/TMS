@@ -23,7 +23,9 @@ import com.ebim.tms.shared.reference.OrderAmounts;
 import com.ebim.tms.shared.security.CompanyScope;
 import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.util.EnumSet;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -64,6 +66,9 @@ public class PortalExecutionService {
 
     static final int MAX_KEY = 128;
     static final int MAX_PHOTOS = 5;
+    /** The actions the V82 load check gates when the company requires it. */
+    private static final Set<PortalAction> STOP_ACTIONS = EnumSet.of(PortalAction.STOP_ARRIVE,
+            PortalAction.STOP_START_SERVICE, PortalAction.STOP_COMPLETE, PortalAction.STOP_FAIL);
 
     private final PortalTripService portal;
     private final TripRepository trips;
@@ -76,13 +81,21 @@ public class PortalExecutionService {
     private final OrderDeliveryRepository orderDeliveries;
     private final AuditActorProvider actors;
     private final Clock clock;
+    private final TripLoadCheckService loadChecks;
+    private final IncidentEvidenceService incidentEvidence;
+    private final VideoEvidenceGate videoGate;
+    private final CodCollectionService collections;
 
     @SuppressWarnings("java:S107")
     public PortalExecutionService(PortalTripService portal, TripRepository trips,
             PortalActionReceiptRepository receipts, TripStopExecutionService stopExecution,
             TripDeliveryService deliveries, DeliveryEvidenceService evidence, TripExceptionService exceptions,
             TripOrderAssignmentRepository assignments, OrderDeliveryRepository orderDeliveries,
-            AuditActorProvider actors, Clock clock) {
+            AuditActorProvider actors, Clock clock, TripLoadCheckService loadChecks,
+            IncidentEvidenceService incidentEvidence, VideoEvidenceGate videoGate, CodCollectionService collections) {
+        this.collections = collections;
+        this.incidentEvidence = incidentEvidence;
+        this.videoGate = videoGate;
         this.portal = portal;
         this.trips = trips;
         this.receipts = receipts;
@@ -94,6 +107,7 @@ public class PortalExecutionService {
         this.orderDeliveries = orderDeliveries;
         this.actors = actors;
         this.clock = clock;
+        this.loadChecks = loadChecks;
     }
 
     /** The vehicle is at the stop, with the phone's position when the browser gave one (V75). */
@@ -125,16 +139,45 @@ public class PortalExecutionService {
     @Transactional
     public PortalTripDetailView fail(CompanyScope scope, UUID tripId, UUID stopId, String idempotencyKey,
             TripStopFailureRequest request) {
-        return execute(scope, tripId, stopId, null, PortalAction.STOP_FAIL, idempotencyKey,
-                () -> stopExecution.fail(scope, tripId, stopId, request));
+        return fail(scope, tripId, stopId, idempotencyKey, request, null);
+    }
+
+    /**
+     * The same, with a video of what the driver found (V88): attached to the incident the failure opens,
+     * in the same transaction. The video is sniffed before anything is written.
+     */
+    @Transactional
+    public PortalTripDetailView fail(CompanyScope scope, UUID tripId, UUID stopId, String idempotencyKey,
+            TripStopFailureRequest request, EvidenceUpload video) {
+        return execute(scope, tripId, stopId, null, PortalAction.STOP_FAIL, idempotencyKey, () -> {
+            EvidenceUpload checked = video == null ? null : incidentEvidence.requireVideo(video);
+            stopExecution.fail(scope, tripId, stopId, request);
+            if (checked != null && request.exceptionType() != null) {
+                incidentEvidence.attachToOpenIncident(scope, tripId, stopId, request.exceptionType(), checked);
+            }
+        });
     }
 
     /** A problem on the trip or one of its stops. */
     @Transactional
     public PortalTripDetailView reportIncident(CompanyScope scope, UUID tripId, String idempotencyKey,
             TripExceptionRequest request) {
+        return reportIncident(scope, tripId, idempotencyKey, request, null);
+    }
+
+    /** The same, with a video of the problem (V88), attached to the incident in the same transaction. */
+    @Transactional
+    public PortalTripDetailView reportIncident(CompanyScope scope, UUID tripId, String idempotencyKey,
+            TripExceptionRequest request, EvidenceUpload video) {
         return execute(scope, tripId, request.tripStopId(), null, PortalAction.INCIDENT_REPORT, idempotencyKey,
-                () -> exceptions.report(scope, tripId, request));
+                () -> {
+                    EvidenceUpload checked = video == null ? null : incidentEvidence.requireVideo(video);
+                    exceptions.report(scope, tripId, request);
+                    if (checked != null) {
+                        incidentEvidence.attachToOpenIncident(scope, tripId, request.tripStopId(),
+                                request.exceptionType(), checked);
+                    }
+                });
     }
 
     /**
@@ -147,9 +190,21 @@ public class PortalExecutionService {
     @Transactional
     public PortalTripDetailView recordDelivery(CompanyScope scope, UUID tripId, UUID stopId, UUID orderId,
             String idempotencyKey, PortalDeliveryCommand command) {
+        return recordDelivery(scope, tripId, stopId, orderId, idempotencyKey, command, null);
+    }
+
+    /**
+     * The same, with the payment taken at the door in the same request (V93, ADR-041): one offline entry
+     * for "delivered and paid", and the «Entregado» message - composed after this commits - already sees
+     * the amount. The collection is held to {@link CodCollectionService}'s rules after the result is
+     * recorded; a refused collection rolls the delivery back with it, so the driver corrects one entry.
+     */
+    @Transactional
+    public PortalTripDetailView recordDelivery(CompanyScope scope, UUID tripId, UUID stopId, UUID orderId,
+            String idempotencyKey, PortalDeliveryCommand command, CodCollectionService.CollectionCommand collection) {
         return execute(scope, tripId, stopId, orderId, PortalAction.DELIVERY_RECORD, idempotencyKey, () -> {
-            requireEvidenceAcceptable(command);
-            DeliveryResultRequest request = toRequest(scope, tripId, orderId, command);
+            PortalDeliveryCommand checked = requireEvidenceAcceptable(command);
+            DeliveryResultRequest request = toRequest(scope, tripId, orderId, checked);
             deliveries.record(scope, tripId, stopId, orderId, request);
             if (command.hasEvidence()) {
                 OrderDelivery delivery = orderDeliveries
@@ -161,7 +216,29 @@ public class PortalExecutionService {
                 if (command.signature() != null) {
                     evidence.attach(scope, tripId, delivery.id(), EvidenceType.SIGNATURE, null, command.signature());
                 }
+                if (checked.video() != null) {
+                    evidence.attach(scope, tripId, delivery.id(), EvidenceType.VIDEO, null, checked.video());
+                }
             }
+            if (collection != null) {
+                Trip trip = trips.findByIdAndCompanyId(tripId, scope.companyId()).orElseThrow();
+                collections.collect(scope, trip, stopId, orderId, collection,
+                        CodCollectionService.Source.CARRIER_PORTAL);
+            }
+        });
+    }
+
+    /**
+     * A payment taken at the door for an order already delivered at this stop (V93, ADR-041): the second
+     * payment of a split one, or the money that arrived after the goods. Same window, boundary and
+     * idempotency as every portal action.
+     */
+    @Transactional
+    public PortalTripDetailView collect(CompanyScope scope, UUID tripId, UUID stopId, UUID orderId,
+            String idempotencyKey, CodCollectionService.CollectionCommand command) {
+        return execute(scope, tripId, stopId, orderId, PortalAction.COD_COLLECT, idempotencyKey, () -> {
+            Trip trip = trips.findByIdAndCompanyId(tripId, scope.companyId()).orElseThrow();
+            collections.collect(scope, trip, stopId, orderId, command, CodCollectionService.Source.CARRIER_PORTAL);
         });
     }
 
@@ -193,6 +270,10 @@ public class PortalExecutionService {
                     + ": the portal records stops and deliveries only while it is on the road. Ask the office"
                     + " to correct it.");
         }
+        if (STOP_ACTIONS.contains(action)) {
+            // V82: with the company's load check REQUIRED, the driver confirms the load first.
+            loadChecks.requireBeforeStopAction(scope, trip);
+        }
 
         work.run();
 
@@ -208,9 +289,10 @@ public class PortalExecutionService {
         return portal.detail(scope, tripId);
     }
 
-    private void requireEvidenceAcceptable(PortalDeliveryCommand command) {
+    /** @return the command, its video (if any) typed by its bytes: sniffed here, before anything is written */
+    private PortalDeliveryCommand requireEvidenceAcceptable(PortalDeliveryCommand command) {
         if (!command.hasEvidence()) {
-            return;
+            return command;
         }
         if (!evidence.isEnabled()) {
             // 400 and not 503: no retry will help, and the offline queue must show it rather than
@@ -225,6 +307,7 @@ public class PortalExecutionService {
         if (command.signature() != null) {
             evidence.requireAcceptable(EvidenceType.SIGNATURE, command.signature());
         }
+        return command.video() == null ? command : command.withVideo(videoGate.sniffed(command.video()));
     }
 
     /**

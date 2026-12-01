@@ -31,6 +31,11 @@
 #
 #   Fingerprint lines (key=value) go to stdout; check results go to stderr.
 #
+#   PG_CLIENT_PREFIX   optional prefix for psql, e.g. "docker exec -i <container>" (scripts/ops/
+#                      rehearse-restore.sh uses it to run the server image's own client). The
+#                      read-only guard is then set per statement, since docker exec does not pass
+#                      PGOPTIONS through.
+#
 # Run it as the role the backend connects as: "can enter tms_app" is a property of that role. A
 # superuser can SET ROLE to anything and would pass that check regardless.
 #
@@ -39,9 +44,10 @@
 #   1  at least one check failed; do not put this database in service
 #   2  usage error, psql missing, or the database could not be reached
 #
-# NOT VERIFIED: this wrapper has been syntax-checked (bash -n) and never run against a database.
-# Its queries are the ones executed on 2026-09-15 on PostgreSQL 17.10 + PostGIS 3.6.2 and recorded
-# in BACKUP_AND_RESTORE.md; the plumbing around them is new.
+# VERIFIED 2026-11-30 (E4): run by scripts/ops/rehearse-restore.sh against a V90 source and its
+# restore into a fresh cluster (postgis/postgis:17-3.5) - a good restore passes with the baseline,
+# and the same restore without tms_app fails on exactly the discriminating checks. Results:
+# BACKUP_AND_RESTORE.md section 12.
 set -euo pipefail
 
 BASELINE=""
@@ -51,7 +57,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --baseline) BASELINE="${2:-}"; shift 2 ;;
     --) shift; PSQL_ARGS=("$@"); break ;;
-    -h|--help) sed -n '2,44p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,50p' "$0"; exit 0 ;;
     *) printf 'unknown argument: %s (try --help)\n' "$1" >&2; exit 2 ;;
   esac
 done
@@ -61,7 +67,11 @@ if [ -n "$BASELINE" ] && [ ! -r "$BASELINE" ]; then
   exit 2
 fi
 
-command -v psql >/dev/null 2>&1 || { printf '[fail] psql is not on PATH\n' >&2; exit 2; }
+# shellcheck disable=SC2206  # the prefix is meant to be word-split ("docker exec -i name")
+PREFIX=(${PG_CLIENT_PREFIX:-})
+if [ ${#PREFIX[@]} -eq 0 ]; then
+  command -v psql >/dev/null 2>&1 || { printf '[fail] psql is not on PATH\n' >&2; exit 2; }
+fi
 
 # Read-only for every statement of every session this script opens.
 export PGOPTIONS="${PGOPTIONS:+$PGOPTIONS }-c default_transaction_read_only=on"
@@ -76,7 +86,8 @@ note() { printf '\033[1;34m[info]\033[0m %s\n' "$1" >&2; }
 # One scalar, or the literal ERROR if the statement failed. Never aborts the script.
 q() {
   local out
-  if out=$(psql -X -w -q -A -t -v ON_ERROR_STOP=1 ${PSQL_ARGS[@]+"${PSQL_ARGS[@]}"} -c "$1" 2>/dev/null); then
+  if out=$("${PREFIX[@]+"${PREFIX[@]}"}" psql -X -w -q -A -t -v ON_ERROR_STOP=1 ${PSQL_ARGS[@]+"${PSQL_ARGS[@]}"} \
+      -c "SET default_transaction_read_only = on" -c "$1" 2>/dev/null); then
     printf '%s' "$out" | tr -d '\r' | sed -n '1p'
   else
     printf 'ERROR'
@@ -84,6 +95,10 @@ q() {
 }
 
 record() { FINGERPRINT+=("$1=$2"); printf '%s=%s\n' "$1" "$2"; }
+
+md5_of_stdin() {
+  if command -v md5sum >/dev/null 2>&1; then md5sum | awk '{print $1}'; else md5 -q; fi
+}
 
 # expect <label> <actual> <expected>
 expect() {
@@ -116,6 +131,19 @@ record history_md5  "$(q "SELECT md5((SELECT string_agg(version || ':' || coales
 record latest_version "$(q "SELECT version FROM tms.flyway_schema_history WHERE success AND version IS NOT NULL ORDER BY installed_rank DESC LIMIT 1")"
 expect "failed migrations in history" "$(q "SELECT count(*) FROM tms.flyway_schema_history WHERE NOT success")" "0"
 
+# Every table's exact row count, as one fingerprint: "identical row counts" becomes a comparison, not
+# a memory. The connection role owns the tables, so RLS does not filter these counts.
+ROW_COUNTS="$(q "SELECT string_agg(c.relname || ':' || (xpath('/row/n/text()', query_to_xml(format('SELECT count(*) AS n FROM tms.%I', c.relname), false, true, '')))[1]::text, ',' ORDER BY c.relname) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'tms' AND c.relkind = 'r'")"
+if [ "$ROW_COUNTS" = "ERROR" ] || [ -z "$ROW_COUNTS" ]; then
+  fail "could not count the rows of the tms tables"
+else
+  COUNT_LINES="$(printf '%s' "$ROW_COUNTS" | tr ',' '\n')"
+  record tables "$(printf '%s\n' "$COUNT_LINES" | grep -c ':')"
+  record rows_total "$(printf '%s\n' "$COUNT_LINES" | awk -F: '{s += $2} END {print s + 0}')"
+  record row_counts_md5 "$(printf '%s' "$ROW_COUNTS" | md5_of_stdin)"
+  record rows_transport_order "$(printf '%s\n' "$COUNT_LINES" | sed -n 's/^transport_order://p')"
+fi
+
 # ---------------------------------------------------------------------------
 # 2. The runtime role - the part pg_dump does not carry
 # ---------------------------------------------------------------------------
@@ -127,7 +155,7 @@ else
   pass "role tms_app exists"
   expect "tms_app is NOLOGIN" "$(q "SELECT rolcanlogin FROM pg_roles WHERE rolname = 'tms_app'")" "f"
 
-  ENTERED=$(psql -X -w -q -A -t -v ON_ERROR_STOP=1 ${PSQL_ARGS[@]+"${PSQL_ARGS[@]}"} 2>/dev/null <<'SQL' | tr -d '\r' | sed -n '1p' || true
+  ENTERED=$("${PREFIX[@]+"${PREFIX[@]}"}" psql -X -w -q -A -t -v ON_ERROR_STOP=1 ${PSQL_ARGS[@]+"${PSQL_ARGS[@]}"} 2>/dev/null <<'SQL' | tr -d '\r' | sed -n '1p' || true
 BEGIN READ ONLY;
 SET LOCAL ROLE tms_app;
 SELECT current_user;
@@ -157,6 +185,14 @@ fi
 
 record policies_to_tms_app "$(q "SELECT count(*) FROM pg_policies WHERE schemaname = 'tms' AND 'tms_app'::name = ANY (roles)")"
 record rls_tables "$(q "SELECT count(*) FILTER (WHERE relrowsecurity) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'tms' AND c.relkind = 'r'")"
+
+# Extensions and the constraints that need them: a dump of `tms` alone does not carry btree_gist, and
+# without it the exclusion constraints of V41/V48 (no double-booked dock, no overlapping cost profile)
+# are not restored - an integrity rule gone with no error at runtime.
+record extensions "$(q "SELECT string_agg(extname, ',' ORDER BY extname) FROM pg_extension WHERE extname <> 'plpgsql'")"
+record constraints "$(q "SELECT count(*) FROM pg_constraint k JOIN pg_namespace n ON n.oid = k.connamespace WHERE n.nspname = 'tms'")"
+record exclusion_constraints "$(q "SELECT count(*) FROM pg_constraint k JOIN pg_namespace n ON n.oid = k.connamespace WHERE n.nspname = 'tms' AND k.contype = 'x'")"
+record indexes "$(q "SELECT count(*) FROM pg_indexes WHERE schemaname = 'tms'")"
 record default_acls_to_tms_app "$(q "SELECT count(*) FROM pg_default_acl d JOIN pg_namespace n ON n.oid = d.defaclnamespace WHERE n.nspname = 'tms' AND d.defaclacl::text LIKE '%tms_app=%'")"
 
 if [ "$ROLE_EXISTS" = "1" ]; then

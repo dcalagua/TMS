@@ -3,6 +3,7 @@ package com.ebim.tms.architecture;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ebim.tms.iam.provisioning.security.PlatformCaller;
+import com.ebim.tms.tracking.application.GpsWebhookService;
 import com.ebim.tms.integration.application.IntegrationPrincipal;
 import com.ebim.tms.shared.security.CompanyScope;
 import com.tngtech.archunit.core.domain.JavaClass;
@@ -106,7 +107,28 @@ class EndpointContractTest {
             "NotificationController#markAllRead",
             "IntegrationIdentityController#ping",
             "PlatformProvisioningController#health",
-            "PublicTrackingController#view");
+            "PublicTrackingController#view",
+            // V80, ADR-029 addendum: the delivery survey - the same chain, token and limits as #view; it
+            // writes one immutable rating of the link's own order, once, and every refusal is the same 404.
+            "PublicTrackingController#survey",
+            // ADR-038: the signed order webhooks of Shopify and WooCommerce, on a chain of their own that reads
+            // no credential and admits only these two POSTs. The credential is the HMAC of the raw body under
+            // the connector's secret, verified before anything is read or written; the company is the
+            // connector's, and the work runs as its integration credential under RLS.
+            "CommerceWebhookController#shopify",
+            "CommerceWebhookController#woocommerce",
+            // V92: Jumpseller and Tiendanube on the same chain, by the same rule (Tiendanube also checks the
+            // store id in the body against the connector before reading the order from its API).
+            "CommerceWebhookController#jumpseller",
+            "CommerceWebhookController#tiendanube",
+            // V86, ADR-029 addendum 2: the tracking widget lookup - the same chain; the widget key is a public
+            // identifier, the order number and the consignee's last four phone digits are the proof, every
+            // refusal is the same 404 after the same minimum time, and it is limited per address, per key
+            // and per order (lockout).
+            "PublicTrackingController#widgetLookup",
+            // V93, ADR-041 / ADR-029 addendum 3: the delivery receipt PDF - the same chain, token, limits and 404
+            // as #view; a read of what the page shows plus the photos, the signature and what was collected.
+            "PublicTrackingController#proofOfDelivery");
 
     /**
      * Every permission-guarded user-facing handler declares the scope its permission is evaluated
@@ -121,13 +143,17 @@ class EndpointContractTest {
      * <p>The MasterAdmin provisioning handlers are excluded for the same reason, one level up: they
      * create the company, so there is no company to scope them to. They are recognised by taking a
      * {@link PlatformCaller}, which only the MasterAdmin chain produces, and are guarded by scope.
+     *
+     * <p>The GPS vendor webhook (V85) is machine-to-machine too: its tenant is the connection's company,
+     * resolved from the signed URL by {@code GpsWebhookAuthenticationFilter}. It is recognised by taking
+     * a {@link GpsWebhookService.Caller}, which only that filter produces.
      */
     @ArchTest
     void permission_guarded_endpoints_declare_the_company_they_are_scoped_to(JavaClasses classes) {
         List<String> offenders = new ArrayList<>();
         for (Method handler : handlersIn(classes)) {
             if (!handler.isAnnotationPresent(PreAuthorize.class) || takes(handler, IntegrationPrincipal.class)
-                    || takes(handler, PlatformCaller.class)) {
+                    || takes(handler, PlatformCaller.class) || takes(handler, GpsWebhookService.Caller.class)) {
                 continue;
             }
             if (!takes(handler, CompanyScope.class)) {

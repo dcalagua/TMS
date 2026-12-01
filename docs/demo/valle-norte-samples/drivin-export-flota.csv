@@ -1,0 +1,6 @@
+Patente,Tipo de vehículo,Capacidad (ton),Capacidad m3,Pallets,Estado
+abc-101,C2,"3,5",18,6,Disponible
+BCD-202,C2,"3,5",18,6,Disponible
+CDE-303,C3,8,32,12,Taller
+DEF-404,C3,8,32,12,Disponible
+EFG-505,FURGON,"1,5",9,2,Disponible

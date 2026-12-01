@@ -46,6 +46,32 @@ public class PublicApiPaths {
     }
 
     /**
+     * The delivery survey of a tracking link (V80, ADR-029 addendum): {@code POST} only, the token and the
+     * literal {@code survey}. The one write of the anonymous area - a rating of the link's own order, once.
+     */
+    public String trackingSurvey() {
+        return properties.basePath() + "/public/tracking/*/survey";
+    }
+
+    /**
+     * The «Constancia de entrega» of a tracking link (V93, ADR-041, ADR-029 addendum 3): {@code GET} only,
+     * the token and the literal {@code proof-of-delivery}. A PDF of what the page already shows, plus the
+     * photos, the signature and what was collected; every refusal is the page's 404.
+     */
+    public String trackingProofOfDelivery() {
+        return properties.basePath() + "/public/tracking/*/proof-of-delivery";
+    }
+
+    /**
+     * The tracking widget lookup (V86, ADR-029 addendum 2): {@code POST} only, the literal {@code widget}, a
+     * public widget key and the literal {@code lookup}. An order number and the consignee's last four phone
+     * digits for a short-lived tracking link; every refusal is the same 404.
+     */
+    public String trackingWidgetLookup() {
+        return properties.basePath() + "/public/tracking/widget/*/lookup";
+    }
+
+    /**
      * «¿Olvidaste tu contraseña?» (ADR-031): anonymous because the person cannot sign in. It reveals
      * nothing - the answer is the same for every address - and it is rate limited.
      */

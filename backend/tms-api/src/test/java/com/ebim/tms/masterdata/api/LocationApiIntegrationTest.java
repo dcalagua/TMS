@@ -187,6 +187,33 @@ class LocationApiIntegrationTest {
     }
 
     @Nested
+    @DisplayName("the notice email (V86)")
+    class NoticeEmail {
+
+        @Test
+        @DisplayName("an email is kept with its domain in lower case, cleared by an update without it, and a "
+                + "malformed one is refused")
+        void contactEmail() throws Exception {
+            String withEmail = locationRequest("MAIL-1", "STORE", "[\"DESTINATION\"]", null, null, null)
+                    .replace("\"serviceTimeMinutes\":25,", "\"serviceTimeMinutes\":25,"
+                            + "\"contactEmail\":\"Recepcion@Tienda.PE\",");
+            String body = create(COMPANY_A, withEmail);
+            assertThat((String) JsonPath.read(body, "$.contactEmail")).isEqualTo("Recepcion@tienda.pe");
+
+            String id = JsonPath.read(body, "$.id");
+            mockMvc.perform(asAdmin(put(BASE + "/" + id), COMPANY_A).contentType(MediaType.APPLICATION_JSON)
+                            .content(locationRequest("MAIL-1", "STORE", "[\"DESTINATION\"]", null, null, null)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.contactEmail").isEmpty());
+
+            mockMvc.perform(asAdmin(post(BASE), COMPANY_A).contentType(MediaType.APPLICATION_JSON)
+                            .content(withEmail.replace("MAIL-1", "MAIL-2").replace("Recepcion@Tienda.PE",
+                                    "no es un correo")))
+                    .andExpect(status().isBadRequest());
+        }
+    }
+
+    @Nested
     @DisplayName("the geofence (V43)")
     class Geofence {
 

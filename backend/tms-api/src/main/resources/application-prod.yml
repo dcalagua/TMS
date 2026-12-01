@@ -15,7 +15,14 @@ spring:
     enabled: true
 
 server:
-  forward-headers-strategy: framework
+  # NATIVE, not FRAMEWORK (security review 2026-11-30, NS-02). Spring's ForwardedHeaderFilter takes the
+  # client address from the LEFTMOST X-Forwarded-For value, which the caller writes itself, so every
+  # per-address limit of the anonymous routes (tracking link, survey, widget lookup, password reset) could
+  # be sidestepped by sending a new X-Forwarded-For each time. Tomcat's RemoteIpValve walks the header from
+  # the right and stops at the first address that is not a trusted proxy - the one the edge proxy saw.
+  # Trusted proxies are Spring Boot's default private ranges; a platform whose edge connects from elsewhere
+  # sets SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES (a regex) rather than going back to FRAMEWORK.
+  forward-headers-strategy: native
 
 tms:
   api:
@@ -66,3 +73,16 @@ logging:
   level:
     root: WARN
     com.ebim.tms: INFO
+    # Flyway's "Successfully validated N migrations" / "Migrating schema to version ..." / "Schema is up
+    # to date" are the deploy log's record of what a boot did to the schema, and the lines
+    # BACKUP_AND_RESTORE.md section 8 tells an operator to find. Under root WARN they were silent.
+    # A handful of lines per boot.
+    org.flywaydb: INFO
+  structured:
+    format:
+      # One JSON object per line instead of the text pattern, for a log platform that indexes fields
+      # (Render log streams to Datadog, Grafana Loki, Better Stack...). TMS_LOG_FORMAT=ecs (Elastic
+      # Common Schema) or logstash; empty - the default - keeps the human-readable pattern, which is
+      # what the Render console shows best. The correlation id travels either way: it is in the MDC,
+      # and both JSON formats publish the MDC as fields.
+      console: ${TMS_LOG_FORMAT:}

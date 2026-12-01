@@ -245,5 +245,19 @@ public enum AuditAction {
     /** A claim was withdrawn before a decision, with a reason. */
     CLAIM_CANCELLED,
     /** A photo or document was attached to a claim. */
-    CLAIM_EVIDENCE_ADDED
+    CLAIM_EVIDENCE_ADDED,
+    /** An order's cash-on-delivery terms were set or changed (V93, ADR-041); on the order. */
+    COD_EXPECTATION_SET,
+    /** An order's cash-on-delivery terms were removed: nothing to collect any more. */
+    COD_EXPECTATION_REMOVED,
+    /** A payment taken at the door was recorded, by the driver or the office; on the trip. */
+    COD_COLLECTED,
+    /** The office corrected what was collected for an order, with a reason; on the trip. */
+    COD_ADJUSTED,
+    /** The office counted the cash a driver handed in (first pair of eyes). */
+    COD_HANDOVER_RECORDED,
+    /** Somebody other than whoever counted it confirmed the hand-over (second pair of eyes). */
+    COD_HANDOVER_CONFIRMED,
+    /** The hand-over count was rejected with a reason, leaving room for a recount. */
+    COD_HANDOVER_REJECTED
 }

@@ -5,7 +5,7 @@ import {
   Box, Button, ButtonBase, Chip, Paper, Tab, Tabs, Typography, useMediaQuery, useTheme,
 } from "@mui/material";
 import {
-  ArrowBackRounded, BoltRounded, AddRounded, LocalShippingRounded, CheckRounded,
+  ArrowBackRounded, BoltRounded, AddRounded, LocalShippingRounded, CheckRounded, ScienceRounded,
 } from "@mui/icons-material";
 import type { ApiError } from "../../shared/api/httpClient";
 import {
@@ -220,6 +220,14 @@ export function PlanningBoardPage() {
         refreshing={runQuery.isFetching}
         actions={
           <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
+            {/* ADR-040: el mismo día con otras flotas, ventanas o depósitos. Solo lee: lo puede
+                abrir quien puede previsualizar el auto-plan. */}
+            {isDraft && hasPermission("orders.order:read") && (
+              <Button component={Link} to={`/planning/fleet-simulator?run=${runId}`} variant="outlined" color="inherit"
+                startIcon={<ScienceRounded />} sx={{ borderColor: "divider" }}>
+                {t("Simular flota")}
+              </Button>
+            )}
             {isDraft && canManageTrips && (
               <>
                 {/* Secundario y no principal: el plan que arma una persona sigue siendo el camino

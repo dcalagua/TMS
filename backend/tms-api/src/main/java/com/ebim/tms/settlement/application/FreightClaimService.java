@@ -755,6 +755,8 @@ public class FreightClaimService {
         return switch (type) {
             case "DELIVERY_REJECTED" -> ClaimType.DAMAGE;
             case "OTHER" -> ClaimType.OTHER;
+            // V82: the driver's load check found goods missing or damaged at the dock.
+            case "LOAD_DISCREPANCY" -> ClaimType.SHORTAGE;
             default -> ClaimType.DELAY;
         };
     }

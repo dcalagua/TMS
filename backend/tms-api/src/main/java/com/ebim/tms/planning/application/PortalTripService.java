@@ -9,9 +9,11 @@ import com.ebim.tms.planning.infrastructure.DocumentDeliveryQueries;
 import com.ebim.tms.planning.infrastructure.DocumentDeliveryQueries.PortalTripRow;
 import com.ebim.tms.planning.infrastructure.DocumentDeliveryRepository;
 import com.ebim.tms.planning.infrastructure.PlanningRunRepository;
+import com.ebim.tms.planning.infrastructure.CodCollectionStore;
 import com.ebim.tms.planning.infrastructure.TripRepository;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
+import com.ebim.tms.shared.reference.CashOnDeliveryLookupPort;
 import com.ebim.tms.shared.reference.MasterReference;
 import com.ebim.tms.shared.reference.OrderReferencePort;
 import com.ebim.tms.shared.reference.OriginLookupPort;
@@ -58,12 +60,17 @@ public class PortalTripService {
     private final TripViewAssembler assembler;
     private final Clock clock;
     private final OrderReferencePort orderReferencePort;
+    private final CashOnDeliveryLookupPort cashOnDeliveryTerms;
+    private final CodCollectionStore codCollections;
 
     @SuppressWarnings("java:S107")
     public PortalTripService(DocumentDeliveryQueries queries, DocumentDeliveryRepository deliveries,
             DocumentDeliveryEvidenceRepository evidence, DocumentDeliveryViews views,
             DocumentEvidenceStore evidenceStore, TripRepository trips, PlanningRunRepository planningRuns,
-            OriginLookupPort origins, TripViewAssembler assembler, Clock clock, OrderReferencePort orderReferencePort) {
+            OriginLookupPort origins, TripViewAssembler assembler, Clock clock, OrderReferencePort orderReferencePort,
+            CashOnDeliveryLookupPort cashOnDeliveryTerms, CodCollectionStore codCollections) {
+        this.cashOnDeliveryTerms = cashOnDeliveryTerms;
+        this.codCollections = codCollections;
         this.orderReferencePort = orderReferencePort;
         this.queries = queries;
         this.deliveries = deliveries;
@@ -140,6 +147,8 @@ public class PortalTripService {
                         Collectors.toList()));
         // V75: the products of each order that travels whole, so a partial delivery can name them.
         Map<UUID, List<PortalStopOrderView.PortalOrderLineView>> linesByOrder = orderLinesOf(scope, plan);
+        // V93 (ADR-041): what each order asks to be collected at the door, and what is already recorded.
+        Map<UUID, PortalStopOrderView.PortalCashOnDeliveryView> codByOrder = cashOnDeliveryOf(scope, tripId, plan);
         Map<String, OrderDeliveryView> deliveryByStopAndOrder = plan.deliveries().stream()
                 .collect(Collectors.toMap(delivery -> delivery.tripStopId() + "|" + delivery.orderId(),
                         delivery -> delivery, (left, right) -> left));
@@ -152,7 +161,8 @@ public class PortalTripService {
                             assignment.customerName(), assignment.assignedWeightKg(), assignment.assignedVolumeM3(),
                             assignment.assignedPallets(),
                             portalDelivery(deliveryByStopAndOrder.get(stop.id() + "|" + assignment.orderId())),
-                            linesByOrder.getOrDefault(assignment.orderId(), List.of())))
+                            linesByOrder.getOrDefault(assignment.orderId(), List.of()),
+                            codByOrder.get(assignment.orderId())))
                     .toList();
             stops.add(new PortalStopView(stop.id(), stop.sequence(), stop.destinationName(), stop.address(),
                     stop.contactName(), stop.contactPhone(), stop.deliveryInstructions(),
@@ -167,10 +177,53 @@ public class PortalTripService {
         List<PortalIncidentView> incidents = plan.exceptions().stream()
                 .map(exception -> new PortalIncidentView(exception.id(), exception.tripStopId(),
                         exception.stopSequence(), exception.exceptionType(), exception.status(),
-                        exception.reportedAt(), exception.notes(), exception.resolvedAt()))
+                        exception.reportedAt(), exception.notes(), exception.resolvedAt(), exception.videoCount()))
                 .toList();
+        // ADR-037: a stop order the office changed after departure is news to the driver.
+        PortalTripDetailView.RouteChange routeChange = trip.sequenceChangedAt() != null
+                && trip.actualDepartureAt() != null && trip.sequenceChangedAt().isAfter(trip.actualDepartureAt())
+                ? new PortalTripDetailView.RouteChange(trip.sequenceChangedAt(), trip.sequenceSource(),
+                        trip.sequenceBaselineKm(), trip.sequenceResultKm())
+                : null;
         return new PortalTripDetailView(summaries(scope, List.of(row)).get(0), evidenceStore.isEnabled(), stops,
-                incidents);
+                incidents, routeChange);
+    }
+
+    /**
+     * The cash-on-delivery block of each order of the trip that has terms (V93): one batched read of the
+     * terms through the orders port, one read of the trip's collections. Collections of the order on
+     * another trip count towards what is covered, so a second attempt does not ask for the money twice.
+     */
+    private Map<UUID, PortalStopOrderView.PortalCashOnDeliveryView> cashOnDeliveryOf(CompanyScope scope,
+            UUID tripId, TripDetailView plan) {
+        Set<UUID> orderIds = plan.assignments().stream().map(TripAssignmentView::orderId).collect(Collectors.toSet());
+        Map<UUID, CashOnDeliveryLookupPort.CashOnDeliveryTerms> terms =
+                cashOnDeliveryTerms.termsOf(orderIds, scope.companyId());
+        if (terms.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, List<CodCollectionStore.CollectionRow>> onTrip = codCollections.forTrip(scope.companyId(), tripId)
+                .stream().collect(Collectors.groupingBy(CodCollectionStore.CollectionRow::orderId));
+        Map<UUID, PortalStopOrderView.PortalCashOnDeliveryView> byOrder = new HashMap<>();
+        terms.forEach((orderId, term) -> {
+            List<CodCollectionStore.CollectionRow> everywhere = codCollections.forOrder(scope.companyId(), orderId);
+            java.math.BigDecimal paid = everywhere.stream().filter(row -> row.method().isMoney())
+                    .map(CodCollectionStore.CollectionRow::amount).reduce(java.math.BigDecimal.ZERO,
+                            java.math.BigDecimal::add);
+            java.math.BigDecimal credit = everywhere.stream().filter(row -> !row.method().isMoney())
+                    .map(CodCollectionStore.CollectionRow::amount).reduce(java.math.BigDecimal.ZERO,
+                            java.math.BigDecimal::add);
+            java.math.BigDecimal remaining = term.amount().subtract(paid).subtract(credit)
+                    .max(java.math.BigDecimal.ZERO);
+            byOrder.put(orderId, new PortalStopOrderView.PortalCashOnDeliveryView(term.currency(), term.amount(),
+                    term.acceptedMethods(), paid, credit, remaining,
+                    onTrip.getOrDefault(orderId, List.of()).stream()
+                            .map(row -> new PortalStopOrderView.PortalCollectionView(row.id(), row.kind(),
+                                    row.method(), row.amount(), row.reference(), row.collectedAt(), row.hasVoucher(),
+                                    row.source()))
+                            .toList()));
+        });
+        return byOrder;
     }
 
     /**

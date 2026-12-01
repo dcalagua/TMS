@@ -1,15 +1,15 @@
-import { keepPreviousData, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useState, type ReactNode } from "react";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Box, Button, Tooltip, Typography } from "@mui/material";
 import {
   AddRounded, UploadRounded, AssignmentTurnedInRounded, EditRounded, VisibilityRounded,
-  CheckCircleRounded, CancelRounded, ReplayRounded,
+  CheckCircleRounded, CancelRounded, ReplayRounded, AutoAwesomeRounded, BoltRounded,
 } from "@mui/icons-material";
 import { fetchDestinations } from "../../shared/api/destinationsApi";
 import type { ApiError } from "../../shared/api/httpClient";
 import {
-  ORDER_STATUSES, REOPENABLE_ORDER_STATUSES, cancelOrder, fetchOrders,
+  REOPENABLE_ORDER_STATUSES, cancelOrder, fetchOrderStatusCounts, fetchOrders,
   reopenOrderForPlanning,
   type OrderFulfillmentStatus, type OrderPriority, type OrderStatus, type OrderView,
 } from "../../shared/api/ordersApi";
@@ -25,10 +25,13 @@ import { confirmDialog, notifyError, notifySuccess, promptDialog } from "../../l
 import { enumLabel } from "../../lib/enums";
 import { T, type StatusTone } from "../../theme";
 import { t } from "../../lib/i18n";
-import { fmtDate, fmtDecimal, fmtQuantity, fmtVolumeM3, fmtWeightKg } from "../../lib/locale";
+import { fmtDate, fmtDecimal, fmtQuantity, fmtVolumeM3, fmtWeightKg, today } from "../../lib/locale";
+import { UrgentInsertionDrawer } from "../trips/dynamicPlanning/UrgentInsertionDrawer";
 import { OrderFormDrawer } from "./OrderFormDrawer";
 import { isPartlyPlanned } from "../../shared/api/ordersApi";
 import { OrderImportDrawer } from "./OrderImportDrawer";
+import { AiOrderIntakeDrawer } from "./AiOrderIntakeDrawer";
+import { AI_ACCENT } from "../../shared/ui/AiInsightCard";
 import { releaseWithOverride } from "../scheduling/releaseFlow";
 import { OrderFilterBar, OrderStatusTabs } from "./OrderFilters";
 import { DEFAULT_ORDER_FILTERS, type OrderFilters } from "./orderFilterModel";
@@ -55,7 +58,8 @@ const STATUS_TONE: Record<OrderStatus, StatusTone> = {
   CANCELLED: "cancelled",
 };
 
-type ModalState = { mode: "create" } | { mode: "edit"; orderId: string } | { mode: "import" } | null;
+type ModalState = { mode: "create" } | { mode: "edit"; orderId: string } | { mode: "import" } | { mode: "ai" }
+  | { mode: "urgent"; orderId: string; orderNumber: string } | null;
 
 /** Totales de las filas que están en pantalla. Deliberadamente no se presentan como una cifra de
  * toda la empresa: el backend pagina, así que lo que hay más allá de esta página simplemente no
@@ -144,9 +148,13 @@ export function OrdersPage() {
   const { selected, hasPermission } = useCompany();
   const companyId = selected?.id ?? "";
   const canManage = hasPermission("orders.order:manage");
+  // IA-4: leer pedidos de un correo o un WhatsApp. Solo quien puede crearlos, y con el copiloto.
+  const canUseAiIntake = canManage && hasPermission("intelligence.copilot:read");
+  // ADR-037: «Insertar como urgente» - un pedido liberado para hoy, en un viaje de hoy.
+  const canInsertUrgent = hasPermission("planning.trip:read");
   const queryClient = useQueryClient();
 
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [page, setPage] = useState(0);
   // `?orderNumber=` abre la lista ya filtrada: es el "Ir al pedido" de Programación y Liberación.
   // Los filtros se aplican al momento: no hay borrador ni botón de aplicar.
@@ -154,6 +162,23 @@ export function OrdersPage() {
     () => ({ ...DEFAULT_ORDER_FILTERS, orderNumber: searchParams.get("orderNumber") ?? "" }));
   const [modal, setModal] = useState<ModalState>(null);
   const setFilters = useCallback((next: OrderFilters) => { setFiltersState(next); setPage(0); }, []);
+
+  // Diseño v2, paleta de comandos: `?intake=ai` abre «Crear pedidos con IA» y `?order=<id>` la ficha
+  // de un pedido. Solo abren el cajón que la pantalla ya ofrecía, con su mismo permiso; el parámetro
+  // se consume para que recargar no lo vuelva a abrir.
+  const intakeParam = searchParams.get("intake");
+  const orderParam = searchParams.get("order");
+  useEffect(() => {
+    if (!intakeParam && !orderParam) return;
+    if (intakeParam === "ai" && canUseAiIntake) setModal({ mode: "ai" });
+    else if (orderParam) setModal({ mode: "edit", orderId: orderParam });
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.delete("intake");
+      next.delete("order");
+      return next;
+    }, { replace: true });
+  }, [intakeParam, orderParam, canUseAiIntake, setSearchParams]);
 
   const ordersQuery = useQuery({
     queryKey: ["orders", companyId, page, filters],
@@ -170,21 +195,16 @@ export function OrdersPage() {
     placeholderData: keepPreviousData,
   });
 
-  // Cuántos pedidos hay en cada estado con los demás filtros: una consulta de una fila por
-  // estado, de la que solo se lee `totalElements`. Es lo mismo que hace Inicio con sus contadores.
+  // Cuántos pedidos hay en cada estado con los demás filtros: una sola petición agrupada (E2,
+  // `GET /orders/status-counts`). Antes eran ocho `?size=1&status=X`, una por pestaña.
   const countFilters = { ...filters, status: "" as const };
-  const countQueries = useQueries({
-    queries: ORDER_STATUSES.map((status) => ({
-      queryKey: ["orders", companyId, "count", status, countFilters],
-      queryFn: ({ signal }: { signal: AbortSignal }) =>
-        fetchOrders({ companyId, page: 0, size: 1, ...filterQuery(countFilters), status, signal }),
-      enabled: companyId !== "",
-      placeholderData: keepPreviousData,
-    })),
+  const countsQuery = useQuery({
+    queryKey: ["orders", companyId, "status-counts", countFilters],
+    queryFn: ({ signal }) => fetchOrderStatusCounts({ companyId, ...filterQuery(countFilters), signal }),
+    enabled: companyId !== "",
+    placeholderData: keepPreviousData,
   });
-  const counts = countQueries.every((q) => q.data)
-    ? Object.fromEntries(ORDER_STATUSES.map((status, i) => [status, countQueries[i].data!.totalElements])) as Record<OrderStatus, number>
-    : undefined;
+  const counts: Record<OrderStatus, number> | undefined = countsQuery.data?.counts;
 
   const originsQuery = useQuery({
     queryKey: ["origins-for-order-filter", companyId],
@@ -407,6 +427,14 @@ export function OrdersPage() {
                     onSelect: () => void markReady(order),
                   }]
                 : []),
+              ...(canInsertUrgent && order.status === "READY_FOR_PLANNING" && order.serviceDate === today()
+                ? [{
+                    key: "urgent",
+                    label: t("Insertar como urgente"),
+                    icon: <BoltRounded />,
+                    onSelect: () => setModal({ mode: "urgent", orderId: order.id, orderNumber: order.orderNumber }),
+                  }]
+                : []),
               ...(reopenable
                 ? [{
                     key: "reopen",
@@ -449,6 +477,14 @@ export function OrdersPage() {
         refreshing={ordersQuery.isFetching}
         actions={canManage && (
           <>
+            {canUseAiIntake && (
+              <Button
+                variant="outlined" startIcon={<AutoAwesomeRounded />} onClick={() => setModal({ mode: "ai" })}
+                sx={{ color: AI_ACCENT, borderColor: AI_ACCENT, "&:hover": { borderColor: AI_ACCENT } }}
+              >
+                {t("Crear pedidos con IA")}
+              </Button>
+            )}
             <Button variant="outlined" startIcon={<UploadRounded />} onClick={() => setModal({ mode: "import" })}>
               {t("Importar")}
             </Button>
@@ -510,6 +546,15 @@ export function OrdersPage() {
             refresh();
           }}
         />
+      )}
+
+      {modal?.mode === "urgent" && (
+        <UrgentInsertionDrawer companyId={companyId} orderId={modal.orderId} orderNumber={modal.orderNumber}
+          canApply={hasPermission("planning.trip:manage")} onClose={() => setModal(null)} onApplied={refresh} />
+      )}
+
+      {modal?.mode === "ai" && (
+        <AiOrderIntakeDrawer companyId={companyId} onClose={() => setModal(null)} onCreated={refresh} />
       )}
 
       {modal?.mode === "import" && (

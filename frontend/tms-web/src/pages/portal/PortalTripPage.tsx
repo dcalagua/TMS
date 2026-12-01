@@ -1,7 +1,8 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
-  Alert, Box, Button, ButtonBase, CircularProgress, Fab, IconButton, LinearProgress, Paper, Skeleton, Typography,
+  Alert, Badge, Box, Button, ButtonBase, CircularProgress, Fab, IconButton, LinearProgress, Paper, Skeleton, Tab, Tabs,
+  Typography,
 } from "@mui/material";
 import {
   ArrowBackRounded, ChevronRightRounded, CloudUploadRounded, ContentCopyRounded, DirectionsRounded, ErrorOutlineRounded,
@@ -21,12 +22,15 @@ import { confirmDialog, notifyError, notifySuccess, notifyWithAction, toast } fr
 import { authorizationLabel, logisticsDocumentLabel } from "../../shared/ui/logisticsDocumentLabel";
 import { R } from "../../theme";
 import { DocumentReportDrawer, type SaveOutcome } from "./DocumentReportDrawer";
+import { PositionSharingCard } from "./PositionSharing";
 import { OfflineBanner } from "./OfflineBanner";
+import { RouteChangeBanner } from "./RouteChangeBanner";
 import { usePortalOffline } from "./offline/offlineContext";
 import {
   applyOutboxOverlay, nextPendingDocument, type ShownDocument, type ShownOrder, type ShownTripDetail,
 } from "./offline/overlay";
 import { PortalDeliveryDrawer } from "./PortalDeliveryDrawer";
+import { PortalCollectionDrawer } from "./PortalCollectionDrawer";
 import { PortalProblemDrawer } from "./PortalProblemDrawer";
 import { StopExecution, TripIncidents } from "./PortalStopExecution";
 import {
@@ -37,6 +41,9 @@ import { usePortalQuery } from "./offline/usePortalQuery";
 import { describeLoadError, portalTripKey } from "./portalReport";
 import { PORTAL_BAR_HEIGHT, SAFE_AREA, directionsUrl, PORTAL_PAGE_GRID } from "./portalUi";
 import { arrivalPosition } from "./arrivalPosition";
+import { PortalTripChat, usePortalUnread } from "./PortalTripChat";
+import { PortalLoadCheckCard, PortalLoadCheckDrawer, usePortalLoadCheck } from "./PortalLoadCheck";
+import { StopLocationProposal, usePortalProposals } from "./PortalLocationProposal";
 
 type ShownStop = ShownTripDetail["stops"][number];
 
@@ -64,8 +71,16 @@ export function PortalTripPage() {
   const companyId = selected?.id ?? "";
   const [openDocumentId, setOpenDocumentId] = useState<string | null>(null);
   const [deliveryFor, setDeliveryFor] = useState<{ stopId: string; stopLabel: string; order: ShownOrder } | null>(null);
+  // V93: «Registrar cobro» de un pedido ya entregado.
+  const [collectFor, setCollectFor] = useState<{ stopId: string; stopLabel: string; order: ShownOrder } | null>(null);
   const [problem, setProblem] = useState<{ mode: "incident" | "fail"; stop: { id: string; label: string } | null } | null>(null);
   const [busy, setBusy] = useState(false);
+  // V82: la ruta o el chat con la oficina; y la hoja de la confirmación de carga.
+  const [tab, setTab] = useState<"route" | "chat">("route");
+  const [loadCheckOpen, setLoadCheckOpen] = useState(false);
+  const unreadMessages = usePortalUnread(companyId, tripId);
+  const loadCheck = usePortalLoadCheck(companyId, tripId);
+  const proposalsQuery = usePortalProposals(companyId, tripId);
 
   const tripQuery = usePortalQuery({
     queryKey: portalTripKey(companyId, tripId),
@@ -110,6 +125,13 @@ export function PortalTripPage() {
 
   async function transition(stop: ShownTripDetail["stops"][number], move: PortalStopTransition) {
     if (!stop.stopId) return;
+    // V82: con la confirmación de carga obligatoria, ninguna parada empieza antes (el servidor
+    // también lo rechaza); se abre la hoja para hacerla.
+    if (loadCheck.blocksStops) {
+      toast(t("Primero confirma la carga del viaje."), "warning");
+      setLoadCheckOpen(true);
+      return;
+    }
     const label = stopLabelOf(stop);
     if (move === "fail") { setProblem({ mode: "fail", stop: { id: stop.stopId, label } }); return; }
     if (move === "complete" && stop.orders.some((order) => !order.delivery)) {
@@ -188,6 +210,11 @@ export function PortalTripPage() {
       ) : (
         <>
           <OfflineBanner savedAt={served?.savedAt ?? null} />
+          <RouteChangeBanner tripId={trip.tripId} change={detail.routeChange} onOpenChat={() => setTab("chat")} />
+          {canExecute && (
+            <PositionSharingCard onTheRoad={onTheRoad}
+              trip={{ tripId: trip.tripId, companyId, shipmentNumber: trip.shipmentNumber }} />
+          )}
 
           <Paper variant="outlined" sx={{ p: 1.5, borderRadius: `${R.lg}px`, display: "grid", gap: 0.5 }}>
             <InfoLine icon={<ScheduleRounded />}>
@@ -197,6 +224,32 @@ export function PortalTripPage() {
             <InfoLine icon={<PersonRounded />}>{trip.driverName ?? t("Sin conductor")}</InfoLine>
             {trip.originName && <InfoLine icon={<TripOriginRounded />}>{trip.originName}</InfoLine>}
           </Paper>
+
+          <Tabs
+            value={tab} onChange={(_, value: "route" | "chat") => setTab(value)} variant="fullWidth"
+            aria-label={t("Secciones del viaje")}
+            sx={{ minHeight: 48, borderBottom: "1px solid", borderColor: "divider" }}
+          >
+            <Tab value="route" label={t("Ruta")} sx={{ minHeight: 48, fontWeight: 800, fontSize: 16, textTransform: "none" }} />
+            <Tab
+              value="chat"
+              label={(
+                <Badge color="error" badgeContent={unreadMessages} invisible={unreadMessages === 0}>
+                  <span style={{ paddingRight: unreadMessages > 0 ? 12 : 0 }}>{t("Chat con oficina")}</span>
+                </Badge>
+              )}
+              sx={{ minHeight: 48, fontWeight: 800, fontSize: 16, textTransform: "none" }}
+            />
+          </Tabs>
+
+          {tab === "chat" ? (
+            <PortalTripChat companyId={companyId} tripId={tripId} shipmentNumber={trip.shipmentNumber}
+              canWrite={hasPermission(PORTAL_STOP_EXECUTE)} />
+          ) : (
+          <>
+          {onTheRoad && (
+            <PortalLoadCheckCard state={loadCheck} canExecute={canExecute} onOpen={() => setLoadCheckOpen(true)} />
+          )}
 
           {!detail.evidenceEnabled && (
             <Alert severity="warning" sx={{ fontSize: 15 }}>
@@ -226,21 +279,31 @@ export function PortalTripPage() {
                   last={index === detail.stops.length - 1}
                   onOpen={(doc) => setOpenDocumentId(doc.documentId)}
                   execution={stop.stopId === null ? null : (
-                    <StopExecution
-                      stop={stop} canExecute={canExecute} canReport={canReport} busy={busy}
-                      onTransition={(move) => void transition(stop, move)}
-                      onDelivery={(order) => stop.stopId && setDeliveryFor({ stopId: stop.stopId, stopLabel: stopLabelOf(stop), order })}
-                      onIncident={() => stop.stopId && setProblem({ mode: "incident", stop: { id: stop.stopId, label: stopLabelOf(stop) } })}
-                    />
+                    <>
+                      <StopExecution
+                        stop={stop} canExecute={canExecute} canReport={canReport} busy={busy}
+                        onTransition={(move) => void transition(stop, move)}
+                        onDelivery={(order) => stop.stopId && setDeliveryFor({ stopId: stop.stopId, stopLabel: stopLabelOf(stop), order })}
+                        onCollect={(order) => stop.stopId && setCollectFor({ stopId: stop.stopId, stopLabel: stopLabelOf(stop), order })}
+                        onIncident={() => stop.stopId && setProblem({ mode: "incident", stop: { id: stop.stopId, label: stopLabelOf(stop) } })}
+                      />
+                      <StopLocationProposal
+                        companyId={companyId} tripId={tripId} shipmentNumber={trip.shipmentNumber}
+                        stopId={stop.stopId} stopLabel={stopLabelOf(stop)}
+                        proposals={proposalsQuery.data?.data ?? []} canPropose={canExecute}
+                      />
+                    </>
                   )}
                 />
               ))}
             </Box>
           )}
+          </>
+          )}
         </>
       )}
 
-      {nextPending && !openDocument && !deliveryFor && !problem && (
+      {tab === "route" && nextPending && !openDocument && !deliveryFor && !collectFor && !problem && !loadCheckOpen && (
         <Fab
           variant="extended" color="primary" onClick={() => setOpenDocumentId(nextPending.documentId)}
           aria-label={t("Siguiente pendiente: {{doc}}", { doc: `${logisticsDocumentLabel(nextPending.documentType, nextPending.fiscal, true)} ${nextPending.documentNumber}` })}
@@ -282,6 +345,33 @@ export function PortalTripPage() {
         />
       )}
 
+      {collectFor && collectFor.order.cashOnDelivery && detail && (
+        <PortalCollectionDrawer
+          key={`${collectFor.stopId}|${collectFor.order.orderId}|cod`}
+          companyId={companyId}
+          tripId={tripId}
+          shipmentNumber={detail.trip.shipmentNumber}
+          stopId={collectFor.stopId}
+          stopLabel={collectFor.stopLabel}
+          order={{ ...collectFor.order, cashOnDelivery: collectFor.order.cashOnDelivery }}
+          evidenceEnabled={detail.evidenceEnabled}
+          onClose={() => setCollectFor(null)}
+          onSaved={(outcome) => executed(outcome, t("Cobro registrado"))}
+        />
+      )}
+
+      {loadCheckOpen && detail && (
+        <PortalLoadCheckDrawer
+          companyId={companyId}
+          tripId={tripId}
+          shipmentNumber={detail.trip.shipmentNumber}
+          stops={detail.stops}
+          photosEnabled={detail.evidenceEnabled && (loadCheck.view?.photosEnabled ?? true)}
+          onClose={() => setLoadCheckOpen(false)}
+          onSaved={(outcome) => executed(outcome, t("Carga confirmada"))}
+        />
+      )}
+
       {problem && detail && (
         <PortalProblemDrawer
           companyId={companyId}
@@ -290,6 +380,7 @@ export function PortalTripPage() {
           mode={problem.mode}
           stop={problem.stop}
           onClose={() => setProblem(null)}
+          evidenceEnabled={detail.evidenceEnabled}
           onSaved={(outcome) => executed(outcome, problem.mode === "fail" ? t("Parada actualizada") : t("Incidencia reportada"))}
         />
       )}

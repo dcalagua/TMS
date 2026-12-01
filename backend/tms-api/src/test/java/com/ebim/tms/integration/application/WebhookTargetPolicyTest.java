@@ -127,4 +127,32 @@ class WebhookTargetPolicyTest {
         assertThat(strict.rejectionReasonAtSendTime("https://127.0.0.1/hooks")).isNotNull();
         assertThat(permissive.rejectionReasonAtSendTime("https://127.0.0.1/hooks")).isNull();
     }
+
+    @Test
+    @DisplayName("V92: a private network may be admitted for an on-premises ERP, never loopback, link-local or http")
+    void siteLocalWidening() {
+        // Refused by default, as every private address is.
+        assertThatThrownBy(() -> strict.requireAllowed("https://10.20.0.5:50000"))
+                .isInstanceOf(InvalidRequestException.class);
+        // Admitted when the deployment allows it for SAP B1: RFC 1918, ULA and CGNAT.
+        assertThat(strict.requireAllowed("https://10.20.0.5:50000", true)).isEqualTo("https://10.20.0.5:50000");
+        assertThat(strict.requireAllowed("https://192.168.1.20:50000", true)).isNotNull();
+        assertThat(strict.requireAllowed("https://172.16.4.4:50000", true)).isNotNull();
+        assertThat(strict.requireAllowed("https://100.64.1.1:50000", true)).isNotNull();
+        assertThat(strict.requireAllowed("https://[fd12:3456::1]:50000", true)).isNotNull();
+        // Never the machine itself, the cloud metadata address, the wildcard - and still https only.
+        assertThatThrownBy(() -> strict.requireAllowed("https://127.0.0.1:50000", true))
+                .isInstanceOf(InvalidRequestException.class);
+        assertThatThrownBy(() -> strict.requireAllowed("https://169.254.169.254/latest/meta-data", true))
+                .isInstanceOf(InvalidRequestException.class);
+        assertThatThrownBy(() -> strict.requireAllowed("https://0.0.0.0:50000", true))
+                .isInstanceOf(InvalidRequestException.class);
+        assertThatThrownBy(() -> strict.requireAllowed("https://[::1]:50000", true))
+                .isInstanceOf(InvalidRequestException.class);
+        assertThatThrownBy(() -> strict.requireAllowed("http://10.20.0.5:50000", true))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessageContaining("https");
+        assertThat(strict.rejectionReasonAtSendTime("https://10.20.0.5:50000", true)).isNull();
+        assertThat(strict.rejectionReasonAtSendTime("https://10.20.0.5:50000")).isNotNull();
+    }
 }

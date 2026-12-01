@@ -100,6 +100,10 @@ class SchemaExposureIntegrationTest {
             // V74: customer tracking links (ADR-029). Revoked, never deleted; only revocation and the
             // view counter are updatable (column grants).
             "tracking_link",
+            // V77: the AI usage ledger (ADR-035). Append-only: SELECT and INSERT only.
+            "ai_usage",
+            // V84: the fitted delay-risk model (ADR-036). One row per company, replaced by each fit.
+            "delay_risk_model",
             // V55: the documents that travel with orders (ADR-015).
             "logistics_document", "logistics_document_order",
             // V69: the destinatarios of a guide (ADR-028).
@@ -109,12 +113,29 @@ class SchemaExposureIntegrationTest {
             "document_delivery_evidence",
             // V70: the Idempotency-Key of each carrier-portal execution action. Append-only.
             "portal_action_receipt",
+            // V82: driver app parity - the trip chat, the load check and field location proposals.
+            "trip_message", "trip_load_check", "trip_load_check_line", "location_position_proposal",
             // V59: the warehouse's material profiles (ADR-022).
             "material_profile",
             // V61: order cancellation with the warehouse (ADR-025 section 4).
             "business_outbox_event", "warehouse_order_event",
             // V72: fleet compliance documents, their policy and the alert window. Deactivated, never deleted.
             "fleet_document", "fleet_document_policy", "fleet_compliance_settings",
+            // V80: customer notifications (ADR-032) and the delivery survey (ADR-029 addendum).
+            "customer_notification_policy", "order_notification_contact", "customer_notification",
+            "delivery_survey",
+            // V88: driver push (ADR-039) and the videos of an incident (ADR-020 addendum).
+            "push_device", "driver_push", "trip_exception_evidence",
+            // V85: GPS vendor connections and their device mapping (ADR-007 addendum). Configuration: the
+            // full grant - a connection is removed, a mapping is replaced whole.
+            "gps_provider_connection", "gps_device_mapping",
+            // V87: order connectors (ADR-038). Switched off, never deleted; events are updated, never deleted.
+            "order_connector", "order_connector_event",
+            // V86: the tracking widget and its per-order brute-force brake (ADR-029 addendum 2).
+            "tracking_widget", "tracking_widget_lockout",
+            // V93: cash on delivery (ADR-041) - an order's terms, the append-only collections and the
+            // driver's cash hand-over.
+            "order_cash_on_delivery", "cod_collection", "cod_handover",
             // V56: MasterAdmin commercial entitlements. Same posture as V51 - owner only, tms_app holds
             // no grant and a deny-all policy; the scoped read goes through a SECURITY DEFINER function.
             "platform_entitlement_applied", "platform_entitlement_audit", "platform_entitlement_jti",
@@ -179,6 +200,10 @@ class SchemaExposureIntegrationTest {
             "order_hold",
             // V74: customer tracking links (ADR-029).
             "tracking_link",
+            // V77: the AI usage ledger (ADR-035).
+            "ai_usage",
+            // V84: the fitted delay-risk model (ADR-036).
+            "delay_risk_model",
             // V55: the documents that travel with orders (ADR-015).
             "logistics_document", "logistics_document_order",
             // V69: the destinatarios of a guide (ADR-028).
@@ -188,12 +213,27 @@ class SchemaExposureIntegrationTest {
             "document_delivery_evidence",
             // V70's portal_action_receipt is not here: append-only, its tenant policy is split into
             // p_tenant_company_scope_select / _insert like transport_event's.
+            // V82: driver app parity.
+            "trip_message", "trip_load_check", "trip_load_check_line", "location_position_proposal",
             // V59: the warehouse's material profiles (ADR-022).
             "material_profile",
             // V61: order cancellation with the warehouse (ADR-025 section 4).
             "business_outbox_event", "warehouse_order_event",
             // V72: fleet compliance documents (and a carrier session sees none of them).
-            "fleet_document", "fleet_document_policy", "fleet_compliance_settings");
+            "fleet_document", "fleet_document_policy", "fleet_compliance_settings",
+            // V80: customer notifications and the delivery survey.
+            "customer_notification_policy", "order_notification_contact", "customer_notification",
+            "delivery_survey",
+            // V88: driver push devices and outbox, and the videos of an incident.
+            "push_device", "driver_push", "trip_exception_evidence",
+            // V85: GPS vendor connections (and a carrier session sees none of them).
+            "gps_provider_connection", "gps_device_mapping",
+            // V87: order connectors (ADR-038).
+            "order_connector", "order_connector_event",
+            // V86: the tracking widget and its lockout.
+            "tracking_widget", "tracking_widget_lockout",
+            // V93: cash on delivery (ADR-041).
+            "order_cash_on_delivery", "cod_collection", "cod_handover");
 
     /**
      * The only tables allowed to carry a {@code company_id} and <em>not</em> the tenant policy.
@@ -397,7 +437,15 @@ class SchemaExposureIntegrationTest {
                 SELECT t.name
                 FROM unnest(ARRAY['trip', 'trip_stop', 'trip_order_assignment', 'order_delivery',
                                   'order_delivery_line', 'delivery_evidence', 'transport_event',
-                                  'trip_exception', 'portal_action_receipt']) AS t(name)
+                                  'trip_exception', 'portal_action_receipt', 'trip_message',
+                                  'trip_load_check', 'trip_load_check_line',
+                                  'location_position_proposal',
+                                  -- V81 (ADR-033): the portal writes the phone's position.
+                                  'tracking_position',
+                                  -- V88: the portal registers phones and attaches incident videos.
+                                  'push_device', 'trip_exception_evidence',
+                                  -- V93: the portal reads the order's COD terms and records collections.
+                                  'order_cash_on_delivery', 'cod_collection', 'cod_handover']) AS t(name)
                 WHERE NOT EXISTS (SELECT 1 FROM pg_policies p
                                    WHERE p.schemaname = 'tms' AND p.tablename = t.name
                                      AND p.policyname = 'p_carrier_scope' AND p.permissive = 'RESTRICTIVE')
@@ -485,6 +533,10 @@ class SchemaExposureIntegrationTest {
         // V74: a tracking link is revoked, never erased; UPDATE is granted on the revocation and view columns only, so the
         // table-level privilege is absent (column grants are not table grants).
         withheld.put("tracking_link", List.of("UPDATE", "DELETE"));
+        // V77: the AI usage ledger is append-only - a metered call is never edited or erased.
+        withheld.put("ai_usage", List.of("UPDATE", "DELETE"));
+        // V84: a company's fitted model is replaced by the next fit, never deleted.
+        withheld.put("delay_risk_model", List.of("DELETE"));
         // V55: a document is replaced, never deleted; its order links are rewritten whole.
         withheld.put("logistics_document", List.of("DELETE"));
         withheld.put("logistics_document_order", List.of("UPDATE"));
@@ -496,6 +548,12 @@ class SchemaExposureIntegrationTest {
         withheld.put("document_delivery_order", List.of("UPDATE", "DELETE"));
         withheld.put("document_delivery_event", List.of("UPDATE", "DELETE"));
         withheld.put("portal_action_receipt", List.of("UPDATE", "DELETE"));
+        // V82: a chat message is written once (only its read marker is updatable, a column grant); a load
+        // check and its lines are records; a location proposal is reviewed, never deleted.
+        withheld.put("trip_message", List.of("UPDATE", "DELETE"));
+        withheld.put("trip_load_check", List.of("UPDATE", "DELETE"));
+        withheld.put("trip_load_check_line", List.of("UPDATE", "DELETE"));
+        withheld.put("location_position_proposal", List.of("DELETE"));
         withheld.put("document_delivery_evidence", List.of("UPDATE", "DELETE"));
         // V59: a profile the warehouse stops sending stays as the last known copy.
         withheld.put("material_profile", List.of("DELETE"));
@@ -506,6 +564,26 @@ class SchemaExposureIntegrationTest {
         withheld.put("fleet_document", List.of("DELETE"));
         withheld.put("fleet_document_policy", List.of("DELETE"));
         withheld.put("fleet_compliance_settings", List.of("DELETE"));
+        // V80: a policy is switched off, a message is history, a contact is edited; a survey is the
+        // customer's word and is never changed.
+        withheld.put("customer_notification_policy", List.of("DELETE"));
+        withheld.put("order_notification_contact", List.of("DELETE"));
+        withheld.put("customer_notification", List.of("DELETE"));
+        withheld.put("delivery_survey", List.of("UPDATE", "DELETE"));
+        // V88: a phone is revoked, never deleted; a push is history; an incident video is append-only.
+        withheld.put("push_device", List.of("DELETE"));
+        withheld.put("driver_push", List.of("DELETE"));
+        withheld.put("trip_exception_evidence", List.of("UPDATE", "DELETE"));
+        // V87: a connector is switched off, never deleted; its events are processed and retried in place.
+        withheld.put("order_connector", List.of("DELETE"));
+        withheld.put("order_connector_event", List.of("DELETE"));
+        // V86: a widget is switched off, never deleted; a lockout row is reset by the next success.
+        withheld.put("tracking_widget", List.of("DELETE"));
+        withheld.put("tracking_widget_lockout", List.of("DELETE"));
+        // V93: a collection is append-only (a mistake is an ADJUSTMENT row); a hand-over is decided, never
+        // deleted. An order's COD terms are replaced or removed with the order's own keying: full grant.
+        withheld.put("cod_collection", List.of("UPDATE", "DELETE"));
+        withheld.put("cod_handover", List.of("DELETE"));
         // Canonical location replaced these; they are read-only projections now (V23).
         withheld.put("origin", List.of("INSERT", "UPDATE", "DELETE"));
         withheld.put("destination", List.of("INSERT", "UPDATE", "DELETE"));

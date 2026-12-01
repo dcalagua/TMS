@@ -1,12 +1,12 @@
 *, *::before, *::after { box-sizing: border-box; }
 
-/* La familia de la suite. Va también aquí y no solo en el tema MUI: lo que se pinta
-   antes de que React monte (el <html> desnudo) ya tiene que salir en DM Sans, y hay
+/* La familia de la suite (v2: Inter). Va también aquí y no solo en el tema MUI: lo que se pinta
+   antes de que React monte (el <html> desnudo) ya tiene que salir en Inter, y hay
    texto que no pasa por un componente MUI. */
-:root { font-family: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif; }
+:root { font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
 body {
   margin: 0;
-  font-family: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 

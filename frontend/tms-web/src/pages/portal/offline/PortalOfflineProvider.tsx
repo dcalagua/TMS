@@ -1,13 +1,17 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { reportPortalDocument, sendPortalExecution } from "../../../shared/api/portalApi";
+import { reportPortalDocument, reportPortalPositions, sendPortalExecution } from "../../../shared/api/portalApi";
 import { clearMeCopy } from "../../../shared/company/meOfflineCopy";
 import { portalTripKey, portalTripsKey } from "../portalReport";
 import { defaultOfflineStore } from "./defaultStore";
 import { isOnline } from "./network";
 import { createOutboxEngine, entryToReport, type OutboxEngine } from "./outboxEngine";
 import { PortalOfflineContext, type PortalOfflineValue } from "./offlineContext";
-import { isDocumentEntry, type OfflineStore, type OutboxEntry } from "./types";
+import {
+  isDocumentEntry, isDriverEntry, isPositionEntry, isVisibleEntry, type OfflineStore, type OutboxEntry,
+  type VisibleOutboxEntry,
+} from "./types";
+import { driverQueryKeys, sendDriverAction } from "../driverAppOutbox";
 
 /**
  * El estado sin señal del portal (ADR-019 §1) para toda la app del transportista: si hay red,
@@ -38,6 +42,13 @@ interface PortalOfflineProviderProps {
 }
 
 function defaultSend(entry: OutboxEntry): Promise<unknown> {
+  if (isPositionEntry(entry)) {
+    return reportPortalPositions(entry.companyId, entry.tripId, [{
+      recordedAt: entry.recordedAt, latitude: entry.latitude, longitude: entry.longitude, accuracyM: entry.accuracyM,
+      speedKph: entry.speedKph, headingDegrees: entry.headingDegrees,
+    }], entry.idempotencyKey);
+  }
+  if (isDriverEntry(entry)) return sendDriverAction(entry.companyId, entry.tripId, entry.action, entry.idempotencyKey);
   if (!isDocumentEntry(entry)) {
     return sendPortalExecution(entry.companyId, entry.tripId, entry.action, entry.idempotencyKey);
   }
@@ -47,7 +58,10 @@ function defaultSend(entry: OutboxEntry): Promise<unknown> {
 export function PortalOfflineProvider({ userId, children, store: injectedStore, send, now }: PortalOfflineProviderProps) {
   const queryClient = useQueryClient();
   const store = useMemo(() => injectedStore ?? defaultOfflineStore(), [injectedStore]);
-  const [entries, setEntries] = useState<OutboxEntry[]>([]);
+  const [allEntries, setEntries] = useState<OutboxEntry[]>([]);
+  // Las ubicaciones compartidas (ADR-033) viajan por la misma cola pero no son reportes de la
+  // persona: ni la hoja de sincronización, ni «pendientes», ni el aviso al cerrar sesión las ven.
+  const entries = useMemo<VisibleOutboxEntry[]>(() => allEntries.filter(isVisibleEntry), [allEntries]);
   const [online, setOnline] = useState(isOnline);
   const [syncing, setSyncing] = useState(false);
   const entriesRef = useRef<OutboxEntry[]>([]);
@@ -66,8 +80,13 @@ export function PortalOfflineProvider({ userId, children, store: injectedStore, 
       send: (entry) => hooks.send(entry),
       onChange: () => setVersion((v) => v + 1),
       onSent: (entry) => {
+        // Una ubicación no cambia nada del viaje: no hay lectura que invalidar.
+        if (isPositionEntry(entry)) return;
         void queryClient.invalidateQueries({ queryKey: portalTripsKey(entry.companyId) });
         void queryClient.invalidateQueries({ queryKey: portalTripKey(entry.companyId, entry.tripId) });
+        if (isDriverEntry(entry)) {
+          for (const key of driverQueryKeys(entry.companyId, entry.tripId)) void queryClient.invalidateQueries({ queryKey: key });
+        }
       },
     });
   }, [store, userId, queryClient, hooks]);
@@ -139,7 +158,7 @@ export function PortalOfflineProvider({ userId, children, store: injectedStore, 
     };
   }, [queryClient, sync]);
 
-  const hasPending = entries.some((entry) => entry.state === "PENDING");
+  const hasPending = allEntries.some((entry) => entry.state === "PENDING");
   useEffect(() => {
     if (!hasPending) return;
     const timer = window.setInterval(() => void sync(), SYNC_INTERVAL_MS);
@@ -185,7 +204,7 @@ export function PortalOfflineProvider({ userId, children, store: injectedStore, 
     },
     hasQueuedExecution(tripId) {
       return entriesRef.current.some((entry) =>
-        !isDocumentEntry(entry) && entry.tripId === tripId && entry.state !== "FAILED");
+        entry.kind === "EXECUTION" && entry.tripId === tripId && entry.state !== "FAILED");
     },
   }), [userId, store, online, entries, syncing, engine, refresh, sync, queryClient]);
 

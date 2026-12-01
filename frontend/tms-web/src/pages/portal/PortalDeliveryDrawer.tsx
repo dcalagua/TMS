@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import {
-  Alert, Box, Button, CircularProgress, Drawer, IconButton, TextField, ToggleButton, ToggleButtonGroup, Typography,
-  useMediaQuery, useTheme,
+  Alert, Box, Button, CircularProgress, Drawer, FormControlLabel, IconButton, Switch, TextField, ToggleButton,
+  ToggleButtonGroup, Typography, useMediaQuery, useTheme,
 } from "@mui/material";
 import {
   BlockRounded, CheckCircleRounded, CloseRounded, CloudOffRounded, CloudUploadRounded, DoNotDisturbOnRounded,
@@ -11,6 +11,8 @@ import type { DeliveryResult } from "../../shared/api/planningApi";
 import { MAX_REPORT_PHOTOS, type PortalDeliveryInput } from "../../shared/api/portalApi";
 import { PhotoPicker, type PickedPhoto } from "../../shared/ui/PhotoPicker";
 import { SignaturePad } from "../../shared/ui/SignaturePad";
+import { VideoCapture } from "../../shared/ui/VideoCapture";
+import { videoProblem } from "../../lib/videos";
 import { StatusChip } from "../../shared/ui/components";
 import { DELIVERY_RESULT_TONE } from "../../shared/ui/statusTones";
 import { enumLabel } from "../../lib/enums";
@@ -22,10 +24,16 @@ import { usePortalOffline } from "./offline/offlineContext";
 import { haptic } from "./offline/network";
 import type { ShownOrder } from "./offline/overlay";
 import {
-  ExecutionRejectedError, PORTAL_DELIVERY_RESULTS, allowsReceiver, needsNotes, parseAmount, takesEvidence,
-  usePortalExecution, validateDelivery, type DeliveryErrors, type ExecutionOutcome,
+  ExecutionRejectedError, PORTAL_DELIVERY_RESULTS, allowsReceiver, describeVideoProblem, needsNotes, parseAmount,
+  takesEvidence, usePortalExecution, validateDelivery, type DeliveryErrors, type ExecutionOutcome,
 } from "./portalExecution";
 import { READABLE_INPUTS, SAFE_AREA, TOUCH_TARGET } from "./portalUi";
+import { ProblemAssistBox } from "./ProblemAssistBox";
+import { PortalCollectionFields, type CollectionFieldState } from "./PortalCollectionFields";
+import {
+  initialAmount, initialMethod, takesCollection, takesReference, validateCollection, type CollectionErrors,
+} from "./portalCollection";
+import { parseMoney } from "../../shared/api/cashOnDeliveryApi";
 
 const FORM_ID = "portal-delivery-record";
 
@@ -87,9 +95,21 @@ export function PortalDeliveryDrawer({
   const [photos, setPhotos] = useState<PickedPhoto[]>([]);
   const [signature, setSignature] = useState<Blob | null>(null);
   const [signing, setSigning] = useState(false);
+  // V88: un video corto de la entrega, con su error y el avance de la subida.
+  const [video, setVideo] = useState<File | null>(null);
+  const [videoError, setVideoError] = useState<string | null>(null);
+  const [progress, setProgress] = useState<number | null>(null);
   const [errors, setErrors] = useState<DeliveryErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  // V93 (ADR-041): el cobro contra entrega, en el mismo envío que la entrega (una sola entrada en cola).
+  const cod = order.cashOnDelivery ?? null;
+  const [collectNow, setCollectNow] = useState(true);
+  const [collection, setCollection] = useState<CollectionFieldState>(() => ({
+    method: cod ? initialMethod(cod) : null, amount: cod ? initialAmount(cod) : "", reference: "", voucher: [],
+  }));
+  const [collectionErrors, setCollectionErrors] = useState<CollectionErrors>({});
+  const offersCollection = cod !== null && cod.remaining > 0 && takesCollection(result);
 
   const loaded = {
     weightKg: order.assignedWeightKg, volumeM3: order.assignedVolumeM3, pallets: order.assignedPallets,
@@ -99,7 +119,7 @@ export function PortalDeliveryDrawer({
     const units = parseAmount(refusedByLine[line.orderLineId] ?? "");
     return line.unitWeightKg !== null && units !== null && !Number.isNaN(units) ? sum + units * line.unitWeightKg : sum;
   }, 0);
-  const dirty = result !== (existing?.result ?? null) || photos.length > 0 || signature !== null
+  const dirty = result !== (existing?.result ?? null) || photos.length > 0 || signature !== null || video !== null
     || receiverName !== (existing?.receiverName ?? "") || notes !== (existing?.notes ?? "");
 
   function requestClose() {
@@ -120,7 +140,21 @@ export function PortalDeliveryDrawer({
     setResult(next);
     setErrors({});
     if (!allowsReceiver(next)) { setReceiverName(""); setReceiverDocument(""); setSigning(false); setSignature(null); }
-    if (!takesEvidence(next)) setPhotos([]);
+    if (!takesEvidence(next)) { setPhotos([]); setVideo(null); setVideoError(null); }
+  }
+
+  /** Se comprueba al elegirlo: sin señal la cola del teléfono solo guarda videos pequeños. */
+  function pickVideo(next: File | null) {
+    setVideoError(null);
+    if (next === null) { setVideo(null); return; }
+    const problem = videoProblem(next, !offline.online || offline.hasQueuedExecution(tripId));
+    if (problem) {
+      setVideo(null);
+      setVideoError(describeVideoProblem(problem));
+      haptic([80, 50, 80]);
+      return;
+    }
+    setVideo(next);
   }
 
   async function submit() {
@@ -133,7 +167,14 @@ export function PortalDeliveryDrawer({
     const found = validateDelivery(values, loaded);
     setErrors(found);
     setSubmitError(null);
-    if (Object.keys(found).length > 0 || result === null) { haptic([80, 50, 80]); return; }
+    const collecting = offersCollection && collectNow && cod !== null;
+    const foundCollection = collecting
+      ? validateCollection({ ...collection, voucher: collection.voucher[0]?.file ?? null }, cod)
+      : {};
+    setCollectionErrors(foundCollection);
+    if (Object.keys(found).length > 0 || Object.keys(foundCollection).length > 0 || result === null) {
+      haptic([80, 50, 80]); return;
+    }
 
     happenedAt.current ??= new Date().toISOString();
     const partial = result === "PARTIAL";
@@ -153,14 +194,24 @@ export function PortalDeliveryDrawer({
         : null,
       photos: evidenceEnabled && takesEvidence(result) ? values.photos : [],
       signature: evidenceEnabled && allowsReceiver(result) ? signature : null,
+      video: evidenceEnabled && takesEvidence(result) ? video : null,
+      collection: collecting && collection.method !== null ? {
+        method: collection.method,
+        amount: parseMoney(collection.amount) ?? 0,
+        currency: cod.currency,
+        reference: takesReference(collection.method) ? collection.reference.trim() || null : null,
+        collectedAt: happenedAt.current,
+        voucher: evidenceEnabled && collection.method !== "CREDIT" ? collection.voucher[0]?.file ?? null : null,
+      } : null,
     };
 
     setSubmitting(true);
+    if (input.video) setProgress(0);
     try {
       const outcome = await run(
         { type: "DELIVERY", stopId, orderId: order.orderId, input },
         `${t("Entrega")} · ${order.orderNumber} · ${enumLabel("deliveryResult", result)}`,
-        idempotencyKey, happenedAt.current,
+        idempotencyKey, happenedAt.current, { onUploadProgress: setProgress },
       );
       haptic([30, 40, 30]);
       onSaved?.(outcome);
@@ -170,6 +221,7 @@ export function PortalDeliveryDrawer({
       setSubmitError(error instanceof ExecutionRejectedError ? error.message : t("No se pudo guardar."));
     } finally {
       setSubmitting(false);
+      setProgress(null);
     }
   }
 
@@ -238,6 +290,14 @@ export function PortalDeliveryDrawer({
             {t("Sin conexión. La entrega se guardará en el teléfono y se enviará al recuperar señal.")}
           </Alert>
         )}
+
+        <ProblemAssistBox
+          companyId={companyId} tripId={tripId} stopId={stopId} context="DELIVERY" options={PORTAL_DELIVERY_RESULTS}
+          onApply={(category, description) => {
+            choose(category as DeliveryResult);
+            if (description) setNotes(description.slice(0, 1000));
+          }}
+        />
 
         <Box>
           <Typography component="h3" id="delivery-result-label" sx={{ fontWeight: 800, fontSize: 17, mb: 1.25 }}>
@@ -331,6 +391,26 @@ export function PortalDeliveryDrawer({
           </Box>
         )}
 
+        {offersCollection && cod && (
+          <Box sx={{ display: "grid", gap: 1 }}>
+            <FormControlLabel
+              control={<Switch checked={collectNow} onChange={(e) => setCollectNow(e.target.checked)} disabled={submitting} />}
+              label={t("Registrar el cobro con la entrega")}
+              sx={{ "& .MuiFormControlLabel-label": { fontWeight: 700, fontSize: 15 } }}
+            />
+            {collectNow ? (
+              <PortalCollectionFields
+                cod={cod} value={collection} errors={collectionErrors} evidenceEnabled={evidenceEnabled} disabled={submitting}
+                onChange={(next) => { setCollection(next); setCollectionErrors({}); }}
+              />
+            ) : (
+              <Typography color="text.secondary" sx={{ fontSize: 14 }}>
+                {t("Queda por cobrar. Puedes registrarlo después desde el pedido.")}
+              </Typography>
+            )}
+          </Box>
+        )}
+
         {allowsReceiver(result) && (
           <Box sx={{ display: "grid", gap: 1.5 }}>
             <TextField
@@ -369,6 +449,10 @@ export function PortalDeliveryDrawer({
                 disabled={submitting}
                 error={errors.photos}
               />
+            </Box>
+            <Box>
+              <Typography component="h3" sx={{ fontWeight: 800, fontSize: 17, mb: 1 }}>{t("Video (opcional)")}</Typography>
+              <VideoCapture value={video} onChange={pickVideo} disabled={submitting} error={videoError} progress={progress} />
             </Box>
             {allowsReceiver(result) && (
               !signing ? (

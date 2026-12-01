@@ -15,11 +15,12 @@ import com.anthropic.models.messages.StructuredMessage;
 import com.anthropic.models.messages.StructuredMessageCreateParams;
 import com.anthropic.models.messages.StructuredOutputConfig;
 import com.anthropic.models.messages.StructuredTextBlock;
+import com.anthropic.models.messages.Usage;
 import com.ebim.tms.shared.api.FeatureNotConfiguredException;
-import com.ebim.tms.shared.api.ProblemType;
-import com.ebim.tms.shared.api.ProblemTypedException;
 import com.ebim.tms.shared.reference.GeoPoint;
 import com.ebim.tms.shared.reference.StopSequenceAdvisorPort;
+import com.ebim.tms.shared.reference.StopSequenceAdvisorPort.AdviceFailedException.Reason;
+import com.ebim.tms.shared.security.CompanyScope;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import jakarta.annotation.PreDestroy;
 import java.math.BigDecimal;
@@ -31,8 +32,11 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.stereotype.Component;
 
 /**
- * The only implementation of {@link StopSequenceAdvisorPort}: one call to Claude with structured
- * output (ADR-030).
+ * The provider of {@link StopSequenceAdvisorPort}: one call to Claude with structured output
+ * (ADR-030). Registered as {@link StopSequenceAdvisorPort#PROVIDER_BEAN}; callers receive it through
+ * {@code intelligence.infrastructure.MeteredStopSequenceAdvisor}, which adds the AI switches, the
+ * daily budget and the usage ledger (ADR-035). This class knows nothing of companies: it only
+ * reports the tokens each call cost, in the advice or in the failure.
  *
  * <h2>Why one call and not an agent loop</h2>
  *
@@ -54,7 +58,7 @@ import org.springframework.stereotype.Component;
  * numbers should never be declined; this is insurance, and a refusal that still comes back is
  * reported as {@code ai-unavailable} like any other unusable answer.
  */
-@Component
+@Component(StopSequenceAdvisorPort.PROVIDER_BEAN)
 @EnableConfigurationProperties(AnthropicProperties.class)
 public class AnthropicStopSequenceAdvisor implements StopSequenceAdvisorPort {
 
@@ -99,17 +103,18 @@ public class AnthropicStopSequenceAdvisor implements StopSequenceAdvisorPort {
             String rationale) {
     }
 
+    /** Only the key: the company is the metering decorator's business. */
     @Override
-    public boolean isAvailable() {
-        return properties.configured();
-    }
-
-    @Override
-    public StopSequenceAdvice advise(StopSequenceQuestion question) {
+    public void requireAvailable(CompanyScope scope) {
         if (!properties.configured()) {
             throw new FeatureNotConfiguredException(
                     "The AI assistant is not configured: set tms.ai.anthropic.api-key (ANTHROPIC_API_KEY).");
         }
+    }
+
+    @Override
+    public StopSequenceAdvice advise(CompanyScope scope, StopSequenceQuestion question) {
+        requireAvailable(scope);
         StructuredMessageCreateParams<SequenceAnswer> params = MessageCreateParams.builder()
                 .model(properties.model())
                 .maxTokens(properties.maxTokens())
@@ -128,26 +133,33 @@ public class AnthropicStopSequenceAdvisor implements StopSequenceAdvisorPort {
         try {
             response = client().messages().create(params);
         } catch (RateLimitException failure) {
-            throw unavailable("Anthropic rate limit reached.", failure);
+            throw unspent("Anthropic rate limit reached.", failure);
         } catch (UnauthorizedException | PermissionDeniedException failure) {
             log.error("Anthropic rejected the configured API key (HTTP {}); check tms.ai.anthropic.api-key",
                     failure.statusCode());
-            throw unavailable("Anthropic rejected the configured API key.", failure);
+            throw unspent("Anthropic rejected the configured API key.", failure);
         } catch (AnthropicServiceException failure) {
             log.warn("Anthropic answered HTTP {} to a stop-sequence request", failure.statusCode());
-            throw unavailable("Anthropic answered HTTP " + failure.statusCode() + ".", failure);
+            throw unspent("Anthropic answered HTTP " + failure.statusCode() + ".", failure);
         } catch (AnthropicException failure) {
             // Network, timeout, or an answer that did not parse against the schema.
             log.warn("Stop-sequence request to Anthropic failed: {}", failure.getClass().getSimpleName());
-            throw unavailable("Anthropic could not be reached or gave an unreadable answer.", failure);
+            throw unspent("Anthropic could not be reached or gave an unreadable answer.", failure);
         }
 
+        // From here on the provider answered, so the call cost what its usage says - answer or not.
+        String model = response.model().asString();
+        Usage usage = response.usage();
+        long in = usage == null ? 0 : usage.inputTokens();
+        long out = usage == null ? 0 : usage.outputTokens();
         StopReason stopReason = response.stopReason().orElse(null);
         if (StopReason.REFUSAL.equals(stopReason)) {
-            throw unavailable("The model declined the request.", null);
+            throw new AdviceFailedException(Reason.REFUSED, "The model declined the request.", model, in, out, null);
         }
         if (StopReason.MAX_TOKENS.equals(stopReason)) {
-            throw unavailable("The model ran out of tokens before answering; raise tms.ai.anthropic.max-tokens.", null);
+            throw new AdviceFailedException(Reason.CUT_OFF,
+                    "The model ran out of tokens before answering; raise tms.ai.anthropic.max-tokens.", model, in, out,
+                    null);
         }
         SequenceAnswer answer;
         try {
@@ -155,15 +167,16 @@ public class AnthropicStopSequenceAdvisor implements StopSequenceAdvisorPort {
                     .flatMap(block -> block.text().stream())
                     .map(StructuredTextBlock::text)
                     .findFirst()
-                    .orElseThrow(() -> unavailable("The model gave no answer.", null));
+                    .orElseThrow(() -> new AdviceFailedException(Reason.FAILED, "The model gave no answer.", model,
+                            in, out, null));
         } catch (AnthropicException failure) {
-            throw unavailable("The model's answer did not match the schema.", failure);
+            throw new AdviceFailedException(Reason.FAILED, "The model's answer did not match the schema.", model, in,
+                    out, failure);
         }
 
-        String model = response.model().asString();
         log.info("Stop sequence proposed by {} for {} stops in {} ms", model, question.stops().size(),
                 (System.nanoTime() - started) / 1_000_000);
-        return new StopSequenceAdvice(answer.sequence(), answer.rationale(), model);
+        return new StopSequenceAdvice(answer.sequence(), answer.rationale(), model, in, out);
     }
 
     /**
@@ -207,8 +220,9 @@ public class AnthropicStopSequenceAdvisor implements StopSequenceAdvisorPort {
         return "{\"lat\":" + point.latitude().toPlainString() + ",\"lng\":" + point.longitude().toPlainString() + "}";
     }
 
-    private static ProblemTypedException unavailable(String message, Throwable cause) {
-        return new ProblemTypedException(ProblemType.AI_UNAVAILABLE, message, cause);
+    /** A failure before the provider answered: nothing reported, so nothing to meter but the attempt. */
+    private AdviceFailedException unspent(String message, Throwable cause) {
+        return new AdviceFailedException(Reason.FAILED, message, properties.model(), 0, 0, cause);
     }
 
     /** Built on first use, so a deployment without a key never constructs an HTTP client at all. */

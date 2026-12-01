@@ -1,0 +1,29 @@
+{
+  "name": "tms_nueva_hora_estimada",
+  "language": "es",
+  "category": "UTILITY",
+  "components": [
+    {
+      "type": "BODY",
+      "text": "Hola {{1}}, actualizamos la llegada de tu pedido {{2}}: ahora llega {{3}}.",
+      "example": {
+        "body_text": [["María", "TO-000123", "hoy entre las 16:00 y las 17:00"]]
+      }
+    },
+    {
+      "type": "FOOTER",
+      "text": "Aviso automático de tu entrega"
+    },
+    {
+      "type": "BUTTONS",
+      "buttons": [
+        {
+          "type": "URL",
+          "text": "Seguir mi pedido",
+          "url": "__PUBLIC_BASE_URL__/t/{{1}}",
+          "example": ["__PUBLIC_BASE_URL__/t/AbC123dEf456gHi789"]
+        }
+      ]
+    }
+  ]
+}

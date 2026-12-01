@@ -116,9 +116,10 @@ export const DELIVERY_RESULTS_NEEDING_TIME: DeliveryResult[] = ['DELIVERED', 'PA
 
 /** Mirrors the backend's `EvidenceType` enum. `SIGNATURE` is a captured signature image, never a
  * digital signature in the legal sense - see `EvidenceType.java`. */
-export type EvidenceType = 'SIGNATURE' | 'PHOTO' | 'DOCUMENT'
+export type EvidenceType = 'SIGNATURE' | 'PHOTO' | 'DOCUMENT' | 'VIDEO'
 
-export const EVIDENCE_TYPES: EvidenceType[] = ['SIGNATURE', 'PHOTO', 'DOCUMENT']
+/** V88: `VIDEO` is MP4, WebM or MOV; the server types it by its bytes and holds it to its own limit. */
+export const EVIDENCE_TYPES: EvidenceType[] = ['SIGNATURE', 'PHOTO', 'DOCUMENT', 'VIDEO']
 
 /** Mirrors the backend's `TransportEventSource` enum: who or what reported the entry.
  * `CARRIER_PORTAL` (V70) is a user of the carrier, recording it from the carrier portal. */
@@ -135,6 +136,8 @@ export type TripExceptionType =
   | 'ADDRESS_NOT_FOUND'
   | 'DELIVERY_FAILED'
   | 'OTHER'
+  /** V82: opened by the driver's load check, not offered in the pickers. */
+  | 'LOAD_DISCREPANCY'
 
 /** The order a picker offers them in: journey problems first, then delivery ones, then OTHER. */
 export const TRIP_EXCEPTION_TYPES: TripExceptionType[] = [
@@ -469,6 +472,35 @@ export interface TripExceptionView {
   notes: string | null
   resolvedAt: string | null
   resolutionNotes: string | null
+  /** V88: videos the carrier attached from the portal. Absent on an older response. */
+  videoCount?: number
+}
+
+/** V88: one video of an incident, as the office lists it - no URL, no storage key. */
+export interface IncidentEvidenceView {
+  id: string
+  evidenceType: 'VIDEO' | 'PHOTO'
+  contentType: string
+  sizeBytes: number
+  checksumSha256: string
+  originalFilename: string | null
+  uploadedAt: string
+}
+
+/** `planning.trip:read`. */
+export function fetchIncidentEvidence(
+  companyId: string, tripId: string, exceptionId: string, signal?: AbortSignal,
+): Promise<IncidentEvidenceView[]> {
+  return apiRequest<IncidentEvidenceView[]>(`/planning/trips/${tripId}/exceptions/${exceptionId}/evidence`,
+    { companyId, signal })
+}
+
+/** `planning.trip:read`. */
+export function downloadIncidentEvidence(
+  companyId: string, tripId: string, exceptionId: string, evidenceId: string, signal?: AbortSignal,
+): Promise<DownloadedFile> {
+  return apiDownload(`/planning/trips/${tripId}/exceptions/${exceptionId}/evidence/${evidenceId}/content`,
+    { companyId, signal })
 }
 
 /** Mirrors the backend's `DeliveryEvidenceView` record - one proof-of-delivery artefact.
@@ -763,9 +795,10 @@ export interface PlanningKpis {
 }
 
 /** Los motores que el backend ofrece. El nombre viaja en la propuesta para poder rastrearla. */
-export type PlanningEngineName = 'HEURISTIC_V1' | 'PLANNING_V2'
+export type PlanningEngineName = 'HEURISTIC_V1' | 'PLANNING_V2' | 'OPTIMIZED_VRP_V1'
 
-export const PLANNING_ENGINES: PlanningEngineName[] = ['HEURISTIC_V1', 'PLANNING_V2']
+/** `OPTIMIZED_VRP_V1` (ADR-034): asignación y secuencia juntas, con ventanas, capacidad y jornada. */
+export const PLANNING_ENGINES: PlanningEngineName[] = ['HEURISTIC_V1', 'PLANNING_V2', 'OPTIMIZED_VRP_V1']
 
 /**
  * Mirrors the backend's `AutoPlanView`. Preview and apply return the same shape, differing only

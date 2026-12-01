@@ -41,10 +41,36 @@ public record OrderIntakeCommand(
         BigDecimal declaredVolumeM3,
         BigDecimal declaredPallets,
         List<Line> lines,
-        boolean markReadyForPlanning) {
+        boolean markReadyForPlanning,
+        CashOnDelivery cashOnDelivery) {
 
     public OrderIntakeCommand {
         lines = lines == null ? List.of() : List.copyOf(lines);
+    }
+
+    /** An order with no cash-on-delivery block: the shape every caller before V93 sends. */
+    public OrderIntakeCommand(String externalSource, String externalReference, String originCode,
+            String destinationCode, String customerName, String customerReference, LocalDate serviceDate,
+            String priority, LocalTime requestedWindowStart, LocalTime requestedWindowEnd,
+            BigDecimal declaredWeightKg, BigDecimal declaredVolumeM3, BigDecimal declaredPallets, List<Line> lines,
+            boolean markReadyForPlanning) {
+        this(externalSource, externalReference, originCode, destinationCode, customerName, customerReference,
+                serviceDate, priority, requestedWindowStart, requestedWindowEnd, declaredWeightKg, declaredVolumeM3,
+                declaredPallets, lines, markReadyForPlanning, null);
+    }
+
+    /**
+     * What the order asks to be collected on delivery (V93, ADR-041), as the sending system states it.
+     * Absent leaves the order's terms as they are; present sets or replaces them. Validated by the
+     * orders module exactly as the office's form is.
+     *
+     * @param acceptedMethods method codes: CASH, TRANSFER, YAPE_PLIN, CHECK, CREDIT
+     */
+    public record CashOnDelivery(String currency, BigDecimal amount, List<String> acceptedMethods, String notes) {
+
+        public CashOnDelivery {
+            acceptedMethods = acceptedMethods == null ? List.of() : List.copyOf(acceptedMethods);
+        }
     }
 
     /**

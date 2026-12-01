@@ -1,8 +1,9 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { ApiError } from "../../shared/api/httpClient";
 import type { RouteStopOptimizationView } from "../../shared/api/routesApi";
-import { RouteStopProposal } from "./RouteStopProposal";
+import { describeOptimizeError, RouteStopProposal } from "./RouteStopProposal";
 
 /**
  * «Optimizar paradas» (ADR-030): cuando el orden propuesto ya se aplicó, el banner dice cuánto se
@@ -45,5 +46,23 @@ describe("el banner de la propuesta de orden del asistente de IA", () => {
 
     expect(screen.getByText(/El orden actual ya es el más corto/)).toBeInTheDocument();
     expect(screen.queryByText(/Distancias estimadas/)).not.toBeInTheDocument();
+  });
+});
+
+describe("por qué no se pudieron optimizar las paradas", () => {
+  function problem(status: number, code: string): ApiError {
+    return new ApiError(status, { code, detail: "detail" } as never, "corr", "fallback");
+  }
+
+  it("un 503 dice que la IA está desactivada para la empresa o sin configurar", () => {
+    expect(describeOptimizeError(problem(503, "feature-not-configured"))).toMatch(/IA desactivada para esta empresa/);
+  });
+
+  it("un 429 es el cupo diario de IA gastado, no demasiados intentos", () => {
+    expect(describeOptimizeError(problem(429, "rate-limited"))).toMatch(/cupo diario de IA/);
+  });
+
+  it("lo demás usa el texto de siempre", () => {
+    expect(describeOptimizeError(problem(502, "ai-unavailable"))).toMatch(/asistente de IA no respondió/);
   });
 });

@@ -27,6 +27,10 @@ public interface CarrierInvoiceRepository extends JpaRepository<CarrierInvoice, 
 
     Page<CarrierInvoice> findByCompanyIdAndCarrierId(UUID companyId, UUID carrierId, Pageable pageable);
 
+    /** Carrier and status together (workstream E2: the status used to be dropped when a carrier was given). */
+    Page<CarrierInvoice> findByCompanyIdAndCarrierIdAndStatusIn(UUID companyId, UUID carrierId,
+            Collection<InvoiceStatus> statuses, Pageable pageable);
+
     boolean existsByCompanyIdAndCarrierIdAndInvoiceNumber(UUID companyId, UUID carrierId, String invoiceNumber);
 
     /**

@@ -2,6 +2,7 @@ package com.ebim.tms.settlement.application;
 
 import com.ebim.tms.settlement.infrastructure.CostToServeQueries;
 import com.ebim.tms.settlement.infrastructure.CostToServeQueries.GroupBy;
+import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.io.DelimitedTextWriter;
 import com.ebim.tms.shared.security.CompanyScope;
 import java.math.BigDecimal;
@@ -44,6 +45,22 @@ public class CostToServeReportService {
                 .toList();
         return new CostToServeView(from, to, by.name(), allocationService.basisOf(scope.companyId()).name(),
                 false, CostToServeView.NO_MARGIN_NOTE, totals, groups);
+    }
+
+    /**
+     * The same report with the grouping named as text ({@code CUSTOMER}, {@code DESTINATION},
+     * {@code ROUTE}), for callers outside this module that may not see its infrastructure types -
+     * the AI assistant's read-only tool (ADR-035 addendum). {@code null} = by customer.
+     */
+    @Transactional(readOnly = true)
+    public CostToServeView report(CompanyScope scope, LocalDate from, LocalDate to, String groupBy) {
+        GroupBy by;
+        try {
+            by = groupBy == null ? GroupBy.CUSTOMER : GroupBy.valueOf(groupBy);
+        } catch (IllegalArgumentException unknown) {
+            throw new InvalidRequestException("groupBy must be CUSTOMER, DESTINATION or ROUTE.");
+        }
+        return report(scope, from, to, by);
     }
 
     /** The groups as CSV: one row per group and currency, the no-margin note in no cell (it is in the header name). */

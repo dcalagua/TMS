@@ -146,7 +146,7 @@ public class ProposalPricer {
     private static Long dutyMinutesOf(PlanningInput input, ProposedTrip proposed) {
         TravelMatrix travel = input.travel();
         long minutes = 0;
-        UUID from = input.originId();
+        UUID from = input.originOf(proposed.vehicleId());
         for (UUID stop : proposed.stopLocationIds()) {
             if (!travel.knows(from, stop)) {
                 // Null and not a short sum, for exactly the reason distanceOf returns null: an hour
@@ -185,7 +185,7 @@ public class ProposalPricer {
                 // No trip id: this shipment does not exist yet, which is the whole point. Nothing
                 // downstream looks one up - quoteWithKnownDistance is the overload that does not.
                 null, companyId, null, input.planningDate(),
-                vehicle.carrierId(), vehicle.vehicleTypeId(), input.originId(), proposed.routeId(),
+                vehicle.carrierId(), vehicle.vehicleTypeId(), input.originOf(proposed.vehicleId()), proposed.routeId(),
                 sum(carried, PlannableOrder::totalWeightKg),
                 // The planning volume (V62), as the ledger of a real trip sums it, so a proposal and
                 // the shipment it becomes are priced on the same cubic metres (V63).
@@ -212,7 +212,7 @@ public class ProposalPricer {
     private static BigDecimal distanceOf(PlanningInput input, ProposedTrip proposed) {
         TravelMatrix travel = input.travel();
         BigDecimal total = BigDecimal.ZERO;
-        UUID from = input.originId();
+        UUID from = input.originOf(proposed.vehicleId());
         for (UUID stop : proposed.stopLocationIds()) {
             if (!travel.knows(from, stop)) {
                 return null;

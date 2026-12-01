@@ -16,6 +16,7 @@ import { DetailSection, KeyFacts } from "../../shared/ui/components/DetailLayout
 import { notifyError, notifySuccess } from "../../lib/ui";
 import { t } from "../../lib/i18n";
 import { fmtDecimal, fmtQuantity } from "../../lib/locale";
+import { EngineComparisonTable } from "./EngineComparisonTable";
 
 interface AutoPlanDrawerProps {
   companyId: string;
@@ -102,7 +103,7 @@ export function AutoPlanDrawer({
             planificador está mirando es la que se va a escribir. */}
         <DetailSection title={t("Motor de planificación")}>
           <Box role="radiogroup" aria-label={t("Motor de planificación")}
-            sx={{ display: "grid", gap: 1, gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))" } }}>
+            sx={{ display: "grid", gap: 1, gridTemplateColumns: { xs: "1fr", sm: "repeat(3, minmax(0, 1fr))" } }}>
             {PLANNING_ENGINES.map((name) => (
               <OptionCard
                 key={name}
@@ -113,6 +114,12 @@ export function AutoPlanDrawer({
               />
             ))}
           </Box>
+        </DetailSection>
+
+        {/* ADR-034: los tres motores sobre el mismo día, medidos con la misma regla. Es lo que
+            responde «¿cuánto ahorra el optimizador hoy?» antes de elegir. */}
+        <DetailSection title={t("Comparación de motores")}>
+          <EngineComparisonTable companyId={companyId} runId={runId} engines={PLANNING_ENGINES} selected={engine} />
         </DetailSection>
 
         {preview.isError && (
@@ -128,6 +135,8 @@ export function AutoPlanDrawer({
 const ENGINE_COPY = {
   HEURISTIC_V1: "Agrupa por corredor y llena la unidad más grande disponible. No mira distancias ni jornada.",
   PLANNING_V2: "Además ordena las paradas por cercanía y descarta viajes que no caben en la jornada.",
+  // ADR-034: asignación y secuencia a la vez (VRPTW) con ventanas horarias, capacidad y jornada.
+  OPTIMIZED_VRP_V1: "Optimiza a la vez qué unidad lleva cada pedido y en qué orden, con ventanas horarias, capacidad y jornada. Menos kilómetros.",
 } as const satisfies Record<PlanningEngineName, string>;
 
 /**

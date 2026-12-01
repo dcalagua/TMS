@@ -21,9 +21,13 @@ import com.ebim.tms.shared.reference.ResourceBlock;
 import java.time.DayOfWeek;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -77,6 +81,51 @@ public class ResourceAvailabilityService implements ResourceAvailabilityPort {
                 .findFirst()
                 .map(block -> new ResourceBlock(block.isVehicleBlock() ? "vehicle" : "driver",
                         block.reason().name(), block.endsAt()));
+    }
+
+    /**
+     * One query for the whole day's shipments (workstream E2). Each check gets the same block
+     * {@link #findBlock} would give it: the covering rows of its vehicle or driver, latest-ending
+     * first.
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public Map<UUID, ResourceBlock> findBlocks(UUID companyId, Collection<ResourceAvailabilityPort.ResourceCheck> checks) {
+        List<ResourceAvailabilityPort.ResourceCheck> asked = checks.stream()
+                .filter(check -> check.at() != null && (check.vehicleId() != null || check.driverId() != null))
+                .toList();
+        if (asked.isEmpty()) {
+            return Map.of();
+        }
+        Set<UUID> vehicles = new HashSet<>();
+        Set<UUID> drivers = new HashSet<>();
+        OffsetDateTime from = null;
+        OffsetDateTime until = null;
+        for (ResourceAvailabilityPort.ResourceCheck check : asked) {
+            if (check.vehicleId() != null) {
+                vehicles.add(check.vehicleId());
+            }
+            if (check.driverId() != null) {
+                drivers.add(check.driverId());
+            }
+            from = from == null || check.at().isBefore(from) ? check.at() : from;
+            until = until == null || check.at().isAfter(until) ? check.at() : until;
+        }
+        // An IN list may not be empty; an id no row can carry keeps the predicate valid.
+        UUID none = new UUID(0L, 0L);
+        List<ResourceUnavailability> rows = unavailabilityRepository.findOverlappingAny(companyId,
+                vehicles.isEmpty() ? Set.of(none) : vehicles, drivers.isEmpty() ? Set.of(none) : drivers, from, until);
+        Map<UUID, ResourceBlock> blocks = new LinkedHashMap<>();
+        for (ResourceAvailabilityPort.ResourceCheck check : asked) {
+            rows.stream()
+                    .filter(block -> block.coversInstant(check.at()))
+                    .filter(block -> (check.vehicleId() != null && check.vehicleId().equals(block.vehicleId()))
+                            || (check.driverId() != null && check.driverId().equals(block.driverId())))
+                    .findFirst()
+                    .ifPresent(block -> blocks.put(check.key(), new ResourceBlock(
+                            block.isVehicleBlock() ? "vehicle" : "driver", block.reason().name(), block.endsAt())));
+        }
+        return blocks;
     }
 
     // ------------------------------------------------------------ blocks

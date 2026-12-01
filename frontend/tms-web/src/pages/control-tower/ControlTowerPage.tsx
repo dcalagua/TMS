@@ -17,7 +17,7 @@ import { TRIP_STATUSES, type TripStatus } from "../../shared/api/planningApi";
 import { describeApiError } from "../../shared/api/problemMessages";
 import { useCompany } from "../../shared/company/CompanyContext";
 import {
-  DataTable, DateInput, ErrorState, FilterBar, LoadingState, PageHeader, Pagination, StatusChip,
+  DataTable, DateInput, FilterBar, LoadingState, PageHeader, Pagination, QueryErrorState, StaleDataNotice, StatusChip,
   type DataTableColumn,
 } from "../../shared/ui/components";
 import { TRIP_STATUS_TONE } from "../../shared/ui/statusTones";
@@ -30,6 +30,8 @@ import { fmtDateTime, fmtMinutes, fmtQuantity, fmtTime } from "../../lib/locale"
 import { BlockersPanel, BandMetric, KpiBand,
   AdvisoriesPanel, ExceptionsPanel, OutstandingStopsPanel, WorkloadPanel } from "./ControlTowerPanels";
 import { PayablesSummaryCard } from "./PayablesSummaryCard";
+import { LiveFleetMiniCard } from "../live-map/LiveFleetMiniCard";
+import { CopilotPanel } from "./CopilotPanel";
 
 const PAGE_SIZE = 20;
 
@@ -93,6 +95,8 @@ export function ControlTowerPage() {
     queryFn: ({ signal }) => fetchControlTower({ companyId, date: date || undefined, signal }),
     enabled: companyId !== "",
     refetchInterval: POLL_MS,
+    // La torre muestra el ahora: al volver a la pestaña se refresca sin esperar al siguiente ciclo.
+    refetchOnWindowFocus: true,
   });
 
   const tripsQuery = useQuery({
@@ -111,6 +115,7 @@ export function ControlTowerPage() {
     enabled: companyId !== "",
     placeholderData: keepPreviousData,
     refetchInterval: POLL_MS,
+    refetchOnWindowFocus: true,
   });
 
   const originsQuery = useQuery({
@@ -201,13 +206,10 @@ export function ControlTowerPage() {
   ];
 
   if (overviewQuery.isPending) return <LoadingState label={t("Cargando la torre de control...")} />;
-  if (overviewQuery.isError) {
-    return (
-      <ErrorState
-        message={describeApiError(overviewQuery.error as ApiError)}
-        onRetry={() => void overviewQuery.refetch()}
-      />
-    );
+  // Sin datos que enseñar, la pantalla de error. Con datos de un ciclo anterior, se siguen viendo
+  // con un aviso: un corte de un minuto no puede dejar la torre en blanco delante del cliente.
+  if (overviewQuery.isError && !overviewQuery.data) {
+    return <QueryErrorState error={overviewQuery.error} onRetry={() => void overviewQuery.refetch()} />;
   }
 
   const overview = overviewQuery.data;
@@ -239,6 +241,10 @@ export function ControlTowerPage() {
           />
         }
       />
+
+      {overviewQuery.isError && (
+        <StaleDataNotice updatedAt={overviewQuery.dataUpdatedAt} onRetry={() => void overviewQuery.refetch()} />
+      )}
 
       {/* La franja del día entero: no obedece a los filtros de abajo a propósito. Dos bandas: lo
           que pasa con los envíos y lo que está en riesgo. */}
@@ -281,6 +287,12 @@ export function ControlTowerPage() {
         </KpiBand>
       </Box>
 
+      {/* IA-1 (ADR-035): el copiloto. Diseño v2: debajo de las cifras del día, que se leen de un vistazo,
+          y encima de los paneles que detalla. Sin AI_COPILOT_VIEW no se pinta ni se pide. */}
+      <Box sx={{ mb: 3, "&:empty": { display: "none" } }}>
+        <CopilotPanel date={date || undefined} />
+      </Box>
+
       {/* Paneles en dos filas de alturas iguales: tres arriba, dos abajo. */}
       <Box sx={{
         display: "grid", gap: 2, mb: 2,
@@ -299,6 +311,11 @@ export function ControlTowerPage() {
             contadores: "qué está atascado" y "qué conviene saber" son preguntas diferentes, y una
             lista única haría que un redondeo se leyera como un camión parado. */}
         <AdvisoriesPanel items={overview.advisories} total={summary.openAdvisories} />
+      </Box>
+
+      {/* ADR-033: la flota en ruta en pequeño, con el acceso al mapa en vivo. Se esconde si falla. */}
+      <Box sx={{ mb: 3, "&:empty": { display: "none" } }}>
+        <LiveFleetMiniCard />
       </Box>
 
       {/* Fase 65: sólo para quien lee facturas, y se esconde sola si su consulta falla. */}
