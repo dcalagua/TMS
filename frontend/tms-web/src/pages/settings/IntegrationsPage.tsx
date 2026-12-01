@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Alert, Tab, Tabs } from "@mui/material";
-import { PowerRounded, LoginRounded, SendRounded, HubRounded } from "@mui/icons-material";
+import { PowerRounded, LoginRounded, SendRounded, HubRounded, MonitorHeartRounded } from "@mui/icons-material";
 import { useCompany } from "../../shared/company/CompanyContext";
 import { PageHeader } from "../../shared/ui/components";
 import { ICON_TINTS } from "../../shared/ui/navConfig";
@@ -8,8 +8,9 @@ import { t } from "../../lib/i18n";
 import { InboundPanel } from "./InboundPanel";
 import { OrderConnectorsPanel } from "./OrderConnectorsPanel";
 import { OutboundPanel } from "./OutboundPanel";
+import { IntegrationMonitorPanel } from "./IntegrationMonitorPanel";
 
-type Half = "inbound" | "connectors" | "outbound";
+type Half = "monitor" | "inbound" | "connectors" | "outbound";
 
 /**
  * El hub de integraciones, en dos mitades.
@@ -34,7 +35,8 @@ export function IntegrationsPage() {
   const canManageOutbound = hasPermission("integration.webhook:manage");
   const canReadOutbound = canManageOutbound || hasPermission("integration.webhook:read");
 
-  const [half, setHalf] = useState<Half>("inbound");
+  // Se abre en «Estado»: la primera pregunta es si todo funciona, no cómo está configurado.
+  const [half, setHalf] = useState<Half>("monitor");
 
   return (
     <>
@@ -42,7 +44,7 @@ export function IntegrationsPage() {
         icon={<PowerRounded />}
         tint={ICON_TINTS["/settings/integrations"]}
         title={t("Integraciones")}
-        subtitle={t("Qué hay conectado a esta empresa, en las dos direcciones.")}
+        subtitle={t("Los sistemas conectados a TMS: lo que entra (pedidos y datos), lo que sale (avisos) y si todo está funcionando.")}
       />
 
       <Tabs
@@ -52,10 +54,17 @@ export function IntegrationsPage() {
         allowScrollButtonsMobile
         sx={{ mb: 3, borderBottom: "1px solid", borderColor: "divider" }}
       >
-        <Tab value="inbound" label={t("Entrada")} icon={<LoginRounded />} iconPosition="start" sx={{ minHeight: 48 }} />
-        <Tab value="connectors" label={t("Conectores de pedidos")} icon={<HubRounded />} iconPosition="start" sx={{ minHeight: 48 }} />
-        <Tab value="outbound" label={t("Salida")} icon={<SendRounded />} iconPosition="start" sx={{ minHeight: 48 }} />
+        <Tab value="monitor" label={t("Estado")} icon={<MonitorHeartRounded />} iconPosition="start" sx={{ minHeight: 48 }} />
+        <Tab value="inbound" label={t("Entrada por API")} icon={<LoginRounded />} iconPosition="start" sx={{ minHeight: 48 }} />
+        <Tab value="connectors" label={t("Tiendas y ERP")} icon={<HubRounded />} iconPosition="start" sx={{ minHeight: 48 }} />
+        <Tab value="outbound" label={t("Avisos a otros sistemas")} icon={<SendRounded />} iconPosition="start" sx={{ minHeight: 48 }} />
       </Tabs>
+
+      {half === "monitor" && (
+        <IntegrationMonitorPanel
+          companyId={companyId} canReadInbound={canReadInbound} canReadOutbound={canReadOutbound} onOpenTab={setHalf}
+        />
+      )}
 
       {half === "inbound" && <InboundPanel companyId={companyId} canManage={canManageInbound} />}
 
