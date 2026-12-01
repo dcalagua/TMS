@@ -2,6 +2,7 @@ package com.ebim.tms.integration.connector.infrastructure;
 
 import com.ebim.tms.integration.application.WebhookTargetPolicy;
 import com.ebim.tms.integration.connector.application.OdooGateway;
+import com.ebim.tms.shared.io.BoundedHttp;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -37,6 +38,9 @@ import tools.jackson.databind.ObjectMapper;
 public class JsonRpcOdooGateway implements OdooGateway {
 
     private static final int MAX_ERROR_LENGTH = 300;
+
+    /** The largest Odoo answer read; a search_read page is far smaller. */
+    static final long MAX_RESPONSE_BYTES = 16L * 1024 * 1024;
 
     private final HttpClient http;
     private final ObjectMapper json;
@@ -134,7 +138,8 @@ public class JsonRpcOdooGateway implements OdooGateway {
                     .header("User-Agent", "TMS-by-EBIM/1.0 order-connector")
                     .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(envelope)))
                     .build();
-            response = http.send(request, HttpResponse.BodyHandlers.ofString());
+            // Bounded in size and in total time, body included (review NS-08): the Odoo URL is the tenant's choice.
+            response = BoundedHttp.sendForString(http, request, MAX_RESPONSE_BYTES, requestTimeout.multipliedBy(2));
         } catch (IOException unreachable) {
             throw new OdooException("No se pudo conectar con Odoo: " + clip(unreachable.getMessage()), unreachable);
         } catch (InterruptedException interrupted) {
