@@ -43,7 +43,7 @@ export const COMPANY = {
 
 const CARRIER_COMPANY = {
   ...COMPANY, id: "c0000000-0000-4000-8000-000000000002", name: "Transportes Rímac (transportista)",
-  capabilities: ["CARRIER_PORTAL", "CARRIER_INVOICES"], permissions: ["portal.trip:read", "portal.invoice:read"],
+  capabilities: ["CARRIER_PORTAL", "CARRIER_INVOICES"], permissions: ["portal.trip:read", "portal.invoice:read", "portal.stop:execute", "portal.delivery:report", "portal.incident:report"],
   carrierId: "k0000000-0000-4000-8000-000000000001", carrierName: "Transportes Rímac",
 };
 
