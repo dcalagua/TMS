@@ -80,6 +80,19 @@ public interface LocationRepository extends JpaRepository<Location, UUID>, JpaSp
 
     long countByCompanyIdAndActiveTrueAndLatitudeIsNullAndCodeGreaterThan(UUID companyId, String afterCode);
 
+    /** The first few active locations without coordinates, in code order (AI hub insights). */
+    List<Location> findByCompanyIdAndActiveTrueAndLatitudeIsNullOrderByCodeAsc(UUID companyId, Pageable pageable);
+
+    /**
+     * Active locations whose point is only as fine as one of {@code precisions} (V79) - a district or
+     * a region centre, which cannot order two stops in it. For the AI hub's insights.
+     */
+    long countByCompanyIdAndActiveTrueAndGeoPrecisionIn(UUID companyId,
+            Collection<com.ebim.tms.shared.geocoding.GeoPrecision> precisions);
+
+    List<Location> findByCompanyIdAndActiveTrueAndGeoPrecisionInOrderByCodeAsc(UUID companyId,
+            Collection<com.ebim.tms.shared.geocoding.GeoPrecision> precisions, Pageable pageable);
+
     /**
      * The guard behind every new origin/destination assignment: the location exists, belongs to
      * this company, is active, and holds the role the caller needs it for.

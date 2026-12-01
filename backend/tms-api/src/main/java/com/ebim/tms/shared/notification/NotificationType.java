@@ -109,17 +109,40 @@ public enum NotificationType {
      * resolved when somebody here opens the chat, so ten messages in a row ring once.
      */
     TRIP_MESSAGE_RECEIVED(NotificationSeverity.INFO, NotificationEntityType.TRIP,
-            Permission.MONITORING_TRANSPORT_READ);
+            Permission.MONITORING_TRANSPORT_READ),
+
+    /**
+     * Proactive AI (migration V92, ADR-035 addendum "AI hub"): the delay-risk model (ADR-036) predicts
+     * HIGH for a trip already on the road. A prediction, not a fact - the panel says so - and one per
+     * trip and day. In-app only: a prediction never reaches a customer (ADR-032).
+     *
+     * <p>Told only to an account holding both the transport monitor's read and the copilot's: the
+     * prediction is the copilot's judgement over facts the monitor may see.
+     */
+    AI_DELAY_RISK_HIGH(NotificationSeverity.WARNING, NotificationEntityType.TRIP,
+            Permission.MONITORING_TRANSPORT_READ, Permission.INTELLIGENCE_COPILOT_READ),
+
+    /**
+     * Proactive AI (migration V92): the control-tower copilot's rules (ADR-035) rate a finding on this
+     * trip CRITICAL - a stop an hour or more past its window, a vehicle breakdown. One per trip and
+     * day, whatever the finding.
+     */
+    AI_CRITICAL_FINDING(NotificationSeverity.CRITICAL, NotificationEntityType.TRIP,
+            Permission.MONITORING_TRANSPORT_READ, Permission.INTELLIGENCE_COPILOT_READ);
 
     private final NotificationSeverity severity;
     private final NotificationEntityType entityType;
     private final Permission requiredPermission;
+    /** Every permission a caller must hold to be told: {@link #requiredPermission} and any extra one. */
+    private final Set<Permission> requiredPermissions;
 
     NotificationType(NotificationSeverity severity, NotificationEntityType entityType,
-            Permission requiredPermission) {
+            Permission requiredPermission, Permission... alsoRequired) {
         this.severity = severity;
         this.entityType = entityType;
         this.requiredPermission = requiredPermission;
+        EnumSet<Permission> all = EnumSet.of(requiredPermission, alsoRequired);
+        this.requiredPermissions = Set.copyOf(all);
     }
 
     public NotificationSeverity severity() {
@@ -149,13 +172,21 @@ public enum NotificationType {
     }
 
     /**
+     * Every permission {@link #visibleTo} requires for this type: {@link #requiredPermission()} and,
+     * for the proactive AI types (V92), the copilot's read as well.
+     */
+    public Set<Permission> requiredPermissions() {
+        return requiredPermissions;
+    }
+
+    /**
      * The types a caller holding {@code held} may be told about - possibly none, which is a legal
      * and quiet outcome.
      */
     public static Set<NotificationType> visibleTo(Set<Permission> held) {
         EnumSet<NotificationType> visible = EnumSet.noneOf(NotificationType.class);
         Arrays.stream(values())
-                .filter(type -> held.contains(type.requiredPermission))
+                .filter(type -> held.containsAll(type.requiredPermissions))
                 .forEach(visible::add);
         return visible;
     }
