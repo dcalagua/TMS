@@ -7,10 +7,11 @@ import { describeApiError } from "../../shared/api/problemMessages";
 import { useCompany } from "../../shared/company/CompanyContext";
 import { FormDrawer, LoadingState, StatusChip } from "../../shared/ui/components";
 import { DetailSection, KeyFacts } from "../../shared/ui/components/DetailLayout";
-import { DELIVERY_RESULT_TONE, STOP_EXECUTION_TONE, TRIP_STATUS_TONE } from "../../shared/ui/statusTones";
+import { TRIP_STATUS_TONE } from "../../shared/ui/statusTones";
 import { enumLabel } from "../../lib/enums";
 import { t } from "../../lib/i18n";
 import { fmtDateTime, fmtTime } from "../../lib/locale";
+import { StopDeliveriesPanel } from "./StopDeliveriesPanel";
 import { TripTrackingCard } from "../trips/TripTrackingCard";
 import { TripWarehouseCard } from "../trips/TripWarehouseCard";
 import { useTripDetail, useTripTracking, useTripWarehouse } from "../trips/tripQueries";
@@ -24,7 +25,9 @@ import { deliverySummary } from "./deliveryTracking";
  * claves de caché, así que pasar de aquí al espacio de trabajo no vuelve a pedir nada.
  *
  * No acciona nada. Registrar una llegada o una entrega se hace en el espacio de trabajo, que es
- * donde están los controles y la hora real aportada por el operador.
+ * donde están los controles y la hora real aportada por el operador. Pero SÍ muestra lo que pasó en
+ * cada parada: el resultado de cada pedido, quién recibió, las fotos, la firma, el video y la
+ * constancia (`StopDeliveriesPanel`), porque es lo que la oficina busca cuando llama el cliente.
  */
 export function DeliveryTripDrawer({ row, onClose }: { row: ControlTowerTripView; onClose: () => void }) {
   const { selected, hasPermission } = useCompany();
@@ -103,46 +106,23 @@ export function DeliveryTripDrawer({ row, onClose }: { row: ControlTowerTripView
               )}
             </DetailSection>
 
-            <DetailSection title={t("Paradas")}>
+            <DetailSection title={t("Paradas y entregas")}>
               {detail.stops.length === 0 ? (
                 <Typography variant="body2" color="text.secondary">{t("Este viaje todavía no tiene paradas.")}</Typography>
               ) : (
                 <Box sx={{ border: "1px solid", borderColor: "divider", borderRadius: `${R.md}px`, overflow: "hidden" }}>
-                  {detail.stops.map((stop, index) => {
-                    const stopOrders = detail.assignments.filter((a) => a.destinationId === stop.destinationId);
-                    return (
-                      <Box key={stop.id}>
-                        {index > 0 && <Divider />}
-                        <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 1.25, py: 0.75, flexWrap: "wrap" }}>
-                          <Typography variant="body2" sx={{ fontWeight: 800, width: 22 }}>{stop.sequence}</Typography>
-                          <Box sx={{ flex: 1, minWidth: 160 }}>
-                            <Typography variant="body2" sx={{ fontWeight: 700, lineHeight: 1.3 }}>
-                              {stop.destinationName ?? stop.destinationCode ?? stop.destinationId}
-                            </Typography>
-                            <Typography variant="caption" color="text.secondary">
-                              {stop.actualArrivalAt ? `${t("Llegada")} ${fmtTime(stop.actualArrivalAt)}`
-                                : stop.etaArrivalAt ? `${t("ETA")} ${fmtTime(stop.etaArrivalAt)}${stop.etaSource === "FALLBACK" ? ` (${t("estimada")})` : ""}`
-                                  : t("Sin estimación")}
-                              {stop.etaMissesWindow && !stop.actualArrivalAt && ` · ${t("fuera de ventana")}`}
-                            </Typography>
-                          </Box>
-                          <Box sx={{ display: "flex", gap: 0.5, flexWrap: "wrap" }}>
-                            {stopOrders.map((assignment) => {
-                              const recorded = detail.deliveries.find((d) => d.orderId === assignment.orderId && d.tripStopId === stop.id);
-                              return (
-                                <StatusChip
-                                  key={assignment.assignmentId}
-                                  label={`${assignment.orderNumber}: ${recorded ? enumLabel("deliveryResult", recorded.result) : t("Sin registrar")}`}
-                                  tone={recorded ? DELIVERY_RESULT_TONE[recorded.result] : "neutral"}
-                                />
-                              );
-                            })}
-                          </Box>
-                          <StatusChip label={enumLabel("stopExecutionStatus", stop.executionStatus)} tone={STOP_EXECUTION_TONE[stop.executionStatus]} />
-                        </Box>
-                      </Box>
-                    );
-                  })}
+                  {detail.stops.map((stop, index) => (
+                    <Box key={stop.id}>
+                      {index > 0 && <Divider />}
+                      <StopDeliveriesPanel
+                        companyId={companyId}
+                        tripId={tripId}
+                        stop={stop}
+                        assignments={detail.assignments.filter((a) => a.destinationId === stop.destinationId)}
+                        deliveries={detail.deliveries.filter((d) => d.tripStopId === stop.id)}
+                      />
+                    </Box>
+                  ))}
                 </Box>
               )}
             </DetailSection>
