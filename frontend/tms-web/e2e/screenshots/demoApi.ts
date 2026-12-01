@@ -14,8 +14,13 @@ import { HUB_FIXTURE } from "../../src/pages/ai/aiHubFixtures";
  * `http://localhost:54321`.
  */
 
-const API = "http://localhost:8080/api/v1";
-const SUPABASE = "http://localhost:54321";
+// The same values the bundle is built with: CI builds with VITE_* pointing at `.invalid` hosts, a laptop
+// without `.env.local` falls back to the defaults of `src/shared/config/env.ts`. Intercepting anything
+// else would leave the page talking to nobody.
+export const API = (process.env.VITE_API_BASE_URL ?? "http://localhost:8080/api/v1").replace(/\/+$/, "");
+const SUPABASE = (process.env.VITE_SUPABASE_URL ?? "http://localhost:54321").replace(/\/+$/, "");
+// supabase-js keys the session by the first label of the project host (`sb-<label>-auth-token`).
+const SESSION_KEY = `sb-${new URL(SUPABASE).hostname.split(".")[0]}-auth-token`;
 
 export const COMPANY_ID = "c0000000-0000-4000-8000-000000000001";
 const ORG_ID = "o0000000-0000-4000-8000-000000000001";
@@ -396,19 +401,19 @@ export async function installDemoBackend(page: Page, options: { carrier?: boolea
       access_token: fakeJwt, token_type: "bearer", expires_in: 3600, expires_at: 4_102_444_800, refresh_token: "demo-refresh",
       user: { id: USER_ID, aud: "authenticated", role: "authenticated", email: "ana.rivera@vallenorte.pe", app_metadata: {}, user_metadata: {}, created_at: iso(-100000) },
     };
-    await page.addInitScript(([value, companyId]) => {
+    await page.addInitScript(([key, value, companyId]) => {
       try {
-        localStorage.setItem("sb-localhost-auth-token", value);
+        localStorage.setItem(key, value);
         localStorage.setItem("etms.auth.remember", "1");
         localStorage.setItem("tms.selectedCompanyId", companyId);
       } catch { /* noop */ }
-    }, [JSON.stringify(session), carrier ? CARRIER_COMPANY.id : COMPANY_ID]);
+    }, [SESSION_KEY, JSON.stringify(session), carrier ? CARRIER_COMPANY.id : COMPANY_ID]);
   }
 
   await page.route(`${SUPABASE}/**`, (route) => json(route, {}));
   await page.route(`${API}/**`, (route) => {
     const url = new URL(route.request().url());
-    const path = url.pathname.replace(/^\/api\/v1/, "");
+    const path = url.pathname.replace(new RegExp(`^${new URL(API).pathname}`), "");
     if (route.request().method() !== "GET") return json(route, {});
     const body = answer(path, url.searchParams, carrier);
     if (body === null) return json(route, { content: [], page: 0, size: 20, totalElements: 0 });

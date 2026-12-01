@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { installDemoBackend } from "./screenshots/demoApi";
+import { API, installDemoBackend } from "./screenshots/demoApi";
 
 /**
  * E3: lo que ve un cliente cuando algo falla, contra el bundle real (`vite preview`) y el backend
@@ -7,7 +7,6 @@ import { installDemoBackend } from "./screenshots/demoApi";
  * interceptan, y cada prueba rompe a propósito la parte que quiere ver fallar.
  */
 
-const API = "http://localhost:8080/api/v1";
 
 test.describe("robustez de la oficina", () => {
   // El service worker de producción sirve los trozos desde su caché, y `page.route` no ve lo que
