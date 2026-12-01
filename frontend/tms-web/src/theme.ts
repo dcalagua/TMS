@@ -531,6 +531,12 @@ export function getTheme(mode: ColorMode, themeKey: ThemeKey = "forest", brandAc
       /** Los cajones laterales (formularios, detalle) se separan por una línea y una sombra suave. */
       MuiDrawer: {
         styleOverrides: {
+          // Un cajón temporal es modal: va SOBRE la barra superior (que está en `zIndex.drawer + 1`),
+          // como un diálogo. Con el apilado de fábrica la barra tapaba sus primeros 60 px - el título y
+          // el botón de cerrar de cada cajón lateral, «Pregúntale al TMS» incluido. El persistente del
+          // menú no es temporal y sigue debajo; el de móvil fija su propio `zIndex` en AppLayout.
+          root: ({ ownerState, theme: th }) =>
+            ownerState.variant === "temporary" ? { zIndex: th.zIndex.modal } : {},
           // MUI 9 retiró `paperAnchorRight`: el ancla llega en `ownerState`.
           paper: ({ ownerState }) => ({
             backgroundImage: "none",
