@@ -147,6 +147,9 @@ class CrossTenantAttackTest {
     private com.ebim.tms.shared.reference.RouteResolutionPort routeResolutionPort;
     @MockitoBean
     private com.ebim.tms.shared.reference.RouteReferenceLookupPort routeReferenceLookupPort;
+    // Workstream E2: the status tabs' single COUNT, a dependency of OrderController since then.
+    @MockitoBean
+    private com.ebim.tms.orders.application.OrderStatusCountService orderStatusCountService;
 
     // A second module, to show the property is the chain's and not one service's habit.
     @MockitoBean
