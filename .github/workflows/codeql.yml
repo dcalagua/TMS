@@ -70,12 +70,13 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-    # Needs Settings > Code security > Dependency graph. Until a repository admin turns it on, the
-    # action can only say "not supported", so it reports without blocking; drop this line afterwards.
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v5
+      # Needs Settings > Code security > Dependency graph. Until a repository admin turns it on, the
+      # action can only answer "not supported". The step (not the job) tolerates that, so the check
+      # shows green with the warning instead of a red X; remove `continue-on-error` once it is on.
       - uses: actions/dependency-review-action@v4
+        continue-on-error: true
         with:
           fail-on-severity: high
           # Runtime dependencies only, matching ci.yml's npm audit --omit=dev.
