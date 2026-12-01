@@ -15,6 +15,7 @@ import { fmtDateTime } from "../../lib/locale";
 import { R } from "../../theme";
 import { OfflineBanner } from "./OfflineBanner";
 import { ProgressRing } from "./ProgressRing";
+import { ShareLocationBanner } from "./PositionSharing";
 import { usePortalOffline } from "./offline/offlineContext";
 import { queuedByTrip } from "./offline/overlay";
 import { usePortalQuery } from "./offline/usePortalQuery";
@@ -144,6 +145,12 @@ export function PortalTripsPage() {
             : t("Los viajes aparecen aquí cuando el almacén los despacha a tu transportista. Si esperas uno, tira hacia abajo para recargar o pregunta en el almacén.")}
         />
       ) : (
+        <>
+        {trips.filter((trip) => trip.status === "IN_TRANSIT").map((trip) => (
+          <ShareLocationBanner key={`share-${trip.tripId}`}
+            trip={{ tripId: trip.tripId, companyId, shipmentNumber: trip.shipmentNumber }}
+            gpsReporting={trip.locationFeed?.gpsReporting} />
+        ))}
         <Box component="ul" aria-label={t("Mis viajes")} sx={{ listStyle: "none", m: 0, p: 0, display: "grid", gap: 1.5 }}>
           {trips.map((trip) => (
             <Box component="li" key={trip.tripId}>
@@ -151,6 +158,7 @@ export function PortalTripsPage() {
             </Box>
           ))}
         </Box>
+        </>
       )}
     </Box>
   );

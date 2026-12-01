@@ -45,7 +45,8 @@ public record LiveFleetView(
             NextStop nextStop,
             int stopsDone,
             int stopsTotal,
-            int openIncidents) {
+            int openIncidents,
+            boolean vehicleHasGps) {
     }
 
     /**

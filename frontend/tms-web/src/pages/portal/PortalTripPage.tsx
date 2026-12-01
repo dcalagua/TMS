@@ -212,7 +212,7 @@ export function PortalTripPage() {
           <OfflineBanner savedAt={served?.savedAt ?? null} />
           <RouteChangeBanner tripId={trip.tripId} change={detail.routeChange} onOpenChat={() => setTab("chat")} />
           {canExecute && (
-            <PositionSharingCard onTheRoad={onTheRoad}
+            <PositionSharingCard onTheRoad={onTheRoad} gpsReporting={trip.locationFeed?.gpsReporting}
               trip={{ tripId: trip.tripId, companyId, shipmentNumber: trip.shipmentNumber }} />
           )}
 

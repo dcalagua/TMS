@@ -244,6 +244,61 @@ class LiveFleetIntegrationTest {
         asAdmin(get(LIVE + "/" + UUID.randomUUID())).andExpect(status().isNotFound());
     }
 
+    @Test
+    @DisplayName("the office sees whether the truck has its own GPS; the portal sees whether a GPS is reporting")
+    void gpsFlagAndPortalLocationFeed() throws Exception {
+        Shipment shipment = dispatchedShipment(carrierA);
+        String vehicleId = value("SELECT vehicle_id FROM tms.trip WHERE id = '" + shipment.tripId + "'");
+        String officePrefix = "$.vehicles[?(@.tripId == '" + shipment.tripId + "')]";
+        String portalPrefix = "$[?(@.tripId == '" + shipment.tripId + "')]";
+
+        // No device mapped, no position: the truck has no GPS and nothing reports it.
+        String fleet = asAdmin(get(LIVE)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<Boolean>>read(fleet, officePrefix + ".vehicleHasGps")).containsExactly(false);
+        String mine = asCarrier(CARRIER_A_AUTH, get(PORTAL + "?days=60")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<Boolean>>read(mine, portalPrefix + ".locationFeed.gpsReporting")).containsExactly(false);
+        assertThat(JsonPath.<List<Object>>read(mine, portalPrefix + ".locationFeed.lastPositionSource"))
+                .hasSize(1).containsOnlyNulls();
+
+        // The driver shares from the phone: the portal says the last position is the device's.
+        String at = OffsetDateTime.now().minusMinutes(1).truncatedTo(ChronoUnit.SECONDS).toString();
+        positions(CARRIER_A_AUTH, shipment.tripId, UUID.randomUUID().toString(), "{\"source\":\"PORTAL_WEB\","
+                + "\"positions\":[{\"recordedAt\":\"" + at + "\",\"latitude\":-12.08,\"longitude\":-77.03}]}")
+                .andExpect(status().isOk());
+        mine = asCarrier(CARRIER_A_AUTH, get(PORTAL + "?days=60")).andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<String>>read(mine, portalPrefix + ".locationFeed.lastPositionSource"))
+                .containsExactly("DEVICE");
+        assertThat(JsonPath.<List<Boolean>>read(mine, portalPrefix + ".locationFeed.gpsReporting")).containsExactly(false);
+
+        // A device mapped to the truck on an enabled connection: the office now knows it has a GPS.
+        String connection = insertReturningId("INSERT INTO tms.gps_provider_connection (company_id, provider,"
+                + " display_name, source_slug, endpoint_url, credential_ciphertext, poll_interval_seconds) VALUES ('"
+                + COMPANY + "', 'WIALON', 'LFM GPS " + SEQUENCE.incrementAndGet() + "', 'wialon-lfm-"
+                + SEQUENCE.get() + "', 'https://hst-api.wialon.com', 'opaque', 300)");
+        execute("INSERT INTO tms.gps_device_mapping (company_id, connection_id, external_device_id, vehicle_id)"
+                + " VALUES ('" + COMPANY + "', '" + connection + "', 'DEV-" + SEQUENCE.incrementAndGet() + "', '"
+                + vehicleId + "')");
+        fleet = asAdmin(get(LIVE)).andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<Boolean>>read(fleet, officePrefix + ".vehicleHasGps")).containsExactly(true);
+        // V85: a carrier session never reads the shipper's telematics accounts.
+        assertThat(asRuntimeRole(carrierA, "SELECT count(*) FROM tms.gps_device_mapping WHERE vehicle_id = '"
+                + vehicleId + "'")).isEqualTo("0");
+
+        // The vendor feed reports: the portal now says the truck's GPS is reporting.
+        execute("INSERT INTO tms.tracking_position (company_id, trip_id, occurred_at, latitude, longitude, provider)"
+                + " VALUES ('" + COMPANY + "', '" + shipment.tripId + "', now(), -12.07, -77.03, 'wialon')");
+        mine = asCarrier(CARRIER_A_AUTH, get(PORTAL + "?days=60")).andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<Boolean>>read(mine, portalPrefix + ".locationFeed.gpsReporting")).containsExactly(true);
+        assertThat(JsonPath.<List<String>>read(mine, portalPrefix + ".locationFeed.lastPositionSource"))
+                .containsExactly("GPS");
+
+        // Switching the connection off takes the GPS away from the office's view.
+        execute("UPDATE tms.gps_provider_connection SET enabled = false WHERE id = '" + connection + "'");
+        fleet = asAdmin(get(LIVE)).andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<Boolean>>read(fleet, officePrefix + ".vehicleHasGps")).containsExactly(false);
+    }
+
     // -----------------------------------------------------------------------------------------
 
     private record Shipment(String tripId, String orderId, String orderNumber, String shipmentNumber,

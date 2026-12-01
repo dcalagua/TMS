@@ -32,6 +32,7 @@ import com.ebim.tms.shared.reference.RoutingPort;
 import com.ebim.tms.shared.reference.TravelEstimate;
 import com.ebim.tms.shared.reference.VehicleCapacityReference;
 import com.ebim.tms.shared.reference.VehicleLookupPort;
+import com.ebim.tms.shared.reference.VehicleTelematicsPort;
 import com.ebim.tms.shared.security.CompanyScope;
 import java.time.Clock;
 import java.time.Duration;
@@ -84,13 +85,15 @@ public class LiveFleetService {
     private final OrderPlanningPort orders;
     private final LiveFleetProperties properties;
     private final Clock clock;
+    private final VehicleTelematicsPort telematics;
 
     @SuppressWarnings("java:S107")
     public LiveFleetService(LiveFleetQueries queries, LatestPositionPort positions, RoutingPort routing,
             DestinationLookupPort destinations, OriginLookupPort origins, PlanningRunRepository planningRuns,
             CarrierLookupPort carriers, VehicleLookupPort vehicles, DriverLookupPort drivers,
             TripOrderAssignmentRepository assignments, OrderPlanningPort orders, LiveFleetProperties properties,
-            Clock clock) {
+            Clock clock, VehicleTelematicsPort telematics) {
+        this.telematics = telematics;
         this.queries = queries;
         this.positions = positions;
         this.routing = routing;
@@ -208,6 +211,11 @@ public class LiveFleetService {
                 .map(OnRoadTrip::nextStop).filter(Objects::nonNull).map(NextStop::destinationId),
                 ids -> destinations.findAllInCompany(ids, companyId));
 
+        // A truck with its own GPS (a mapped device on an enabled connection) versus one seen only
+        // through the driver's phone: the office asks the driver to share only in the second case.
+        Set<UUID> withGps = telematics.vehiclesWithGps(companyId,
+                trips.stream().map(OnRoadTrip::vehicleId).filter(Objects::nonNull).toList());
+
         List<LiveFleetView.Vehicle> result = new ArrayList<>(trips.size());
         for (OnRoadTrip trip : trips) {
             ReportedPosition position = latest.get(trip.tripId());
@@ -238,7 +246,8 @@ public class LiveFleetService {
                             position.headingDegrees(),
                             Math.max(0, Duration.between(position.occurredAt(), now).toSeconds())),
                     next == null ? null : nextStopView(next, place, estimate, zone),
-                    trip.stopsDone(), trip.stopsTotal(), trip.openIncidents()));
+                    trip.stopsDone(), trip.stopsTotal(), trip.openIncidents(),
+                    trip.vehicleId() != null && withGps.contains(trip.vehicleId())));
         }
         return result;
     }
