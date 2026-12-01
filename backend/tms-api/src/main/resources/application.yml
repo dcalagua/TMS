@@ -10,6 +10,16 @@ spring:
     default: local
   main:
     banner-mode: off
+  datasource:
+    hikari:
+      # JIT off for the application's sessions (docs/performance/SCALE_10K_2026-12.md section 4.1).
+      # Under the tenant RLS of ADR-005 the planner's cost estimates for any multi-thousand-row read
+      # reach the millions (the carrier-scope policy's subplan), so PostgreSQL's default
+      # jit_above_cost=100000 fires on ordinary OLTP reads and spends 0.2-1.5 s compiling a query
+      # that runs in 0.1-0.8 s. Measured on the scale dataset: the 30-day KPI report went from
+      # ~2.6 s to well under half of that with this alone. Per physical connection, so it survives
+      # SET ROLE; the operational equivalent is ALTER DATABASE ... SET jit = off.
+      connection-init-sql: ${TMS_DB_CONNECTION_INIT_SQL:SET jit = off}
   jpa:
     # Never keep a database session open for view rendering in a stateless JSON API.
     open-in-view: false
@@ -127,6 +137,15 @@ tms:
     # stay absent, so "did not record its revision" stays distinguishable from "is the wrong
     # revision".
     commit: ${TMS_RELEASE_COMMIT:}
+  performance:
+    read-cache:
+      # Workstream E2 (docs/performance/SCALE_10K_2026-12.md section 4.4): the control tower overview
+      # (navigation counters of every office screen), the KPI report (home page chart) and the day's
+      # delay risk (live map, trip workspace) held per tenant scope for a few seconds. 0s turns one
+      # off. Staleness is bounded by these values; a delay-risk refit drops its entries at once.
+      control-tower-ttl: ${TMS_READ_CACHE_CONTROL_TOWER_TTL:15s}
+      kpi-ttl: ${TMS_READ_CACHE_KPI_TTL:60s}
+      delay-risk-ttl: ${TMS_READ_CACHE_DELAY_RISK_TTL:15s}
   planning:
     geometry:
       # Load geometry by footprint (ADR-022, V62). Used only when the company has not set its own

@@ -3,6 +3,7 @@ package com.ebim.tms.planning.api;
 import com.ebim.tms.planning.application.KpiExportFile;
 import com.ebim.tms.planning.application.KpiFilter;
 import com.ebim.tms.planning.application.KpiReportView;
+import com.ebim.tms.planning.application.CachedMonitoringReads;
 import com.ebim.tms.planning.application.KpiService;
 import com.ebim.tms.shared.security.CompanyScope;
 import io.swagger.v3.oas.annotations.Operation;
@@ -62,9 +63,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class KpiController {
 
     private final KpiService kpiService;
+    private final CachedMonitoringReads cachedReads;
 
-    public KpiController(KpiService kpiService) {
+    public KpiController(KpiService kpiService, CachedMonitoringReads cachedReads) {
         this.kpiService = kpiService;
+        this.cachedReads = cachedReads;
     }
 
     /**
@@ -82,7 +85,9 @@ public class KpiController {
     @Parameter(name = "X-Company-Id", in = ParameterIn.HEADER, required = true,
             description = "Id of a company the caller is a member of")
     public KpiReportView report(CompanyScope scope, @ModelAttribute KpiFilter filter) {
-        return kpiService.report(scope, filter);
+        // Held for a minute per scope and range (workstream E2): the home page's chart. The CSV
+        // export below is always computed fresh.
+        return cachedReads.kpis(scope, filter);
     }
 
     /**

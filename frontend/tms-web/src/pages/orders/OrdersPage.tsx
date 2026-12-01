@@ -1,4 +1,4 @@
-import { keepPreviousData, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Box, Button, Tooltip, Typography } from "@mui/material";
@@ -9,7 +9,7 @@ import {
 import { fetchDestinations } from "../../shared/api/destinationsApi";
 import type { ApiError } from "../../shared/api/httpClient";
 import {
-  ORDER_STATUSES, REOPENABLE_ORDER_STATUSES, cancelOrder, fetchOrders,
+  REOPENABLE_ORDER_STATUSES, cancelOrder, fetchOrderStatusCounts, fetchOrders,
   reopenOrderForPlanning,
   type OrderFulfillmentStatus, type OrderPriority, type OrderStatus, type OrderView,
 } from "../../shared/api/ordersApi";
@@ -195,21 +195,16 @@ export function OrdersPage() {
     placeholderData: keepPreviousData,
   });
 
-  // Cuántos pedidos hay en cada estado con los demás filtros: una consulta de una fila por
-  // estado, de la que solo se lee `totalElements`. Es lo mismo que hace Inicio con sus contadores.
+  // Cuántos pedidos hay en cada estado con los demás filtros: una sola petición agrupada (E2,
+  // `GET /orders/status-counts`). Antes eran ocho `?size=1&status=X`, una por pestaña.
   const countFilters = { ...filters, status: "" as const };
-  const countQueries = useQueries({
-    queries: ORDER_STATUSES.map((status) => ({
-      queryKey: ["orders", companyId, "count", status, countFilters],
-      queryFn: ({ signal }: { signal: AbortSignal }) =>
-        fetchOrders({ companyId, page: 0, size: 1, ...filterQuery(countFilters), status, signal }),
-      enabled: companyId !== "",
-      placeholderData: keepPreviousData,
-    })),
+  const countsQuery = useQuery({
+    queryKey: ["orders", companyId, "status-counts", countFilters],
+    queryFn: ({ signal }) => fetchOrderStatusCounts({ companyId, ...filterQuery(countFilters), signal }),
+    enabled: companyId !== "",
+    placeholderData: keepPreviousData,
   });
-  const counts = countQueries.every((q) => q.data)
-    ? Object.fromEntries(ORDER_STATUSES.map((status, i) => [status, countQueries[i].data!.totalElements])) as Record<OrderStatus, number>
-    : undefined;
+  const counts: Record<OrderStatus, number> | undefined = countsQuery.data?.counts;
 
   const originsQuery = useQuery({
     queryKey: ["origins-for-order-filter", companyId],

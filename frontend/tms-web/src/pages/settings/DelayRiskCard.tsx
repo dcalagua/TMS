@@ -31,8 +31,9 @@ export function DelayRiskCard({ companyId, canManage }: { companyId: string; can
   const from = addDays(to, -29);
 
   const modelQuery = useQuery({
-    queryKey: delayRiskKeys.trips(companyId, null),
-    queryFn: ({ signal }) => fetchDelayRiskTrips(companyId, null, signal),
+    // Solo la ficha del modelo: sin paradas (E2), y la misma clave que el mapa en vivo.
+    queryKey: delayRiskKeys.trips(companyId, null, { stops: false }),
+    queryFn: ({ signal }) => fetchDelayRiskTrips(companyId, null, signal, { stops: false }),
     enabled: companyId !== "",
     retry: false,
   });

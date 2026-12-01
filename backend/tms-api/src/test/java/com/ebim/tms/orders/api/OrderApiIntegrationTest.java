@@ -1,5 +1,6 @@
 package com.ebim.tms.orders.api;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -12,6 +13,7 @@ import com.ebim.tms.shared.api.ApiHeaders;
 import com.ebim.tms.shared.security.TestJwts;
 import com.jayway.jsonpath.JsonPath;
 import java.sql.SQLException;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -266,6 +268,38 @@ class OrderApiIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].lineCount").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)))
                 .andExpect(jsonPath("$.content[0].lines").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("status-counts equals the list's totalElements for every status, and is company-scoped (E2)")
+    void statusCountsMatchTheListTotals() throws Exception {
+        mockMvc.perform(asAdmin(post(BASE), COMPANY_A)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(simpleOrderRequest(originA, destinationA, line("SKU-SC", "1", null, null, null))))
+                .andExpect(status().isCreated());
+
+        String counts = mockMvc.perform(asAdmin(get(BASE + "/status-counts"), COMPANY_A))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.counts.NOT_READY").exists())
+                .andExpect(jsonPath("$.counts.CANCELLED").exists())
+                .andReturn().getResponse().getContentAsString();
+        long total = 0;
+        for (String status : List.of("NOT_READY", "READY_FOR_PLANNING", "PLANNED", "IN_EXECUTION", "DELIVERED",
+                "PARTIALLY_DELIVERED", "DELIVERY_FAILED", "CANCELLED")) {
+            int counted = JsonPath.<Integer>read(counts, "$.counts." + status);
+            String page = mockMvc.perform(asAdmin(get(BASE), COMPANY_A).param("size", "1").param("status", status))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            assertThat(counted).as(status).isEqualTo(JsonPath.<Integer>read(page, "$.totalElements"));
+            total += counted;
+        }
+        assertThat(JsonPath.<Integer>read(counts, "$.total")).isEqualTo((int) total);
+        assertThat(total).isPositive();
+
+        // The list's own filters narrow it; another company's orders never appear in it.
+        mockMvc.perform(asAdmin(get(BASE + "/status-counts"), COMPANY_A).param("orderNumber", "no-such-order"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(0));
+        mockMvc.perform(asViewer(get(BASE + "/status-counts"), COMPANY_A)).andExpect(status().isOk());
     }
 
     @Test

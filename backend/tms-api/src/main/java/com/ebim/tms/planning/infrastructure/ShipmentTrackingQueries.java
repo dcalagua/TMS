@@ -187,6 +187,23 @@ public class ShipmentTrackingQueries {
         StringBuilder where = new StringBuilder(
                 " WHERE t.company_id = :companyId AND t.status NOT IN ('DRAFT', 'CANCELLED')");
         params.put("companyId", filter.companyId());
+        if (filter.dispatchedFrom() != null || filter.dispatchedBefore() != null) {
+            // Workstream E2: the range used to be applied to the LATERAL's row only, so every trip the
+            // company ever ran was visited (and its dispatch, stops and documents looked up) before
+            // the range threw it away - a cost that grows with history, ~110,000 trips a year at 300 a
+            // day. This semi-join is implied by the two predicates below (the current dispatch is in
+            // range, so some current dispatch is), changes no result, and lets the plan start from
+            // ix_external_dispatch_company_dispatched (V91): the range's dispatches, then their trips.
+            where.append(" AND t.id IN (SELECT xr.trip_id FROM tms.external_dispatch xr"
+                    + " WHERE xr.company_id = :companyId AND xr.superseded_at IS NULL AND xr.trip_id IS NOT NULL");
+            if (filter.dispatchedFrom() != null) {
+                where.append(" AND xr.actual_dispatch_at >= :dispatchedFrom");
+            }
+            if (filter.dispatchedBefore() != null) {
+                where.append(" AND xr.actual_dispatch_at < :dispatchedBefore");
+            }
+            where.append(")");
+        }
         if (filter.dispatchedFrom() != null) {
             where.append(" AND x.actual_dispatch_at >= :dispatchedFrom");
             params.put("dispatchedFrom", filter.dispatchedFrom());

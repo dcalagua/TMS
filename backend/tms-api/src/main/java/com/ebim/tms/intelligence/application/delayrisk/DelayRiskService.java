@@ -84,6 +84,19 @@ public class DelayRiskService {
 
     /** The trips of {@code date} (today when null) still ahead, and every trip on the road when it is today. */
     public TripsView trips(CompanyScope scope, LocalDate date) {
+        return trips(scope, date, null, true);
+    }
+
+    /**
+     * {@link #trips(CompanyScope, LocalDate)} narrowed for the screens that poll it (workstream E2).
+     *
+     * <p>The full answer carries every stop of every trip - at 300 trips of 30 stops that is about
+     * 5 MB of JSON, polled by the live map, which draws one badge per trip. {@code includeStops =
+     * false} keeps every trip-level figure (probability, band, worst stop, factors, running delay)
+     * and leaves each {@code stops} list empty; {@code tripId} keeps that one trip only, which is all
+     * the trip workspace reads. Neither changes how anything is scored.
+     */
+    public TripsView trips(CompanyScope scope, LocalDate date, UUID tripId, boolean includeStops) {
         LocalDate day = date != null ? date : scope.today();
         OffsetDateTime now = OffsetDateTime.now(clock);
         DelayRiskModel model = store.load(scope.companyId()).orElse(null);
@@ -93,7 +106,9 @@ public class DelayRiskService {
                 properties.maxTrips() * STOPS_PER_TRIP);
         Map<UUID, List<PunctualityStop>> byTrip = new LinkedHashMap<>();
         for (PunctualityStop stop : stops) {
-            byTrip.computeIfAbsent(stop.tripId(), id -> new ArrayList<>()).add(stop);
+            if (tripId == null || tripId.equals(stop.tripId())) {
+                byTrip.computeIfAbsent(stop.tripId(), id -> new ArrayList<>()).add(stop);
+            }
         }
         Map<UUID, LiveEta> live = byTrip.isEmpty() ? Map.of() : liveEtas(scope);
 
@@ -102,7 +117,8 @@ public class DelayRiskService {
             if (trips.size() >= properties.maxTrips()) {
                 break;
             }
-            trips.add(scoreTrip(tripStops, model, settings, live.get(tripStops.get(0).tripId()), now));
+            TripRisk scored = scoreTrip(tripStops, model, settings, live.get(tripStops.get(0).tripId()), now);
+            trips.add(includeStops ? scored : scored.withoutStops());
         }
         trips.sort(Comparator.comparing((TripRisk trip) -> trip.probability() == null ? -1 : trip.probability())
                 .reversed()

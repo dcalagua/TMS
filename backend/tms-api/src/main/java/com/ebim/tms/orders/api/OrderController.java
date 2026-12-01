@@ -4,6 +4,8 @@ import com.ebim.tms.orders.application.OrderDetailView;
 import com.ebim.tms.orders.application.OrderFilter;
 import com.ebim.tms.orders.application.OrderRequest;
 import com.ebim.tms.orders.application.OrderService;
+import com.ebim.tms.orders.application.OrderStatusCountService;
+import com.ebim.tms.orders.application.OrderStatusCountsView;
 import com.ebim.tms.orders.application.OrderView;
 import com.ebim.tms.orders.application.ReleaseRequest;
 import com.ebim.tms.shared.api.PageQuery;
@@ -49,9 +51,25 @@ import org.springframework.web.bind.annotation.RestController;
 public class OrderController {
 
     private final OrderService orderService;
+    private final OrderStatusCountService statusCountService;
 
-    public OrderController(OrderService orderService) {
+    public OrderController(OrderService orderService, OrderStatusCountService statusCountService) {
         this.orderService = orderService;
+        this.statusCountService = statusCountService;
+    }
+
+    /**
+     * How many orders match the list's filters, per status - the status filter itself ignored
+     * (workstream E2). One grouped read for what the orders screen asked as eight
+     * {@code ?size=1&status=X} requests.
+     */
+    @GetMapping("/status-counts")
+    @PreAuthorize("hasAuthority('orders.order:read')")
+    @Operation(summary = "Orders per status under the list's filters (status ignored), in one request")
+    @Parameter(name = "X-Company-Id", in = ParameterIn.HEADER, required = true,
+            description = "Id of a company the caller is a member of")
+    public OrderStatusCountsView statusCounts(CompanyScope scope, @ModelAttribute OrderFilter filter) {
+        return statusCountService.counts(scope, filter);
     }
 
     @GetMapping

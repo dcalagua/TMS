@@ -55,6 +55,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -928,11 +929,17 @@ public class SettlementService {
     @Transactional(readOnly = true)
     public PageResponse<CarrierInvoiceSummaryView> list(CompanyScope scope, UUID carrierId,
             List<InvoiceStatus> statuses, PageQuery pageQuery) {
-        // pageNumber()/pageSize(), never page()/size(): both are optional query parameters (null when absent)
-        // and the size is capped at PageQuery.MAX_SIZE like every other list.
-        PageRequest pageRequest = PageRequest.of(pageQuery.pageNumber(), pageQuery.pageSize());
+        // pageNumber()/pageSize() apply the defaults and the 200 ceiling; page()/size() are the raw,
+        // nullable parameters, and a request without ?page= used to end in a 500 (workstream E2).
+        // Newest first, with the id as a tiebreak, so a page boundary is stable: without an ORDER BY
+        // the database returns whatever order the plan happens to produce.
+        PageRequest pageRequest = PageRequest.of(pageQuery.pageNumber(), pageQuery.pageSize(),
+                Sort.by(Sort.Order.desc("invoiceDate"), Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
         Page<CarrierInvoice> page;
-        if (carrierId != null) {
+        if (carrierId != null && statuses != null && !statuses.isEmpty()) {
+            page = invoiceRepository.findByCompanyIdAndCarrierIdAndStatusIn(scope.companyId(), carrierId, statuses,
+                    pageRequest);
+        } else if (carrierId != null) {
             page = invoiceRepository.findByCompanyIdAndCarrierId(scope.companyId(), carrierId, pageRequest);
         } else if (statuses != null && !statuses.isEmpty()) {
             page = invoiceRepository.findByCompanyIdAndStatusIn(scope.companyId(), statuses, pageRequest);

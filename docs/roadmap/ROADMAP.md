@@ -241,7 +241,7 @@ decisión, un tercero o un cliente que lo justifique.
 | R-4 | **Validación de comprobantes apagada** | Un comprobante inválido se concilia igual | H2-7 | `MORNING_REPORT.md` §7 R-7 |
 | R-5 | **Supuestos de demo** (perfiles físicos, Δh, 1 % de retención) leídos como definitivos | Prometer un número que no está medido | Etiquetas VIVO / ROADMAP del guion | `PLAPASA_TMS_DEMO.md` §0 «Qué NO decir» |
 | R-6 | **Volumen de revisión** de los lotes nocturnos | Errores que pasan sin mirar | Revisión por fase | `MORNING_REPORT.md` §7 R-5 |
-| R-7 | **Techos de escala**: tablero en una llamada, excepciones sin paginar, KPI a 92 días, importación de 2 MB | Cuello con 10.000 pedidos/día | Medir antes de PRD — **propuesta** | `KNOWN_LIMITATIONS.md` §7; `CLAUDE.md` (meta de escala) |
+| R-7 | **Techos de escala**: tablero en una llamada, excepciones sin paginar, KPI a 92 días, importación de 2 MB | Cuello con 10.000 pedidos/día | **Medido** (E2, 2026-12): 0 errores y 4× más peticiones/s con 20 usuarios tras los arreglos (antes PostgreSQL cayó por memoria); queda el costo por fila del RLS (propuesta V92, requiere revisión de seguridad) | `docs/performance/SCALE_10K_2026-12.md`; `KNOWN_LIMITATIONS.md` §7 |
 | R-8 | **Documentación que se quedó atrás** (ver §9.1) | Decisiones con datos viejos | Corregir en el siguiente PR | §9.1 |
 | R-9 | **El EWM puede pisar las versiones de sus migraciones** (dos ramas con V54–V57) | Un despliegue conjunto falla | Lo resuelve el EWM antes de mergear | ver §7, X-2 |
 
