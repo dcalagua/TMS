@@ -73,7 +73,9 @@ public record OrderDetailView(
          * floor its stacks cover, the tallest stack, the lines that could not be measured (counted,
          * never estimated) and the height {@code H} the lines were stacked against.
          */
-        OrderGeometryView geometry) {
+        OrderGeometryView geometry,
+        // V94 (ADR-042): the order document type, null when the order named none.
+        UUID orderTypeId) {
 
     /** The order's geometry as the order form shows it ("Ocupa: N pilas · m3 efectivos · m2 · alto"). */
     public record OrderGeometryView(
@@ -119,7 +121,7 @@ public record OrderDetailView(
                 lines, order.version(), order.createdAt(), order.updatedAt(),
                 order.allocated().weightKg(), order.allocated().volumeM3(), order.allocated().pallets(),
                 order.allocation().pending().weightKg(), order.allocation().pending().volumeM3(),
-                order.allocation().pending().pallets(), OrderGeometryView.from(order));
+                order.allocation().pending().pallets(), OrderGeometryView.from(order), order.orderTypeId());
     }
 
     public record OrderLineView(

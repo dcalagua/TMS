@@ -22,6 +22,7 @@ import { useCompany } from "../../shared/company/CompanyContext";
 import { t } from "../../lib/i18n";
 import { fmtDateTime } from "../../lib/locale";
 import { LocationFrequencyPanel } from "./LocationFrequencyPanel";
+import { OriginShipmentNumberingPanel } from "./OriginShipmentNumberingPanel";
 import type { GeocodeCandidate, GeoPrecision, GeoSource } from "../../shared/api/geocodingApi";
 import { GeocodeCandidatesPanel } from "./GeocodeCandidatesPanel";
 import { GeoSourceBadge } from "./geoProvenance";
@@ -121,7 +122,7 @@ export function LocationFormDrawer({ companyId, location, presetRole, onClose, o
     () => candidates.map((c) => ({ lat: c.latitude, lng: c.longitude, label: c.label })),
     [candidates],
   );
-  const { selected } = useCompany();
+  const { selected, hasPermission } = useCompany();
 
   const zonesQuery = useQuery({
     queryKey: ["zones-for-location-form", companyId],
@@ -615,6 +616,17 @@ export function LocationFormDrawer({ companyId, location, presetRole, onClose, o
             </Typography>
           )}
         </FormSection>
+        {/* V94 (ADR-042): un origen (almacén) puede numerar sus envíos con su propio prefijo y contador. */}
+        {isEdit && location.roles.includes("ORIGIN") && (
+          <FormSection
+            id="location-shipment-numbering"
+            title={t("Numeración de envíos")}
+            help={t("Prefijo propio de este almacén para los envíos que salen de él, con un contador independiente de los demás orígenes.")}
+          >
+            <OriginShipmentNumberingPanel companyId={companyId} originId={location.id}
+              canManage={hasPermission("masterdata.location:manage")} />
+          </FormSection>
+        )}
       </Box>
     </FormDrawer>
   );

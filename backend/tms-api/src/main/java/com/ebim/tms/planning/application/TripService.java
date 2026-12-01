@@ -108,6 +108,8 @@ public class TripService {
     private final AuditRecorder auditRecorder;
     private final FleetCompliancePort fleetCompliancePort;
 
+    private final OriginShipmentNumberingService originNumbering;
+
     public TripService(TripRepository tripRepository, PlanningRunRepository planningRunRepository,
             TripOrderAssignmentRepository assignmentRepository, TripAssignmentService assignments,
             OrderPlanningPort orderPlanningPort, VehicleLookupPort vehicleLookupPort,
@@ -115,7 +117,8 @@ public class TripService {
             PlanningCapacityService capacityService, TripViewAssembler assembler, ShipmentEventPublisher events,
             TripTenderService tenders, TripAlertPublisher alerts, CompanySettingsPort companySettingsPort,
             AuditActorProvider auditActorProvider, AuditRecorder auditRecorder,
-            FleetCompliancePort fleetCompliancePort) {
+            FleetCompliancePort fleetCompliancePort, OriginShipmentNumberingService originNumbering) {
+        this.originNumbering = originNumbering;
         this.fleetCompliancePort = fleetCompliancePort;
         this.tripRepository = tripRepository;
         this.planningRunRepository = planningRunRepository;
@@ -181,7 +184,7 @@ public class TripService {
             requireVehicleNotDoubleBooked(scope, request.vehicleId(), run.planningDate());
         }
         Trip trip = new Trip(scope.companyId(), run.id(), run.planningDate(),
-                tripRepository.maxTripNumber(run.id()) + 1, generateShipmentNumber(scope), request.vehicleId(), carrierId,
+                tripRepository.maxTripNumber(run.id()) + 1, generateShipmentNumber(scope, run.originId()), request.vehicleId(), carrierId,
                 request.plannedDepartureAt(), actorId);
         Trip saved = saveWithDoubleBookingBackstop(trip, "vehicle");
         auditRecorder.record(scope, AuditAggregateType.TRIP, saved.id(), AuditAction.CREATE,
@@ -1043,7 +1046,12 @@ public class TripService {
      * choose to call their shipments. A missing settings row resolves to {@code "SH-"} - the literal
      * this line used to hold - so nothing an installation has already issued changes shape.
      */
-    private String generateShipmentNumber(CompanyScope scope) {
+    private String generateShipmentNumber(CompanyScope scope, UUID originId) {
+        // V94 (ADR-042): an origin with its own prefix numbers with its own counter.
+        java.util.Optional<String> own = originNumbering.nextNumber(scope.companyId(), originId);
+        if (own.isPresent()) {
+            return own.get();
+        }
         String prefix = companySettingsPort.settingsOf(scope.companyId()).shipmentNumberPrefix();
         return prefix + String.format(Locale.ROOT, "%08d", tripRepository.nextShipmentNumberValue());
     }

@@ -4,6 +4,7 @@ import com.ebim.tms.orders.domain.DeclaredTotals;
 import com.ebim.tms.orders.domain.Eligibility;
 import com.ebim.tms.orders.domain.OrderLineInput;
 import com.ebim.tms.orders.domain.OrderNumbers;
+import com.ebim.tms.orders.domain.OrderType;
 import com.ebim.tms.orders.domain.OrderStatus;
 import com.ebim.tms.orders.domain.OrderTotals;
 import com.ebim.tms.orders.domain.PhysicalSource;
@@ -87,6 +88,8 @@ public class OrderService {
     private final RouteResolutionPort routeResolutionPort;
     private final RouteReferenceLookupPort routeReferenceLookupPort;
 
+    private final OrderTypeService orderTypeService;
+
     public OrderService(TransportOrderRepository transportOrderRepository,
             TransportOrderLineRepository transportOrderLineRepository, OriginLookupPort originLookupPort,
             DestinationLookupPort destinationLookupPort, OrderFulfillmentPort orderFulfillmentPort,
@@ -94,7 +97,8 @@ public class OrderService {
             AuditRecorder auditRecorder, OrderSchedulingService orderSchedulingService,
             OrderLinePhysicalResolver physicalResolver, BusinessEventPublisher businessEvents,
             LoadGeometrySettings geometrySettings, RouteResolutionPort routeResolutionPort,
-            RouteReferenceLookupPort routeReferenceLookupPort) {
+            RouteReferenceLookupPort routeReferenceLookupPort, OrderTypeService orderTypeService) {
+        this.orderTypeService = orderTypeService;
         this.routeResolutionPort = routeResolutionPort;
         this.routeReferenceLookupPort = routeReferenceLookupPort;
         this.businessEvents = businessEvents;
@@ -175,6 +179,8 @@ public class OrderService {
                         scope.companyId(), externalSource, externalReference)) {
             throw duplicateExternalReference(externalSource, externalReference);
         }
+        // V94 (ADR-042): the type the ERP names decides the prefix; none keeps the company's.
+        OrderType orderType = orderTypeService.resolveActive(scope.companyId(), request.orderType());
 
         DeclaredTotals declared = toDeclaredTotals(request);
         List<OrderLineInput> lines = physicalResolver.resolve(scope.companyId(), toLineInputs(request.lines()),
@@ -182,11 +188,14 @@ public class OrderService {
         requireConsistentTotals(lines, declared);
 
         UUID actorId = auditActorProvider.writerAppUserId();
-        TransportOrder order = new TransportOrder(scope.companyId(), generateOrderNumber(scope), externalSource, externalReference,
+        TransportOrder order = new TransportOrder(scope.companyId(), generateOrderNumber(scope, orderType), externalSource, externalReference,
                 request.originId(), request.destinationId(), blankToNull(request.customerName()),
                 blankToNull(request.customerReference()), request.serviceDate(), request.priority(),
                 request.requestedWindowStart(), request.requestedWindowEnd(), actorId);
         order.applyLines(lines, declared, geometrySettings.referenceHeightOf(scope.companyId()), actorId);
+        if (orderType != null) {
+            order.assignOrderType(orderType.id());
+        }
         TransportOrder saved = saveOrConflict(order);
         auditRecorder.record(scope, AuditAggregateType.TRANSPORT_ORDER, saved.id(), AuditAction.CREATE,
                 Map.of("orderNumber", saved.orderNumber()));
@@ -228,6 +237,10 @@ public class OrderService {
         order.applyChanges(externalSource, externalReference, request.originId(), request.destinationId(),
                 blankToNull(request.customerName()), blankToNull(request.customerReference()), request.serviceDate(),
                 request.priority(), request.requestedWindowStart(), request.requestedWindowEnd(), actorId);
+        if (request.orderType() != null && !request.orderType().isBlank()) {
+            // The type may be corrected; the number it was issued with stays (V94, ADR-042).
+            order.assignOrderType(orderTypeService.resolveActive(scope.companyId(), request.orderType()).id());
+        }
         if (!goodsFixed) {
             order.applyLines(lines, declared, geometrySettings.referenceHeightOf(scope.companyId()), actorId);
         }
@@ -621,10 +634,11 @@ public class OrderService {
      * the digits are the installation-wide sequence, which is what makes the value unique whatever
      * any tenant chooses to call its documents.
      */
-    private String generateOrderNumber(CompanyScope scope) {
-        return OrderNumbers.format(
-                companySettingsPort.settingsOf(scope.companyId()).orderNumberPrefix(),
-                transportOrderRepository.nextOrderNumberValue());
+    private String generateOrderNumber(CompanyScope scope, OrderType orderType) {
+        String prefix = orderType != null
+                ? orderType.numberPrefix()
+                : companySettingsPort.settingsOf(scope.companyId()).orderNumberPrefix();
+        return OrderNumbers.format(prefix, transportOrderRepository.nextOrderNumberValue());
     }
 
     /** One batched {@code GROUP BY} query for the whole page, never one COUNT per order row. */

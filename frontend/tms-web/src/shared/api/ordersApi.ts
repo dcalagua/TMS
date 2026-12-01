@@ -124,6 +124,8 @@ export interface OrderView {
   routeName?: string | null
   zoneCode?: string | null
   zoneName?: string | null
+  /** V94 (ADR-042): the order document type; null when the order named none. */
+  orderTypeId?: string | null
 }
 
 /** Mirrors `GeometryStatus` (`shared/geometry/GeometryStatus.java`). Null: la línea no trae bloque físico. */
@@ -209,6 +211,8 @@ export interface OrderLineRequest {
 /** Mirrors the backend's `OrderRequest` record - shared shape for create and update.
  * `version` is ignored by create and required by update (`OrderService.requireCurrentVersion`). */
 export interface OrderRequest {
+  /** V94 (ADR-042): the order type code; its prefix formats the order number. */
+  orderType?: string | null
   externalSource?: string | null
   externalReference?: string | null
   originId: string

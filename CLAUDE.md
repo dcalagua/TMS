@@ -297,6 +297,13 @@ Authoritative documents live under `docs/architecture/`:
   `GET /public/tracking/{token}/proof-of-delivery` (ADR-029 addendum 3) and `{{constancia}}`/`{{cobro}}`/
   `{{monto_cobrado}}` in «Entregado» (ADR-032 addendum 2). No new permission (portal.delivery:report,
   settlement.invoice:read, settlement.payment:record|confirm, orders.order:manage, monitoring.transport:read).
+- `ADR-042-order-types-and-origin-shipment-numbering.md` - numbering closer to its owner (V94, amends V34
+  section 3): **order types** (`tms.order_type`, «Maestros › Tipos de pedido») - the ERP's `orderType` code
+  picks the order prefix (`PV-`, `TR-`, `DV-`), unknown/inactive refused (400), none keeps the company
+  prefix, digits stay the installation-wide sequence; **per-origin shipment numbering**
+  (`tms.origin_shipment_numbering`, planning) - an origin's own prefix and counter (`UPDATE ... RETURNING`
+  under the row lock), unique per company and never the company prefix, edited from «Orígenes» via
+  `GET|PUT /planning/origin-shipment-numbering`; `trip.shipment_number` unique per company. No new permission.
 - `ADR-033-live-fleet-map.md` - the live fleet map (V81) lifted from "Deferred" for a prospect migrating
   from Drivin: `GET /api/v1/monitoring/live-fleet[/{tripId}]` (`monitoring.transport:read`) lists the
   `IN_TRANSIT` trips with last position, signal, next stop, ETA (`StopScheduleEngine` over the uncached

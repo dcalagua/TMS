@@ -56,7 +56,18 @@ public record OrderRequest(
         @DecimalMin(value = "0", message = "must be zero or greater") BigDecimal declaredVolumeM3,
         @DecimalMin(value = "0", message = "must be zero or greater") BigDecimal declaredPallets,
         Long version,
-        @NotNull List<@Valid @NotNull OrderLineRequest> lines) {
+        @NotNull List<@Valid @NotNull OrderLineRequest> lines,
+        @Size(max = 20) String orderType) {
+
+    /** A request that names no order type (V94, ADR-042): the order keeps the company prefix. */
+    public OrderRequest(String externalSource, String externalReference, UUID originId, UUID destinationId,
+            String customerName, String customerReference, LocalDate serviceDate, OrderPriority priority,
+            LocalTime requestedWindowStart, LocalTime requestedWindowEnd, BigDecimal declaredWeightKg,
+            BigDecimal declaredVolumeM3, BigDecimal declaredPallets, Long version, List<OrderLineRequest> lines) {
+        this(externalSource, externalReference, originId, destinationId, customerName, customerReference, serviceDate,
+                priority, requestedWindowStart, requestedWindowEnd, declaredWeightKg, declaredVolumeM3, declaredPallets,
+                version, lines, null);
+    }
 
     /**
      * One requested order line. {@code palletQuantity} allows zero (an explicit "no pallet

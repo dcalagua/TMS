@@ -28,7 +28,7 @@ import {
   FleetDocumentsPage,
   WorkAssignmentsPage,
   PlanningRunsPage, RateCardsPage, ReportsPage, RoutesPage, SchedulingReleasePage, TripRouteSheetPage, StopPodPrintPage, LocationProposalsPage, TripWorkspacePage, TripsPage, CarrierScorecardPage,
-  UsersPage, VehicleTypesPage, VehiclesPage, ZonesPage,
+  UsersPage, VehicleTypesPage, VehiclesPage, ZonesPage, OrderTypesPage,
   DeliveryTrackingPage, ShipmentTrackingPage, LiveMapPage,
   DocumentDeliveriesPage, PortalTripPage, PortalTripsPage, PortalInvoicePage, PortalInvoicesPage,
   TrackingPublicPage, TrackingProofOfDeliveryPage, DriverScorecardPage, CashOnDeliveryPage,
@@ -140,6 +140,7 @@ export default function App() {
                     <Route path="masters/origins" element={<OriginsPage />} />
                     <Route path="masters/destinations" element={<DestinationsPage />} />
                     <Route path="masters/zones" element={<ZonesPage />} />
+                    <Route path="masters/order-types" element={<OrderTypesPage />} />
                     <Route path="masters/frequencies" element={<FrequenciesPage />} />
                     <Route path="masters/routes" element={<RoutesPage />} />
                     {/* Solo lectura y tras `masterdata.material_profile:read`, que la propia
