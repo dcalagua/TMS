@@ -113,6 +113,18 @@ describe("paleta de comandos", () => {
     expect(askListener).toHaveBeenCalledWith("¿qué viajes van tarde hoy?");
   });
 
+  it("el nombre de una pantalla de tres palabras la abre con Intro, no se lo pregunta a la IA", () => {
+    capabilities.push("AI_COPILOT_VIEW", "TRANSPORT_MONITOR_VIEW");
+    stopListening = onAskAi(askListener);
+    renderPalette();
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "Mapa en vivo" } });
+    expect(screen.getAllByRole("option")[0]).toHaveTextContent("Mapa en vivo");
+    expect(screen.getByRole("option", { name: /Preguntar a la IA: «Mapa en vivo»/ })).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter" });
+    expect(askListener).not.toHaveBeenCalled();
+    expect(screen.getByTestId("where")).toHaveTextContent("/live-map");
+  });
+
   it("sin AI_COPILOT_VIEW no se ofrece «Preguntar a la IA»", () => {
     renderPalette();
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "¿qué viajes van tarde hoy?" } });

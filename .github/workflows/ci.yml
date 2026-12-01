@@ -4,6 +4,9 @@
 #
 #   backend   ./mvnw -B test        (Testcontainers starts a disposable postgis/postgis:17-3.5)
 #   frontend  npm ci && npm run typecheck && npm run lint && npm test && npm run build
+#   e2e-critical  (nightly and on demand only - never on a push or a pull request) the critical flows in a
+#             real browser against the real backend + a local Supabase seeded with «Grupo Valle Norte»
+#             (docs/testing/E2E_CRITICAL_FLOWS.md)
 #
 # It touches no shared environment: no secret is read, no Supabase project, no Render or Amplify.
 # Publishing a build is a separate concern (scripts/ci/check-frontend-env.sh and
@@ -17,6 +20,14 @@ on:
     branches: [dev, qas, main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      e2e_critical:
+        description: "Also run the critical E2E flows (real backend + local Supabase, ~20 min)"
+        type: boolean
+        default: false
+  # 15:00 UTC = 10:00 in Lima: the hour the Valle Norte day is written for (its windows are daytime).
+  schedule:
+    - cron: "0 15 * * *"
 
 permissions:
   contents: read
@@ -28,6 +39,7 @@ concurrency:
 jobs:
   backend:
     name: backend (Java 21, Testcontainers)
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -61,6 +73,7 @@ jobs:
 
   frontend:
     name: frontend (typecheck, lint, test, build)
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -89,3 +102,69 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  # The critical flows end to end (docs/testing/E2E_CRITICAL_FLOWS.md). Docker-heavy and ~20 minutes, so it
+  # never gates a push or a pull request: nightly, or by hand with the `e2e_critical` input. Everything runs
+  # on the runner (a Supabase stack of its own, the backend with AI off and no external provider, the built
+  # frontend); no secret is read and nothing outside the runner is called.
+  e2e-critical:
+    name: e2e critical flows (real backend + local Supabase)
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.e2e_critical)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: backend/tms-api/pom.xml
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: frontend/tms-web/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/tms-web/package-lock.json
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.118.0
+
+      - name: psql
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+
+      - name: Frontend dependencies and Chromium
+        working-directory: frontend/tms-web
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Full stack up (Supabase tms-vn-e2e, backend, frontend bundle, Valle Norte seed)
+        run: scripts/e2e/full-stack-up.sh
+
+      - name: Critical E2E flows
+        working-directory: frontend/tms-web
+        env:
+          CI: "true"
+        run: |
+          set -a
+          . "$HOME/.cache/tms-e2e/e2e.env"
+          set +a
+          npm run e2e:critical
+
+      - name: Upload the Playwright report, traces and the stack logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-critical
+          path: |
+            frontend/tms-web/playwright-report-critical/
+            frontend/tms-web/test-results/critical/
+            ~/.cache/tms-e2e/*.log
+          retention-days: 7
+
+      - name: Full stack down
+        if: always()
+        run: scripts/e2e/full-stack-down.sh

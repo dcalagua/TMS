@@ -21,6 +21,8 @@
 #   DEMO_PASSWORD      the password of the demo accounts (default: generated once, kept in $VN_HOME)
 #   ANTHROPIC_API_KEY  if set in YOUR shell, the AI features are switched on (TMS_AI_ENABLED=true)
 #   VN_HOME            where logs and local-only secrets live (default ~/.cache/tms-valle-norte)
+#   VN_FRONTEND_MODE   dev (default: `vite` dev server) or preview (build the bundle, serve it with `vite preview`)
+#   VN_REBUILD_BACKEND 1 rebuilds the backend jar when a source file is newer than it (the E2E launcher sets it)
 
 source "$(dirname "$0")/../lib.sh"
 
@@ -100,6 +102,11 @@ fi
 # 2. Backend ------------------------------------------------------------------------------------------
 stop_apps
 JAR="$(ls "$BACKEND_DIR"/target/tms-api-*.jar 2>/dev/null | head -1 || true)"
+if [ -n "$JAR" ] && [ "${VN_REBUILD_BACKEND:-0}" = "1" ] \
+   && [ -n "$(find "$BACKEND_DIR/src/main" "$BACKEND_DIR/pom.xml" -newer "$JAR" -type f 2>/dev/null | head -1)" ]; then
+  log "backend sources are newer than $JAR: rebuilding"
+  JAR=""
+fi
 if [ -z "$JAR" ]; then
   log "building the backend (./mvnw package, tests skipped)"
   (cd "$BACKEND_DIR" && ./mvnw -q -DskipTests package)
@@ -120,7 +127,7 @@ env TMS_API_PORT="$API_PORT" \
     TMS_EVIDENCE_STORAGE_MODE=LOCAL TMS_EVIDENCE_STORAGE_ROOT="$VN_HOME/evidence" \
     $AI_FLAGS \
     nohup java -Duser.timezone=UTC -jar "$JAR" --spring.profiles.active=local,demo \
-    > "$VN_HOME/backend.log" 2>&1 &
+    > "$VN_HOME/backend.log" 2>&1 < /dev/null &
 echo $! > "$VN_HOME/backend.pid"
 for _ in $(seq 1 90); do
   if grep -q "Started TmsApiApplication" "$VN_HOME/backend.log" 2>/dev/null; then break; fi
@@ -133,10 +140,26 @@ grep -q "Started TmsApiApplication" "$VN_HOME/backend.log" || fail "the backend 
 
 # 3. Frontend -----------------------------------------------------------------------------------------
 ensure_frontend_deps
-log "starting the frontend on :$WEB_PORT"
-(cd "$FRONTEND_DIR" && VITE_API_BASE_URL="http://localhost:$API_PORT/api/v1" VITE_SUPABASE_URL="$API_URL" \
-   VITE_SUPABASE_ANON_KEY="$ANON_KEY" nohup npm run dev -- --port "$WEB_PORT" --strictPort \
-   > "$VN_HOME/frontend.log" 2>&1 & echo $! > "$VN_HOME/frontend.pid")
+if [ "${VN_FRONTEND_MODE:-dev}" = "preview" ]; then
+  # The built bundle, as deployed (the E2E suite uses this): VITE_* are baked in at build time, so it is
+  # rebuilt on every start into $VN_HOME/web-dist (never the repository's dist/).
+  log "building the frontend bundle into $VN_HOME/web-dist"
+  (cd "$FRONTEND_DIR" && VITE_API_BASE_URL="http://localhost:$API_PORT/api/v1" VITE_SUPABASE_URL="$API_URL" \
+     VITE_SUPABASE_ANON_KEY="$ANON_KEY" npx vite build --outDir "$VN_HOME/web-dist" --emptyOutDir \
+     > "$VN_HOME/frontend-build.log" 2>&1) || fail "the frontend build failed - see $VN_HOME/frontend-build.log"
+  log "serving the frontend bundle on :$WEB_PORT (vite preview)"
+  (cd "$FRONTEND_DIR" && exec nohup npx vite preview --outDir "$VN_HOME/web-dist" --port "$WEB_PORT" --strictPort) \
+     > "$VN_HOME/frontend.log" 2>&1 < /dev/null &
+  echo $! > "$VN_HOME/frontend.pid"
+else
+  log "starting the frontend on :$WEB_PORT"
+  # The redirections go on the subshell, not only on npm: otherwise the subshell keeps this script's stdout
+  # open and a caller piping it (`| tee`) never sees it end.
+  (cd "$FRONTEND_DIR" && VITE_API_BASE_URL="http://localhost:$API_PORT/api/v1" VITE_SUPABASE_URL="$API_URL" \
+     VITE_SUPABASE_ANON_KEY="$ANON_KEY" exec nohup npm run dev -- --port "$WEB_PORT" --strictPort) \
+     > "$VN_HOME/frontend.log" 2>&1 < /dev/null &
+  echo $! > "$VN_HOME/frontend.pid"
+fi
 
 # 4. Seeder -------------------------------------------------------------------------------------------
 if [ "${1:-}" != "--no-seed" ]; then

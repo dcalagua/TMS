@@ -189,4 +189,6 @@ export const EN_TAX_REGIMES: Record<string, string> = {
   "Retenciones {{amount}}": "Withholdings {{amount}}",
   "Vence {{date}}": "Due {{date}}",
   "Mis facturas": "My invoices",
+  // Auditoría de flete: el total del comprobante bajo el importe comparado (antes de impuestos)
+  "Total con impuestos {{amount}}": "Total with taxes {{amount}}",
 };

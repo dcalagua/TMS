@@ -16,3 +16,7 @@ test-results/
 blob-report/
 coverage/
 .playwright/
+
+# Critical E2E (e2e/critical): signed-in sessions and the report
+e2e/critical/.auth/
+playwright-report-critical/

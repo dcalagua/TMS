@@ -267,7 +267,8 @@ class AskToolsTest {
             SettlementService service = mock(SettlementService.class);
             CarrierInvoiceSummaryView invoice = new CarrierInvoiceSummaryView(UUID.randomUUID(), UUID.randomUUID(),
                     "Transportes Sur", "F001-9", TODAY, "PEN", new BigDecimal("1800"), null, null,
-                    new BigDecimal("1450"), new BigDecimal("350"), 1, "INVOICE", null, null, null);
+                    new BigDecimal("1450"), new BigDecimal("350"), 1, "INVOICE", null, null, null,
+                    new BigDecimal("1525.42"));
             when(service.list(eq(SCOPE), isNull(), eq(InvoiceDiscrepanciesTool.OPEN), any()))
                     .thenReturn(new PageResponse<>(List.of(invoice), 0, 10, 1));
 
@@ -276,7 +277,9 @@ class AskToolsTest {
             ArgumentCaptor<PageQuery> page = ArgumentCaptor.forClass(PageQuery.class);
             verify(service).list(eq(SCOPE), isNull(), eq(InvoiceDiscrepanciesTool.OPEN), page.capture());
             assertThat(page.getValue().size()).isEqualTo(20);
-            assertThat(json(output)).contains("F001-9").contains("\"PEN\":350");
+            assertThat(json(output)).contains("F001-9").contains("\"PEN\":350")
+                    // billed and expected on the same basis (before taxes); the total with taxes apart
+                    .contains("\"billed\":1525.42").contains("\"documentTotalWithTaxes\":1800");
         }
 
         @Test

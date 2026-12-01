@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.ebim.tms.database.DockerAvailability;
 import com.ebim.tms.database.PostgresTestDatabase;
 import com.ebim.tms.shared.api.ApiHeaders;
+import com.ebim.tms.shared.api.PageQuery;
 import com.ebim.tms.shared.security.TestJwts;
 import com.jayway.jsonpath.JsonPath;
 import java.sql.Connection;
@@ -432,6 +433,22 @@ class SettlementApiIntegrationTest {
                     .andExpect(status().isForbidden());
             mockMvc.perform(asPlanner(post(INVOICES + "/" + id + "/export"), COMPANY_A))
                     .andExpect(status().isForbidden());
+        }
+
+        @Test
+        @DisplayName("the queue answers without page or size, and caps an oversized page (E2E finding)")
+        void queueDefaultsAndCapsPaging() throws Exception {
+            receive(invoiceBody(carrierA, nextNumber("PAGE"), "1450.00", tripA, "1450.00"), COMPANY_A);
+
+            // Both are optional query parameters: omitting them used to be a 500 (NullPointerException).
+            mockMvc.perform(asViewer(get(INVOICES), COMPANY_A))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.page").value(PageQuery.DEFAULT_PAGE))
+                    .andExpect(jsonPath("$.size").value(PageQuery.DEFAULT_SIZE))
+                    .andExpect(jsonPath("$.content").isNotEmpty());
+            mockMvc.perform(asViewer(get(INVOICES).param("size", "100000"), COMPANY_A))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.size").value(PageQuery.MAX_SIZE));
         }
 
         @Test

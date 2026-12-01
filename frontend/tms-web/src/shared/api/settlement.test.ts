@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { COMPANY_ID_HEADER, setAuthRefreshHandler, setAuthTokenProvider } from "./httpClient";
 import {
-  approveInvoice, createTolerancePolicy, deactivateTolerancePolicy, exportInvoice,
+  approveInvoice, comparableInvoiced, createTolerancePolicy, deactivateTolerancePolicy, exportInvoice,
   fetchTolerancePolicies, matchInvoice, receiveInvoice, rejectInvoice, updateTolerancePolicy,
   type CarrierInvoiceSummaryView, type InvoiceLineView,
 } from "./settlementApi";
@@ -176,5 +176,22 @@ describe("fase 50: exportación, códigos de cargo y tolerancias", () => {
     expect(enumLabel("chargeCode", penalty.chargeCode)).toBe("Penalidad");
     expect(enumLabel("chargeCode", "FREIGHT")).toBe("Flete (todo incluido)");
     expect(enumLabel("expectedBasis", "ESTIMATED")).toBe("Contra estimado");
+  });
+});
+
+describe("Facturado al lado de Esperado (hallazgo E2E)", () => {
+  it("muestra lo que se comparó (antes de impuestos) y el total con impuestos aparte", () => {
+    // F002-981 de la demo: 666,60 esperado, 666,60 cotejado, 786,59 con IGV. Antes se pintaba 786,59 junto a
+    // 666,60 con «Diferencia 0».
+    expect(comparableInvoiced({ totalAmount: 786.59, invoicedAmount: 666.6 })).toEqual({ amount: 666.6, withTaxes: 786.59 });
+  });
+
+  it("sin impuestos que separar, un solo importe", () => {
+    expect(comparableInvoiced({ totalAmount: 1450, invoicedAmount: 1450 })).toEqual({ amount: 1450, withTaxes: null });
+  });
+
+  it("sin cotejo (o con un servidor anterior), el total del comprobante", () => {
+    expect(comparableInvoiced({ totalAmount: 1450, invoicedAmount: null })).toEqual({ amount: 1450, withTaxes: null });
+    expect(comparableInvoiced({ totalAmount: 1450 })).toEqual({ amount: 1450, withTaxes: null });
   });
 });
