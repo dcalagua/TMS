@@ -1,0 +1,36 @@
+{
+  "_FICTICIO": "Pedido de ejemplo de una tienda Shopify inventada (demo TMS by EBIM para «Grupo Valle Norte»). No es un pedido real: ids, cliente, teléfono y correo son de prueba (.example, +51 900...). Es la versión completa de la carga del evento fallido que siembra supabase/seeds/valle_norte_demo_live.sql: le falta el distrito (province vacío), por eso el conector la deja FAILED hasta corregirla.",
+  "id": 820001001,
+  "name": "#VN1001",
+  "created_at": "2026-11-30T09:14:00-05:00",
+  "updated_at": "2026-11-30T10:02:00-05:00",
+  "financial_status": "paid",
+  "fulfillment_status": null,
+  "currency": "PEN",
+  "total_price": "176.40",
+  "email": "cliente.tienda@correo.example",
+  "note": "FICTICIO - demo Grupo Valle Norte. Entregar en horario de mañana.",
+  "customer": {
+    "id": 730000001,
+    "first_name": "Cliente",
+    "last_name": "Tienda Online (demo)",
+    "email": "cliente.tienda@correo.example",
+    "phone": "+51900000090"
+  },
+  "shipping_address": {
+    "name": "Bodega La Económica (demo)",
+    "address1": "Av. Los Próceres 1234",
+    "address2": "Frente al mercado",
+    "city": "Lima",
+    "province": "",
+    "zip": "",
+    "country_code": "PE",
+    "phone": "+51 900 000 090",
+    "latitude": null,
+    "longitude": null
+  },
+  "line_items": [
+    { "id": 1, "sku": "VN-ACE-1L", "title": "Aceite vegetal 1 L x 12 (caja)", "quantity": 4, "price": "26.40", "grams": 11500 },
+    { "id": 2, "sku": "VN-LEC-400", "title": "Leche evaporada 400 g x 48 (caja)", "quantity": 2, "price": "35.40", "grams": 20200 }
+  ]
+}

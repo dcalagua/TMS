@@ -1,0 +1,31 @@
+[DOCUMENTO FICTICIO - demo de TMS by EBIM para «Grupo Valle Norte». Personas, tiendas y correos inventados.]
+
+De: Compras Bodegas Don Beto <compras@bodegasdonbeto.example>
+Para: pedidos@vallenorte.example
+Asunto: Pedido para mañana - 3 locales
+Fecha: lunes, 30 de noviembre de 2026, 17:48
+
+Buenas tardes, equipo de Valle Norte:
+
+Por favor nos programan para mañana el despacho a nuestros tres locales:
+
+1) Bodega Don Beto (La Victoria, Av. Primavera 1731)
+   - 12 cajas de aceite vegetal 1 L x 12
+   - 8 cajas de leche evaporada 400 g x 48
+   - 5 fardos de arroz extra 5 kg
+
+2) Bodega El Puente (Breña, Jr. Huáscar 202)
+   - 10 fardos de fideos spaghetti 500 g
+   - 6 cajas de detergente en polvo 2 kg
+   Si se puede, antes de las 11 de la mañana porque luego cerramos para almorzar.
+
+3) Bodgea Snata Rosa (Cercado de Lima)
+   - 15 paquetes de agua de mesa 625 ml x 15
+   - 10 paquetes de gaseosa 500 ml x 12
+   - 4 cajas de galletas surtidas
+
+Las facturas a nombre de la misma razón social de siempre. Cualquier cosa me escriben al
++51 900 000 099.
+
+Saludos,
+Compras - Bodegas Don Beto
