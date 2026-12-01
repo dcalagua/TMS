@@ -173,3 +173,26 @@ datos) o, si hay que borrarlo, un script SQL revisado por una segunda persona, e
 | `psql failed: … connection` | Revisar `VN_DB_URL` (session pooler, puerto 5432, contraseña reemplazada) |
 | `Sign-in as … failed (400)` | Correr la carga completa (§4) antes de `--refresh-day` |
 | `AVISO …` en una pieza (GPS, guías, provisiones) | El resto sigue; la pieza depende de una variable del despliegue (p. ej. `TMS_WEBHOOK_SECRET_KEY`) |
+
+## Paso de enriquecimiento (`valle_norte_enrich.py`)
+
+Se corre **después** de `valle_norte_demo.py`, con los mismos tres secretos exportados en tu Terminal y las
+mismas banderas (`--target remote --api-base … --supabase-url … --i-understand-this-writes-to-a-shared-environment`).
+Primero con `--dry-run`. Es idempotente: una segunda corrida no agrega nada. `--only paso1,paso2` corre solo
+esos pasos.
+
+| Paso | Qué agrega (solo QAS-VALLE-NORTE) | Pantalla |
+|---|---|---|
+| `value` | ~40 % de los viajes del historial de 90 días con la optimización aplicada (V78: km antes y después), por SQL con la guardia de tenant | Valor generado |
+| `recovered` | 3 facturas pasadas que cobraban de más (F001-98 CEN, E001-431 Andina, F002-955 Rímac) con sus diferencias **rechazadas** por finanzas@ | Auditoría de flete, Valor generado |
+| `paid` | F002-940 (Rímac) aprobada, exportada y **pagada** (registra admin@, confirma finanzas@) | Cuentas por pagar |
+| `evidence` | Foto de entrega + firma (imágenes generadas, sin personas) en 14 entregas recientes como máximo | Viaje › parada, Constancia |
+| `cod` | Cobro contra entrega en 12 pedidos de hoy, cobros en los entregados y una rendición confirmada con cuatro ojos | Cobranza en ruta |
+| `docks` | 8 citas de muelle hoy y mañana en CD Callao / CD Lurín | Citas de muelle |
+| `workdays` | Días de trabajo de hoy (vehículo + conductor + viajes) | Días de trabajo |
+| `ownfleet` | Un perfil de costo de flota propia por tipo de vehículo | Costo de flota propia |
+| `holds` | Una retención comercial que avisa y no bloquea | Programación y Liberación |
+
+No toca las escenas de la demo: no resuelve incidencias, no aplica borradores, no cambia F001-122,
+E001-457 ni F002-981 ni el pedido urgente. Después del `--refresh-day` de la mañana, vuelve a correrlo para que
+los cobros, citas y días de trabajo queden en el día nuevo.
