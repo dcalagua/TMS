@@ -1,5 +1,7 @@
 package com.ebim.tms.integration.connector.security;
 
+import com.ebim.tms.shared.api.ApiExceptionResponder;
+import com.ebim.tms.shared.security.BoundedBodyFilter;
 import com.ebim.tms.shared.security.TmsAccessDeniedHandler;
 import com.ebim.tms.shared.security.TmsAuthenticationEntryPoint;
 import org.springframework.context.annotation.Bean;
@@ -11,6 +13,7 @@ import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 
 /**
@@ -47,14 +50,24 @@ public class OrderConnectorWebhookSecurityConfig {
     public static final String SHOPIFY_WEBHOOK = "/integration/v1/connectors/*/shopify";
     public static final String WOOCOMMERCE_WEBHOOK = "/integration/v1/connectors/*/woocommerce";
 
+    /**
+     * The largest webhook body read (security review 2026-11-30, NS-01). The chain is anonymous and the
+     * signature can only be checked over the whole body, so without a bound anyone who knows - or guesses -
+     * the URL shape could make the server buffer an arbitrary body before being refused. A Shopify or
+     * WooCommerce order is a few kilobytes; 2 MB is the dispatch document's limit and ample for one order.
+     */
+    public static final int MAX_BODY_BYTES = 2 * 1024 * 1024;
+
     @Bean
     @Order(Ordered.HIGHEST_PRECEDENCE)
     public SecurityFilterChain orderConnectorWebhookSecurityFilterChain(HttpSecurity http,
-            TmsAuthenticationEntryPoint authenticationEntryPoint, TmsAccessDeniedHandler accessDeniedHandler)
-            throws Exception {
+            TmsAuthenticationEntryPoint authenticationEntryPoint, TmsAccessDeniedHandler accessDeniedHandler,
+            ApiExceptionResponder apiExceptionResponder) throws Exception {
         http
                 .securityMatcher(SHOPIFY_WEBHOOK, WOOCOMMERCE_WEBHOOK)
                 .csrf(csrf -> csrf.disable())
+                .addFilterAfter(new BoundedBodyFilter(apiExceptionResponder, MAX_BODY_BYTES),
+                        SecurityContextHolderFilter.class)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .formLogin(form -> form.disable())
                 .httpBasic(basic -> basic.disable())

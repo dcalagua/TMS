@@ -55,6 +55,8 @@ test.describe("capturas v2", () => {
     ["/planning/r0000000-0000-4000-8000-000000000001", "06b-tablero-de-planificacion"],
     ["/settlement", "07-liquidacion"],
     ["/reporting", "08-reportes"],
+    ["/ai", "13-centro-de-ia"],
+    ["/value", "14-valor-generado"],
   ];
 
   for (const scheme of ["light", "dark"] as const) {

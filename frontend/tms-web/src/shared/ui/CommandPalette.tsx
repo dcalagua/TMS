@@ -14,7 +14,8 @@ import { useCompany } from "../company/CompanyContext";
 import { t } from "../../lib/i18n";
 import { FONT_DISPLAY, R, T } from "../../theme";
 import { AI_ACCENT, AI_GRADIENT, AI_SOFT } from "./AiInsightCard";
-import { askTmsAvailable, openAskTms } from "./askTmsBus";
+import { askAi } from "./askAiBus";
+import { CAPABILITY } from "../api/meApi";
 import { sectionOfLeaf, visibleSections, OVERVIEW_NAV, leafAllowed, type NavLeaf } from "./navConfig";
 
 /** Oculto a la vista y presente para el lector de pantalla. */
@@ -32,7 +33,8 @@ const visuallyHidden = {
  *   ubicaciones (`search`). Son las listas de siempre con `size=5`; cada una solo si la cuenta
  *   tiene su capability, y el backend vuelve a comprobarlo.
  * - **Acciones rápidas**: crear pedidos con IA, optimizar el plan, mapa en vivo.
- * - **Preguntar a la IA**: abre «Pregúntale al TMS» con lo escrito ya enviado.
+ * - **Preguntar a la IA**: abre «Pregúntale al TMS» con lo escrito en el cuadro (`askAi`), sin enviarlo:
+ *   preguntar gasta cupo de la empresa y lo decide la persona.
  *
  * Accesible como un combobox: el foco se queda en la caja, las flechas mueven la opción activa
  * (`aria-activedescendant`) e Intro la ejecuta. No cambia nada por sí sola: toda acción navega a la
@@ -207,10 +209,10 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         icon: leaf.icon, run: () => go(leaf.to),
       }));
 
-    const ai: PaletteItem[] = q.length >= 2 && askTmsAvailable()
+    const ai: PaletteItem[] = q.length >= 2 && ready && hasCapability(CAPABILITY.AI_COPILOT_VIEW)
       ? [{
-        id: "ai-ask", group: "ai", label: t("Preguntar a la IA: «{{q}}»", { q }), hint: t("Pregúntale al TMS · solo consulta"),
-        icon: <AutoAwesomeRounded />, run: () => { onClose(); openAskTms(q); },
+        id: "ai-ask", group: "ai", label: t("Preguntar a la IA: «{{q}}»", { q }), hint: t("Abre «Pregúntale al TMS» con la pregunta escrita"),
+        icon: <AutoAwesomeRounded />, run: () => { onClose(); askAi(q); },
       }]
       : [];
 

@@ -16,8 +16,8 @@ import { confirmDialog } from "../../lib/ui";
 import { t, tp } from "../../lib/i18n";
 import { R } from "../../theme";
 import { AI_ACCENT, AI_BORDER, AI_GRADIENT, AI_GRADIENT_SOFT, AI_SOFT, AiBadge, AiGlyph } from "./AiInsightCard";
-import { registerAskTms } from "./askTmsBus";
 import { AiMarkdown } from "./AiMarkdown";
+import { onAskAi } from "./askAiBus";
 
 /** Las preguntas de ejemplo: cada una cae en una herramienta del servidor. */
 export const SUGGESTED_QUESTIONS = [
@@ -82,22 +82,15 @@ interface Exchange {
 export function AskTmsButton({ iconSx, variant = "icon" }: { iconSx?: object; variant?: "icon" | "pill" }) {
   const { hasCapability, selected } = useCompany();
   const [open, setOpen] = useState(false);
-  /** La pregunta que llegó desde fuera (paleta de comandos, inicio), pendiente de enviarse. */
-  const [autoAsk, setAutoAsk] = useState<string | null>(null);
-  const available = Boolean(selected) && hasCapability(CAPABILITY.AI_COPILOT_VIEW);
-
-  // Diseño v2: el botón se registra como el panel al que la paleta de comandos puede mandar una
-  // pregunta. Sin capability no se registra, y la paleta no ofrece «Preguntar a la IA».
+  const [prefill, setPrefill] = useState<{ question: string; at: number } | null>(null);
+  const allowed = Boolean(selected) && hasCapability(CAPABILITY.AI_COPILOT_VIEW);
+  // «Preguntar a la IA» desde cualquier pantalla (Centro de IA, paleta de comandos, inicio): abre el
+  // panel con la pregunta escrita, sin enviarla — preguntar gasta cupo y lo decide la persona.
   useEffect(() => {
-    if (!available) return undefined;
-    registerAskTms((question) => {
-      setOpen(true);
-      if (question && question.trim()) setAutoAsk(question.trim());
-    });
-    return () => registerAskTms(null);
-  }, [available]);
-
-  if (!available) return null;
+    if (!allowed) return undefined;
+    return onAskAi((question) => { setPrefill({ question, at: Date.now() }); setOpen(true); });
+  }, [allowed]);
+  if (!allowed) return null;
   return (
     <>
       {variant === "pill" ? (
@@ -120,7 +113,7 @@ export function AskTmsButton({ iconSx, variant = "icon" }: { iconSx?: object; va
           </IconButton>
         </Tooltip>
       )}
-      <AskTmsPanel open={open} onClose={() => setOpen(false)} autoAsk={autoAsk} onAutoAsked={() => setAutoAsk(null)} />
+      <AskTmsPanel open={open} onClose={() => setOpen(false)} prefill={prefill} />
     </>
   );
 }
@@ -129,10 +122,11 @@ export function AskTmsButton({ iconSx, variant = "icon" }: { iconSx?: object; va
  * La conversación vive solo en el estado de este componente: el servidor no guarda nada y recibe
  * el historial con cada pregunta. Cambiar de empresa la vacía, porque sus respuestas eran de otra.
  */
-export function AskTmsPanel({ open, onClose, autoAsk, onAutoAsked }: {
-  open: boolean; onClose: () => void;
-  /** Una pregunta que llegó escrita desde fuera: se envía una vez al abrirse el panel. */
-  autoAsk?: string | null; onAutoAsked?: () => void;
+export function AskTmsPanel({ open, onClose, prefill }: {
+  open: boolean;
+  onClose: () => void;
+  /** Una pregunta que otra pantalla dejó escrita (`askAi`); se pone en el cuadro, no se envía. */
+  prefill?: { question: string; at: number } | null;
 }) {
   const { selected } = useCompany();
   const companyId = selected?.id ?? "";
@@ -142,6 +136,9 @@ export function AskTmsPanel({ open, onClose, autoAsk, onAutoAsked }: {
   const threadEnd = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => { setExchanges([]); setDraft(""); }, [companyId]);
+  useEffect(() => {
+    if (prefill?.question) setDraft(prefill.question.slice(0, MAX_QUESTION));
+  }, [prefill]);
   useEffect(() => { threadEnd.current?.scrollIntoView?.({ block: "end" }); }, [exchanges, pending]);
 
   const send = async (raw: string) => {
@@ -169,15 +166,6 @@ export function AskTmsPanel({ open, onClose, autoAsk, onAutoAsked }: {
       setPending(false);
     }
   };
-
-  // La pregunta escrita en la paleta de comandos: se envía en cuanto el panel está abierto.
-  useEffect(() => {
-    if (!open || !autoAsk || pending || !companyId) return;
-    onAutoAsked?.();
-    void send(autoAsk);
-    // `send` cambia en cada render; lo que dispara el envío es la pregunta pendiente.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, autoAsk, companyId]);
 
   const clear = async () => {
     if (exchanges.length === 0) return;

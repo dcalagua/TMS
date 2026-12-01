@@ -316,6 +316,26 @@ class AiIntakeAndDriverAssistIntegrationTest {
                 + " 1, 'OK', '" + carrierB + "')")).isFalse();
     }
 
+    @Test
+    @Order(6)
+    @DisplayName("security review NS-06: the office's spend counts against a driver's budget check, though RLS hides it")
+    void carrierSeesTheCompanyBudget() throws Exception {
+        // The office spends the whole day's budget (default 200000). A carrier transaction cannot see that row,
+        // yet the driver must be refused - the ceiling is the company's, not one carrier's.
+        execute("INSERT INTO tms.ai_usage (company_id, feature, model, input_tokens, output_tokens, outcome)"
+                + " VALUES ('" + COMPANY_A + "', 'ORDER_INTAKE', 'scripted-model', 200000, 0, 'OK')");
+        assertThat(asRuntimeRole(carrierA, "SELECT count(*) FROM tms.ai_usage WHERE carrier_id IS NULL"))
+                .isEqualTo("0");
+        int before = CALLS.size();
+
+        classify(CARRIER_A_AUTH, tripA, "{\"context\":\"INCIDENT\",\"text\":\"el camion no arranca en el km 40\"}")
+                .andExpect(status().isTooManyRequests());
+
+        assertThat(CALLS).hasSize(before);
+        assertThat(value("SELECT count(*) FROM tms.ai_usage WHERE outcome = 'BUDGET_EXHAUSTED' AND carrier_id = '"
+                + carrierA + "'")).isEqualTo("1");
+    }
+
     // --- helpers -------------------------------------------------------------------------------
 
     private static String body(String text) {

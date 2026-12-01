@@ -3,6 +3,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AskView } from "../api/intelligenceApi";
 import { parseMarkdown } from "./AiMarkdown";
+import { askAi } from "./askAiBus";
 
 /**
  * «Pregúntale al TMS» (ADR-035, adenda): el botón sale solo con AI_COPILOT_VIEW; la respuesta de la
@@ -25,7 +26,6 @@ vi.mock("../../lib/ui", () => ({
 }));
 
 import { AskTmsButton } from "./AskTmsPanel";
-import { askTmsAvailable, openAskTms } from "./askTmsBus";
 
 const ANSWERED: AskView = {
   answer: "**2 viajes atrasados** hoy:\n\n- SH-001: salió 45 min tarde\n- SH-002: parada 3 fuera de ventana",
@@ -153,19 +153,13 @@ describe("Pregúntale al TMS", () => {
     expect(screen.getByText("Pruebe con una de estas preguntas:")).toBeInTheDocument();
   });
 
-  it("diseño v2: la paleta de comandos abre el panel con la pregunta ya enviada", async () => {
+  it("«Preguntar a la IA» desde otra pantalla abre el panel con la pregunta escrita, sin enviarla", async () => {
     renderButton();
-    act(() => openAskTms("¿Qué viajes están atrasados?"));
 
-    await screen.findByTestId("ask-answer");
-    expect(sentBody(0)).toEqual({ question: "¿Qué viajes están atrasados?", history: [] });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
+    act(() => askAi("¿Por qué el viaje SH-9 va tarde?"));
 
-  it("sin AI_COPILOT_VIEW la paleta no tiene panel al que mandar la pregunta", () => {
-    capabilities = [];
-    renderButton();
-    expect(askTmsAvailable()).toBe(false);
+    expect(await screen.findByDisplayValue("¿Por qué el viaje SH-9 va tarde?")).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 

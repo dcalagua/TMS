@@ -290,6 +290,46 @@ public interface TripRepository extends JpaRepository<Trip, UUID>, JpaSpecificat
     List<Trip> findByCompanyIdAndPlanningDateBetweenAndStatusNotOrderByPlanningDateAscIdAsc(
             UUID companyId, LocalDate from, LocalDate to, TripStatus excluded, Pageable pageable);
 
+    /**
+     * What route sequence optimisation saved (V78, ADR-034) over a range of planning dates, per day
+     * and vehicle: the trips whose current stop order an optimiser proposal set ({@code OPTIMIZED}),
+     * with the run kilometres just before and just after it. A trip resequenced by hand
+     * ({@code MANUAL}) is not counted. {@code savedKm} adds only the trips that got shorter, so a
+     * longer order a planner chose for another reason never reads as a negative saving. For the AI
+     * hub's «Valor generado» (ADR-035 addendum).
+     */
+    @Query("""
+            select t.planningDate as planningDate, t.vehicleId as vehicleId, count(t) as trips,
+                   sum(t.sequenceBaselineKm) as baselineKm, sum(t.sequenceResultKm) as resultKm,
+                   sum(case when t.sequenceBaselineKm > t.sequenceResultKm
+                            then t.sequenceBaselineKm - t.sequenceResultKm
+                            else cast(0 as BigDecimal) end) as savedKm
+              from Trip t
+             where t.companyId = :companyId
+               and t.sequenceSource = 'OPTIMIZED'
+               and t.planningDate between :fromDate and :toDate
+               and t.status <> :excluded
+             group by t.planningDate, t.vehicleId
+             order by t.planningDate
+            """)
+    List<SequenceSavingRow> sequenceSavings(@Param("companyId") UUID companyId, @Param("fromDate") LocalDate from,
+            @Param("toDate") LocalDate to, @Param("excluded") TripStatus excluded);
+
+    /** The projection behind {@link #sequenceSavings}. */
+    interface SequenceSavingRow {
+        LocalDate getPlanningDate();
+
+        UUID getVehicleId();
+
+        long getTrips();
+
+        BigDecimal getBaselineKm();
+
+        BigDecimal getResultKm();
+
+        BigDecimal getSavedKm();
+    }
+
     interface TripStatusCount {
         TripStatus getStatus();
 

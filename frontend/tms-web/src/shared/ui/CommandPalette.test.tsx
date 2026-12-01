@@ -24,7 +24,9 @@ vi.mock("../company/CompanyContext", () => ({
 const askListener = vi.fn();
 
 import { CommandPalette } from "./CommandPalette";
-import { registerAskTms } from "./askTmsBus";
+import { onAskAi } from "./askAiBus";
+
+let stopListening: () => void = () => {};
 
 let fetchMock: ReturnType<typeof vi.fn>;
 
@@ -59,7 +61,7 @@ beforeEach(() => {
   });
   vi.stubGlobal("fetch", fetchMock);
 });
-afterEach(() => { vi.unstubAllGlobals(); registerAskTms(null); });
+afterEach(() => { vi.unstubAllGlobals(); stopListening(); });
 
 describe("paleta de comandos", () => {
   it("ofrece las pantallas que la cuenta puede abrir y no las demás", () => {
@@ -100,8 +102,9 @@ describe("paleta de comandos", () => {
     expect(input).toHaveAttribute("aria-activedescendant", screen.getAllByRole("option")[1].id);
   });
 
-  it("una pregunta va primero a la IA y abre «Pregúntale al TMS» con el texto", () => {
-    registerAskTms(askListener);
+  it("una pregunta va primero a la IA y abre «Pregúntale al TMS» con el texto (askAi)", () => {
+    capabilities.push("AI_COPILOT_VIEW");
+    stopListening = onAskAi(askListener);
     renderPalette();
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "¿qué viajes van tarde hoy?" } });
     const options = screen.getAllByRole("option");
@@ -110,7 +113,7 @@ describe("paleta de comandos", () => {
     expect(askListener).toHaveBeenCalledWith("¿qué viajes van tarde hoy?");
   });
 
-  it("sin el panel de IA montado no se ofrece «Preguntar a la IA»", () => {
+  it("sin AI_COPILOT_VIEW no se ofrece «Preguntar a la IA»", () => {
     renderPalette();
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "¿qué viajes van tarde hoy?" } });
     expect(screen.queryByText(/Preguntar a la IA/)).not.toBeInTheDocument();

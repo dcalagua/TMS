@@ -63,6 +63,10 @@ describe("menú por trabajos", () => {
   it("migas: la sección por trabajo y la hoja por prefijo", () => {
     expect(sectionOf("/settlement")).toBe("Finanzas");
     expect(sectionOf("/fleet/drivers")).toBe("Maestros");
+    expect(sectionOf("/ai")).toBe("Inteligencia");
+    expect(sectionOf("/value")).toBe("Inteligencia");
+    expect(visiblePaths(["TRANSPORT_MONITOR_VIEW"])).not.toContain("/ai");
+    expect(visiblePaths(["AI_COPILOT_VIEW"])).toEqual(expect.arrayContaining(["/ai", "/value"]));
     expect(leafOf("/trips/abc")?.to).toBe("/trips");
     expect(leafOf("/settlement/tolerances")?.to).toBe("/settlement/tolerances");
   });

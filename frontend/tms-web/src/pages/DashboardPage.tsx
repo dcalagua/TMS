@@ -23,13 +23,13 @@ import { CountUp, StatusChip } from "../shared/ui/components";
 import {
   AI_ACCENT, AI_BORDER, AI_GRADIENT, AI_GRADIENT_SOFT, AiBadge, AiDisclaimer, AiGlyph,
 } from "../shared/ui/AiInsightCard";
-import { openAskTms } from "../shared/ui/askTmsBus";
+import { askAi } from "../shared/ui/askAiBus";
 import { getLang, t } from "../lib/i18n";
 import { fmtDateTime, fmtPercent, fmtQuantity, fmtTime, localeFor } from "../lib/locale";
 import { FONT_DISPLAY, MOTION, R, T } from "../theme";
 import { aiStatusMessage, findingAction, findingTitle, itemLabel, SEVERITY_TONE, severityLabel } from "./control-tower/copilotFindings";
 import { LIVE_STATE_COLOR, LIVE_STATE_LABEL, LIVE_STATE_ORDER, countByState, toMapVehicles } from "./live-map/liveMap";
-import { AI_INSIGHTS_FEED_SLOT, AI_VALUE_SUMMARY_SLOT, useHomeValueKpis } from "./home/homeSlots";
+import { HomeAiWidgets, useHomeValueKpis } from "./home/homeSlots";
 
 /** Mismo intervalo que la Torre de control: los dos leen la misma consulta y la misma caché. */
 const TOWER_POLL_MS = 60_000;
@@ -49,7 +49,8 @@ const SEVERITY_RANK: Record<FindingSeverity, number> = { CRITICAL: 0, HIGH: 1, M
  *    incidencias abiertas y km ahorrados. Cada cifra es un número que el backend ya calculó.
  * 4. **Flota en ruta** (mini mapa) y **Atención ahora** (riesgos, diferencias, vencimientos).
  * 5. **Flujo de pedidos** y **Hoy en la operación**.
- * 6. Los huecos reservados para `AiValueSummaryCard` / `AiInsightsFeed` (ver `home/homeSlots.tsx`).
+ * 6. **Centro de IA**: `AiValueSummaryCard` y `AiInsightsFeed` (ver `home/homeSlots.tsx`), y los km
+ *    ahorrados de la fila de KPIs salen del mismo informe de «Valor generado».
  *
  * Todo carga con esqueletos de su forma final, y cada bloque desaparece si la cuenta no puede ver
  * su dato: esconder es UX, el backend vuelve a comprobar cada llamada.
@@ -212,7 +213,7 @@ export function DashboardPage() {
           )}
           <StatTile
             label={t("Km ahorrados")}
-            sub={value.kmSaved === undefined ? t("Se mide al optimizar secuencias") : t("Optimización de rutas · mes")}
+            sub={value.kmSaved === undefined ? t("Se mide al optimizar secuencias") : t("Valor generado · 30 días")}
             icon={<RouteRounded />} tone="success"
             value={value.kmSaved === undefined || value.kmSaved === null ? null : fmtQuantity(Math.round(value.kmSaved))}
             loading={value.loading} to={hasCapability("PLANNING_VIEW") ? "/planning" : undefined}
@@ -233,13 +234,8 @@ export function DashboardPage() {
         </Box>
       )}
 
-      {/* 6 · Huecos reservados para los widgets de «Valor generado» (feat/ai-hub-value). */}
-      {(AI_VALUE_SUMMARY_SLOT || AI_INSIGHTS_FEED_SLOT) && (
-        <Box data-slot="ai-value" sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", lg: AI_VALUE_SUMMARY_SLOT && AI_INSIGHTS_FEED_SLOT ? "minmax(0,1fr) minmax(0,1fr)" : "1fr" } }}>
-          {AI_VALUE_SUMMARY_SLOT}
-          {AI_INSIGHTS_FEED_SLOT}
-        </Box>
-      )}
+      {/* 6 · Centro de IA en el inicio: «Valor generado» y el hilo de hallazgos (ADR-035, adenda «AI hub»). */}
+      {ready && <HomeAiWidgets />}
 
       {/* 5 · Flujo de pedidos + Hoy en la operación */}
       {(canSeeOrders || canMonitor) && ready && (
@@ -467,7 +463,7 @@ function ShiftBriefingCard(props: {
           <Button size="small" startIcon={<RefreshRounded />} onClick={props.onRefresh} disabled={props.loading} sx={{ color: AI_ACCENT }}>
             {t("Actualizar")}
           </Button>
-          <Button size="small" onClick={() => openAskTms()} startIcon={<AutoAwesomeRounded />} sx={{ color: AI_ACCENT }}>
+          <Button size="small" onClick={() => askAi(t("¿Qué es lo más urgente de este turno y qué hago primero?"))} startIcon={<AutoAwesomeRounded />} sx={{ color: AI_ACCENT }}>
             {t("Preguntar")}
           </Button>
         </Box>

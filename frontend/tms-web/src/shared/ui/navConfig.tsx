@@ -31,6 +31,8 @@ import {
   StorageRounded,
   SettingsRounded,
   PrecisionManufacturingRounded,
+  AutoAwesomeRounded,
+  SavingsRounded,
 } from "@mui/icons-material";
 
 /**
@@ -102,6 +104,8 @@ export const ICON_TINTS: Record<string, string> = {
   "/live-map": "#00BFA5",
   "/reporting": "#26C6DA",
   "/reporting/carriers": "#26A69A",
+  "/ai": "#7E4FB0",
+  "/value": "#7E4FB0",
   "/orders": "#29B6F6",
   "/scheduling": "#5C6BC0",
   "/planning": "#B085F5",
@@ -242,12 +246,15 @@ export const NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
-    // Entender: lo que el día produjo, medido. «Centro de IA» (/ai) y «Valor generado» (/value)
-    // entran aquí cuando aterrice su rama (feat/ai-hub-value), con `AI_COPILOT_VIEW`.
-    // SLOT-NAV-AI: añadir aquí sus dos hojas.
+    // Entender: lo que el día produjo, medido, y lo que la IA aportó.
     title: "Inteligencia",
     icon: <AutoGraphRounded />,
     items: [
+      // ADR-035, adenda «AI hub»: todo lo que la IA hace por la empresa, y el valor que generó.
+      { to: "/ai", label: "Centro de IA", icon: <AutoAwesomeRounded />, capability: "AI_COPILOT_VIEW",
+        keywords: ["ia", "copiloto", "inteligencia artificial", "hallazgos"] },
+      { to: "/value", label: "Valor generado", icon: <SavingsRounded />, capability: "AI_COPILOT_VIEW",
+        keywords: ["ahorro", "km ahorrados", "roi", "valor"] },
       { to: "/reporting", label: "Reportes y KPIs", icon: <BarChartRounded />, capability: "TRANSPORT_MONITOR_VIEW",
         keywords: ["indicadores", "otif", "puntualidad"] },
       { to: "/reporting/carriers", label: "Scorecard de transportistas", icon: <LeaderboardRounded />,

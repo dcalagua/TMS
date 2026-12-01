@@ -348,3 +348,120 @@ RESTRICTIVE `p_carrier_scope`: an office transaction sees and writes every row o
 before; a carrier transaction sees only its own carrier's rows and may insert only its own
 `DRIVER_INCIDENT_ASSIST` rows. Consequence: for a carrier caller the daily budget check counts that
 carrier's spend against the company ceiling, while the office's total includes every carrier.
+
+## Addendum - AI hub: «Centro de IA», «Valor generado» and proactive AI alerts (V92, 2026-11-30)
+
+**Status:** Accepted and implemented. **Migration:** `V92__ai_hub_value_and_proactive_alerts.sql`
+(numbered after the versions reserved by parallel branches; the integrator renumbers it to the next free
+version). **New permissions:** none. **Code:** `intelligence.application.hub`, `intelligence.api.AiHubController`,
+`planning.application.SequenceSavingsService`, `masterdata.application.LocationGeocodingAttentionService`;
+frontend `pages/ai`, `shared/api/aiHubApi.ts`, `shared/ui/askAiBus.ts`, `lib/i18n.aiHub.ts`.
+
+### Why
+
+Every AI feature so far lived on the screen it helps - the copilot on the control tower, the explainer
+on the freight audit, the reader on the invoice form. That is right for the person working, and wrong
+for the person deciding whether TMS is worth it: nothing showed the AI as one capability, whether it is
+on, what it cost and what it saved. A competitor sells "AI" as a headline; TMS can show it working and
+put a number on it - a number that must be defensible, or it is marketing.
+
+### 1. «Centro de IA» - `GET /intelligence/hub`, `GET /intelligence/hub/insights`
+
+- **One catalogue.** Every capability - the eight model features metered in `tms.ai_usage`, the
+  delay-risk model (ADR-036), route sequence optimisation (ADR-034) and the proactive alerts below -
+  with its kind (`LANGUAGE_MODEL` spends tokens and needs both AI switches; `STATISTICAL` and
+  `ALGORITHM` do not), whether it works for the company and why (the first gate that says no, the
+  model's provenance `HISTORY | RULE`, `ALWAYS_ON`), where it lives, whether the caller holds that
+  screen's permissions, its last use and this month's calls. Read from the switches, the ledger, the
+  stored delay model and the optimised trips; nothing is called.
+- **Usage and budget.** Tokens today against `tms.ai.daily-token-budget`, this month per feature, and a
+  cost estimate = tokens ÷ 1 000 000 × the company's `aiCostPerMillionTokens` (an assumption, shown as
+  such; no price is hard-coded - TMS does not know the company's contract with its provider).
+- **Today's insights** (no model call): the riskiest trips (HIGH/MEDIUM, ADR-036), open invoice
+  differences with the recoverable sum per currency, expired and expiring fleet documents, locations
+  without coordinates or only at district/region precision (V79), and trips whose driver wrote and
+  nobody read (V82). Each family is read through its owner's application service under its own read
+  permission (`monitoring.transport:read`, `settlement.invoice:read`, `fleet.document:read`,
+  `masterdata.location:read`, `planning.trip:read`); a family the caller may not read is listed as
+  `unavailable`, never silently empty. Severity is decided by rule.
+- **«Preguntar a la IA».** Each insight offers a question composed by the frontend from its kind and
+  reference. `shared/ui/askAiBus.ts` dispatches a window event the top bar's «Pregúntale al TMS»
+  listens to: the panel opens with the question **written, not sent** - asking spends the company's
+  tokens, and a person presses «Enviar». The hub does not import the panel; the panel does not know the
+  hub.
+- **Widgets.** `AiInsightsFeed` and `AiValueSummaryCard` (`pages/ai/index.ts`) depend on nothing but
+  the company context, so the home dashboard can embed them.
+
+### 2. «Valor generado» - `GET /intelligence/value?from&to` (at most 366 days)
+
+Deterministic arithmetic over the company's own data (`AiValueCalculator`, pure and unit-tested). Every
+metric returns the `inputs` its formula used, and the screen prints «¿Cómo se calcula?» from them -
+formula, source and the assumptions involved. Measured figures and assumptions are never mixed
+silently: a metric that uses an assumption carries `assumption: true` and the tile says so.
+
+| Metric | Formula | Source | Assumption |
+|---|---|---|---|
+| `KM_SAVED` | Σ max(0, km before − km after) over trips with `sequence_source = OPTIMIZED`, not cancelled | V78 on `tms.trip`, through `SequenceSavingsService` (`planning.trip:read`) | none |
+| `OPTIMIZATION_SAVINGS` | KM_SAVED × cost per km | the company's `costPerKm`, else the average of fuel + maintenance + depreciation per km over its active own-fleet cost profiles in the report currency (`costing.own_fleet:read`) | only when typed |
+| `CO2_AVOIDED` | Σ km saved × the vehicle type's kg CO2e/km (V73) | `VehicleLookupPort` + `EmissionFactorLookupPort` | the fallback factor, when used; km without any factor are left out and counted |
+| `PLANNING_HOURS_SAVED` | optimised trips × minutes per trip ÷ 60 (× hourly cost when set) | V78 | minutes per trip (default 10), hourly cost |
+| `INVOICE_RECOVERED` | Σ positive whole-invoice differences outside tolerance that were refused (difference or invoice rejected), by invoice date | `SettlementKpiPort.totals` - the KPI report's "amount saved" (V64), per bucket (`settlement.invoice:read`) | none |
+| `DOCUMENTS_READ`, `ORDER_INTAKES` | successful IA-2 / IA-4 calls × minutes each ÷ 60 (× hourly cost) | `tms.ai_usage` outcome `OK` | minutes each (5, 4), hourly cost |
+| `CUSTOMER_SATISFACTION` | the range's average rating, first and last bucket | V80 `DeliverySurveyReportService` (`orders.order:read`) | none |
+
+- **Totals.** `totalMoney` adds only figures in the report currency; recovered amounts in other
+  currencies are shown apart (TMS holds no exchange rates, ADR-024). `totalHours` is labelled an
+  estimate.
+- **Omitted on purpose: late deliveries avoided.** Nobody observes the delay that did not happen, and
+  the delay model predicts; it records nothing about what a person did with a prediction. Any number
+  would be invented, so the report returns it in `omitted` with the reason and the page says so.
+- **Trend.** Weekly buckets (Monday-Sunday, clipped) up to 92 days, monthly beyond. Export to Excel with
+  the same formulas (`lib/xlsx.ts`).
+- **Permissions.** `intelligence.copilot:read` opens the page; each family follows its own read
+  permission and a missing one yields `NO_PERMISSION`, never zero.
+
+### 3. The assumptions - `GET|PUT /intelligence/hub/settings`
+
+`tms.company_settings.ai_value_assumptions` (jsonb, V92): `costPerKm`, `currency`,
+`planningMinutesPerOptimizedTrip`, `minutesPerDocumentRead`, `minutesPerOrderIntake`, `hourlyLaborCost`,
+`fallbackEmissionFactorKgPerKm`, `aiCostPerMillionTokens`, `aiCostCurrency`; NULL or a missing field is
+its documented default. Read and written only by `JdbcAiHubSettingsStore`, apart from the company
+profile form (like V77's `ai_enabled`). Changing them needs `intelligence.settings:manage`, is validated
+(no negative money, minutes within a working day, factor within V73's ceiling, ISO currency) and audited
+as a company `UPDATE`. Why JSON and not a table: one small object per company that no business rule
+reads back, versioned by the code that writes it.
+
+### 4. Proactive AI alerts - V92 types, `POST /intelligence/hub/proactive/scan`
+
+- **Two notification types** (`tms.notification`, V32), appended to `ck_notification_type` from its
+  current definition as V82 did: `AI_DELAY_RISK_HIGH` (WARNING) - the delay model rates a trip **on the
+  road** (`IN_TRANSIT`) HIGH; `AI_CRITICAL_FINDING` (CRITICAL) - the copilot's rules rate a finding on a
+  trip CRITICAL (a stop an hour past its window, a vehicle breakdown).
+- **Deduplicated per trip, type and day:** `TYPE:trip_id:yyyy-mm-dd` (company date), through
+  `NotificationPublisher.raise`'s `ON CONFLICT DO NOTHING`. A sweep every ten minutes rings once; a trip
+  still at risk tomorrow rings again tomorrow.
+- **Disclosure.** `NotificationType` gained `requiredPermissions` (all-of): both AI types need
+  `monitoring.transport:read` **and** `intelligence.copilot:read`. Every earlier type is unchanged.
+- **Who sweeps.** `ProactiveAiAlertJob`, OFF by default (`tms.ai.proactive.enabled`, interval
+  `tms.ai.proactive.interval`, 10 min), visits the companies with trips since yesterday, each bound to
+  its company (`SystemJobAuthentication`), like `DelayRiskFitJob`. An AI administrator can sweep the
+  company now from the hub («Revisar ahora»). The sweep reads with a scope holding exactly
+  `monitoring.transport:read` - alerts are addressed to the company and disclosed per type when read,
+  so the reader's own permissions must not decide which trips ring - and returns only counts.
+- **Per company:** `company_settings.ai_proactive_alerts` (V92, default on), switched in the hub.
+- **No model call, never a customer.** Both judgements are deterministic, so the company's generative
+  AI switch is not consulted and no token is spent. The only write is the office bell; nothing reaches
+  `CustomerNotificationPublisher` (ADR-032), and a prediction still moves no lifecycle.
+- **Amends ADR-036 §8** ("raises no alert") for this one case: a HIGH prediction for a trip already on
+  the road may ring the *office* bell. It still writes no status or ETA, and never notifies a customer.
+  It also relaxes V32 §6's "no alert that needs a timer" for these two types: the sweep is the timer,
+  and it is opt-in per installation.
+
+### Consequences
+
+- AI is a page of its own with a promise ("IA que lee, explica, predice y propone — usted decide") and
+  a number, and every number can be traced to rows the customer owns.
+- `NotificationType` carries a set of required permissions; `visibleTo` uses all of them.
+- No permission was added; role-grant totals are unchanged.
+- Deliberately not done: a price list of models (the company types its own), an AI-written narrative of
+  the value (it would add words, not evidence), and any "delays avoided" figure.

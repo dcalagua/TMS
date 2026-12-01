@@ -41,7 +41,6 @@ export const EN_UI_V2: Record<string, string> = {
   "La flota en ruta ahora": "The fleet on the road right now",
   "El turno de hoy y sus alertas": "Today's shift and its alerts",
   "Preguntar a la IA: «{{q}}»": "Ask the AI: “{{q}}”",
-  "Pregúntale al TMS · solo consulta": "Ask the TMS · read only",
   "Preguntar a la IA": "Ask the AI",
 
   // Acceso
@@ -91,4 +90,7 @@ export const EN_UI_V2: Record<string, string> = {
   "Priorizado por el copiloto IA": "Prioritised by the AI copilot",
   "Lo que pide acción hoy": "What needs action today",
   "Torre": "Tower",
+  "Valor generado · 30 días": "Value generated · 30 days",
+  "¿Qué es lo más urgente de este turno y qué hago primero?": "What is most urgent this shift, and what do I do first?",
+  "Abre «Pregúntale al TMS» con la pregunta escrita": "Opens “Ask the TMS” with the question typed in",
 };

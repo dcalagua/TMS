@@ -1,4 +1,5 @@
 import type { Page, Route } from "@playwright/test";
+import { HUB_FIXTURE } from "../../src/pages/ai/aiHubFixtures";
 
 /**
  * Un backend de demostración, servido desde Playwright, para fotografiar la interfaz.
@@ -263,6 +264,37 @@ function answer(path: string, search: URLSearchParams, carrier: boolean): unknow
     })), 25);
   }
   if (path === "/intelligence/control-tower/briefing") return BRIEFING;
+  if (path === "/intelligence/hub") return { ...HUB_FIXTURE, generatedAt: iso(0) };
+  if (path === "/intelligence/hub/insights") {
+    const insight = (kind: string, severity: string, reference: string, metric: number | null, amount: number | null, args: Record<string, unknown>, link: string) =>
+      ({ kind, severity, reference, metric, amount, currency: amount === null ? null : "PEN", link, args });
+    return {
+      date: today, generatedAt: iso(-2), totals: {}, recoverable: { PEN: 1280 }, unavailable: [],
+      insights: [
+        insight("DELAY_RISK", "HIGH", TRIPS[2].shipmentNumber, 82, null, { stop: 4 }, "/live-map"),
+        insight("INVOICE_DISCREPANCY", "MEDIUM", "F001-00482", null, 1280, { carrier: "Cargo Andino" }, "/settlement"),
+        insight("FLEET_DOCUMENT_EXPIRING", "MEDIUM", "SOAT · BHT-450", 4, null, {}, "/fleet/documents"),
+        insight("ADDRESS_IMPRECISE", "LOW", "D117", null, null, { name: "Mercado SJL" }, "/masters/locations"),
+        insight("DRIVER_MESSAGE_UNREAD", "LOW", TRIPS[1].shipmentNumber, 2, null, {}, "/trips"),
+      ],
+    };
+  }
+  if (path === "/intelligence/value") {
+    const metric = (code: string, unit: string, value: number, money: number | null) =>
+      ({ code, available: true, unavailableReason: null, value, unit, money, currency: money === null ? null : "PEN", assumption: false, inputs: {} });
+    return {
+      from: search.get("from"), to: search.get("to"), currency: "PEN", bucketing: "WEEK", generatedAt: iso(0),
+      assumptions: { costPerKm: 2.1, currency: "PEN", planningMinutesPerOptimizedTrip: 12, minutesPerDocumentRead: 4, minutesPerOrderIntake: 3,
+        hourlyLaborCost: 28, fallbackEmissionFactorKgPerKm: 0.9, aiCostPerMillionTokens: null, aiCostCurrency: "USD" },
+      costPerKm: { value: 2.1, currency: "PEN", source: "SETTING", profiles: 0 },
+      metrics: [
+        metric("KM_SAVED", "KM", 3184, 6686), metric("OPTIMIZATION_SAVINGS", "MONEY", 6686, 6686),
+        metric("INVOICE_RECOVERED", "MONEY", 4920, 4920), metric("CO2_AVOIDED", "KG_CO2E", 2866, null),
+        metric("PLANNING_HOURS_SAVED", "HOURS", 61.5, 1722),
+      ],
+      totalMoney: 13328, totalHours: 74.2, otherCurrencyRecovered: {}, trend: [], omitted: [],
+    };
+  }
   if (path === "/monitoring/live-fleet") return LIVE_FLEET;
   if (path === "/reporting/kpis") return KPIS;
   if (path === "/orders") {

@@ -240,6 +240,19 @@ class GpsProviderIntegrationTest {
         perform(ADMIN_A, COMPANY_A, put(GPS + "/" + id).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"displayName\":\"x\",\"pollIntervalSeconds\":5}")).andExpect(status().isBadRequest());
 
+        // Security review NS-07: pointing the connection at another server takes the password again - the
+        // sealed one would otherwise be delivered there by the next test or poll.
+        String elsewhere = "http://127.0.0.1:" + (geotab.getAddress().getPort() + 1);
+        perform(ADMIN_A, COMPANY_A, put(GPS + "/" + id).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"displayName\":\"Geotab Lima Norte\",\"endpointUrl\":\"" + elsewhere
+                        + "\",\"pollIntervalSeconds\":120}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("password")));
+        assertThat(queryString("SELECT endpoint_url FROM tms.gps_provider_connection WHERE id = '" + id + "'"))
+                .isEqualTo(geotabUrl());
+        assertThat(queryString("SELECT credential_ciphertext FROM tms.gps_provider_connection WHERE id = '" + id + "'"))
+                .isEqualTo(sealed);
+
         // «Probar conexión»: the vendor's devices, with the auto-match by plate.
         String vehicle = vehicle("GPS-501");
         perform(ADMIN_A, COMPANY_A, post(GPS + "/" + id + "/test")).andExpect(status().isOk())

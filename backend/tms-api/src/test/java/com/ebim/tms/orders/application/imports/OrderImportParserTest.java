@@ -205,6 +205,34 @@ class OrderImportParserTest {
                 .value(OrderImportColumn.UNIT_WEIGHT_KG)).isEqualTo("12.5");
     }
 
+    @Test
+    @DisplayName("security review NS-05: a far-flung cell is not densely filled, and content past the row cap refuses the file")
+    void workbookShapeIsBounded() {
+        byte[] wide = workbook(sheet -> {
+            Row row = sheet.createRow(0);
+            row.createCell(0).setCellValue("A");
+            row.createCell(16_000).setCellValue("far away");
+        });
+        List<List<String>> grid = PARSER.grid(wide, OrderImportFormat.XLSX);
+        assertThat(grid.get(0)).hasSize(com.ebim.tms.shared.imports.ImportGrid.MAX_COLUMNS);
+
+        byte[] tall = workbook(sheet -> {
+            sheet.createRow(0).createCell(0).setCellValue("A");
+            sheet.createRow(500_000).createCell(0).setCellValue("deep");
+        });
+        assertThatThrownBy(() -> PARSER.grid(tall, OrderImportFormat.XLSX))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessageContaining("rows");
+
+        // A formatted but empty row at the bottom of the sheet is a spreadsheet habit, not a reason to refuse.
+        byte[] trailingBlank = workbook(sheet -> {
+            sheet.createRow(0).createCell(0).setCellValue("A");
+            sheet.createRow(500_000).createCell(0).setBlank();
+        });
+        assertThat(PARSER.grid(trailingBlank, OrderImportFormat.XLSX))
+                .hasSize(com.ebim.tms.shared.imports.ImportGrid.MAX_GRID_ROWS);
+    }
+
     private static CellStyle dateStyle(Workbook workbook) {
         CellStyle style = workbook.createCellStyle();
         style.setDataFormat(workbook.getCreationHelper().createDataFormat().getFormat("yyyy-mm-dd"));

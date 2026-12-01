@@ -12,9 +12,7 @@ import com.ebim.tms.shared.security.CompanyScope;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.UUID;
-import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -49,8 +47,6 @@ public class PortalPositionService {
 
     /** The slug a native driver-app position carries; {@code source=ANDROID_APP}. */
     public static final String ANDROID_PROVIDER = "carrier-app";
-
-    private static final Pattern PROVIDER_SLUG = Pattern.compile("^[a-z0-9][a-z0-9._-]{1,63}$");
 
     /** A browser fix less precise than this is not a place; it is dropped rather than drawn. */
     static final BigDecimal MAX_ACCURACY_M = new BigDecimal("500");
@@ -108,9 +104,13 @@ public class PortalPositionService {
     }
 
     /**
-     * {@code PORTAL_WEB} (or nothing) is the web portal, {@code ANDROID_APP} the native driver app,
-     * anything else a provider slug as V29 shapes it. Never an authority: the trip and the carrier
-     * come from the session, whatever the label says.
+     * {@code PORTAL_WEB} (or nothing) is the web portal, {@code ANDROID_APP} the native driver app; nothing
+     * else. Never an authority: the trip and the carrier come from the session, whatever the label says.
+     *
+     * <p>A free provider slug used to be accepted here (security review 2026-11-30, NS-03): a driver could
+     * then post as {@code geotab} or {@code gps-webhook} - the company's own telematics feed - and, since
+     * sampling and staleness are per (trip, provider), make the real fixes arrive "stale" or "thinned" behind
+     * fabricated ones, or rotate slugs to escape the sampling floor. A phone is one of the two client labels.
      */
     static String providerOf(String source) {
         if (source == null || source.isBlank() || "PORTAL_WEB".equalsIgnoreCase(source.trim())) {
@@ -119,12 +119,7 @@ public class PortalPositionService {
         if ("ANDROID_APP".equalsIgnoreCase(source.trim())) {
             return ANDROID_PROVIDER;
         }
-        String slug = source.trim().toLowerCase(Locale.ROOT);
-        if (!PROVIDER_SLUG.matcher(slug).matches()) {
-            throw new InvalidRequestException("source must be PORTAL_WEB, ANDROID_APP or a provider slug of 2 to 64"
-                    + " lowercase letters, digits, '.', '_' or '-'.");
-        }
-        return slug;
+        throw new InvalidRequestException("source must be PORTAL_WEB or ANDROID_APP.");
     }
 
     /** The key itself for one point; the key and the point's index for a batch, within 128 characters. */

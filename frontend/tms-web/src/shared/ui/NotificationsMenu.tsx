@@ -35,6 +35,14 @@ const MESSAGE: Record<NotificationType, { title: string; text: string }> = {
     title: "Mensaje del conductor",
     text: "El transportista escribió en el chat del viaje {{trip}}.",
   },
+  AI_DELAY_RISK_HIGH: {
+    title: "IA: riesgo alto de retraso",
+    text: "La IA predice {{probability}} % de probabilidad de que el viaje {{trip}} llegue tarde.",
+  },
+  AI_CRITICAL_FINDING: {
+    title: "IA: hallazgo crítico",
+    text: "El copiloto detectó un problema crítico en el viaje {{trip}}.",
+  },
 };
 
 const SEVERITY_ICON: Record<NotificationSeverity, typeof InfoOutlined> = {

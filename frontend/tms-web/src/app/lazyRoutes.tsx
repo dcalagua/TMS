@@ -24,6 +24,11 @@ export const ReportsPage = lazy(() =>
   import("../pages/reporting/ReportsPage").then((m) => ({ default: m.ReportsPage })));
 export const CarrierScorecardPage = lazy(() =>
   import("../pages/reporting/CarrierScorecardPage").then((m) => ({ default: m.CarrierScorecardPage })));
+// ADR-035, adenda «AI hub»: el Centro de IA y el Valor generado.
+export const AiHubPage = lazy(() =>
+  import("../pages/ai/AiHubPage").then((m) => ({ default: m.AiHubPage })));
+export const ValuePage = lazy(() =>
+  import("../pages/ai/ValuePage").then((m) => ({ default: m.ValuePage })));
 
 export const LocationsPage = lazy(() =>
   import("../pages/masters/LocationsPage").then((m) => ({ default: m.LocationsPage })));

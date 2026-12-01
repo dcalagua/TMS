@@ -19,6 +19,7 @@
 |---|---|---|---|
 | D1 | Flyway aplica **V77–V89** solo al arrancar el backend (QAS hoy en V76). No ejecutar SQL a mano. | Ops | Sí |
 | D2 | V89 endurece PostGIS (`spatial_ref_sys` con RLS, `st_estimatedextent` sin EXECUTE para `anon`/`authenticated`). Si el usuario de Flyway no es dueño, deja un `NOTICE` y sigue: revisar el log y, si apareció, aplicarlo como dueño. | Ops | Sí |
+| D2b | La revisión de seguridad (L-01…) advierte que el `REVOKE` de V89 puede ser un no-op silencioso en Supabase hosted (las funciones de PostGIS pertenecen a `supabase_admin`). Tras desplegar, volver a mirar Advisors › Security; si sigue el aviso, revocar desde el SQL editor como dueño. Detalle: `docs/security/REVIEW_2026-11-30_NEW_SURFACES.md`. | Ops | Sí |
 | D3 | Panel de Supabase › Auth › **activar "Leaked password protection"** (aviso de seguridad). | Ops | Sí |
 | D4 | Auth › URL Configuration: `<web-qas>/reset-password` en Redirect URLs (correo de recuperación, ADR-031). | Ops | Sí |
 | D5 | Storage › bucket `tms-evidence` (privado): tipos permitidos `image/*`, `application/pdf`, `video/mp4`, `video/webm`, `video/quicktime`; tamaño máximo ≥ **30 MB** (video, ADR-020). | Ops | Si hay video |
@@ -62,6 +63,12 @@
 | `TMS_CONNECTORS_PUBLIC_API_BASE_URL=<api-qas>`, `TMS_CONNECTORS_ODOO_POLLING_ENABLED=true` | Conectores de pedidos |
 | `TMS_PUSH_PROVIDER=FCM`, `TMS_PUSH_FCM_SERVICE_ACCOUNT_JSON` (o `..._PROJECT_ID`/`..._CLIENT_EMAIL`/`..._PRIVATE_KEY`) | Push a la app Android |
 | `TMS_EVIDENCE_MAX_VIDEO_SIZE=30MB`, `TMS_MULTIPART_MAX_FILE_SIZE=32MB`, `TMS_MULTIPART_MAX_REQUEST_SIZE=64MB` | Defaults ya correctos |
+
+### Red y proxies (revisión de seguridad NS-02)
+- `server.forward-headers-strategy` pasó a `native` en `prod`: confía solo en proxies de rangos privados.
+  Si Render/Cloudflare llega desde fuera de esos rangos, fijar `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES`
+  con sus rangos; si no, todos los anónimos comparten **un solo** cupo de rate limit (seguimiento,
+  encuesta, widget, recuperar contraseña). Verificar tras el despliegue con dos IPs distintas.
 
 ### Solo para la demo — **quitar después**
 `SPRING_PROFILES_ACTIVE=prod,demo`, `TMS_DEMO_POSITION_SIMULATOR_ENABLED=true`,

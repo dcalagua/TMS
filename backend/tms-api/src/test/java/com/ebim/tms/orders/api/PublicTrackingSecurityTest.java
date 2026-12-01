@@ -148,6 +148,25 @@ class PublicTrackingSecurityTest {
     }
 
     @Test
+    @DisplayName("security review NS-01: an oversized anonymous body is 413 before any converter or service sees it")
+    void oversizedAnonymousBodiesAreRefused() throws Exception {
+        String token = TrackingToken.generate().value();
+        String huge = "{\"rating\":4,\"comment\":\"" + "x".repeat(20_000) + "\"}";
+        mockMvc.perform(from(post(PUBLIC + token + "/survey"))
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content(huge))
+                .andExpect(status().isPayloadTooLarge())
+                .andExpect(jsonPath("$.code").value("payload-too-large"));
+        mockMvc.perform(from(post(PUBLIC + "widget/wk_" + "a".repeat(24) + "/lookup"))
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\"orderNumber\":\"" + "9".repeat(20_000) + "\",\"verification\":\"1234\"}"))
+                .andExpect(status().isPayloadTooLarge());
+        verify(service, never()).submitSurvey(anyString(), org.mockito.ArgumentMatchers.any());
+        verify(widgetLookups, never()).lookup(anyString(), org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
     @DisplayName("a refused survey is the same 404 as a dead link, counts as a miss, and only POST is open")
     void surveyRefusalsLookLikeADeadLink() throws Exception {
         String address = nextAddress();

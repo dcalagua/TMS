@@ -1,8 +1,8 @@
 package com.ebim.tms.orders.application.imports;
 
 import com.ebim.tms.shared.api.InvalidRequestException;
+import com.ebim.tms.shared.imports.ImportGrid;
 import com.ebim.tms.shared.io.DelimitedTextReader;
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -18,7 +18,6 @@ import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.DateUtil;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
-import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.stereotype.Component;
 
 /**
@@ -73,13 +72,15 @@ public class OrderImportParser {
      * and refusing that file would be a rule about naming rather than about data.
      */
     private static List<List<String>> readWorkbook(byte[] content) {
-        try (var workbook = new XSSFWorkbook(new ByteArrayInputStream(content))) {
+        // Opened and walked under ImportGrid's bounds (security review 2026-11-30, NS-05): inflated part
+        // size, rows and columns, so a crafted 2 MB workbook cannot take the heap.
+        try (var workbook = ImportGrid.openWorkbook(content)) {
             if (workbook.getNumberOfSheets() == 0) {
                 throw new InvalidRequestException("The workbook has no sheets.");
             }
             Sheet sheet = workbook.getSheetAt(0);
             List<List<String>> grid = new ArrayList<>();
-            int lastRow = sheet.getLastRowNum();
+            int lastRow = ImportGrid.lastRowToRead(sheet);
             for (int rowIndex = sheet.getFirstRowNum(); rowIndex <= lastRow; rowIndex++) {
                 Row row = sheet.getRow(rowIndex);
                 grid.add(row == null ? List.of() : readRow(row));
@@ -98,7 +99,8 @@ public class OrderImportParser {
 
     private static List<String> readRow(Row row) {
         List<String> cells = new ArrayList<>();
-        for (int cellIndex = 0; cellIndex < row.getLastCellNum(); cellIndex++) {
+        int lastCell = ImportGrid.lastCellToRead(row);
+        for (int cellIndex = 0; cellIndex < lastCell; cellIndex++) {
             cells.add(readCell(row.getCell(cellIndex)));
         }
         return cells;

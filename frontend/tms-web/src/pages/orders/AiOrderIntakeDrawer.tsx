@@ -16,7 +16,7 @@ import { fetchDestinations } from "../../shared/api/destinationsApi";
 import { fetchOrigins } from "../../shared/api/originsApi";
 import { describeApiError } from "../../shared/api/problemMessages";
 import { FormDrawer } from "../../shared/ui/components";
-import { AI_ACCENT } from "../../shared/ui/AiInsightCard";
+import { AI_ACCENT, AI_GRADIENT } from "../../shared/ui/AiInsightCard";
 import { confirmDialog, notifySuccess } from "../../lib/ui";
 import { enumLabel } from "../../lib/enums";
 import { t } from "../../lib/i18n";
@@ -194,7 +194,7 @@ export function AiOrderIntakeDrawer({ companyId, onClose, onCreated }: AiOrderIn
           <Button
             variant="contained" onClick={() => void readText()} disabled={text.trim() === "" || reading}
             startIcon={reading ? <CircularProgress size={18} color="inherit" /> : <AutoAwesomeRounded />}
-            sx={{ bgcolor: AI_ACCENT, "&:hover": { bgcolor: AI_ACCENT, filter: "brightness(0.92)" } }}
+            sx={{ background: AI_GRADIENT, color: "#fff", "&:hover": { background: AI_GRADIENT, filter: "brightness(1.06)" } }}
           >
             {reading ? t("Leyendo...") : t("Leer con IA")}
           </Button>

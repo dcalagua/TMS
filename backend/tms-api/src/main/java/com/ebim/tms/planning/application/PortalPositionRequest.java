@@ -16,9 +16,9 @@ import java.util.List;
  * web portal's {@code watchPosition} and the native Android driver app send the same document.
  * Contract: {@code docs/integrations/CARRIER_APP_API_V1.md}.
  *
- * @param source    who measured them: {@code PORTAL_WEB} (default), {@code ANDROID_APP}, or a
- *                  provider slug ({@code ^[a-z0-9][a-z0-9._-]{1,63}$}). A label on the data, never an
- *                  authority - the trip and the carrier come from the session
+ * @param source    who measured them: {@code PORTAL_WEB} (default), {@code ANDROID_APP}; nothing else
+ *                  (security review 2026-11-30, NS-03). A label on the data, never an authority - the
+ *                  trip and the carrier come from the session
  * @param positions one to {@value #MAX_POSITIONS} positions, in any order: a backlog sent after an
  *                  offline period may arrive after newer points and is still stored
  */

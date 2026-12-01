@@ -28,6 +28,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -155,7 +156,16 @@ public class OrderConnectorService {
         }
         UUID actor = actors.requireAppUserId();
         UUID originId = requireOrigin(scope, request.originId());
+        String previousOdooUrl = connector.odooBaseUrl();
+        boolean hadSecret = connector.hasSecret();
         apply(connector, request, connector.type(), name, originId, actor);
+        // Security review 2026-11-30, NS-07: the API key is write-only, but the next test or poll sends it to
+        // whatever URL the connector names; pointing it at another server therefore takes the key again.
+        if (connector.type() == OrderConnectorType.ODOO && hadSecret
+                && !Objects.equals(previousOdooUrl, connector.odooBaseUrl())
+                && (request.secret() == null || request.secret().isBlank())) {
+            throw new InvalidRequestException("Cambiar la URL de Odoo exige volver a ingresar la clave de API.");
+        }
         replaceSecretIfGiven(connector, request.secret(), actor);
         if (request.enabled() != null && request.enabled() != connector.enabled()) {
             if (request.enabled()) {
