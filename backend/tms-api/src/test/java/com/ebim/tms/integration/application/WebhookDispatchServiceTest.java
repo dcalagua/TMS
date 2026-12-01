@@ -1,5 +1,6 @@
 package com.ebim.tms.integration.application;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -57,7 +58,7 @@ class WebhookDispatchServiceTest {
         queue = mock(WebhookDeliveryQueue.class);
         sender = mock(WebhookSender.class);
         service = new WebhookDispatchService(queue, new WebhookTargetPolicy(configured()), sender,
-                configured(), clock);
+                configured(), clock, new SimpleMeterRegistry());
     }
 
     private static ClaimedDelivery claimed(int attemptNumber) {
@@ -75,7 +76,7 @@ class WebhookDispatchServiceTest {
         WebhookProperties unconfigured =
                 new WebhookProperties(null, null, null, null, null, null, null, null, null, null);
         WebhookDispatchService disabled = new WebhookDispatchService(queue,
-                new WebhookTargetPolicy(unconfigured), sender, unconfigured, clock);
+                new WebhookTargetPolicy(unconfigured), sender, unconfigured, clock, new SimpleMeterRegistry());
 
         assertThat(disabled.dispatchDue()).isZero();
 

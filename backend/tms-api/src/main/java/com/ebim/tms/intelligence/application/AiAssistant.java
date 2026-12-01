@@ -3,6 +3,8 @@ package com.ebim.tms.intelligence.application;
 import com.ebim.tms.shared.audit.AuditActor;
 import com.ebim.tms.shared.audit.AuditActorProvider;
 import com.ebim.tms.shared.security.CompanyScope;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -41,6 +43,14 @@ public class AiAssistant {
     /** A carrier's own daily share of the company budget (NS-06): one carrier cannot spend the office's day. */
     static final int CARRIER_SHARE_PERCENT = 25;
 
+    /**
+     * One per metered call, tagged {@code feature} and {@code outcome} ({@link AiOutcome}, lower case):
+     * the operational view of {@code tms.ai_usage}, without a company. {@code budget_exhausted} climbing is
+     * a company that has used its day (or a budget set too low); {@code refused} and {@code failed} are the
+     * provider declining or failing. {@code disabled} is never counted: no call was made.
+     */
+    static final String CALLS_METRIC = "tms.ai.calls";
+
     private final AiAssistPort port;
     private final AiCompanySwitch companySwitch;
     private final AiUsageLedger ledger;
@@ -48,11 +58,12 @@ public class AiAssistant {
     private final AiProperties properties;
     private final AuditActorProvider actorProvider;
     private final Clock clock;
+    private final MeterRegistry meterRegistry;
     /** Tokens reserved by calls in flight, per company, on this instance. */
     private final ConcurrentHashMap<UUID, AtomicLong> inFlight = new ConcurrentHashMap<>();
 
     public AiAssistant(AiAssistPort port, AiCompanySwitch companySwitch, AiUsageLedger ledger, AiResponseCache cache,
-            AiProperties properties, AuditActorProvider actorProvider, Clock clock) {
+            AiProperties properties, AuditActorProvider actorProvider, Clock clock, MeterRegistry meterRegistry) {
         this.port = port;
         this.companySwitch = companySwitch;
         this.ledger = ledger;
@@ -60,6 +71,7 @@ public class AiAssistant {
         this.properties = properties;
         this.actorProvider = actorProvider;
         this.clock = clock;
+        this.meterRegistry = meterRegistry;
     }
 
     /** Where this company stands: the first gate that says no, or {@link AiAvailability#ENABLED}. */
@@ -248,6 +260,10 @@ public class AiAssistant {
     private void record(CompanyScope scope, String feature, String model, long in, long out, AiOutcome outcome,
             Integer durationMs) {
         UUID companyId = scope.companyId();
+        Counter.builder(CALLS_METRIC)
+                .tag("feature", AiFeatures.isValid(feature) ? feature : "other")
+                .tag("outcome", outcome.name().toLowerCase(java.util.Locale.ROOT))
+                .register(meterRegistry).increment();
         try {
             UUID appUserId = actorProvider.current().map(AuditActor::appUserId).orElse(null);
             // A carrier-portal caller's row carries its carrier (V83): RLS lets a carrier transaction

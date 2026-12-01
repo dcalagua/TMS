@@ -9,6 +9,8 @@ import com.ebim.tms.shared.security.CompanyScopeLoader;
 import com.ebim.tms.shared.security.SystemJobAuthentication;
 import com.ebim.tms.shared.security.TenantOperationGate;
 import com.ebim.tms.shared.web.CorrelationId;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -53,16 +55,27 @@ public class CustomerNotificationDispatchService {
     private final ObjectProvider<TenantOperationGate> tenantOperationGate;
     private final ObjectProvider<CommercialAccessGate> commercialAccessGate;
     private final CustomerNotificationProperties properties;
+    private final MeterRegistry meterRegistry;
+
+    /**
+     * One per provider attempt, tagged {@code outcome} ({@code sent} / {@code retryable} /
+     * {@code permanent}) and {@code provider} (LOG, WHATSAPP_CLOUD, TWILIO, MAILHUB...). {@code permanent}
+     * climbing is a template, a number or a credential the provider refuses; {@code retryable} climbing
+     * with nothing {@code sent} is the provider down.
+     */
+    static final String ATTEMPTS_METRIC = "tms.customer_notification.attempts";
 
     public CustomerNotificationDispatchService(CustomerNotificationQueue queue, CustomerMessagingPort messaging,
             CompanyScopeLoader companyScopeLoader, ObjectProvider<TenantOperationGate> tenantOperationGate,
-            ObjectProvider<CommercialAccessGate> commercialAccessGate, CustomerNotificationProperties properties) {
+            ObjectProvider<CommercialAccessGate> commercialAccessGate, CustomerNotificationProperties properties,
+            MeterRegistry meterRegistry) {
         this.queue = queue;
         this.messaging = messaging;
         this.companyScopeLoader = companyScopeLoader;
         this.tenantOperationGate = tenantOperationGate;
         this.commercialAccessGate = commercialAccessGate;
         this.properties = properties;
+        this.meterRegistry = meterRegistry;
     }
 
     /** One pass. @return how many messages reached the provider. */
@@ -107,8 +120,13 @@ public class CustomerNotificationDispatchService {
                     if (prepared.isEmpty()) {
                         continue;
                     }
-                    queue.record(scope, id, messaging.providerFor(prepared.get().message().channel()),
-                            send(prepared.get()));
+                    String provider = messaging.providerFor(prepared.get().message().channel());
+                    SendResult result = send(prepared.get());
+                    queue.record(scope, id, provider, result);
+                    Counter.builder(ATTEMPTS_METRIC)
+                            .tag("outcome", result.outcome().name().toLowerCase(java.util.Locale.ROOT))
+                            .tag("provider", provider == null ? "unknown" : provider)
+                            .register(meterRegistry).increment();
                     sent++;
                 } catch (RuntimeException failure) {
                     log.error("Customer notification {} could not be processed; the lease returns it", id, failure);

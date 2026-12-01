@@ -104,7 +104,8 @@ class AiAssistantTest {
     private AiAssistant assistant(long budget) {
         AiProperties properties = new AiProperties(true, "claude-opus-5-5", "low", 4000, budget, null, null, true, null);
         return new AiAssistant(port, companySwitch, ledger, new AiResponseCache(properties, CLOCK), properties,
-                new AuditActorProvider(), CLOCK);
+                new AuditActorProvider(), CLOCK,
+                new io.micrometer.core.instrument.simple.SimpleMeterRegistry());
     }
 
     @Test
@@ -214,7 +215,8 @@ class AiAssistantTest {
         };
         AiProperties properties = new AiProperties(true, "claude-opus-5-5", "low", 4000, 10_000, null, null, true, null);
         AiAssistant assistant = new AiAssistant(blocking, companySwitch, ledger, new AiResponseCache(properties, CLOCK),
-                properties, new AuditActorProvider(), CLOCK);
+                properties, new AuditActorProvider(), CLOCK,
+                new io.micrometer.core.instrument.simple.SimpleMeterRegistry());
 
         Thread first = new Thread(() -> assistant.complete(SCOPE, REQUEST));
         first.start();

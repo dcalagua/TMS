@@ -93,6 +93,16 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
+        <!--
+          Prometheus text format at /actuator/prometheus, read by a scraper holding
+          TMS_METRICS_SCRAPE_TOKEN (MetricsScrapeSecurityConfig). Without the token the endpoint
+          answers 404 to everyone. Version from the Spring Boot BOM.
+        -->
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-prometheus</artifactId>
+            <scope>runtime</scope>
+        </dependency>
 
         <!-- API contract. -->
         <dependency>

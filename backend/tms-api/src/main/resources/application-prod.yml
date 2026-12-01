@@ -73,3 +73,11 @@ logging:
   level:
     root: WARN
     com.ebim.tms: INFO
+  structured:
+    format:
+      # One JSON object per line instead of the text pattern, for a log platform that indexes fields
+      # (Render log streams to Datadog, Grafana Loki, Better Stack...). TMS_LOG_FORMAT=ecs (Elastic
+      # Common Schema) or logstash; empty - the default - keeps the human-readable pattern, which is
+      # what the Render console shows best. The correlation id travels either way: it is in the MDC,
+      # and both JSON formats publish the MDC as fields.
+      console: ${TMS_LOG_FORMAT:}
