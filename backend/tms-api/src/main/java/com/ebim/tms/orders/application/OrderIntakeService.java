@@ -169,7 +169,8 @@ public class OrderIntakeService implements OrderIntakePort {
                 command.declaredVolumeM3(),
                 command.declaredPallets(),
                 version,
-                command.lines().stream().map(OrderIntakeService::toLineRequest).toList());
+                command.lines().stream().map(OrderIntakeService::toLineRequest).toList(),
+                trimmed(command.orderType()));
     }
 
     private static OrderRequest.OrderLineRequest toLineRequest(OrderIntakeCommand.Line line) {

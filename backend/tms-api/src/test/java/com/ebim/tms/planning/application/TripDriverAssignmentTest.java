@@ -88,6 +88,8 @@ class TripDriverAssignmentTest {
         when(settings.settingsOf(any())).thenReturn(CompanySettings.defaults());
 
         events = mock(ShipmentEventPublisher.class);
+        OriginShipmentNumberingService numbering = mock(OriginShipmentNumberingService.class);
+        when(numbering.nextNumber(any(), any())).thenReturn(java.util.Optional.empty());
         service = new TripService(tripRepository, mock(PlanningRunRepository.class),
                 mock(TripOrderAssignmentRepository.class), mock(TripAssignmentService.class),
                 mock(OrderPlanningPort.class), mock(VehicleLookupPort.class), driverLookupPort,
@@ -97,7 +99,7 @@ class TripDriverAssignmentTest {
                 // stubbed with the product defaults rather than left unstubbed so that a later test
                 // in this file which creates a trip fails on its own rule, not on a null prefix.
                 mock(TripAlertPublisher.class), settings, actors, auditRecorder,
-                com.ebim.tms.shared.reference.FleetCompliancePort.NONE);
+                com.ebim.tms.shared.reference.FleetCompliancePort.NONE, numbering);
 
         when(tripRepository.saveAndFlush(any(Trip.class))).thenAnswer(call -> call.getArgument(0));
         when(assembler.toDetail(any(Trip.class), eq(COMPANY)))
