@@ -17,6 +17,7 @@ import { t, tp } from "../../lib/i18n";
 import { R } from "../../theme";
 import { AI_ACCENT } from "./AiInsightCard";
 import { AiMarkdown } from "./AiMarkdown";
+import { onAskAi } from "./askAiBus";
 
 /** Las preguntas de ejemplo: cada una cae en una herramienta del servidor. */
 export const SUGGESTED_QUESTIONS = [
@@ -81,7 +82,14 @@ interface Exchange {
 export function AskTmsButton({ iconSx }: { iconSx?: object }) {
   const { hasCapability, selected } = useCompany();
   const [open, setOpen] = useState(false);
-  if (!selected || !hasCapability(CAPABILITY.AI_COPILOT_VIEW)) return null;
+  const [prefill, setPrefill] = useState<{ question: string; at: number } | null>(null);
+  const allowed = Boolean(selected) && hasCapability(CAPABILITY.AI_COPILOT_VIEW);
+  // «Preguntar a la IA» desde cualquier pantalla (Centro de IA): abre el panel con la pregunta escrita.
+  useEffect(() => {
+    if (!allowed) return undefined;
+    return onAskAi((question) => { setPrefill({ question, at: Date.now() }); setOpen(true); });
+  }, [allowed]);
+  if (!allowed) return null;
   return (
     <>
       <Tooltip title={t("Pregúntale al TMS")}>
@@ -89,7 +97,7 @@ export function AskTmsButton({ iconSx }: { iconSx?: object }) {
           <AutoAwesomeRounded />
         </IconButton>
       </Tooltip>
-      <AskTmsPanel open={open} onClose={() => setOpen(false)} />
+      <AskTmsPanel open={open} onClose={() => setOpen(false)} prefill={prefill} />
     </>
   );
 }
@@ -98,7 +106,12 @@ export function AskTmsButton({ iconSx }: { iconSx?: object }) {
  * La conversación vive solo en el estado de este componente: el servidor no guarda nada y recibe
  * el historial con cada pregunta. Cambiar de empresa la vacía, porque sus respuestas eran de otra.
  */
-export function AskTmsPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function AskTmsPanel({ open, onClose, prefill }: {
+  open: boolean;
+  onClose: () => void;
+  /** Una pregunta que otra pantalla dejó escrita (`askAi`); se pone en el cuadro, no se envía. */
+  prefill?: { question: string; at: number } | null;
+}) {
   const { selected } = useCompany();
   const companyId = selected?.id ?? "";
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
@@ -107,6 +120,9 @@ export function AskTmsPanel({ open, onClose }: { open: boolean; onClose: () => v
   const threadEnd = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => { setExchanges([]); setDraft(""); }, [companyId]);
+  useEffect(() => {
+    if (prefill?.question) setDraft(prefill.question.slice(0, MAX_QUESTION));
+  }, [prefill]);
   useEffect(() => { threadEnd.current?.scrollIntoView?.({ block: "end" }); }, [exchanges, pending]);
 
   const send = async (raw: string) => {

@@ -33,6 +33,7 @@ import {
   CustomerNotificationsPage, GpsProvidersPage,
   TrackingWidgetPage,
   TrackingWidgetSettingsPage,
+  AiHubPage, ValuePage,
 } from "./app/lazyRoutes";
 
 /**
@@ -109,6 +110,9 @@ export default function App() {
                     <Route path="reporting" element={<ReportsPage />} />
                     {/* ITEM 3: el scorecard. Mismo permiso que los KPIs (`monitoring.transport:read`). */}
                     <Route path="reporting/carriers" element={<CarrierScorecardPage />} />
+                    {/* ADR-035, adenda «AI hub»: el Centro de IA y lo que ahorró. */}
+                    <Route path="ai" element={<AiHubPage />} />
+                    <Route path="value" element={<ValuePage />} />
 
                     <Route path="masters/locations" element={<LocationsPage />} />
                     <Route path="masters/location-proposals" element={<LocationProposalsPage />} />

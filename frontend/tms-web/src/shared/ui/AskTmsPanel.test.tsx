@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AskView } from "../api/intelligenceApi";
 import { parseMarkdown } from "./AiMarkdown";
+import { askAi } from "./askAiBus";
 
 /**
  * «Pregúntale al TMS» (ADR-035, adenda): el botón sale solo con AI_COPILOT_VIEW; la respuesta de la
@@ -150,6 +151,15 @@ describe("Pregúntale al TMS", () => {
     await waitFor(() => expect(screen.queryByTestId("ask-answer")).not.toBeInTheDocument());
     expect(confirmMock).toHaveBeenCalledTimes(1);
     expect(screen.getByText("Pruebe con una de estas preguntas:")).toBeInTheDocument();
+  });
+
+  it("«Preguntar a la IA» desde otra pantalla abre el panel con la pregunta escrita, sin enviarla", async () => {
+    renderButton();
+
+    act(() => askAi("¿Por qué el viaje SH-9 va tarde?"));
+
+    expect(await screen.findByDisplayValue("¿Por qué el viaje SH-9 va tarde?")).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 

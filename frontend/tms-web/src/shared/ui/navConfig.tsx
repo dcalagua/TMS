@@ -23,6 +23,7 @@ import {
   ReportProblemRounded,
   VerifiedUserRounded,
   SatelliteAltRounded,
+  AutoAwesomeRounded,
 } from "@mui/icons-material";
 
 /** Una hoja del menú: una pantalla concreta. */
@@ -79,6 +80,7 @@ export const ICON_TINTS: Record<string, string> = {
   "/live-map": "#00BFA5",
   "/reporting": "#26C6DA",
   "/reporting/carriers": "#26A69A",
+  "/ai": "#7E4FB0",
   "/orders": "#29B6F6",
   "/scheduling": "#5C6BC0",
   "/planning": "#B085F5",
@@ -139,6 +141,8 @@ export const OVERVIEW_NAV: NavLeaf[] = [
   // ADR-033: la flota en ruta sobre el mapa, junto a la torre de control y con su mismo permiso.
   { to: "/live-map", label: "Mapa en vivo", icon: <SatelliteAltRounded />, capability: "TRANSPORT_MONITOR_VIEW" },
   { to: "/reporting", label: "Reportes y KPIs", icon: <BarChartRounded />, capability: "TRANSPORT_MONITOR_VIEW" },
+  // ADR-035, adenda «AI hub»: todo lo que la IA hace por la empresa y el valor que generó.
+  { to: "/ai", label: "Centro de IA", icon: <AutoAwesomeRounded />, capability: "AI_COPILOT_VIEW" },
 ];
 
 /**
