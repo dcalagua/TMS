@@ -81,6 +81,8 @@ export const PlanningBoardPage = lazyPage(() =>
   import("../pages/planning/PlanningBoardPage").then((m) => ({ default: m.PlanningBoardPage })));
 export const FleetSimulatorPage = lazyPage(() =>
   import("../pages/planning/FleetSimulatorPage").then((m) => ({ default: m.FleetSimulatorPage })));
+export const DrivinComparatorPage = lazyPage(() =>
+  import("../pages/planning/DrivinComparatorPage").then((m) => ({ default: m.DrivinComparatorPage })));
 
 export const RateCardsPage = lazyPage(() =>
   import("../pages/rates/RateCardsPage").then((m) => ({ default: m.RateCardsPage })));

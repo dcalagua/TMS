@@ -32,6 +32,7 @@ const ROUTE_PAGES: Record<string, { preload: () => Promise<unknown> }> = {
   "/scheduling": pages.SchedulingReleasePage,
   "/planning": pages.PlanningRunsPage,
   "/planning/fleet-simulator": pages.FleetSimulatorPage,
+  "/planning/drivin-comparator": pages.DrivinComparatorPage,
   "/rates/rate-cards": pages.RateCardsPage,
   "/costing/own-fleet": pages.OwnFleetCostProfilesPage,
   "/trips": pages.TripsPage,
