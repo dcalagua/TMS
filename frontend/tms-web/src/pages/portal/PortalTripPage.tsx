@@ -47,6 +47,7 @@ import { StopLocationProposal, usePortalProposals } from "./PortalLocationPropos
 import { PortalFinderBar } from "./PortalFinderBar";
 import { ScanCodeSheet } from "./ScanCodeSheet";
 import { filterStops, findStopByCode } from "./stopFinder";
+import { nextStep } from "./nextStep";
 
 type ShownStop = ShownTripDetail["stops"][number];
 
@@ -77,6 +78,15 @@ export function PortalTripPage() {
   const [searchParams] = useSearchParams();
   const [query, setQuery] = useState(() => searchParams.get("q") ?? "");
   const [scanOpen, setScanOpen] = useState(false);
+  const [focusStopId, setFocusStopId] = useState<string | null>(null);
+
+  /** Lleva la parada a la vista y la resalta un momento; si el buscador la ocultaba, se limpia. */
+  const goToStop = useCallback((stopId: string) => {
+    setQuery("");
+    setFocusStopId(stopId);
+    window.setTimeout(() => document.getElementById(`stop-${stopId}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+    window.setTimeout(() => setFocusStopId((current) => (current === stopId ? null : current)), 2600);
+  }, []);
   const [deliveryFor, setDeliveryFor] = useState<{ stopId: string; stopLabel: string; order: ShownOrder } | null>(null);
   // V93: «Registrar cobro» de un pedido ya entregado.
   const [collectFor, setCollectFor] = useState<{ stopId: string; stopLabel: string; order: ShownOrder } | null>(null);
@@ -142,6 +152,8 @@ export function PortalTripPage() {
   const onTheRoad = trip?.status === "IN_TRANSIT";
   const canExecute = onTheRoad && hasPermission(PORTAL_STOP_EXECUTE);
   const canReport = onTheRoad && hasPermission(PORTAL_DELIVERY_REPORT);
+  // «Siguiente parada»: la primera sin terminar (o el siguiente documento si ya no quedan paradas).
+  const next = detail ? nextStep(detail.stops, { onTheRoad, canReport, nextDocument: nextPending }) : null;
   const run = usePortalExecution(companyId, tripId, trip?.shipmentNumber ?? null);
 
   function executed(outcome: ExecutionOutcome, message: string) {
@@ -224,6 +236,12 @@ export function PortalTripPage() {
             sx={{ height: 8, borderRadius: 8, mt: 1 }}
           />
         )}
+        {/* El buscador va en la cabecera fija: a mitad de la ruta sigue a mano, sin volver arriba. */}
+        {tab === "route" && detail && detail.stops.length > 0 && (
+          <Box sx={{ mt: 1.25 }}>
+            <PortalFinderBar value={query} onChange={setQuery} onScan={() => setScanOpen(true)} />
+          </Box>
+        )}
       </Box>
 
       {tripQuery.isPending ? (
@@ -273,9 +291,6 @@ export function PortalTripPage() {
               canWrite={hasPermission(PORTAL_STOP_EXECUTE)} />
           ) : (
           <>
-          {detail.stops.length > 0 && (
-            <PortalFinderBar value={query} onChange={setQuery} onScan={() => setScanOpen(true)} />
-          )}
           {onTheRoad && (
             <PortalLoadCheckCard state={loadCheck} canExecute={canExecute} onOpen={() => setLoadCheckOpen(true)} />
           )}
@@ -318,11 +333,12 @@ export function PortalTripPage() {
               message={t("Prueba con otra parte del nombre del cliente, el número de pedido o el de la guía.")}
             />
           ) : (
-            <Box component="ol" id="portal-stops" aria-label={t("Paradas")} sx={{ listStyle: "none", m: 0, p: 0 }}>
+            <Box component="ol" id="portal-stops" aria-label={t("Paradas")} sx={{ listStyle: "none", m: 0, p: 0, scrollMarginTop: 240 }}>
               {shownStops.map((stop, index) => (
                 <StopStep
                   key={stop.stopId ?? `unassigned-${index}`}
                   stop={stop}
+                  focused={stop.stopId !== null && stop.stopId === focusStopId}
                   last={index === shownStops.length - 1}
                   onOpen={(doc) => setOpenDocumentId(doc.documentId)}
                   execution={stop.stopId === null ? null : (
@@ -350,17 +366,29 @@ export function PortalTripPage() {
         </>
       )}
 
-      {tab === "route" && nextPending && !openDocument && !deliveryFor && !collectFor && !problem && !loadCheckOpen && (
+      {tab === "route" && next && !openDocument && !deliveryFor && !collectFor && !problem && !loadCheckOpen && (
         <Fab
-          variant="extended" color="primary" onClick={() => setOpenDocumentId(nextPending.documentId)}
-          aria-label={t("Siguiente pendiente: {{doc}}", { doc: `${logisticsDocumentLabel(nextPending.documentType, nextPending.fiscal, true)} ${nextPending.documentNumber}` })}
+          variant="extended" color="primary"
+          onClick={() => {
+            if (next.kind === "document") { setOpenDocumentId(next.document.documentId); return; }
+            if (!next.stop.stopId) return;
+            goToStop(next.stop.stopId);
+            if (next.kind === "delivery") {
+              setDeliveryFor({ stopId: next.stop.stopId, stopLabel: stopLabelOf(next.stop), order: next.order });
+            }
+          }}
+          aria-label={next.kind === "document"
+            ? t("Siguiente pendiente: {{doc}}", { doc: `${logisticsDocumentLabel(next.document.documentType, next.document.fiscal, true)} ${next.document.documentNumber}` })
+            : next.kind === "delivery"
+              ? t("Registrar la entrega de {{order}} en {{stop}}", { order: next.order.orderNumber, stop: stopLabelOf(next.stop) })
+              : t("Ir a {{stop}}", { stop: stopLabelOf(next.stop) })}
           sx={{
             position: "fixed", zIndex: 3, right: `calc(${SAFE_AREA.right} + 16px)`, bottom: `calc(${SAFE_AREA.bottom} + 20px)`,
             height: 56, px: 2.5, fontSize: 17, fontWeight: 800, textTransform: "none", gap: 1,
           }}
         >
           <SkipNextRounded />
-          {t("Siguiente pendiente")}
+          {next.kind === "document" ? t("Siguiente documento") : t("Siguiente parada")}
         </Fab>
       )}
 
@@ -452,8 +480,8 @@ function InfoLine({ icon, children }: { icon: ReactNode; children: ReactNode }) 
   );
 }
 
-function StopStep({ stop, last, onOpen, execution }: {
-  stop: ShownStop; last: boolean; onOpen: (doc: ShownDocument) => void; execution: ReactNode;
+function StopStep({ stop, last, onOpen, execution, focused = false }: {
+  stop: ShownStop; last: boolean; onOpen: (doc: ShownDocument) => void; execution: ReactNode; focused?: boolean;
 }) {
   const unassigned = stop.stopId === null;
   const title = unassigned
@@ -466,7 +494,13 @@ function StopStep({ stop, last, onOpen, execution }: {
   const navigation = unassigned ? null : directionsUrl(stop);
 
   return (
-    <Box component="li" aria-label={title} sx={{ display: "grid", gridTemplateColumns: "40px minmax(0, 1fr)", columnGap: 1.25 }}>
+    <Box component="li" aria-label={title} id={stop.stopId ? `stop-${stop.stopId}` : undefined}
+      aria-current={focused ? "step" : undefined}
+      sx={{
+        display: "grid", gridTemplateColumns: "40px minmax(0, 1fr)", columnGap: 1.25, scrollMarginTop: 250,
+        borderRadius: 3, transition: "background-color .4s ease, box-shadow .4s ease",
+        ...(focused && { bgcolor: "action.selected", boxShadow: (theme) => `0 0 0 3px ${theme.palette.primary.main}` }),
+      }}>
       {/* El riel de la línea de tiempo: el número de la parada y el trazo hasta la siguiente. */}
       <Box aria-hidden sx={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
         <Box sx={{

@@ -77,5 +77,7 @@ export const EN_PORTAL_OFFLINE: Record<string, string> = {
   "Buscando en tus viajes...": "Searching your trips...", "Sin resultados para «{{query}}»": "No results for “{{query}}”",
   "Busca por el nombre del cliente, el número de pedido, la guía, la placa o el número de envío.":
     "Search by customer name, order number, guide, plate or shipment number.",
+  "Siguiente parada": "Next stop", "Ir a {{stop}}": "Go to {{stop}}",
+  "Registrar la entrega de {{order}} en {{stop}}": "Record the delivery of {{order}} at {{stop}}",
   "Resultados de la búsqueda": "Search results", "Ir a la parada {{n}} de {{trip}}": "Go to stop {{n}} of {{trip}}",
 };
