@@ -11,10 +11,12 @@ import type { ApiError } from "../../shared/api/httpClient";
 import { useCompany } from "../../shared/company/CompanyContext";
 import { AI_ACCENT } from "../../shared/ui/AiInsightCard";
 import { askAi } from "../../shared/ui/askAiBus";
-import { EmptyState, LoadingState } from "../../shared/ui/components";
+import { EmptyState, LoadingState } from "../../shared/ui/components/states";
 import { t } from "../../lib/i18n";
 import { fmtMoney } from "../../lib/locale";
 import { insightQuestion, insightText, insightTitle } from "./aiHubText";
+import { WidgetBoundary } from "../../shared/errors/WidgetBoundary";
+import type { ComponentProps } from "react";
 
 const SEVERITY_ICON: Record<InsightSeverity, typeof InfoOutlined> = {
   CRITICAL: ErrorOutlineRounded,
@@ -44,7 +46,7 @@ const SEVERITY_LABEL: Record<InsightSeverity, string> = {
  *
  * Exportado para que el inicio pueda incrustarlo: no depende de la página que lo contiene.
  */
-export function AiInsightsFeed({ limit = 12, dense = false }: { limit?: number; dense?: boolean }) {
+function AiInsightsFeedView({ limit = 12, dense = false }: { limit?: number; dense?: boolean }) {
   const { selected } = useCompany();
   const companyId = selected?.id ?? "";
   const query = useQuery({
@@ -137,4 +139,9 @@ function InsightRow({ insight, dense }: { insight: AiInsight; dense: boolean }) 
       </Box>
     </Box>
   );
+}
+
+/** Protegido por su propio límite: si falla, falla en su recuadro y no tumba la pantalla. */
+export function AiInsightsFeed(props: ComponentProps<typeof AiInsightsFeedView>) {
+  return <WidgetBoundary label="el panel de IA"><AiInsightsFeedView {...props} /></WidgetBoundary>;
 }

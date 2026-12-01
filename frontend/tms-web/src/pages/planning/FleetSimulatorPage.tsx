@@ -120,7 +120,7 @@ export function FleetSimulatorPage() {
 
             <Box>
               <FormControlLabel control={<Switch checked={form.sweep} onChange={(_, on) => patch({ sweep: on })} />}
-                label={<Typography variant="subtitle2">{t("Tamaño de flota")}</Typography>} />
+                label={<Typography variant="subtitle2" component="span">{t("Tamaño de flota")}</Typography>} />
               {form.sweep && (
                 <Stack spacing={1.5} sx={{ mt: 1 }}>
                   <Stack direction="row" spacing={1}>
@@ -145,7 +145,7 @@ export function FleetSimulatorPage() {
 
             <Box>
               <FormControlLabel control={<Switch checked={form.widen} onChange={(_, on) => patch({ widen: on })} />}
-                label={<Typography variant="subtitle2">{t("Ventanas horarias más amplias")}</Typography>} />
+                label={<Typography variant="subtitle2" component="span">{t("Ventanas horarias más amplias")}</Typography>} />
               {form.widen && (
                 <TextField select size="small" fullWidth sx={{ mt: 1 }} label={t("Abrir cada ventana")}
                   value={form.widenMinutes} onChange={(event) => patch({ widenMinutes: Number(event.target.value) })}>
@@ -159,7 +159,7 @@ export function FleetSimulatorPage() {
             <Box>
               <FormControlLabel
                 control={<Switch checked={form.secondDepot} onChange={(_, on) => patch({ secondDepot: on })} />}
-                label={<Typography variant="subtitle2">{t("Segundo depósito")}</Typography>} />
+                label={<Typography variant="subtitle2" component="span">{t("Segundo depósito")}</Typography>} />
               {form.secondDepot && (
                 <Stack spacing={1.5} sx={{ mt: 1 }}>
                   <TextField select size="small" fullWidth label={t("Depósito")} value={form.depotId}

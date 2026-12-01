@@ -1,15 +1,17 @@
-import { Suspense, useState } from "react";
+import { Suspense, useState, type ReactNode } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createQueryClient } from "./app/queryClient";
 import { UiHost } from "./lib/ui";
-import { LoadingState } from "./shared/ui/components";
+import { LoadingState } from "./shared/ui/components/states";
 import { AuthProvider } from "./shared/auth/AuthContext";
 import { ProtectedRoute } from "./shared/auth/ProtectedRoute";
 import { CompanyProvider } from "./shared/company/CompanyContext";
 import { OfficeOnly } from "./shared/company/OfficeOnly";
 import { RequireCompany } from "./shared/company/RequireCompany";
 import { AppLayout } from "./shared/ui/AppLayout";
+import { DiagnosticsDrawer } from "./shared/errors/DiagnosticsDrawer";
+import { RouteErrorBoundary } from "./shared/errors/RouteErrorBoundary";
 import { AccountPage } from "./pages/AccountPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { LoginPage } from "./pages/LoginPage";
@@ -47,6 +49,20 @@ import {
  * `UiHost` se monta una sola vez y por encima de las rutas: los toasts y las confirmaciones son
  * del producto, no de la pantalla que los pidió, y tienen que sobrevivir a una navegación.
  */
+/**
+ * Suspense + límite de error para las rutas que viven fuera de un armazón (las páginas públicas y
+ * las imprimibles): sin menú que conservar, pero tampoco una pantalla en blanco si algo falla.
+ */
+function StandaloneBoundary({ children, loading = false, publicPage = false }: {
+  children: ReactNode; loading?: boolean; publicPage?: boolean;
+}) {
+  return (
+    <RouteErrorBoundary homePath={publicPage ? null : "/"}>
+      <Suspense fallback={loading ? <LoadingState minHeight="50vh" /> : null}>{children}</Suspense>
+    </RouteErrorBoundary>
+  );
+}
+
 export default function App() {
   const [queryClient] = useState(createQueryClient);
 
@@ -55,18 +71,19 @@ export default function App() {
       <AuthProvider>
         <CompanyProvider>
           <UiHost />
+          <DiagnosticsDrawer />
           <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             {/* ADR-029: el enlace de seguimiento que el cliente abre desde WhatsApp. Fuera de
                 ProtectedRoute y de todo armazón: no hay sesión, no hay menú, y la página no pide
                 nada al backend más que su propio token. */}
-            <Route path="/t/:token" element={<Suspense fallback={null}><TrackingPublicPage /></Suspense>} />
+            <Route path="/t/:token" element={<StandaloneBoundary publicPage><TrackingPublicPage /></StandaloneBoundary>} />
             {/* ADR-041 §3: el enlace «constancia» del mensaje «Entregado» abre el PDF de ese mismo token. */}
-            <Route path="/t/:token/constancia" element={<Suspense fallback={null}><TrackingProofOfDeliveryPage /></Suspense>} />
+            <Route path="/t/:token/constancia" element={<StandaloneBoundary publicPage><TrackingProofOfDeliveryPage /></StandaloneBoundary>} />
             {/* V86: el widget que el embarcador pone en su web (un iframe de widget.js). Igual de público
                 que /t/:token; lo que protege un pedido son los 4 dígitos que el cliente escribe. */}
-            <Route path="/w/:widgetKey" element={<Suspense fallback={null}><TrackingWidgetPage /></Suspense>} />
+            <Route path="/w/:widgetKey" element={<StandaloneBoundary publicPage><TrackingWidgetPage /></StandaloneBoundary>} />
 
             <Route element={<ProtectedRoute />}>
               {/* ADR-018: el portal de transportistas, con su propio armazón para el teléfono y
@@ -89,11 +106,11 @@ export default function App() {
                     y con su propio Suspense porque el único de la oficina vive en AppLayout. */}
                 <Route element={<RequireCompany />}>
                   <Route path="trips/:tripId/print" element={
-                    <Suspense fallback={<LoadingState minHeight="50vh" />}><TripRouteSheetPage /></Suspense>
+                    <StandaloneBoundary loading><TripRouteSheetPage /></StandaloneBoundary>
                   } />
                   {/* V82: la constancia de entrega de una parada, imprimible como la hoja de ruta. */}
                   <Route path="trips/:tripId/stops/:stopId/pod" element={
-                    <Suspense fallback={<LoadingState minHeight="50vh" />}><StopPodPrintPage /></Suspense>
+                    <StandaloneBoundary loading><StopPodPrintPage /></StandaloneBoundary>
                   } />
                 </Route>
                 <Route element={<AppLayout />}>

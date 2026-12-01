@@ -15,6 +15,8 @@ import { R } from "../../theme";
 import {
   SEVERITY_TONE, aiStatusMessage, findingAction, findingTitle, itemLabel, severityLabel,
 } from "./copilotFindings";
+import { WidgetBoundary } from "../../shared/errors/WidgetBoundary";
+import type { ComponentProps } from "react";
 
 /** Cuántos elementos se enseñan por hallazgo; el resto está en la pantalla a la que lleva "Ir". */
 const ITEMS_SHOWN = 3;
@@ -29,7 +31,7 @@ const ITEMS_SHOWN = 3;
  * No se refresca solo como la torre: cada narración cuesta tokens. El servidor la guarda por
  * situación, así que dos personas mirando el mismo problema leen el mismo texto.
  */
-export function CopilotPanel({ date }: { date?: string }) {
+function CopilotPanelView({ date }: { date?: string }) {
   const { selected, hasCapability } = useCompany();
   const companyId = selected?.id ?? "";
   const allowed = hasCapability(CAPABILITY.AI_COPILOT_VIEW);
@@ -140,4 +142,9 @@ function FindingRow({ finding }: { finding: BriefingFindingView }) {
       )}
     </Box>
   );
+}
+
+/** Protegido por su propio límite: si falla, falla en su recuadro y no tumba la pantalla. */
+export function CopilotPanel(props: ComponentProps<typeof CopilotPanelView>) {
+  return <WidgetBoundary label="el panel de IA"><CopilotPanelView {...props} /></WidgetBoundary>;
 }

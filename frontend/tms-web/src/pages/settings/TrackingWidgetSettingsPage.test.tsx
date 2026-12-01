@@ -27,6 +27,7 @@ vi.mock("../../lib/ui", () => ({
 
 import { normalizeOrigin } from "../../shared/api/trackingWidgetApi";
 import { TrackingWidgetSettingsPage } from "./TrackingWidgetSettingsPage";
+import { axe } from "../../a11y/axe";
 
 const KEY = "wk_AbCdEfGhIjKlMnOpQrStUvWx";
 const UNCONFIGURED: TrackingWidgetView = {
@@ -136,5 +137,15 @@ describe("TrackingWidgetSettingsPage", () => {
     expect(normalizeOrigin("http://shop.example.pe")).toBeNull();
     expect(normalizeOrigin("https://*.example.pe")).toBeNull();
     expect(normalizeOrigin("https://shop.example.pe/tienda")).toBeNull();
+  });
+});
+
+// E3: barrida de accesibilidad de las pantallas nuevas. axe cubre una parte de la WCAG (nombres,
+// etiquetas, roles, ARIA); el contraste y el orden de foco se miran en el navegador.
+describe("accesibilidad (axe)", () => {
+  it("no tiene violaciones detectables con los datos cargados", async () => {
+    const { container } = renderPage();
+    await screen.findByText("Guarda el widget una vez para obtener su clave y el fragmento.");
+    expect(await axe(container)).toHaveNoViolations();
   });
 });

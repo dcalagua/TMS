@@ -123,6 +123,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!isAuthProblem(error) || signingOutRef.current || sessionRef.current === null) return;
       signingOutRef.current = true;
       sessionRef.current = null;
+      // El login lo lee para decir «tu sesión expiró» en vez de recibir a la persona como si
+      // hubiera salido ella. La ruta donde estaba la conserva `ProtectedRoute` en `state.from`.
+      markSessionExpired();
       void supabase.auth.signOut();
     });
   }, []);
@@ -178,4 +181,22 @@ export function useAuth(): AuthContextValue {
   const context = useContext(AuthContext);
   if (!context) throw new Error("useAuth debe usarse dentro de un AuthProvider");
   return context;
+}
+
+const SESSION_EXPIRED_KEY = "etms-session-expired";
+
+/** Anota que la sesión se cerró por expirar (no porque la persona saliera). */
+export function markSessionExpired(): void {
+  try { sessionStorage.setItem(SESSION_EXPIRED_KEY, "1"); } catch { /* noop */ }
+}
+
+/** Lee y borra la marca: el aviso se enseña una vez. */
+export function consumeSessionExpired(): boolean {
+  try {
+    const expired = sessionStorage.getItem(SESSION_EXPIRED_KEY) === "1";
+    sessionStorage.removeItem(SESSION_EXPIRED_KEY);
+    return expired;
+  } catch {
+    return false;
+  }
 }

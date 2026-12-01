@@ -130,6 +130,8 @@ export function OwnFleetCostProfilesPage() {
           columns={columns}
           rows={profiles.data ?? []}
           isLoading={profiles.isLoading}
+          error={profiles.isError ? describeApiError(profiles.error) : null}
+          onRetry={() => void profiles.refetch()}
           emptyMessage={t("Todavía no hay perfiles de costo. Sin ellos, ningún viaje de flota propia tiene costo estimado.")}
           rowKey={(row) => row.id}
           caption={t("Perfiles de costo de flota propia")}

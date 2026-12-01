@@ -20,6 +20,7 @@ import { AI_ACCENT, AI_GRADIENT } from "../../shared/ui/AiInsightCard";
 import { confirmDialog, notifySuccess } from "../../lib/ui";
 import { enumLabel } from "../../lib/enums";
 import { t } from "../../lib/i18n";
+import { fmtQuantity } from "../../lib/locale";
 import {
   MATCH_TONE, draftProblems, issueMessage, matchLabel, toEditable, toOrderRequest,
   type EditableDraft, type EditableLine,
@@ -219,7 +220,7 @@ export function AiOrderIntakeDrawer({ companyId, onClose, onCreated }: AiOrderIn
             label={t("Texto del pedido")} multiline minRows={10} maxRows={22} fullWidth value={text}
             onChange={(event) => setText(event.target.value.slice(0, MAX_TEXT))}
             placeholder={t("Ej.: «Para mañana: Tottus Megaplaza 120 cajas SKU-100 de 8 a 12. Plaza Vea Callao 30 bolsas...»")}
-            helperText={`${text.length.toLocaleString()} / ${MAX_TEXT.toLocaleString()}`}
+            helperText={`${fmtQuantity(text.length)} / ${fmtQuantity(MAX_TEXT)}`}
           />
           <Box sx={{ display: "flex", gap: 1.5, alignItems: "center", flexWrap: "wrap" }}>
             <input ref={fileInput} type="file" accept={ACCEPT} hidden onChange={(event) => void readFile(event)}

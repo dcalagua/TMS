@@ -4,7 +4,9 @@ import { aiHubKeys, fetchValueReport } from "../../shared/api/aiHubApi";
 import { CAPABILITY } from "../../shared/api/meApi";
 import { useCompany } from "../../shared/company/CompanyContext";
 import { lastDays } from "../../lib/dateRange";
-import { AiInsightsFeed, AiValueSummaryCard } from "../ai";
+import { AiInsightsFeed } from "../ai/AiInsightsFeed";
+import { AiValueSummaryCard } from "../ai/AiValueSummaryCard";
+import { WidgetBoundary } from "../../shared/errors/WidgetBoundary";
 
 /** El periodo de «Valor generado» en el inicio: el mismo que la tarjeta por defecto, misma caché. */
 const VALUE_DAYS = 30;
@@ -16,7 +18,7 @@ const VALUE_DAYS = 30;
  * Solo con `AI_COPILOT_VIEW`, igual que sus pantallas (`/ai`, `/value`): sin la capability no se
  * pintan ni se piden.
  */
-export function HomeAiWidgets() {
+function HomeAiWidgetsView() {
   const { hasCapability, status } = useCompany();
   if (status !== "ready" || !hasCapability(CAPABILITY.AI_COPILOT_VIEW)) return null;
   return (
@@ -55,4 +57,9 @@ export function useHomeValueKpis(): { kmSaved: number | null | undefined; loadin
     kmSaved: query.data ? (metric && metric.available ? metric.value : null) : undefined,
     loading: query.isPending,
   };
+}
+
+/** Protegido por su propio límite: si falla, falla en su recuadro y no tumba la pantalla. */
+export function HomeAiWidgets() {
+  return <WidgetBoundary label="el panel de IA"><HomeAiWidgetsView /></WidgetBoundary>;
 }

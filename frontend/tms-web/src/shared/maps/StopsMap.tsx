@@ -3,6 +3,8 @@ import { Alert, Box, Typography } from "@mui/material";
 import { isGoogleMapsConfigured, loadCoreLibrary, loadMapsLibrary, loadMarkerLibrary } from "./googleMapsLoader";
 import type { MapLoadStatus, MapStop } from "./types";
 import { t } from "../../lib/i18n";
+import { WidgetBoundary } from "../errors/WidgetBoundary";
+import type { ComponentProps } from "react";
 
 export interface StopsMapProps {
   stops: MapStop[];
@@ -22,7 +24,7 @@ const DEFAULT_ZOOM = 5;
  * ni arrastrar-para-reordenar: eso pertenece al trabajo de secuencia de paradas, que construye
  * su interacción encima de este componente en vez de que este la adivine.
  */
-export function StopsMap({ stops, height = 320, unmappedCount = 0 }: StopsMapProps) {
+function StopsMapView({ stops, height = 320, unmappedCount = 0 }: StopsMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<google.maps.Map | null>(null);
   const markerCtorRef = useRef<typeof google.maps.Marker | null>(null);
@@ -109,4 +111,9 @@ export function StopsMap({ stops, height = 320, unmappedCount = 0 }: StopsMapPro
       )}
     </Box>
   );
+}
+
+/** Protegido por su propio límite: si falla, falla en su recuadro y no tumba la pantalla. */
+export function StopsMap(props: ComponentProps<typeof StopsMapView>) {
+  return <WidgetBoundary label="el mapa"><StopsMapView {...props} /></WidgetBoundary>;
 }

@@ -19,6 +19,7 @@ vi.mock("../../shared/company/CompanyContext", () => ({
 }));
 
 import { CustomerNotificationsPage } from "./CustomerNotificationsPage";
+import { axe } from "../../a11y/axe";
 
 function policy(eventType: CustomerNotificationPolicy["eventType"], overrides: Partial<CustomerNotificationPolicy> = {}): CustomerNotificationPolicy {
   const body = "Hola {{cliente}}, tu pedido {{pedido}} salió. Llega {{eta}}. Síguelo: {{enlace}}";
@@ -167,5 +168,15 @@ describe("CustomerNotificationsPage", () => {
     renderPage();
     expect(screen.getByText("Sin acceso a los avisos al cliente")).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+// E3: barrida de accesibilidad de las pantallas nuevas. axe cubre una parte de la WCAG (nombres,
+// etiquetas, roles, ARIA); el contraste y el orden de foco se miran en el navegador.
+describe("accesibilidad (axe)", () => {
+  it("no tiene violaciones detectables con los datos cargados", async () => {
+    const { container } = renderPage();
+    await screen.findByText("Tu pedido salió");
+    expect(await axe(container)).toHaveNoViolations();
   });
 });

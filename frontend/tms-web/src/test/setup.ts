@@ -6,6 +6,12 @@ import * as axeMatchers from 'vitest-axe/matchers'
 // esta versión de Vitest, y un `expect.extend` explícito no depende de ese detalle.
 expect.extend(axeMatchers)
 
+// El diccionario inglés se descarga bajo demanda en la app (`loadLanguage`); en las pruebas se
+// registra de entrada, porque varias cambian a inglés con `setLang("en")` y traducen al momento.
+import { registerDictionary } from '../lib/i18n'
+import { EN } from '../lib/i18n.en'
+registerDictionary(EN)
+
 /**
  * Arranque común de Vitest, ya declarado por `vite.config.ts` (`test.setupFiles`).
  *

@@ -19,6 +19,8 @@ import {
   extractionStatusMessage, fieldLabel, problemCount, sortCrossChecks,
 } from "./aiDocuments";
 import { useAiAssist } from "./useAiAssist";
+import { WidgetBoundary } from "../errors/WidgetBoundary";
+import type { ComponentProps } from "react";
 
 /** El límite del servidor (DocumentFile.MAX_BYTES). */
 export const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
@@ -50,7 +52,7 @@ export interface AiDocumentReaderProps {
  * los permisos de quien lo pulsa - lo que registra. Sin `AI_COPILOT_VIEW` no se pinta; con la IA
  * apagada se ve deshabilitado con el motivo.
  */
-export function AiDocumentReader({
+function AiDocumentReaderView({
   companyId, documentType, context, onApply, applyLabel, buttonLabel,
 }: AiDocumentReaderProps) {
   const ai = useAiAssist();
@@ -258,4 +260,9 @@ function ConfidenceChip({ confidence, flagged }: { confidence: number; flagged: 
       sx={{ height: 20, fontVariantNumeric: "tabular-nums" }}
     />
   );
+}
+
+/** Protegido por su propio límite: si falla, falla en su recuadro y no tumba la pantalla. */
+export function AiDocumentReader(props: ComponentProps<typeof AiDocumentReaderView>) {
+  return <WidgetBoundary label="el lector de documentos con IA"><AiDocumentReaderView {...props} /></WidgetBoundary>;
 }

@@ -21,6 +21,7 @@ vi.mock("../../shared/company/CompanyContext", () => ({
 }));
 
 import { GpsProvidersPage } from "./GpsProvidersPage";
+import { axe } from "../../a11y/axe";
 
 function connection(overrides: Partial<GpsConnection> = {}): GpsConnection {
   return {
@@ -206,5 +207,15 @@ describe("gpsProviders helpers", () => {
   it("builds the webhook URL from the integration base", () => {
     expect(webhookUrl("/integration/v1/gps/abc/positions", "https://api.example.com/integration/v1"))
       .toBe("https://api.example.com/integration/v1/gps/abc/positions");
+  });
+});
+
+// E3: barrida de accesibilidad de las pantallas nuevas. axe cubre una parte de la WCAG (nombres,
+// etiquetas, roles, ARIA); el contraste y el orden de foco se miran en el navegador.
+describe("accesibilidad (axe)", () => {
+  it("no tiene violaciones detectables con los datos cargados", async () => {
+    const { container } = renderPage();
+    await screen.findByText("Geotab Lima");
+    expect(await axe(container)).toHaveNoViolations();
   });
 });

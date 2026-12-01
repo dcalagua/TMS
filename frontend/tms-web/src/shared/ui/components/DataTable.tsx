@@ -5,8 +5,9 @@ import {
 import type { Theme } from "@mui/material/styles";
 import { ChevronRightRounded } from "@mui/icons-material";
 import { dataTableSx, TABLE_MAX_H } from "./tableStyles";
-import { EmptyState, ErrorState, SkeletonTable } from "./states";
+import { EmptyState, ErrorState, SkeletonTable, StaleDataNotice } from "./states";
 import { t } from "../../../lib/i18n";
+import { useWindowedRows } from "../useWindowedRows";
 import { fmtQuantity } from "../../../lib/locale";
 import { R, T } from "../../../theme";
 
@@ -81,6 +82,12 @@ interface DataTableProps<T> {
   maxHeight?: number | string;
 }
 
+/** Texto solo para lectores de pantalla (el `visuallyHidden` de MUI, sin depender de @mui/utils). */
+const visuallyHidden = {
+  border: 0, clip: "rect(0 0 0 0)", height: "1px", margin: "-1px", overflow: "hidden", padding: 0,
+  position: "absolute", whiteSpace: "nowrap", width: "1px",
+} as const;
+
 function cellClass<T>(column: DataTableColumn<T>): string | undefined {
   const classes = [column.numeric ? "numeric-col" : null, column.actions ? "actions-col" : null]
     .filter(Boolean).join(" ");
@@ -101,7 +108,12 @@ export function DataTable<T>({
   maxHeight = TABLE_MAX_H,
 }: DataTableProps<T>) {
   const theme = useTheme();
-  if (error) {
+  // Más de 200 filas (una lista sin paginar): solo se pintan las visibles. Ver `useWindowedRows`.
+  const windowed = useWindowedRows(rows.length, { estimate: 37 });
+  const rowHasControls = columns.some((column) => column.actions);
+  // Con filas ya cargadas, un refresco fallido no borra la lista: se queda, con un aviso encima
+  // (ver más abajo). La pantalla de error es para cuando no hay nada que enseñar.
+  if (error && rows.length === 0) {
     return (
       <Paper variant="outlined" sx={{ borderRadius: `${R.lg}px` }}>
         <ErrorState message={error} onRetry={onRetry} />
@@ -124,6 +136,12 @@ export function DataTable<T>({
 
   return (
     <Paper variant="outlined" sx={{ borderRadius: `${R.lg}px`, overflow: "hidden" }}>
+      {error && (
+        <Box sx={{ px: 1.5, pt: 1.5 }}>
+          <StaleDataNotice onRetry={onRetry}
+            message={`${error} ${t("Mostrando los últimos datos cargados.")}`} />
+        </Box>
+      )}
       {total !== undefined && (
         /* `role="status"`: al cambiar un filtro, el conteo nuevo se anuncia sin que haya que ir
            a buscarlo. Es la única forma de que quien no ve la tabla se entere de que el filtro
@@ -150,18 +168,24 @@ export function DataTable<T>({
 
       {/* `tabIndex` porque un contenedor con scroll que solo se mueve con el dedo deja fuera a
           quien navegue con teclado. */}
-      <TableContainer tabIndex={0} sx={{ maxHeight }}>
+      <TableContainer tabIndex={0} sx={{ maxHeight }} ref={windowed.containerRef}>
         <Table size="small" stickyHeader aria-label={caption} sx={dataTableSx}>
           <TableHead>
             <TableRow>
               {columns.map((column) => (
                 <TableCell key={column.key} className={cellClass(column)} sx={{ width: column.width, minWidth: column.minWidth }}>
-                  {column.header}
+                  {/* Una columna de acciones sin título sigue necesitando nombre: un <th> vacío deja
+                      al lector de pantalla anunciando celdas de una columna sin cabecera. */}
+                  {column.actions && (column.header === "" || column.header == null)
+                    ? <Box component="span" sx={visuallyHidden}>{t("Acciones")}</Box>
+                    : column.header}
                 </TableCell>
               ))}
               {/* La columna del chevron. Sin título y angosta: es una señal, no un dato. Va solo
                   cuando la fila abre algo — una tabla que no navega no puede insinuar que sí. */}
-              {onRowClick && <TableCell aria-hidden className="open-col" />}
+              {onRowClick && (
+                <TableCell className="open-col"><Box component="span" sx={visuallyHidden}>{t("Abrir")}</Box></TableCell>
+              )}
             </TableRow>
           </TableHead>
           <TableBody>
@@ -176,7 +200,13 @@ export function DataTable<T>({
                 </TableCell>
               </TableRow>
             ) : (
-              rows.map((row) => {
+              <>
+              {windowed.padTop > 0 && (
+                <TableRow aria-hidden style={{ height: windowed.padTop }}>
+                  <TableCell colSpan={columns.length + (onRowClick ? 1 : 0)} sx={{ p: 0, border: 0 }} />
+                </TableRow>
+              )}
+              {rows.slice(windowed.start, windowed.end).map((row, index) => {
                 const rawAccent = rowAccent?.(row) ?? null;
                 const accent = rawAccent ? resolveColor(theme, rawAccent) : null;
                 return (
@@ -186,12 +216,16 @@ export function DataTable<T>({
                      había forma. */
                   <TableRow
                     key={rowKey(row)}
+                    ref={index === 0 ? windowed.measureRef : undefined}
                     hover
                     onClick={onRowClick
                       ? (event) => { if (!fromRowControl(event)) onRowClick(row); }
                       : undefined}
                     tabIndex={onRowClick ? 0 : undefined}
-                    role={onRowClick ? "button" : undefined}
+                    // Botón solo si la fila no lleva controles dentro (una columna de acciones, un
+                    // interruptor): un botón con botones dentro es un control anidado que el lector
+                    // de pantalla no sabe anunciar. La fila sigue abriéndose con Intro y clic.
+                    role={onRowClick && !rowHasControls ? "button" : undefined}
                     onKeyDown={onRowClick
                       ? (event) => {
                         if (event.key !== "Enter" && event.key !== " ") return;
@@ -226,7 +260,13 @@ export function DataTable<T>({
                     )}
                   </TableRow>
                 );
-              })
+              })}
+              {windowed.padBottom > 0 && (
+                <TableRow aria-hidden style={{ height: windowed.padBottom }}>
+                  <TableCell colSpan={columns.length + (onRowClick ? 1 : 0)} sx={{ p: 0, border: 0 }} />
+                </TableRow>
+              )}
+              </>
             )}
           </TableBody>
         </Table>

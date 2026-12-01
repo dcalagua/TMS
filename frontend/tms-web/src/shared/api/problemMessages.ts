@@ -1,6 +1,7 @@
 import { t } from "../../lib/i18n";
 import { describeCapacityRefusal } from "../geometry/loadGeometry";
-import { isAuthFailureResponse, type ApiError, type ProblemCode } from "./httpClient";
+import { ApiError, isAuthFailureResponse, type ProblemCode } from "./httpClient";
+import { isNetworkError } from "./connectivity";
 
 /**
  * Texto de cara al usuario para cada `code` del backend (API_CONVENTIONS §4.1).
@@ -25,7 +26,7 @@ const CODE_COPY: Record<ProblemCode, string> = {
   "validation-failed": "Hay campos que debes corregir.",
   "malformed-request": "No se pudo procesar la solicitud.",
   "resource-not-found": "No se encontró el elemento solicitado.",
-  "conflict": "Este cambio entra en conflicto con otra actualización. Recarga e inténtalo de nuevo.",
+  "conflict": "Alguien cambió esto mientras lo tenías abierto. Recarga para ver la versión actual y vuelve a intentarlo.",
   "feature-not-configured":
     "Esta funcionalidad no está configurada en esta instalación. Un administrador debe habilitarla antes de poder usarla.",
   "internal-error": "Ocurrió un error de nuestro lado. Vuelve a intentarlo.",
@@ -33,19 +34,76 @@ const CODE_COPY: Record<ProblemCode, string> = {
   "missing-coordinates":
     "El origen o alguna parada no tiene coordenadas. Cárgalas en Maestros › Ubicaciones y vuelve a intentarlo.",
   "ai-unavailable": "El asistente de IA no respondió a tiempo o dio una respuesta no válida. Vuelve a intentarlo en un momento.",
+  "idempotency-key-reused": "Este envío ya se registró con otros datos. Recarga para ver lo que quedó guardado.",
+  "payload-too-large": "El fichero es demasiado grande. Prueba con uno más pequeño o comprímelo.",
+  "storage-unavailable":
+    "El almacenamiento de fotos y evidencias no está configurado en esta instalación. Un administrador debe habilitarlo.",
   "dispatch-requires-external-confirmation":
     "En esta empresa el despacho lo confirma el almacén (WMS). Espera su confirmación o despacha con override indicando un motivo.",
 };
 
 const FALLBACK = "Algo salió mal. Vuelve a intentarlo.";
+const NETWORK = "No se pudo contactar con el servidor. Revisa tu conexión y vuelve a intentarlo.";
+const AI_BUDGET =
+  "Se agotó el presupuesto diario de IA de tu empresa. Se renueva cada día a las 00:00 UTC; el resto de eTMS funciona con normalidad.";
+const SERVER_DOWN = "El servidor no está disponible en este momento. Vuelve a intentarlo en unos minutos.";
 
-function knownCode(code: string | null): code is ProblemCode {
-  return code !== null && code in CODE_COPY;
+function knownCode(code: string | null | undefined): code is ProblemCode {
+  return typeof code === "string" && Object.prototype.hasOwnProperty.call(CODE_COPY, code);
 }
 
-/** Texto amable dirigido por `code` para un {@link ApiError} — nunca `error.message`/`detail`. */
-export function describeApiError(error: ApiError): string {
-  return t(knownCode(error.code) ? CODE_COPY[error.code] : FALLBACK);
+/**
+ * Un 429 de un asistente de IA es el presupuesto diario de tokens de la empresa
+ * (`AiBudgetExhaustedException`), no un exceso de clics: se dice distinto porque la espera es
+ * hasta mañana, no unos minutos. Se reconoce por la ruta (`instance`), nunca por `detail`.
+ */
+export function isAiBudgetExhausted(error: ApiError): boolean {
+  if (error.status !== 429 && error.code !== "rate-limited") return false;
+  const instance = error.problem?.instance ?? "";
+  return /\/intelligence(\/|$)|\/assist(\/|$|\?)/.test(instance);
+}
+
+/**
+ * Texto amable dirigido por `code` para un {@link ApiError} — nunca `error.message`/`detail`.
+ *
+ * Acepta también lo que no es un `ApiError` (un `TypeError` de red, un error de programación),
+ * porque `query.error` puede ser cualquiera de los dos y la pantalla no debería tener que mirar.
+ */
+export function describeApiError(error: ApiError | unknown): string {
+  if (!(error instanceof ApiError)) {
+    return t(isNetworkError(error) ? NETWORK : FALLBACK);
+  }
+  if (isAiBudgetExhausted(error)) return t(AI_BUDGET);
+  if (knownCode(error.code)) return t(CODE_COPY[error.code]);
+  // Sin `code`: un proxy delante del backend (502/503/504 de la plataforma) o un 409 pelado.
+  if (error.status === 409) return t(CODE_COPY.conflict);
+  if (error.status === 429) return t(CODE_COPY["rate-limited"]);
+  if (error.status === 502 || error.status === 503 || error.status === 504) return t(SERVER_DOWN);
+  return t(FALLBACK);
+}
+
+/** Alias semántico para `query.error`, que es `unknown` a efectos prácticos. */
+export const describeError = describeApiError;
+
+/** Si tiene sentido ofrecer «Reintentar»: un fallo de red o del servidor sí; un 403 o un 404, no. */
+export function isRetryable(error: unknown): boolean {
+  if (!(error instanceof ApiError)) return true;
+  if (isAiBudgetExhausted(error)) return false;
+  return error.status >= 500 || error.status === 408 || error.status === 429 || error.status === 409;
+}
+
+/** Un título corto para el estado de error de una pantalla, según la familia del fallo. */
+export function errorTitle(error: unknown): string {
+  if (!(error instanceof ApiError)) return t(isNetworkError(error) ? "Sin conexión con el servidor" : "Algo salió mal");
+  if (isAuthProblem(error)) return t("Tu sesión expiró");
+  if (error.code === "tenant-suspended") return t("Cuenta suspendida");
+  if (error.code === "commercial-access-suspended") return t("Suscripción inactiva");
+  if (error.status === 403) return t("Sin permiso");
+  if (error.status === 404) return t("No encontrado");
+  if (error.status === 409) return t("Alguien cambió esto");
+  if (isAiBudgetExhausted(error)) return t("Presupuesto de IA agotado");
+  if (error.status === 429) return t("Demasiadas solicitudes");
+  return t("Algo salió mal");
 }
 
 /** True para los dos códigos que significan "el bearer token ya no sirve". Delega en

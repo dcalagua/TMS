@@ -25,6 +25,9 @@ import { CommandPalette, Kbd, isMacPlatform, useCommandPaletteShortcut } from ".
 import { CompanySelector } from "./CompanySelector";
 import { NotificationsMenu } from "./NotificationsMenu";
 import { TenantSuspendedBanner } from "./TenantSuspendedBanner";
+import { ConnectivityBanner } from "./ConnectivityBanner";
+import { RouteErrorBoundary } from "../errors/RouteErrorBoundary";
+import { prefetchRoute } from "../../app/routePrefetch";
 import {
   OVERVIEW_NAV, leafAllowed, leafOf, sectionOf, visibleSections, type NavBadgeKey, type NavLeaf, type NavSection,
 } from "./navConfig";
@@ -228,6 +231,9 @@ export function AppLayout() {
       <ListItemButton
         key={item.to}
         onClick={() => { navigate(item.to); if (isMobile) setDrawerOpen(false); }}
+        // Descarga el código de la pantalla al pasar el ratón o el foco: al hacer clic ya está.
+        onMouseEnter={() => prefetchRoute(item.to)}
+        onFocus={() => prefetchRoute(item.to)}
         selected={active}
         aria-current={active ? "page" : undefined}
         sx={{
@@ -559,20 +565,27 @@ export function AppLayout() {
          * tabla de doce columnas y evita las líneas de texto de un metro.
          */}
         <Box sx={{ maxWidth: 1600, mx: "auto", width: "100%" }}>
+          {/* Sin red o sin servidor: lo que se ve es de antes, y se dice. */}
+          <ConnectivityBanner />
           {/* ADR-021: aviso fijo mientras MasterAdmin tenga suspendida la organización. */}
           <TenantSuspendedBanner company={selected} />
-          {/* El único límite de Suspense de la app: el armazón se queda mientras se descarga una pantalla. */}
-          <Suspense fallback={<LoadingState minHeight="50vh" />}>
-            {/* La clave es la ruta y no la URL entera: cambiar de pantalla anima la entrada, pero
-                cambiar un filtro —que vive en el `?`— no la vuelve a montar. Quien pidió al sistema
-                reducir el movimiento no la ve. */}
-            <Box key={location.pathname} sx={{
-              animation: `${pageFade} ${PAGE_ENTER_MS}ms ease-in-out both, ${pageRise} ${PAGE_ENTER_MS}ms ${MOTION.ease} both`,
-              "@media (prefers-reduced-motion: reduce)": { animation: "none" },
-            }}>
-              <Outlet />
-            </Box>
-          </Suspense>
+          {/* El límite de error de la pantalla, dentro del armazón: si una pantalla falla al
+              pintarse (o su código no se pudo descargar), el menú y la barra siguen ahí y el
+              hueco ofrece Reintentar / Volver al inicio. Se reinicia solo al cambiar de ruta. */}
+          <RouteErrorBoundary>
+            {/* El único límite de Suspense de la app: el armazón se queda mientras se descarga una pantalla. */}
+            <Suspense fallback={<LoadingState minHeight="50vh" />}>
+              {/* La clave es la ruta y no la URL entera: cambiar de pantalla anima la entrada, pero
+                  cambiar un filtro —que vive en el `?`— no la vuelve a montar. Quien pidió al sistema
+                  reducir el movimiento no la ve. */}
+              <Box key={location.pathname} sx={{
+                animation: `${pageFade} ${PAGE_ENTER_MS}ms ease-in-out both, ${pageRise} ${PAGE_ENTER_MS}ms ${MOTION.ease} both`,
+                "@media (prefers-reduced-motion: reduce)": { animation: "none" },
+              }}>
+                <Outlet />
+              </Box>
+            </Suspense>
+          </RouteErrorBoundary>
         </Box>
       </Box>
     </Box>

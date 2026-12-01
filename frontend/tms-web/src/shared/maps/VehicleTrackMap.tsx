@@ -4,6 +4,8 @@ import {
   DARK_TILE_FILTER, L, needsDarkTileFilter, tileLayer, vehicleIcon, ZOOM_ADDRESS,
 } from "./leafletMap";
 import { t } from "../../lib/i18n";
+import { WidgetBoundary } from "../errors/WidgetBoundary";
+import type { ComponentProps } from "react";
 
 /** Un punto reportado. Es el subconjunto de `TrackingPositionView` que un mapa necesita. */
 export interface VehicleTrackPoint {
@@ -32,7 +34,7 @@ export interface VehicleTrackMapProps {
  * Y sigue siendo observación, nunca control: ADR-007 es explícito en que una posición informa a
  * una persona y no mueve ningún ciclo de vida. Este mapa no ofrece ninguna acción.
  */
-export function VehicleTrackMap({ position, track = [], label, height = 220 }: VehicleTrackMapProps) {
+function VehicleTrackMapView({ position, track = [], label, height = 220 }: VehicleTrackMapProps) {
   const theme = useTheme();
   const vehicleColor = theme.palette.info.main;
 
@@ -130,4 +132,9 @@ export function VehicleTrackMap({ position, track = [], label, height = 220 }: V
       }}
     />
   );
+}
+
+/** Protegido por su propio límite: si falla, falla en su recuadro y no tumba la pantalla. */
+export function VehicleTrackMap(props: ComponentProps<typeof VehicleTrackMapView>) {
+  return <WidgetBoundary label="el mapa"><VehicleTrackMapView {...props} /></WidgetBoundary>;
 }

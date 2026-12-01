@@ -17,7 +17,7 @@ import { TRIP_STATUSES, type TripStatus } from "../../shared/api/planningApi";
 import { describeApiError } from "../../shared/api/problemMessages";
 import { useCompany } from "../../shared/company/CompanyContext";
 import {
-  DataTable, DateInput, ErrorState, FilterBar, LoadingState, PageHeader, Pagination, StatusChip,
+  DataTable, DateInput, FilterBar, LoadingState, PageHeader, Pagination, QueryErrorState, StaleDataNotice, StatusChip,
   type DataTableColumn,
 } from "../../shared/ui/components";
 import { TRIP_STATUS_TONE } from "../../shared/ui/statusTones";
@@ -95,6 +95,8 @@ export function ControlTowerPage() {
     queryFn: ({ signal }) => fetchControlTower({ companyId, date: date || undefined, signal }),
     enabled: companyId !== "",
     refetchInterval: POLL_MS,
+    // La torre muestra el ahora: al volver a la pestaña se refresca sin esperar al siguiente ciclo.
+    refetchOnWindowFocus: true,
   });
 
   const tripsQuery = useQuery({
@@ -113,6 +115,7 @@ export function ControlTowerPage() {
     enabled: companyId !== "",
     placeholderData: keepPreviousData,
     refetchInterval: POLL_MS,
+    refetchOnWindowFocus: true,
   });
 
   const originsQuery = useQuery({
@@ -203,13 +206,10 @@ export function ControlTowerPage() {
   ];
 
   if (overviewQuery.isPending) return <LoadingState label={t("Cargando la torre de control...")} />;
-  if (overviewQuery.isError) {
-    return (
-      <ErrorState
-        message={describeApiError(overviewQuery.error as ApiError)}
-        onRetry={() => void overviewQuery.refetch()}
-      />
-    );
+  // Sin datos que enseñar, la pantalla de error. Con datos de un ciclo anterior, se siguen viendo
+  // con un aviso: un corte de un minuto no puede dejar la torre en blanco delante del cliente.
+  if (overviewQuery.isError && !overviewQuery.data) {
+    return <QueryErrorState error={overviewQuery.error} onRetry={() => void overviewQuery.refetch()} />;
   }
 
   const overview = overviewQuery.data;
@@ -241,6 +241,10 @@ export function ControlTowerPage() {
           />
         }
       />
+
+      {overviewQuery.isError && (
+        <StaleDataNotice updatedAt={overviewQuery.dataUpdatedAt} onRetry={() => void overviewQuery.refetch()} />
+      )}
 
       {/* La franja del día entero: no obedece a los filtros de abajo a propósito. Dos bandas: lo
           que pasa con los envíos y lo que está en riesgo. */}

@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import {
   Box, Button, ButtonBase, Chip, MenuItem, Stack, TextField, Typography,
 } from "@mui/material";
@@ -8,14 +8,13 @@ import {
   fetchLiveFleet, fetchLiveFleetTrip, liveFleetKey, liveFleetTripKey, LIVE_MARKER_STATES,
   type LiveMarkerState, type LiveVehicle,
 } from "../../shared/api/liveFleetApi";
-import { describeApiError } from "../../shared/api/problemMessages";
-import type { ApiError } from "../../shared/api/httpClient";
 import { useCompany } from "../../shared/company/CompanyContext";
 import { LiveFleetMap } from "../../shared/maps/LiveFleetMap";
 import type { DelayRiskTrip } from "../../shared/api/delayRiskApi";
 import { DelayRiskBadge } from "../../shared/ui/DelayRiskBadge";
 import { canReadDelayRisk, useDelayRisk } from "../../shared/ui/useDelayRisk";
-import { EmptyState, ErrorState, PageHeader } from "../../shared/ui/components";
+import { EmptyState, PageHeader, QueryErrorState, StaleDataNotice } from "../../shared/ui/components";
+import { useWindowedRows } from "../../shared/ui/useWindowedRows";
 import { t, tp } from "../../lib/i18n";
 import { fmtTime } from "../../lib/locale";
 import { LiveVehiclePanel } from "./LiveVehiclePanel";
@@ -25,6 +24,10 @@ import {
 } from "./liveMap";
 
 const DEFAULT_REFRESH_SECONDS = 25;
+/** Cada cuánto avanza el «hace X» de las filas de la lista. */
+const ROW_CLOCK_MS = 10_000;
+/** El `gap: 0.75` de la lista de vehículos, en píxeles. */
+const ROW_GAP_PX = 6;
 
 /** Un reloj que avanza cada segundo, para «Actualizado hace Xs». */
 export function useNow(intervalMs = 1000): number {
@@ -56,6 +59,8 @@ export function LiveMapPage() {
     enabled: companyId !== "",
     placeholderData: keepPreviousData,
     refetchInterval: (query) => (paused ? false : (query.state.data?.refreshSeconds ?? DEFAULT_REFRESH_SECONDS) * 1000),
+    // El mapa muestra el ahora: al volver a la pestaña se refresca (salvo en pausa).
+    refetchOnWindowFocus: !paused,
   });
   const tripQuery = useQuery({
     queryKey: liveFleetTripKey(companyId, selectedId ?? ""),
@@ -63,6 +68,7 @@ export function LiveMapPage() {
     enabled: companyId !== "" && selectedId !== null,
     placeholderData: keepPreviousData,
     refetchInterval: paused ? false : (fleetQuery.data?.refreshSeconds ?? DEFAULT_REFRESH_SECONDS) * 1000,
+    refetchOnWindowFocus: !paused,
   });
 
   // ADR-036: el riesgo de retraso predicho por viaje. Informa; nunca cambia el viaje ni avisa al cliente.
@@ -86,6 +92,11 @@ export function LiveMapPage() {
     }
   }, [selectedId, fleetQuery.data]);
 
+  // La lista de vehículos no se repinta cada segundo: con 300 filas, el reloj de «hace 12 s» era
+  // una ráfaga de renders por segundo. Las filas avanzan cada 10 s (y son `memo`); la cabecera
+  // («Actualizado hace…») sigue al segundo.
+  const rowNow = Math.floor(now / ROW_CLOCK_MS) * ROW_CLOCK_MS;
+  const windowed = useWindowedRows(visible.length, { estimate: 92, gap: ROW_GAP_PX });
   const updatedAge = fleetQuery.dataUpdatedAt ? formatAge(secondsSince(fleetQuery.dataUpdatedAt, now)) : null;
   const meta = (
     <Stack sx={{ alignItems: "center" }} direction="row" spacing={1}>
@@ -103,7 +114,7 @@ export function LiveMapPage() {
   );
 
   if (fleetQuery.isError && !fleetQuery.data) {
-    return <ErrorState message={describeApiError(fleetQuery.error as ApiError)} onRetry={() => void fleetQuery.refetch()} />;
+    return <QueryErrorState error={fleetQuery.error} onRetry={() => void fleetQuery.refetch()} />;
   }
 
   return (
@@ -122,6 +133,11 @@ export function LiveMapPage() {
           </Button>
         )}
       />
+
+      {fleetQuery.isError && (
+        <StaleDataNotice updatedAt={fleetQuery.dataUpdatedAt} onRetry={() => void fleetQuery.refetch()}
+          message={t("No se pudo actualizar el mapa. Las posiciones son de hace {{age}}.", { age: updatedAge ?? "—" })} />
+      )}
 
       <Stack direction="row" spacing={1} sx={{ mb: 1.5, flexWrap: "wrap" }} useFlexGap>
         {LIVE_STATE_ORDER.map((state) => (
@@ -169,19 +185,27 @@ export function LiveMapPage() {
                   {unmapped > 0 && ` · ${tp(unmapped, "{{count}} sin posición: no aparecen en el mapa.", "{{count}} sin posición: no aparecen en el mapa.")}`}
                 </Typography>
               </Stack>
-              <Box component="ul" aria-label={t("Vehículos en ruta")}
+              <Box component="ul" aria-label={t("Vehículos en ruta")} ref={windowed.containerRef}
                 sx={{ listStyle: "none", m: 0, p: 0, overflowY: "auto", minHeight: 0, flex: 1, display: "grid", gap: 0.75, alignContent: "start" }}>
                 {fleetQuery.isPending ? null : vehicles.length === 0 ? (
                   <EmptyState title={t("Ningún vehículo en ruta")}
                     message={t("Cuando un viaje sale (despachado), aparece aquí con su última posición.")} />
                 ) : visible.length === 0 ? (
                   <Typography variant="body2" color="text.secondary">{t("Ningún vehículo coincide con los filtros.")}</Typography>
-                ) : visible.map((vehicle) => (
-                  <Box component="li" key={vehicle.tripId}>
-                    <VehicleRow vehicle={vehicle} now={now} risk={risk.byTrip.get(vehicle.tripId)}
-                      onOpen={() => setSelectedId(vehicle.tripId)} />
-                  </Box>
-                ))}
+                ) : (
+                  <>
+                    {/* Más de 200 vehículos: solo se pintan los visibles (los huecos restan el
+                        `gap` de la rejilla, que ya se suma a cada uno). */}
+                    {windowed.padTop > 0 && <Box component="li" aria-hidden sx={{ height: windowed.padTop - ROW_GAP_PX }} />}
+                    {visible.slice(windowed.start, windowed.end).map((vehicle, index) => (
+                      <Box component="li" key={vehicle.tripId} ref={index === 0 ? windowed.measureRef : undefined}>
+                        <VehicleRow vehicle={vehicle} now={rowNow} risk={risk.byTrip.get(vehicle.tripId)}
+                          onOpen={setSelectedId} />
+                      </Box>
+                    ))}
+                    {windowed.padBottom > 0 && <Box component="li" aria-hidden sx={{ height: windowed.padBottom - ROW_GAP_PX }} />}
+                  </>
+                )}
               </Box>
             </>
           )}
@@ -209,13 +233,13 @@ function StateChip({ state, count, active, onClick }: { state: LiveMarkerState; 
   );
 }
 
-function VehicleRow({ vehicle, now, risk, onOpen }: {
-  vehicle: LiveVehicle; now: number; risk: DelayRiskTrip | undefined; onOpen: () => void;
+const VehicleRow = memo(function VehicleRow({ vehicle, now, risk, onOpen }: {
+  vehicle: LiveVehicle; now: number; risk: DelayRiskTrip | undefined; onOpen: (tripId: string) => void;
 }) {
   const color = LIVE_STATE_COLOR[vehicle.state];
   const next = vehicle.nextStop;
   return (
-    <ButtonBase onClick={onOpen} sx={{
+    <ButtonBase onClick={() => onOpen(vehicle.tripId)} sx={{
       width: "100%", display: "block", textAlign: "left", p: 1, borderRadius: "8px",
       border: "1px solid", borderColor: "divider", borderLeft: `4px solid ${color}`,
       "&:hover": { borderColor: "primary.main", borderLeftColor: color },
@@ -245,4 +269,4 @@ function VehicleRow({ vehicle, now, risk, onOpen }: {
       </Typography>
     </ButtonBase>
   );
-}
+});

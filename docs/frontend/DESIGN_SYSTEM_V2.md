@@ -106,6 +106,8 @@ the login map illustration (static) and the "live" pulse.
   action.
 - **Error**: `ErrorState` / inline `Alert` with a retry; a failed secondary widget hides or says so
   in place and never takes the screen down.
+  Error boundaries, stale-data notices, offline banner, retries and the diagnostics drawer are
+  specified in [`ROBUSTNESS.md`](ROBUSTNESS.md).
 - **Toasts**: `toast()` / `notifySuccess()` / `notifyError()` / `notifyWithAction()` from
   `src/lib/ui.tsx` (filled `Alert` in a `Snackbar`). Confirmations go through `confirmDialog` /
   `promptDialog` only.

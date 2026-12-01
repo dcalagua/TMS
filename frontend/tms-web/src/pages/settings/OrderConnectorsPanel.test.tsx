@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OrderConnectorEventView, OrderConnectorView } from "../../shared/api/orderConnectorsApi";
 import { OrderConnectorsPanel } from "./OrderConnectorsPanel";
+import { axe } from "../../a11y/axe";
 
 /**
  * «Conectores de pedidos» (ADR-038): la lista, el registro de eventos con su reintento y el asistente de
@@ -263,5 +264,15 @@ describe("OrderConnectorsPanel", () => {
     expect(await screen.findByText("B1 Andina")).toBeInTheDocument();
     fireEvent.click(screen.getAllByRole("button", { name: "Abrir menú de acciones" })[0]);
     expect(await screen.findByText("Sincronizar ahora")).toBeInTheDocument();
+  });
+});
+
+// E3: barrida de accesibilidad de las pantallas nuevas. axe cubre una parte de la WCAG (nombres,
+// etiquetas, roles, ARIA); el contraste y el orden de foco se miran en el navegador.
+describe("accesibilidad (axe)", () => {
+  it("no tiene violaciones detectables con los datos cargados", async () => {
+    const { container } = renderPanel();
+    await screen.findByText("Tienda Lima");
+    expect(await axe(container)).toHaveNoViolations();
   });
 });

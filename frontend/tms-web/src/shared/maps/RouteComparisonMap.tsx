@@ -4,6 +4,8 @@ import {
   DARK_TILE_FILTER, DEFAULT_CENTER, L, needsDarkTileFilter, stopIcon, tileLayer, ZOOM_COUNTRY,
 } from "./leafletMap";
 import { t } from "../../lib/i18n";
+import { WidgetBoundary } from "../errors/WidgetBoundary";
+import type { ComponentProps } from "react";
 
 /** Un punto con nombre; las coordenadas nulas significan "sin geocodificar" y no se dibujan. */
 export interface RoutePoint {
@@ -31,7 +33,7 @@ export interface RouteComparisonMapProps {
  *
  * Sobre Leaflet y sin clave de API, como el resto de mapas del producto.
  */
-export function RouteComparisonMap({ origin, before, after, height = 320 }: RouteComparisonMapProps) {
+function RouteComparisonMapView({ origin, before, after, height = 320 }: RouteComparisonMapProps) {
   const theme = useTheme();
   const ink = theme.palette.text.primary;
   const proposedColor = theme.palette.primary.main;
@@ -150,4 +152,9 @@ function Legend({ color, label, dashed = false }: { color: string; label: string
       <Typography variant="caption" color="text.secondary">{label}</Typography>
     </Box>
   );
+}
+
+/** Protegido por su propio límite: si falla, falla en su recuadro y no tumba la pantalla. */
+export function RouteComparisonMap(props: ComponentProps<typeof RouteComparisonMapView>) {
+  return <WidgetBoundary label="el mapa"><RouteComparisonMapView {...props} /></WidgetBoundary>;
 }

@@ -8,6 +8,8 @@ import { datavizSeries } from "../../theme";
 import { t } from "../../lib/i18n";
 import { fmtKm, fmtMoney, fmtQuantity } from "../../lib/locale";
 import { scenarioLabel } from "./fleetSimulation";
+import { WidgetBoundary } from "../../shared/errors/WidgetBoundary";
+import type { ComponentProps } from "react";
 
 export interface FleetSimulationChartProps {
   scenarios: FleetScenarioResult[];
@@ -24,7 +26,7 @@ export interface FleetSimulationChartProps {
  * costo), nunca al escenario; el recomendado se marca con opacidad plena y su etiqueta, los demás
  * quedan atenuados - así la identidad nunca depende solo del color.
  */
-export function FleetSimulationChart({ scenarios, measure, height = 260 }: FleetSimulationChartProps) {
+function FleetSimulationChartView({ scenarios, measure, height = 260 }: FleetSimulationChartProps) {
   const theme = useTheme();
   const colors = datavizSeries(theme.palette.mode === "dark" ? "dark" : "light");
   const solved = scenarios.filter((s) => s.status === "SOLVED");
@@ -98,4 +100,9 @@ export function FleetSimulationChart({ scenarios, measure, height = 260 }: Fleet
       </ResponsiveContainer>
     </Box>
   );
+}
+
+/** Protegido por su propio límite: si falla, falla en su recuadro y no tumba la pantalla. */
+export function FleetSimulationChart(props: ComponentProps<typeof FleetSimulationChartView>) {
+  return <WidgetBoundary label="el gráfico"><FleetSimulationChartView {...props} /></WidgetBoundary>;
 }

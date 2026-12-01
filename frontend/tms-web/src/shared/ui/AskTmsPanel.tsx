@@ -18,6 +18,7 @@ import { R } from "../../theme";
 import { AI_ACCENT, AI_BORDER, AI_GRADIENT, AI_GRADIENT_SOFT, AI_SOFT, AiBadge, AiGlyph } from "./AiInsightCard";
 import { AiMarkdown } from "./AiMarkdown";
 import { onAskAi } from "./askAiBus";
+import { WidgetBoundary } from "../errors/WidgetBoundary";
 
 /** Las preguntas de ejemplo: cada una cae en una herramienta del servidor. */
 export const SUGGESTED_QUESTIONS = [
@@ -233,9 +234,13 @@ export function AskTmsPanel({ open, onClose, prefill }: {
           </Box>
         )}
 
-        {exchanges.map((exchange, index) => (
-          <ExchangeView key={index} exchange={exchange} onNavigate={onClose} />
-        ))}
+        {/* Una respuesta de la IA que no se pueda pintar (markdown inesperado) se queda en su
+            recuadro: el panel y la conversación siguen. */}
+        <WidgetBoundary label="la respuesta de la IA" resetKeys={[exchanges.length]}>
+          {exchanges.map((exchange, index) => (
+            <ExchangeView key={index} exchange={exchange} onNavigate={onClose} />
+          ))}
+        </WidgetBoundary>
 
         {pending && (
           <Box>

@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from "react";
+import { Suspense, lazy, useMemo, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link as RouterLink, useNavigate } from "react-router-dom";
 import { Alert, Box, Button, ButtonBase, Link, Paper, Skeleton, Typography } from "@mui/material";
@@ -19,8 +19,8 @@ import { fetchSystemInfo } from "../shared/api/systemApi";
 import { CAPABILITY } from "../shared/api/meApi";
 import { useAuth } from "../shared/auth/AuthContext";
 import { useCompany } from "../shared/company/CompanyContext";
-import { LiveFleetMap } from "../shared/maps/LiveFleetMap";
-import { CountUp, StatusChip } from "../shared/ui/components";
+import { CountUp } from "../shared/ui/components/CountUp";
+import { StatusChip } from "../shared/ui/components/StatusChip";
 import {
   AI_ACCENT, AI_BORDER, AI_GRADIENT, AI_GRADIENT_SOFT, AiBadge, AiDisclaimer, AiGlyph,
 } from "../shared/ui/AiInsightCard";
@@ -31,6 +31,12 @@ import { FONT_DISPLAY, MOTION, R, T } from "../theme";
 import { aiStatusMessage, findingAction, findingTitle, itemLabel, SEVERITY_TONE, severityLabel } from "./control-tower/copilotFindings";
 import { LIVE_STATE_COLOR, LIVE_STATE_LABEL, LIVE_STATE_ORDER, countByState, toMapVehicles } from "./live-map/liveMap";
 import { HomeAiWidgets, useHomeValueKpis } from "./home/homeSlots";
+
+/**
+ * El mapa de la tarjeta «Flota en ruta», perezoso: Leaflet pesa ~150 kB y el inicio es lo primero
+ * que se descarga. Así llega después del resto de la pantalla, y solo si la tarjeta se muestra.
+ */
+const LiveFleetMap = lazy(() => import("../shared/maps/LiveFleetMap").then((m) => ({ default: m.LiveFleetMap })));
 
 /** Mismo intervalo que la Torre de control: los dos leen la misma consulta y la misma caché. */
 const TOWER_POLL_MS = 60_000;
@@ -656,7 +662,9 @@ function LiveFleetCard({ companyId }: { companyId: string }) {
           <Box sx={{ p: 3 }}><Alert severity="info" variant="outlined">{t("El mapa en vivo no está disponible ahora mismo.")}</Alert></Box>
         ) : (
           <>
-            <LiveFleetMap vehicles={mapVehicles} compact height={320} />
+            <Suspense fallback={<Skeleton variant="rectangular" height={320} sx={{ borderRadius: 0 }} />}>
+              <LiveFleetMap vehicles={mapVehicles} compact height={320} />
+            </Suspense>
             {/* Leyenda flotante: el conteo por estado sobre el propio mapa. */}
             <Box sx={(th) => ({
               position: "absolute", left: 12, bottom: 12, zIndex: 500, display: "flex", gap: 1.25, flexWrap: "wrap",
