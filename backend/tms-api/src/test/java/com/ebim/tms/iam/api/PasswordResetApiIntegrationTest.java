@@ -175,7 +175,12 @@ class PasswordResetApiIntegrationTest {
         FakeAuth.hasAccount = false;
         request("sin.cuenta@empresa.com").andExpect(status().isAccepted());
 
-        assertThat(FakeMail.sent.poll(1500, TimeUnit.MILLISECONDS)).isNull();
+        // The send runs on its own thread, so a previous test's email (rateLimitedPerAddress sends three)
+        // can land in the queue after reset() emptied it: assert on these addresses, not on an empty
+        // queue. (Seen once under a loaded Docker host on 2026-11-30, E4 local CI.)
+        Thread.sleep(1500);
+        assertThat(FakeMail.sent.stream().flatMap(email -> email.to().stream()))
+                .doesNotContain("nadie@empresa.com", "ex.empleado@empresa.com", "sin.cuenta@empresa.com");
     }
 
     @Test

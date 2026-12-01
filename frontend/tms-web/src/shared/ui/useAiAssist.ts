@@ -29,6 +29,10 @@ export function useAiAssist(): AiAssistState {
   // lee el contexto siempre, en el mismo orden, y solo después lanza: el try no altera los hooks.
   let company: Pick<ReturnType<typeof useCompany>, "selected" | "hasCapability"> | null;
   try {
+    // Not conditional in practice: the call always runs, and useCompany's only hook (useContext) runs
+    // before it can throw, so the hook order is the same on every render. The try only turns "no
+    // provider" into null. (oxlint cannot see that and fails CI on it.)
+    // eslint-disable-next-line react-hooks/rules-of-hooks
     company = useCompany();
   } catch {
     company = null;
