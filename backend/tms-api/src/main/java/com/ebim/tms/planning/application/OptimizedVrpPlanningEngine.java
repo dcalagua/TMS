@@ -82,6 +82,15 @@ public class OptimizedVrpPlanningEngine implements PlanningEngine {
 
     @Override
     public PlanningProposal plan(PlanningInput input) {
+        return plan(input, null);
+    }
+
+    /**
+     * The same plan with the search's wall-clock ceiling set by the caller - the fleet simulator
+     * (ADR-040), which shares one bounded budget across its scenarios. Null keeps the configured,
+     * size-scaled ceiling ({@link RouteOptimizationProperties#settingsFor}).
+     */
+    public PlanningProposal plan(PlanningInput input, java.time.Duration ceiling) {
         if (input.orders().isEmpty()) {
             return PlanningProposal.empty(NAME);
         }
@@ -113,7 +122,7 @@ public class OptimizedVrpPlanningEngine implements PlanningEngine {
                     ProposalMeter.measure(input, List.of(), unplanned.size()));
         }
 
-        Translation translation = translate(input, outstanding);
+        Translation translation = translate(input, outstanding, ceiling);
         VrpSolution solution = optimizer.solve(translation.problem());
 
         Map<String, PlannableOrder> orderByJob = translation.orderByJob();
@@ -168,12 +177,20 @@ public class OptimizedVrpPlanningEngine implements PlanningEngine {
     private record Translation(VrpProblem problem, Map<String, PlannableOrder> orderByJob) {
     }
 
-    private Translation translate(PlanningInput input, List<PlannableOrder> orders) {
-        // Locations: the origin first, then each destination once, in first-seen order.
+    private Translation translate(PlanningInput input, List<PlannableOrder> orders, java.time.Duration ceiling) {
+        // Locations: the origin first, then any other depot a vehicle leaves from (multi-depot,
+        // ADR-034 scale addendum), then each destination once, in first-seen order.
         List<UUID> locations = new ArrayList<>();
         locations.add(input.originId());
         Map<UUID, Integer> indexOf = new HashMap<>();
         indexOf.put(input.originId(), 0);
+        for (VehicleCapacityReference vehicle : input.vehicles()) {
+            UUID depot = input.originOf(vehicle.id());
+            if (!indexOf.containsKey(depot)) {
+                indexOf.put(depot, locations.size());
+                locations.add(depot);
+            }
+        }
         Map<UUID, Integer> ordersAt = new HashMap<>();
         for (PlannableOrder order : orders) {
             if (!indexOf.containsKey(order.destinationId())) {
@@ -206,7 +223,7 @@ public class OptimizedVrpPlanningEngine implements PlanningEngine {
                 capacity(limits.maxVolumeM3(), VOLUME_SCALE),
                 capacity(limits.maxPallets(), PALLET_SCALE),
                 capacity(limits.maxFloorAreaM2(), FLOOR_SCALE),
-            }, departure, shiftEnd, heights.skillsOf(vehicle)));
+            }, departure, shiftEnd, heights.skillsOf(vehicle), indexOf.get(input.originOf(vehicle.id()))));
         }
 
         // Distinct limits, so an order is re-stacked once per vehicle shape rather than per vehicle.
@@ -234,7 +251,9 @@ public class OptimizedVrpPlanningEngine implements PlanningEngine {
             orderByJob.put(jobId, order);
         }
 
-        return new Translation(new VrpProblem(0, km, minutes, vehicles, jobs, properties.settings()), orderByJob);
+        VrpProblem.Settings settings = ceiling == null
+                ? properties.settingsFor(jobs.size()) : properties.settings().withTimeLimit(ceiling);
+        return new Translation(new VrpProblem(0, km, minutes, vehicles, jobs, settings), orderByJob);
     }
 
     /**
@@ -287,7 +306,13 @@ public class OptimizedVrpPlanningEngine implements PlanningEngine {
      * served inside the shift is {@code EXCEEDS_SHIFT}; anything else is a fleet that ran out.
      */
     private static UnplannedReason reasonFor(PlannableOrder order, PlanningInput input) {
-        long alone = ProposalMeter.drive(input, List.of(order.destinationId())).minutes();
+        long alone = Long.MAX_VALUE;
+        Set<UUID> depots = new LinkedHashSet<>();
+        depots.add(input.originId());
+        input.vehicles().forEach(vehicle -> depots.add(input.originOf(vehicle.id())));
+        for (UUID depot : depots) {
+            alone = Math.min(alone, ProposalMeter.drive(input, depot, List.of(order.destinationId())).minutes());
+        }
         return input.shift().accommodates(alone) ? UnplannedReason.NO_VEHICLE_AVAILABLE : UnplannedReason.EXCEEDS_SHIFT;
     }
 

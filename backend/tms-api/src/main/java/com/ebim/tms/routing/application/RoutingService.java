@@ -2,6 +2,7 @@ package com.ebim.tms.routing.application;
 
 import com.ebim.tms.routing.domain.RoutingProviderAdapter;
 import com.ebim.tms.routing.domain.TravelEstimateRow;
+import com.ebim.tms.routing.infrastructure.TravelEstimateBulkStore;
 import com.ebim.tms.routing.infrastructure.TravelEstimateRepository;
 import com.ebim.tms.shared.reference.GeoPoint;
 import com.ebim.tms.shared.reference.RoutingPort;
@@ -14,6 +15,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -52,6 +54,12 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * <p><b>Except inside a read-only transaction, which reads the cache and never writes it.</b> See
  * {@link #store} for why, and for the two alternatives that were rejected.
  *
+ * <p><b>A large matrix takes a bulk path</b> (ADR-034 scale addendum): above
+ * {@code tms.routing.matrix-bulk-threshold} legs the cache is read and written in whole blocks
+ * ({@link TravelEstimateBulkStore}), the provider is asked in blocks of origins, and - with no road
+ * provider configured - nothing touches the database at all, because the local estimate is cheaper
+ * to compute than to read back. See {@link #resolveInBulk}.
+ *
  * <p><b>Two instances racing to cache the same leg is not an error.</b> Both computed the same
  * number; the loser's insert hits {@code uq_travel_estimate_leg} and is answered from the winner's
  * row. That is the same treatment {@code TripAssignmentService} gives its own unique-index race,
@@ -69,16 +77,18 @@ public class RoutingService implements RoutingPort {
     private static final String MATRIX_PROVIDER_TIMER = "tms.routing.provider.matrix.duration";
 
     private final TravelEstimateRepository cache;
+    private final TravelEstimateBulkStore bulkStore;
     private final List<RoutingProviderAdapter> adapters;
     private final LocalGeodesicRoutingProvider fallback;
     private final RoutingProperties properties;
     private final MeterRegistry meterRegistry;
     private final Clock clock;
 
-    public RoutingService(TravelEstimateRepository cache, List<RoutingProviderAdapter> adapters,
-            LocalGeodesicRoutingProvider fallback, RoutingProperties properties, MeterRegistry meterRegistry,
-            Clock clock) {
+    public RoutingService(TravelEstimateRepository cache, TravelEstimateBulkStore bulkStore,
+            List<RoutingProviderAdapter> adapters, LocalGeodesicRoutingProvider fallback, RoutingProperties properties,
+            MeterRegistry meterRegistry, Clock clock) {
         this.cache = cache;
+        this.bulkStore = bulkStore;
         // Everything except the fallback, in declaration order. The fallback is held separately and
         // consulted last: it always answers, so leaving it in the list would make every adapter
         // after it unreachable, and its position would depend on bean ordering rather than on the
@@ -109,28 +119,6 @@ public class RoutingService implements RoutingPort {
         return Optional.of(resolve(companyId, origin, destination));
     }
 
-    /**
-     * Every distinct off-diagonal pair, up to what one call is allowed to cost.
-     *
-     * <p><b>A request larger than the budget is answered in part, never refused.</b> This method
-     * used to throw {@link IllegalArgumentException} above {@code matrixLimit}, which contradicted
-     * the one rule {@link RoutingPort} states in its own contract - "never throws for a road it
-     * cannot measure" - and ADR-010's "routing never fails a decision". The cost was not
-     * theoretical: {@code AutoPlanningService} asks for N x N over a run's origin and destinations,
-     * so a planning run touching fifty geocoded destinations asked for 2550 legs against a default
-     * budget of 2500 and died. The API can only render that as an opaque 500, and no planner can
-     * act on it - the plan simply became impossible, for a reason nothing on the board named.
-     *
-     * <p>An unanswered leg, by contrast, is a state every caller already models: {@code
-     * TravelMatrix} reports it unknown, {@code StopScheduleEngine} rule 1 stops estimating from
-     * there, and both planning engines degrade to their pre-V38 behaviour. The budget stays a real
-     * guard on how much work one call may do; it stops being a licence to refuse the call.
-     *
-     * <p>Which legs survive is the caller's own order ({@link #distinctLegs} keeps it), so the
-     * truncation is reproducible rather than whatever a hash iteration happened to yield - and for
-     * an N x N the surviving prefix is the origin's whole row first, which is the half a caller
-     * sequencing from an origin needs most.
-     */
     /** The local geodesic estimate, never cached and never sent to a vendor (ADR-033). */
     @Override
     public Optional<TravelEstimate> quickEstimate(GeoPoint origin, GeoPoint destination) {
@@ -141,23 +129,55 @@ public class RoutingService implements RoutingPort {
         return fallback.estimate(origin, destination);
     }
 
+    /**
+     * Every distinct off-diagonal pair: the first {@code matrixLimit} through the cache and the
+     * provider, any beyond it as the local estimate.
+     *
+     * <p><b>A request larger than the budget is answered in full, never refused and never cut.</b>
+     * This method once threw above {@code matrixLimit}, which contradicted {@link RoutingPort}'s own
+     * contract ("never throws for a road it cannot measure"); it then answered the first
+     * {@code matrixLimit} legs and left the rest absent. That was honest but useless at scale:
+     * {@code AutoPlanningService} discards a partial matrix (an absent leg reads as zero km), so a
+     * day of more than about fifty located places was planned <em>without any distances</em> - a
+     * silent loss nobody on the board could see. Since the ADR-034 scale addendum the legs beyond
+     * the budget are the local geodesic estimate: never cached, never sent to a vendor, stamped
+     * {@link RoutingSource#FALLBACK} so every screen still says "estimated", and counted
+     * ({@code tms.routing.lookups{outcome=over-budget-estimated}}). The budget still bounds what one
+     * call may cost in cache rows and provider requests; it no longer decides whether a leg has a
+     * distance at all.
+     *
+     * <p>Which legs get the budget is the caller's own order ({@link #distinctLegs} keeps it), so
+     * the split is reproducible - and for an N x N it is the origin's whole row first, which is the
+     * half a caller sequencing from an origin needs most.
+     */
     @Override
     @Transactional
     public Map<Leg, TravelEstimate> matrix(UUID companyId, List<GeoPoint> origins, List<GeoPoint> destinations) {
         Timer.Sample sample = Timer.start(meterRegistry);
         try {
-            Set<Leg> wanted = distinctLegs(origins, destinations);
+            List<Leg> asked = List.copyOf(distinctLegs(origins, destinations));
             int budget = properties.matrixLimit();
-            List<Leg> asked = List.copyOf(wanted);
+            List<Leg> beyond = List.of();
             if (asked.size() > budget) {
                 count(LOOKUP_METRIC, "over-budget");
-                log.warn("Routing was asked for {} legs, over the configured budget of {}; answering the"
-                        + " first {} in the caller's order and leaving the rest unknown.",
-                        asked.size(), budget, budget);
+                log.warn("Routing was asked for {} legs, over the configured budget of {}; the first {} go"
+                        + " through the cache and the provider, the other {} are local estimates (FALLBACK).",
+                        asked.size(), budget, budget, asked.size() - budget);
+                beyond = asked.subList(budget, asked.size());
                 asked = asked.subList(0, budget);
             }
 
-            return resolveAll(companyId, asked);
+            Map<Leg, TravelEstimate> answers = asked.size() > properties.matrixBulkThreshold()
+                    ? resolveInBulk(companyId, asked)
+                    : resolveAll(companyId, asked);
+            if (!beyond.isEmpty()) {
+                OffsetDateTime stamp = now();
+                for (Leg leg : beyond) {
+                    answers.put(leg, uncachedEstimate(leg, stamp));
+                }
+                count(LOOKUP_METRIC, "over-budget-estimated", beyond.size());
+            }
+            return answers;
         } finally {
             sample.stop(Timer.builder(MATRIX_TIMER)
                     .description("Time to answer one routing matrix, cache reads and provider calls included")
@@ -239,6 +259,97 @@ public class RoutingService implements RoutingPort {
             }
         }
         return ordered;
+    }
+
+    /**
+     * The matrix's bulk chain, for a matrix above {@code tms.routing.matrix-bulk-threshold} legs
+     * (ADR-034 scale addendum). Same answers as {@link #resolveAll}, different costs:
+     *
+     * <ul>
+     *   <li><b>No road provider configured:</b> every leg is the local estimate, computed in memory,
+     *       and nothing is read from or written to {@code tms.travel_estimate}. Reading a cached
+     *       straight line back costs more than recomputing it, and storing a quarter of a million
+     *       of them per planning day would grow the hottest table in the schema for nothing.</li>
+     *   <li><b>A road provider configured:</b> the cache is read in blocks of origins (one statement
+     *       per block, nothing left managed in the persistence context), the misses are asked of
+     *       the provider in blocks of {@code tms.routing.matrix-chunk-origins} origins - so one
+     *       failing block degrades only its own legs to the estimate - and the provider's answers
+     *       are stored in one batched upsert. The local estimates that fill whatever the provider
+     *       could not answer are <em>not</em> stored here, for the reason above; they are marked
+     *       {@link RoutingSource#FALLBACK} like every other estimate.</li>
+     * </ul>
+     *
+     * <p>Inside a read-only transaction nothing is written, exactly as {@link #store} explains.
+     */
+    private Map<Leg, TravelEstimate> resolveInBulk(UUID companyId, List<Leg> asked) {
+        Map<Leg, TravelEstimate> answers = new LinkedHashMap<>(Math.max(16, asked.size() * 4 / 3 + 1));
+        RoutingProviderAdapter provider = firstAvailableAdapter();
+        if (provider == null) {
+            OffsetDateTime stamp = now();
+            for (Leg leg : asked) {
+                answers.put(leg, uncachedEstimate(leg, stamp));
+            }
+            count(LOOKUP_METRIC, "bulk-estimated", asked.size());
+            return answers;
+        }
+
+        OffsetDateTime now = now();
+        Map<Leg, TravelEstimate> cached = bulkStore.findFresh(companyId, provider.name(), asked, now);
+        count(LOOKUP_METRIC, "hit", cached.size());
+        count(LOOKUP_METRIC, "miss", asked.size() - cached.size());
+
+        // The misses, grouped by origin so each provider request is a block of whole rows.
+        Map<GeoPoint, List<Leg>> missesByOrigin = new LinkedHashMap<>();
+        for (Leg leg : asked) {
+            if (!cached.containsKey(leg)) {
+                missesByOrigin.computeIfAbsent(leg.origin(), ignored -> new ArrayList<>()).add(leg);
+            }
+        }
+        Map<Leg, TravelEstimate> measured = new LinkedHashMap<>();
+        Set<Leg> block = new LinkedHashSet<>();
+        int originsInBlock = 0;
+        for (List<Leg> row : missesByOrigin.values()) {
+            block.addAll(row);
+            if (++originsInBlock == properties.matrixChunkOrigins()) {
+                askMatrix(provider, block).forEach((leg, answer) -> measured.put(leg, atStoredPrecision(answer)));
+                block = new LinkedHashSet<>();
+                originsInBlock = 0;
+            }
+        }
+        if (!block.isEmpty()) {
+            askMatrix(provider, block).forEach((leg, answer) -> measured.put(leg, atStoredPrecision(answer)));
+        }
+        if (!measured.isEmpty()) {
+            if (TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {
+                count(LOOKUP_METRIC, "not-stored-read-only", measured.size());
+            } else {
+                bulkStore.upsert(companyId, measured, now.plus(properties.cacheTtl()));
+            }
+        }
+
+        int estimated = 0;
+        for (Leg leg : asked) {
+            TravelEstimate answer = cached.get(leg);
+            if (answer == null) {
+                answer = measured.get(leg);
+            }
+            if (answer == null) {
+                answer = uncachedEstimate(leg, now);
+                estimated++;
+            }
+            answers.put(leg, answer);
+        }
+        count(LOOKUP_METRIC, "bulk-estimated", estimated);
+        return answers;
+    }
+
+    /**
+     * The local estimate for one leg, neither cached nor counted per leg - the bulk paths count in
+     * one go - and stamped with the matrix's own instant, so a large matrix does not carry a
+     * timestamp per leg.
+     */
+    private TravelEstimate uncachedEstimate(Leg leg, OffsetDateTime stamp) {
+        return fallback.estimateAt(leg.origin(), leg.destination(), stamp);
     }
 
     /**
@@ -495,6 +606,12 @@ public class RoutingService implements RoutingPort {
 
     private void count(String metric, String outcome) {
         Counter.builder(metric).tag("outcome", outcome).register(meterRegistry).increment();
+    }
+
+    private void count(String metric, String outcome, int amount) {
+        if (amount > 0) {
+            Counter.builder(metric).tag("outcome", outcome).register(meterRegistry).increment(amount);
+        }
     }
 
     private void count(String metric, String outcome, String provider) {

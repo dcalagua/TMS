@@ -83,7 +83,7 @@ public class AutoPlanningService {
     private final TripRepository tripRepository;
     private final TripService tripService;
     private final PlanningEngines engines;
-    private final RoutingPort routingPort;
+    private final PlanningTravelResolver travelResolver;
     private final DestinationLookupPort destinationLookupPort;
     private final OriginLookupPort originLookupPort;
     private final OrderPlanningPort orderPlanningPort;
@@ -110,7 +110,9 @@ public class AutoPlanningService {
         this.tripRepository = tripRepository;
         this.tripService = tripService;
         this.engines = engines;
-        this.routingPort = routingPort;
+        // One resolver for automatic planning, the engine comparison and the fleet simulator, so the
+        // three cannot measure the same day differently (ADR-034 scale addendum).
+        this.travelResolver = new PlanningTravelResolver(routingPort);
         this.destinationLookupPort = destinationLookupPort;
         this.originLookupPort = originLookupPort;
         this.orderPlanningPort = orderPlanningPort;
@@ -263,10 +265,14 @@ public class AutoPlanningService {
      * and apply cannot disagree about what the day looked like.
      */
     private record Snapshot(PlanningInput input, List<UnplannedOrder> excludedByCalendar,
-            Map<UUID, String> orderNumbers, Map<UUID, String> vehicleCodes) {
+            Map<UUID, String> orderNumbers, Map<UUID, String> vehicleCodes, Map<UUID, MasterReference> places) {
     }
 
     private Snapshot snapshot(CompanyScope scope, PlanningRun run) {
+        return snapshot(scope, run, Set.of());
+    }
+
+    private Snapshot snapshot(CompanyScope scope, PlanningRun run, Set<UUID> extraDepots) {
         List<PlannableOrder> eligible = loadEligibleOrders(scope, run);
         List<VehicleCapacityReference> vehicles = loadFreeVehicles(scope, run);
         List<RouteTemplate> routes =
@@ -301,8 +307,8 @@ public class AutoPlanningService {
         // Distances resolved once, here, and handed to the engine as data (JOB 05). The engine
         // stays a pure function of its input, which is what makes a proposal reproducible - see
         // TravelMatrix. An engine that ignores them, like HEURISTIC_V1, simply does not look.
-        Map<UUID, MasterReference> places = resolvePlaces(scope, run, plannable);
-        TravelMatrix travel = resolveTravel(scope, run, plannable, places);
+        Map<UUID, MasterReference> places = resolvePlaces(scope, run, plannable, extraDepots);
+        TravelMatrix travel = resolveTravel(scope, run, plannable, places, extraDepots);
         Map<UUID, Integer> serviceMinutes = new LinkedHashMap<>();
 
         // ADR-022 section 5: the orders with a measured line, in one query, so the engine re-stacks
@@ -314,14 +320,17 @@ public class AutoPlanningService {
 
         PlanningInput input = new PlanningInput(run.originId(), run.planningDate(), plannable, vehicles, routes,
                 travel, serviceMinutes, PlanningShift.DEFAULT, geometry);
-        return new Snapshot(input, excluded, orderNumbers, vehicleCodes);
+        return new Snapshot(input, excluded, orderNumbers, vehicleCodes, places);
     }
 
     /** The origin and every destination of the day, in one batched lookup each. */
     private Map<UUID, MasterReference> resolvePlaces(CompanyScope scope, PlanningRun run,
-            List<PlannableOrder> plannable) {
+            List<PlannableOrder> plannable, Set<UUID> extraDepots) {
         Map<UUID, MasterReference> places = new LinkedHashMap<>();
-        places.putAll(originLookupPort.findAllInCompany(Set.of(run.originId()), scope.companyId()));
+        Set<UUID> depots = new java.util.LinkedHashSet<>();
+        depots.add(run.originId());
+        depots.addAll(extraDepots);
+        places.putAll(originLookupPort.findAllInCompany(depots, scope.companyId()));
         Set<UUID> destinationIds =
                 plannable.stream().map(PlannableOrder::destinationId).collect(Collectors.toSet());
         if (!destinationIds.isEmpty()) {
@@ -331,57 +340,43 @@ public class AutoPlanningService {
     }
 
     /**
-     * Every leg the engine could need: origin to each destination, and each destination to every
-     * other.
+     * Every leg the engine could need: origin (and any extra depot) to each destination, and each
+     * destination to every other - asked as one matrix through {@link PlanningTravelResolver}.
      *
-     * <p>Asked as one matrix rather than leg by leg, so a day with fifteen destinations costs one
-     * call into routing instead of two hundred and forty. Places with no coordinates are simply
-     * absent - the matrix reports them unknown and every distance-aware decision degrades to the
-     * behaviour it had before V38.
-     *
-     * <p><b>A partial answer is discarded, and that is not fastidiousness.</b> Routing bounds what
-     * one call may cost and answers a large request in part rather than refusing it (ADR-010:
-     * routing never fails a decision). Handing the engines half a matrix would be worse than
-     * handing them none: {@code TravelMatrix} reads an absent leg as zero kilometres, so
-     * {@code PlanningEngineV2.nearest} would rank every unmeasured destination as the closest one
-     * and sequence the day towards exactly the stops nobody could measure, while
-     * {@code PlanningShift} passed trips whose driving time had been silently undercounted. Zero
-     * legs is a supported, tested state - both engines then behave as they did before V38 - and a
-     * measurable half is not. The day is either measured or it is not, and the log says which.
+     * <p>Places with no coordinates are absent and every distance-aware decision degrades to the
+     * behaviour it had before V38. A day is no longer planned without distances because it is
+     * large: routing answers every leg (beyond its budget with the local estimate, marked FALLBACK)
+     * and the resolver fills any leg still missing the same way (ADR-034 scale addendum). Only a
+     * leg nobody can even estimate makes the day fall back to no distances, as before - a half
+     * matrix is still worse than none, because an absent leg reads as zero kilometres.
      */
     private TravelMatrix resolveTravel(CompanyScope scope, PlanningRun run, List<PlannableOrder> plannable,
-            Map<UUID, MasterReference> places) {
+            Map<UUID, MasterReference> places, Set<UUID> extraDepots) {
         List<UUID> ids = new ArrayList<>();
         ids.add(run.originId());
+        ids.addAll(extraDepots);
         plannable.stream().map(PlannableOrder::destinationId).distinct().forEach(ids::add);
+        return travelResolver.resolve(scope.companyId(), ids, places);
+    }
 
-        Map<GeoPoint, UUID> idByPoint = new LinkedHashMap<>();
-        List<GeoPoint> points = new ArrayList<>();
-        for (UUID id : ids.stream().distinct().toList()) {
-            MasterReference place = places.get(id);
-            GeoPoint point = place == null ? null : GeoPoint.of(place.latitude(), place.longitude());
-            if (point != null && idByPoint.putIfAbsent(point, id) == null) {
-                points.add(point);
-            }
-        }
-        if (points.size() < 2) {
-            return TravelMatrix.EMPTY;
-        }
+    // --- the fleet simulator's day (ADR-040) -----------------------------------------------------
 
-        // Every ordered pair except the diagonal - what a complete answer for these points is.
-        int wanted = points.size() * (points.size() - 1);
-        var answered = routingPort.matrix(scope.companyId(), points, points);
-        if (answered.size() < wanted) {
-            log.warn("auto-plan: routing measured {} of the {} legs between this run's {} located places;"
-                    + " planning this run without distances rather than on a partial matrix.",
-                    answered.size(), wanted, points.size());
-            return TravelMatrix.EMPTY;
-        }
+    /**
+     * The day a fleet simulation starts from: the run's eligible, serviceable orders, its free
+     * fleet, and a travel matrix that also covers {@code extraDepots} (a second warehouse the
+     * simulator may try). Writes nothing.
+     *
+     * @param excludedByCalendar orders the calendar keeps off this date in every scenario alike
+     * @param places             the run's origin, the extra depots and every destination, as resolved
+     */
+    public record SimulationDay(PlanningInput input, int excludedByCalendar, Map<UUID, MasterReference> places) {
+    }
 
-        TravelMatrix.Builder builder = new TravelMatrix.Builder();
-        answered.forEach((leg, estimate) ->
-                builder.add(idByPoint.get(leg.origin()), idByPoint.get(leg.destination()), estimate));
-        return builder.build();
+    @Transactional(readOnly = true)
+    public SimulationDay simulationDay(CompanyScope scope, UUID runId, Set<UUID> extraDepots) {
+        PlanningRun run = requireDraftRun(scope, runId);
+        Snapshot snapshot = snapshot(scope, run, extraDepots == null ? Set.of() : extraDepots);
+        return new SimulationDay(snapshot.input(), snapshot.excludedByCalendar().size(), snapshot.places());
     }
 
     private PlanningProposal propose(CompanyScope scope, Snapshot snapshot, PlanningEngine engine) {

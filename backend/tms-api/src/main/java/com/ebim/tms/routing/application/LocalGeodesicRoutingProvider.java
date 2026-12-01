@@ -69,8 +69,27 @@ public class LocalGeodesicRoutingProvider implements RoutingProviderAdapter {
         BigDecimal roadKm = GeodesicDistance.estimatedRoadKm(origin, destination);
         // Stamped at the precision the cache keeps, so this answer and the one later read back from
         // tms.travel_estimate carry the same instant - see TravelEstimateRow.STORED_PRECISION.
-        return Optional.of(TravelEstimate.computed(roadKm, durationFor(roadKm), NAME, RoutingSource.FALLBACK,
+        return Optional.of(estimateAt(origin, destination,
                 OffsetDateTime.now(clock).truncatedTo(TravelEstimateRow.STORED_PRECISION)));
+    }
+
+    /**
+     * The same estimate stamped with an instant the caller already holds - what a bulk matrix uses
+     * so a quarter of a million legs share one timestamp instead of carrying one each (ADR-034 scale
+     * addendum: the timestamp was the largest part of a cached-in-memory leg).
+     */
+    TravelEstimate estimateAt(GeoPoint origin, GeoPoint destination, OffsetDateTime stampedAt) {
+        BigDecimal roadKm = GeodesicDistance.estimatedRoadKm(origin, destination);
+        return TravelEstimate.computed(roadKm, durationFor(roadKm), NAME, RoutingSource.FALLBACK, stampedAt);
+    }
+
+    /** Durations of whole minutes up to a day, shared: a large matrix repeats the same few hundred. */
+    private static final Duration[] MINUTES = new Duration[24 * 60 + 1];
+
+    static {
+        for (int minute = 0; minute < MINUTES.length; minute++) {
+            MINUTES[minute] = Duration.ofMinutes(minute);
+        }
     }
 
     /**
@@ -113,6 +132,7 @@ public class LocalGeodesicRoutingProvider implements RoutingProviderAdapter {
         BigDecimal minutes = roadKm
                 .multiply(BigDecimal.valueOf(60))
                 .divide(BigDecimal.valueOf(speedKph), 0, RoundingMode.CEILING);
-        return Duration.ofMinutes(minutes.longValueExact());
+        long whole = minutes.longValueExact();
+        return whole >= 0 && whole < MINUTES.length ? MINUTES[(int) whole] : Duration.ofMinutes(whole);
     }
 }

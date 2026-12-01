@@ -55,7 +55,7 @@ final class ProposalMeter {
             distinctVehicles.add(trip.vehicleId());
             plannedOrders += trip.orderIds().size();
 
-            Run run = drive(input, stopsOf(trip, orders));
+            Run run = drive(input, input.originOf(trip.vehicleId()), stopsOf(trip, orders));
             totalKm = totalKm.add(run.km());
             totalMinutes += run.minutes();
             for (UUID orderId : trip.orderIds()) {
@@ -109,7 +109,12 @@ final class ProposalMeter {
 
     /** One open run from the origin: kilometres, driving plus service minutes, arrival per stop. */
     static Run drive(PlanningInput input, List<UUID> stops) {
-        UUID at = input.originId();
+        return drive(input, input.originId(), stops);
+    }
+
+    /** The same run from {@code origin} - a vehicle's own depot when the day has more than one. */
+    static Run drive(PlanningInput input, UUID origin, List<UUID> stops) {
+        UUID at = origin;
         BigDecimal km = BigDecimal.ZERO;
         long minutes = 0;
         Map<UUID, Long> arrivals = new LinkedHashMap<>();

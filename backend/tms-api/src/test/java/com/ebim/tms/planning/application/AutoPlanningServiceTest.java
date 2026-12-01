@@ -645,8 +645,28 @@ class AutoPlanningServiceTest {
             assertThat(view.kpis().totalDistanceKm()).isGreaterThan(BigDecimal.ZERO);
         }
 
+        /**
+         * ADR-034 scale addendum: a day is no longer planned without distances because routing
+         * left legs out. The missing ones are the local estimate, and the KPIs say "estimated".
+         */
         @Test
-        @DisplayName("a routing answer missing legs is discarded rather than half believed")
+        @DisplayName("a routing answer missing legs is completed with the local estimate, not dropped")
+        void partialMatrixIsCompletedWithTheEstimate() {
+            geocodedDay();
+            answerLegs(1);
+            when(routingPort.quickEstimate(any(), any())).thenReturn(java.util.Optional.of(leg()));
+            order("a", 1_000);
+            vehicle("truck", 10_000);
+
+            AutoPlanView view = service.preview(SCOPE, RUN, "PLANNING_V2");
+
+            assertThat(view.proposed()).hasSize(1);
+            assertThat(view.kpis().totalDistanceKm()).isGreaterThan(BigDecimal.ZERO);
+            assertThat(view.kpis().distanceEstimated()).isTrue();
+        }
+
+        @Test
+        @DisplayName("a leg nobody can even estimate still makes the day plan without distances")
         void partialMatrixIsDiscarded() {
             geocodedDay();
             answerLegs(1);

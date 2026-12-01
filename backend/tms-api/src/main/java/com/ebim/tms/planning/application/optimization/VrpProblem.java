@@ -53,11 +53,25 @@ public record VrpProblem(
      * @param latestEnd      minute of the day the last service must have finished by
      *                       ({@code Double.MAX_VALUE} for none) - the shift (JOB 05)
      * @param skills         what this vehicle can do; a job lists the skills it needs
+     * @param startIndex     the depot this vehicle leaves from, or null for {@link #depotIndex()}.
+     *                       Multi-depot (ADR-034 scale addendum): a company with two warehouses
+     *                       plans one fleet out of both
      */
-    public record Vehicle(String id, int[] capacity, double earliestStart, double latestEnd, Set<String> skills) {
+    public record Vehicle(String id, int[] capacity, double earliestStart, double latestEnd, Set<String> skills,
+            Integer startIndex) {
 
         public Vehicle {
             skills = skills == null ? Set.of() : Set.copyOf(skills);
+        }
+
+        /** A vehicle leaving from the problem's depot - the single-depot shape. */
+        public Vehicle(String id, int[] capacity, double earliestStart, double latestEnd, Set<String> skills) {
+            this(id, capacity, earliestStart, latestEnd, skills, null);
+        }
+
+        /** Where this vehicle starts in {@code problem}. */
+        public int startIn(VrpProblem problem) {
+            return startIndex == null ? problem.depotIndex() : startIndex;
         }
     }
 
@@ -116,5 +130,16 @@ public record VrpProblem(
             timeLimit = timeLimit == null || timeLimit.isNegative() || timeLimit.isZero()
                     ? Duration.ofSeconds(10) : timeLimit;
         }
+
+        /** The same search with another wall-clock ceiling - what a bounded caller (the fleet simulator) asks for. */
+        public Settings withTimeLimit(Duration ceiling) {
+            return new Settings(maxIterations, maxIterationsWithoutImprovement, ceiling, seed, vehicleFixedCostKm,
+                    relaxWindows);
+        }
+    }
+
+    /** The same distances and settings with another fleet and other jobs - one part of a partitioned problem. */
+    public VrpProblem restrictedTo(List<Vehicle> someVehicles, List<Job> someJobs) {
+        return new VrpProblem(depotIndex, distanceKm, travelMinutes, someVehicles, someJobs, settings);
     }
 }
