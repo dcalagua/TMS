@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Box, Button, Tooltip, Typography } from "@mui/material";
+import { Alert, Box, Button, Chip, Tooltip, Typography } from "@mui/material";
 import {
   AddRounded, DeleteOutlineRounded, EditRounded, NetworkCheckRounded, RouterRounded, GpsFixedRounded,
 } from "@mui/icons-material";
@@ -23,6 +23,7 @@ import { GpsConnectionDrawer } from "./GpsConnectionDrawer";
 import { GpsDevicesDrawer } from "./GpsDevicesDrawer";
 import { SecretRevealDrawer } from "./SecretRevealDrawer";
 import { connectionState, intervalLabel, providerName, webhookUrl } from "./gpsProviders";
+import { vendorOfConnection } from "./gpsVendorCatalogue";
 
 type Editing = { connection: GpsConnection | null } | null;
 type Devices = { connection: GpsConnection; test: boolean } | null;
@@ -116,7 +117,15 @@ export function GpsProvidersPage() {
       key: "name", header: t("Proveedor"), minWidth: 200,
       render: (connection) => (
         <Box>
-          <Typography variant="body2" sx={{ fontWeight: 600 }}>{connection.displayName}</Typography>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, flexWrap: "wrap" }}>
+            <Typography variant="body2" sx={{ fontWeight: 600 }}>{connection.displayName}</Typography>
+            {(() => {
+              const vendor = vendorOfConnection(connection.displayName);
+              return vendor && vendor.region === "PE"
+                ? <Chip size="small" variant="outlined" color="primary" label={t("Perú · {{name}}", { name: t(vendor.name) })} />
+                : null;
+            })()}
+          </Box>
           <Typography variant="caption" color="text.secondary">
             {t(providerName(connection.provider))}{connection.accountLabel ? ` · ${connection.accountLabel}` : ""}
           </Typography>

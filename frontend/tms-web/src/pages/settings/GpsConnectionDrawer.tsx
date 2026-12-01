@@ -2,12 +2,14 @@ import { useState } from "react";
 import {
   Alert, Box, Button, Collapse, FormControlLabel, MenuItem, Stack, Switch, TextField, Typography,
 } from "@mui/material";
-import { GpsFixedRounded, KeyRounded, TuneRounded } from "@mui/icons-material";
+import { ArrowBackRounded, ChecklistRounded, GpsFixedRounded, KeyRounded, TuneRounded } from "@mui/icons-material";
 import type { GpsConnection, GpsConnectionRequest, GpsProvider } from "../../shared/api/gpsProvidersApi";
 import { FormDrawer } from "../../shared/ui/components";
 import { t } from "../../lib/i18n";
 import { fmtDateTime } from "../../lib/locale";
 import { GPS_PROVIDERS, POLL_INTERVALS, intervalLabel, providerHelp, providerName } from "./gpsProviders";
+import { GpsVendorPicker } from "./GpsVendorPicker";
+import type { GpsVendor } from "./gpsVendorCatalogue";
 
 interface Props {
   /** `null` = alta de una conexión nueva. */
@@ -62,6 +64,16 @@ export function GpsConnectionDrawer({ connection, readOnly, saving, error, webho
   const [mapping, setMapping] = useState<Record<string, string>>(connection?.fieldMapping ?? {});
   const [showMapping, setShowMapping] = useState(false);
   const [dirty, setDirty] = useState(false);
+  // Alta: primero se elige el proveedor del catálogo; editar salta este paso.
+  const [vendor, setVendor] = useState<GpsVendor | null>(null);
+  const choosing = !editing && !readOnly && vendor === null;
+
+  function chooseVendor(chosen: GpsVendor) {
+    setVendor(chosen);
+    setProvider(chosen.provider);
+    if (chosen.id !== "generic") setDisplayName(chosen.name);
+    if (chosen.sourceSlug) setSourceSlug(chosen.sourceSlug);
+  }
 
   const polled = provider !== "GENERIC_WEBHOOK";
   const keepCredential = editing && connection.accessConfigured;
@@ -100,15 +112,15 @@ export function GpsConnectionDrawer({ connection, readOnly, saving, error, webho
     <FormDrawer
       open
       icon={<GpsFixedRounded />}
-      title={editing ? connection.displayName : t("Nuevo proveedor GPS")}
-      subtitle={t(providerHelp(provider))}
+      title={editing ? connection.displayName : choosing ? t("Elija su proveedor") : t("Nuevo proveedor GPS")}
+      subtitle={choosing ? t("Proveedores GPS del mercado peruano y plataformas globales.") : t(providerHelp(provider))}
       size="md"
       dirty={dirty && !readOnly}
       onClose={onClose}
       footer={(
         <>
           <Button onClick={onClose}>{readOnly ? t("Cerrar") : t("Cancelar")}</Button>
-          {!readOnly && (
+          {!readOnly && !choosing && (
             <Button variant="contained" disabled={saving || invalid} onClick={submit}>
               {editing ? t("Guardar") : t("Conectar")}
             </Button>
@@ -116,8 +128,23 @@ export function GpsConnectionDrawer({ connection, readOnly, saving, error, webho
         </>
       )}
     >
+      {choosing ? <GpsVendorPicker onChoose={chooseVendor} /> : (
       <Stack spacing={2}>
         {error && <Alert severity="error">{error}</Alert>}
+        {vendor && (
+          <Alert severity="info" variant="outlined" icon={<ChecklistRounded />} action={(
+            <Button color="inherit" size="small" startIcon={<ArrowBackRounded />} onClick={() => setVendor(null)}>
+              {t("Cambiar")}
+            </Button>
+          )}>
+            <Typography variant="body2" sx={{ fontWeight: 700 }}>
+              {t("Qué pedirle a {{name}}", { name: t(vendor.name) })}
+            </Typography>
+            <Box component="ul" sx={{ m: 0, pl: 2.25 }}>
+              {vendor.askFor.map((item) => <li key={item}><Typography variant="caption">{t(item)}</Typography></li>)}
+            </Box>
+          </Alert>
+        )}
         <TextField
           select label={t("Proveedor")} value={provider} disabled={editing || readOnly} fullWidth size="small"
           onChange={(event) => touch(setProvider)(event.target.value as GpsProvider)}
@@ -237,6 +264,7 @@ export function GpsConnectionDrawer({ connection, readOnly, saving, error, webho
           {t("Solo se guardan posiciones de vehículos con un viaje en ruta. Una posición informa: nunca cierra una parada ni cambia un viaje.")}
         </Typography>
       </Stack>
+      )}
     </FormDrawer>
   );
 }
