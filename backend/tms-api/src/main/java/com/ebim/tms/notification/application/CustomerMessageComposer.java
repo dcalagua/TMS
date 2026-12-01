@@ -38,6 +38,9 @@ public final class CustomerMessageComposer {
         values.put("transportista", firstNonBlank(facts.carrierName(), "nuestro transportista"));
         values.put("placa", facts.plate());
         values.put(CustomerMessageTemplates.LINK, null);
+        values.put(CustomerMessageTemplates.AMOUNT_COLLECTED, null);
+        values.put(CustomerMessageTemplates.COLLECTION_SENTENCE, null);
+        values.put(CustomerMessageTemplates.RECEIPT_LINK, null);
         return values;
     }
 
@@ -82,6 +85,42 @@ public final class CustomerMessageComposer {
             return "mañana";
         }
         return "el " + DAY.format(date);
+    }
+
+    /**
+     * What the customer paid at the door, in one sentence (V93, ADR-041): «Pagaste S/ 150.00 en efectivo.»,
+     * «Pagaste S/ 150.00 (Efectivo, Yape/Plin).», and «Quedan S/ 50.00 a crédito.» when something was left
+     * on account. Null when nothing was collected - the placeholder then renders as nothing.
+     */
+    public static String collectionSentence(String currency, java.math.BigDecimal paid, java.math.BigDecimal onCredit,
+            java.util.List<com.ebim.tms.shared.reference.CashPaymentMethod> methods) {
+        StringBuilder sentence = new StringBuilder();
+        java.util.List<com.ebim.tms.shared.reference.CashPaymentMethod> money = methods == null ? java.util.List.of()
+                : methods.stream().filter(com.ebim.tms.shared.reference.CashPaymentMethod::isMoney).toList();
+        if (paid != null && paid.signum() > 0) {
+            sentence.append("Pagaste ").append(com.ebim.tms.shared.notification.CustomerDisclosure.money(currency, paid));
+            if (money.size() == 1) {
+                sentence.append(switch (money.get(0)) {
+                    case CASH -> " en efectivo";
+                    case TRANSFER -> " por transferencia";
+                    case YAPE_PLIN -> " con Yape/Plin";
+                    case CHECK -> " con cheque";
+                    case CREDIT -> "";
+                });
+            } else if (money.size() > 1) {
+                sentence.append(" (").append(String.join(", ", money.stream()
+                        .map(com.ebim.tms.shared.reference.CashPaymentMethod::label).toList())).append(')');
+            }
+            sentence.append('.');
+        }
+        if (onCredit != null && onCredit.signum() > 0) {
+            if (!sentence.isEmpty()) {
+                sentence.append(' ');
+            }
+            sentence.append("Quedan ").append(com.ebim.tms.shared.notification.CustomerDisclosure.money(currency, onCredit))
+                    .append(" a crédito.");
+        }
+        return sentence.isEmpty() ? null : sentence.toString();
     }
 
     /** The first word of a contact's name - «Hola María», not «Hola María Fernanda Quispe Huamán». */

@@ -119,6 +119,20 @@ class TenantSuspensionCoverageTest {
         assertThat(uncovered).isEmpty();
     }
 
+    /**
+     * V93 (ADR-041, ADR-029 addendum 3): {@code GET /public/tracking/{token}/proof-of-delivery} is a new
+     * anonymous route, and a read - ADR-021 keeps reads open while a tenant is suspended, exactly as the
+     * tracking page itself. It must stay a read: a write there would be unscoped and outside the filter,
+     * so this fails the day someone adds one instead of listing it in {@link #UNSCOPED_API_WRITES}.
+     */
+    @Test
+    @DisplayName("the public delivery receipt is a read: no write route exists on it")
+    void publicReceiptIsARead() throws ClassNotFoundException {
+        assertThat(writeRoutes())
+                .filteredOn(route -> route.path().contains("/public/") && route.path().contains("proof-of-delivery"))
+                .isEmpty();
+    }
+
     @Test
     @DisplayName("the order connector webhooks exist as listed and enforce the lifecycle in the service")
     void connectorWebhooksEnforceTheLifecycle() throws ClassNotFoundException, IOException {

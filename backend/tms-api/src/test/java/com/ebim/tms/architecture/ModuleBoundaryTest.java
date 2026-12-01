@@ -113,6 +113,20 @@ class ModuleBoundaryTest {
                     .allowEmptyShould(true);
 
     /**
+     * The PDF library is a file-format detail of the delivery receipt (ADR-041 section 3), the way POI is
+     * one of the import: only {@code shared.pdf} draws a PDF, and every module hands it a
+     * {@code DeliveryReceipt} of words and images. Swapping PDFBox is then a change to one package.
+     */
+    @ArchTest
+    static final ArchRule pdf_library_stays_inside_shared_pdf =
+            noClasses()
+                    .that().resideOutsideOfPackage(ROOT + ".shared.pdf..")
+                    .should().dependOnClassesThat().resideInAnyPackage("org.apache.pdfbox..")
+                    .because("Apache PDFBox is a file-format detail of the delivery receipt, not an "
+                            + "architectural building block")
+                    .allowEmptyShould(true);
+
+    /**
      * The Anthropic SDK is a vendor detail of the AI module (ADR-030), the way Apache POI is a
      * file-format detail of the import. Everything else asks a port in {@code shared.reference}; so
      * changing the model, the vendor or the SDK version is a change to {@code com.ebim.tms.ai} and the

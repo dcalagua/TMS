@@ -54,6 +54,15 @@ public class PublicApiPaths {
     }
 
     /**
+     * The «Constancia de entrega» of a tracking link (V93, ADR-041, ADR-029 addendum 3): {@code GET} only,
+     * the token and the literal {@code proof-of-delivery}. A PDF of what the page already shows, plus the
+     * photos, the signature and what was collected; every refusal is the page's 404.
+     */
+    public String trackingProofOfDelivery() {
+        return properties.basePath() + "/public/tracking/*/proof-of-delivery";
+    }
+
+    /**
      * The tracking widget lookup (V86, ADR-029 addendum 2): {@code POST} only, the literal {@code widget}, a
      * public widget key and the literal {@code lookup}. An order number and the consignee's last four phone
      * digits for a short-lived tracking link; every refusal is the same 404.

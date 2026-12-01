@@ -18,7 +18,10 @@ public final class EmailTemplateKeys {
 
     /** What every email template is given. {@code enlace} is the tracking link, or empty. */
     public static final List<String> VARIABLES = List.of("cliente", "pedido", "referencia", "empresa", "destino",
-            "ventana", "eta", "transportista", "placa", "enlace", "mensaje", "evento");
+            "ventana", "eta", "transportista", "placa", "enlace", "mensaje", "evento",
+            // V93 (ADR-041): what was collected at the door and the delivery receipt PDF, filled on the
+            // delivery notices and empty on the others.
+            "monto_cobrado", "cobro", "constancia");
 
     private static final Map<CustomerNoticeType, String> KEYS = new EnumMap<>(CustomerNoticeType.class);
 

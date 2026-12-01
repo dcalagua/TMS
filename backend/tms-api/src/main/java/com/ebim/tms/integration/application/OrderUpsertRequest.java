@@ -42,7 +42,8 @@ public record OrderUpsertRequest(
         BigDecimal declaredVolumeM3,
         BigDecimal declaredPallets,
         List<@Valid @NotNull LineRequest> lines,
-        Boolean markReadyForPlanning) {
+        Boolean markReadyForPlanning,
+        @Valid CashOnDeliveryRequest cashOnDelivery) {
 
     public OrderUpsertRequest {
         lines = lines == null ? List.of() : List.copyOf(lines);
@@ -80,10 +81,24 @@ public record OrderUpsertRequest(
         }
     }
 
+    /**
+     * The amount to collect on delivery (V93, ADR-041, contract v1.2, additive): currency (ISO 4217),
+     * amount and the accepted methods (CASH, TRANSFER, YAPE_PLIN, CHECK, CREDIT). Absent leaves the
+     * order's terms untouched; present sets or replaces them.
+     */
+    public record CashOnDeliveryRequest(
+            @NotBlank @Size(max = 3) String currency,
+            @NotNull BigDecimal amount,
+            @NotNull @Size(min = 1, max = 5) List<@NotBlank String> acceptedMethods,
+            @Size(max = 500) String notes) {
+    }
+
     public OrderIntakeCommand toCommand() {
         return new OrderIntakeCommand(externalSource, externalReference, originCode, destinationCode, customerName,
                 customerReference, serviceDate, priority, requestedWindowStart, requestedWindowEnd, declaredWeightKg,
                 declaredVolumeM3, declaredPallets, lines.stream().map(LineRequest::toCommandLine).toList(),
-                markReadyForPlanning != null && markReadyForPlanning);
+                markReadyForPlanning != null && markReadyForPlanning,
+                cashOnDelivery == null ? null : new OrderIntakeCommand.CashOnDelivery(cashOnDelivery.currency(),
+                        cashOnDelivery.amount(), cashOnDelivery.acceptedMethods(), cashOnDelivery.notes()));
     }
 }

@@ -22,4 +22,12 @@ public interface LatestPositionPort {
 
     /** The trip's most recent positions, oldest first, at most {@code limit}. */
     List<ReportedPosition> recentTrack(UUID companyId, UUID tripId, int limit);
+
+    /**
+     * Kilometres each trip was driven, as its retained positions draw them: the great-circle sum of
+     * consecutive positions, ignoring jitter under {@code 15 m}. A trip with fewer than two positions
+     * is absent - "no figure", never zero (the driver scorecard, ADR-041 section 2). An estimate: a
+     * straight line between two fixes is shorter than the road between them.
+     */
+    Map<UUID, java.math.BigDecimal> drivenKmByTrip(UUID companyId, Collection<UUID> tripIds);
 }

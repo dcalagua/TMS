@@ -2,6 +2,7 @@ package com.ebim.tms.orders.api;
 
 import com.ebim.tms.orders.application.PublicSurveyRequest;
 import com.ebim.tms.orders.application.PublicSurveyView;
+import com.ebim.tms.orders.application.PublicTrackingProjector;
 import com.ebim.tms.orders.application.PublicTrackingService;
 import com.ebim.tms.orders.application.PublicTrackingView;
 import com.ebim.tms.orders.application.PublicWidgetLookupRequest;
@@ -16,10 +17,13 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -77,6 +81,38 @@ public class PublicTrackingController {
             return ResponseEntity.ok()
                     .cacheControl(CacheControl.noStore())
                     .body(service.view(token));
+        } catch (ResourceNotFoundException miss) {
+            rateLimiter.recordMiss(client);
+            throw miss;
+        }
+    }
+
+    /**
+     * The «Constancia de entrega» as a PDF (V93, ADR-041 section 3, ADR-029 addendum 3): the same token,
+     * the same limits and the same 404 for every refusal as the page - and for an order not handed over
+     * yet. {@code attachment}, {@code no-store}, named after the order number. Rendering costs more than a
+     * JSON read, so a throttled caller is refused before anything is read.
+     */
+    @GetMapping("/{token}/proof-of-delivery")
+    @Operation(summary = "Download the delivery receipt (PDF) of the order behind a tracking link",
+            description = "No authentication: the token is the credential. 404 for an unknown, expired or revoked "
+                    + "link and for an order not delivered yet. Rate limited per client address (429).")
+    public ResponseEntity<byte[]> proofOfDelivery(@PathVariable String token, HttpServletRequest request) {
+        String client = request.getRemoteAddr();
+        String tokenKey = TrackingToken.isWellFormed(token) ? TrackingToken.hashOf(token) : "malformed";
+        long wait = rateLimiter.admit(client, tokenKey);
+        if (wait > 0) {
+            throw new RateLimitedException(wait);
+        }
+        try {
+            PublicTrackingProjector.ReceiptFile file = service.receipt(token);
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                            .filename(file.fileName(), StandardCharsets.UTF_8).build().toString())
+                    .contentType(MediaType.APPLICATION_PDF)
+                    .contentLength(file.content().length)
+                    .cacheControl(CacheControl.noStore())
+                    .body(file.content());
         } catch (ResourceNotFoundException miss) {
             rateLimiter.recordMiss(client);
             throw miss;
