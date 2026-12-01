@@ -140,6 +140,56 @@ class PlanningTravelResolverTest {
         assertThat(lastStall - firstStall + 1).isEqualTo(15);
     }
 
+    @Test
+    @DisplayName("stalls a few metres apart are one site too: one truck, one after another")
+    void nearbyStallsStayTogether() {
+        place("origin", "-12.270000", "-76.870000");
+        List<PlannableOrder> orders = new ArrayList<>();
+        List<UUID> ids = new ArrayList<>(List.of(ORIGIN));
+        for (int i = 1; i <= 15; i++) {
+            // ~0-30 m apart around the market's door.
+            UUID stall = place("stall-" + i, String.valueOf(-12.054600 + (i % 4) * 0.0001),
+                    String.valueOf(-76.970700 + (i % 3) * 0.0001));
+            ids.add(stall);
+            orders.add(order("MKT-" + i, stall, 40));
+        }
+        for (int i = 0; i < 12; i++) {
+            UUID shop = place("shop-" + i, String.valueOf(-11.95 - i * 0.01), String.valueOf(-77.06 + i * 0.006));
+            ids.add(shop);
+            orders.add(order("SHOP-" + i, shop, 150));
+        }
+        PlanningProposal proposal = plan(orders, ids, List.of(vehicle("T1", 1500), vehicle("T2", 1500), vehicle("T3", 1500)));
+
+        assertThat(proposal.trips().stream().filter(trip -> trip.orderIds().contains(id("MKT-1"))).toList())
+                .singleElement()
+                .satisfies(trip -> assertThat(trip.orderIds()).contains(id("MKT-15"), id("MKT-7")));
+    }
+
+    @Test
+    @DisplayName("a site bigger than any truck is still served, split across trucks")
+    void aSiteBiggerThanATruckIsSplit() {
+        place("origin", "-12.270000", "-76.870000");
+        List<PlannableOrder> orders = new ArrayList<>();
+        List<UUID> ids = new ArrayList<>(List.of(ORIGIN));
+        for (int i = 1; i <= 15; i++) {
+            UUID stall = place("stall-" + i, "-12.054500", "-77.017000");
+            ids.add(stall);
+            orders.add(order("MKT-" + i, stall, 200));  // 3 000 kg in all, trucks of 1 500 kg
+        }
+        PlanningProposal proposal = plan(orders, ids, List.of(vehicle("T1", 1500), vehicle("T2", 1500), vehicle("T3", 1500)));
+
+        assertThat(proposal.unplanned()).isEmpty();
+        assertThat(proposal.trips()).hasSizeGreaterThanOrEqualTo(2);
+    }
+
+    private PlanningProposal plan(List<PlannableOrder> orders, List<UUID> ids, List<VehicleCapacityReference> fleet) {
+        TravelMatrix matrix = resolver.resolve(COMPANY, ids, places);
+        PlanningInput input = new PlanningInput(ORIGIN, DATE, orders, fleet, List.of(), matrix, Map.of(),
+                new PlanningShift(LocalTime.of(6, 0), Duration.ofHours(10)));
+        return new OptimizedVrpPlanningEngine(new JspritRouteSequenceOptimizer(),
+                new RouteOptimizationProperties(1500, 300, Duration.ofMinutes(5), 4711L, 50.0)).plan(input);
+    }
+
     private static PlannableOrder order(String number, UUID destination, double weightKg) {
         return new PlannableOrder(id(number), number, ORIGIN, destination, null, null, DATE, "NORMAL",
                 null, null, BigDecimal.valueOf(weightKg), BigDecimal.ONE, BigDecimal.ONE, null, null, OrderAmounts.NONE);
