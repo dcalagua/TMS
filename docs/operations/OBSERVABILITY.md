@@ -61,7 +61,7 @@ reads best. The correlation id is in the MDC, so it is a field in both JSON form
 ### Where the monitoring lives
 
 `ops/monitoring/` holds the Prometheus scrape example, the alert rules (`alerts.yml`, checked with
-`promtool`) and the Grafana dashboard (`grafana-dashboard-tms.json`). See `ops/monitoring/README.md`.
+`promtool`) and the Grafana dashboard (`grafana-dashboard-tms.json`); the header of `prometheus.yml` says how to wire them. `scripts/ops/check-monitoring.sh` validates all three (CI job `ops`).
 
 ## 2. Business metrics
 
