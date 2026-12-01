@@ -200,6 +200,25 @@ class DelayRiskApiIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
         List<Object> factors = JsonPath.read(body, "$.trips[0].factors[?(@.code == 'CARRIER')].lateRate");
         assertThat(((Number) factors.get(0)).doubleValue()).isEqualTo(1.0);
+
+        // Workstream E2: the narrowed reads carry the same trip-level answer. stops=false keeps every
+        // trip and its band and empties the stop lists (the live map); tripId keeps one trip, stops
+        // included (the trip workspace).
+        mockMvc.perform(as(get(BASE + "/trips").param("date", TOMORROW.toString()).param("stops", "false"),
+                        ADMIN_AUTH, COMPANY_A))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.trips.length()").value(2))
+                .andExpect(jsonPath("$.trips[0].tripId").value(slowTrip))
+                .andExpect(jsonPath("$.trips[0].band").value("HIGH"))
+                .andExpect(jsonPath("$.trips[0].stops.length()").value(0))
+                .andExpect(jsonPath("$.trips[1].stops.length()").value(0));
+        mockMvc.perform(as(get(BASE + "/trips").param("date", TOMORROW.toString()).param("tripId", fastTrip),
+                        ADMIN_AUTH, COMPANY_A))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.trips.length()").value(1))
+                .andExpect(jsonPath("$.trips[0].tripId").value(fastTrip))
+                .andExpect(jsonPath("$.trips[0].band").value("LOW"))
+                .andExpect(jsonPath("$.trips[0].stops.length()", greaterThan(0)));
     }
 
     @Test

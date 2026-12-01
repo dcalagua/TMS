@@ -236,7 +236,9 @@ export function TripWorkspacePage() {
    * no cambia el viaje ni avisa al cliente. */
   const riskEligible = !!detail && ["CONFIRMED", "READY_FOR_DISPATCH", "IN_TRANSIT"].includes(detail.trip.status)
     && canReadDelayRisk(hasPermission);
-  const delayRisk = useDelayRisk(companyId, detail?.trip.planningDate ?? null, riskEligible);
+  // Solo este viaje (E2): el resto del día no se dibuja aquí.
+  const delayRisk = useDelayRisk(companyId, detail?.trip.planningDate ?? null, riskEligible, undefined,
+    { tripId: detail?.trip.id });
   const stopRisks = useMemo(() => {
     const tripRisk = detail ? delayRisk.byTrip.get(detail.trip.id) : undefined;
     return new Map((tripRisk?.stops ?? []).map((stop) => [stop.stopId, stop] as const));

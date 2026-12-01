@@ -66,8 +66,9 @@ export function LiveMapPage() {
   });
 
   // ADR-036: el riesgo de retraso predicho por viaje. Informa; nunca cambia el viaje ni avisa al cliente.
+  // Una insignia por viaje: sin paradas (E2), que son el grueso de la respuesta.
   const risk = useDelayRisk(companyId, null, typeof hasPermission === "function" && canReadDelayRisk(hasPermission),
-    paused ? false : 60_000);
+    paused ? false : 60_000, { stops: false });
 
   const vehicles = useMemo(() => fleetQuery.data?.vehicles ?? [], [fleetQuery.data]);
   const visible = useMemo(() => sortVehicles(filterVehicles(vehicles, filters)), [vehicles, filters]);

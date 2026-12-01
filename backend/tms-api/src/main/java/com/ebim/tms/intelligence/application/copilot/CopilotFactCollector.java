@@ -8,7 +8,7 @@ import com.ebim.tms.intelligence.application.delayrisk.DelayRiskService;
 import com.ebim.tms.intelligence.application.delayrisk.DelayRiskViews;
 import com.ebim.tms.intelligence.application.delayrisk.RiskBand;
 import com.ebim.tms.planning.application.ControlTowerFilter;
-import com.ebim.tms.planning.application.ControlTowerService;
+import com.ebim.tms.planning.application.CachedMonitoringReads;
 import com.ebim.tms.planning.application.ControlTowerView;
 import com.ebim.tms.shared.api.PageQuery;
 import com.ebim.tms.shared.api.PageResponse;
@@ -40,13 +40,13 @@ public class CopilotFactCollector {
 
     private static final Logger log = LoggerFactory.getLogger(CopilotFactCollector.class);
 
-    private final ControlTowerService controlTowerService;
+    private final CachedMonitoringReads controlTower;
     private final FleetDocumentService fleetDocumentService;
     private final DelayRiskService delayRiskService;
 
-    public CopilotFactCollector(ControlTowerService controlTowerService, FleetDocumentService fleetDocumentService,
+    public CopilotFactCollector(CachedMonitoringReads controlTower, FleetDocumentService fleetDocumentService,
             DelayRiskService delayRiskService) {
-        this.controlTowerService = controlTowerService;
+        this.controlTower = controlTower;
         this.fleetDocumentService = fleetDocumentService;
         this.delayRiskService = delayRiskService;
     }
@@ -55,7 +55,8 @@ public class CopilotFactCollector {
         ControlTowerView tower = null;
         if (scope.has(Permission.MONITORING_TRANSPORT_READ)) {
             try {
-                tower = controlTowerService.overview(scope, new ControlTowerFilter(date, null, null, null));
+                // The same few-seconds-old overview the screen beside the briefing shows (workstream E2).
+                tower = controlTower.overview(scope, new ControlTowerFilter(date, null, null, null));
             } catch (RuntimeException failed) {
                 log.warn("Copilot could not read the control tower: {}", failed.getClass().getSimpleName());
             }

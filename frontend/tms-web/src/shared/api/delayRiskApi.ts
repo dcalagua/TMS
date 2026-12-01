@@ -142,13 +142,29 @@ export interface DelayRiskBacktest {
   }
 }
 
+/**
+ * Lo que una pantalla necesita de la respuesta (E2, `docs/performance/SCALE_10K_2026-12.md`): un
+ * viaje (`tripId`, el espacio de trabajo) o el resumen por viaje sin paradas (`stops: false`, el mapa
+ * en vivo y la tarjeta del modelo). Sin opciones, la respuesta completa de siempre.
+ */
+export type DelayRiskTripsOptions = { tripId?: string; stops?: boolean }
+
 export const delayRiskKeys = {
-  trips: (companyId: string, date: string | null) => ['intelligence', 'delay-risk', 'trips', companyId, date ?? 'today'] as const,
+  trips: (companyId: string, date: string | null, options?: DelayRiskTripsOptions) =>
+    ['intelligence', 'delay-risk', 'trips', companyId, date ?? 'today', options?.tripId ?? 'all',
+      options?.stops === false ? 'no-stops' : 'stops'] as const,
   backtest: (companyId: string, from: string, to: string) => ['intelligence', 'delay-risk', 'backtest', companyId, from, to] as const,
 }
 
-export function fetchDelayRiskTrips(companyId: string, date: string | null, signal?: AbortSignal): Promise<DelayRiskTrips> {
-  return apiRequest<DelayRiskTrips>(`${BASE}/trips`, { companyId, signal, query: date ? { date } : undefined })
+export function fetchDelayRiskTrips(companyId: string, date: string | null, signal?: AbortSignal,
+  options?: DelayRiskTripsOptions): Promise<DelayRiskTrips> {
+  const query: Record<string, string | undefined> = {
+    date: date ?? undefined,
+    tripId: options?.tripId,
+    stops: options?.stops === false ? 'false' : undefined,
+  }
+  const hasQuery = Object.values(query).some((value) => value !== undefined)
+  return apiRequest<DelayRiskTrips>(`${BASE}/trips`, { companyId, signal, query: hasQuery ? query : undefined })
 }
 
 export function fitDelayRisk(companyId: string): Promise<DelayRiskFit> {

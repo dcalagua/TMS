@@ -1,6 +1,7 @@
 package com.ebim.tms.planning.api;
 
 import com.ebim.tms.planning.application.ControlTowerFilter;
+import com.ebim.tms.planning.application.CachedMonitoringReads;
 import com.ebim.tms.planning.application.ControlTowerService;
 import com.ebim.tms.planning.application.ControlTowerTripView;
 import com.ebim.tms.planning.application.ControlTowerView;
@@ -64,9 +65,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class ControlTowerController {
 
     private final ControlTowerService controlTowerService;
+    private final CachedMonitoringReads cachedReads;
 
-    public ControlTowerController(ControlTowerService controlTowerService) {
+    public ControlTowerController(ControlTowerService controlTowerService, CachedMonitoringReads cachedReads) {
         this.controlTowerService = controlTowerService;
+        this.cachedReads = cachedReads;
     }
 
     /**
@@ -82,7 +85,9 @@ public class ControlTowerController {
     @Parameter(name = "X-Company-Id", in = ParameterIn.HEADER, required = true,
             description = "Id of a company the caller is a member of")
     public ControlTowerView overview(CompanyScope scope, @ModelAttribute ControlTowerFilter filter) {
-        return controlTowerService.overview(scope, filter);
+        // Held for a few seconds per scope (workstream E2): every office screen polls it for the
+        // navigation counters. See CachedMonitoringReads.
+        return cachedReads.overview(scope, filter);
     }
 
     /**

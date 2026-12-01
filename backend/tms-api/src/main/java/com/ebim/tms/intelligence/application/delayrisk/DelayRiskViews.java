@@ -51,6 +51,13 @@ public final class DelayRiskViews {
             factors = List.copyOf(factors);
             stops = List.copyOf(stops);
         }
+
+        /** The same trip-level answer without its per-stop detail (workstream E2, {@code stops=false}). */
+        public TripRisk withoutStops() {
+            return new TripRisk(tripId, shipmentNumber, tripStatus, carrierName, probability, band,
+                    expectedDelayMinutes, provenance, sampleSize, worstStopId, worstStopSequence, worstStopName,
+                    factors, runningDelayMinutes, liveEstimate, List.of());
+        }
     }
 
     /**

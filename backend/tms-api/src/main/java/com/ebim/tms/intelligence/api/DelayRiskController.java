@@ -1,5 +1,6 @@
 package com.ebim.tms.intelligence.api;
 
+import com.ebim.tms.intelligence.application.delayrisk.CachedDelayRisk;
 import com.ebim.tms.intelligence.application.delayrisk.DelayRiskService;
 import com.ebim.tms.intelligence.application.delayrisk.DelayRiskViews.BacktestView;
 import com.ebim.tms.intelligence.application.delayrisk.DelayRiskViews.FitView;
@@ -10,6 +11,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.LocalDate;
+import java.util.UUID;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
@@ -35,9 +37,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class DelayRiskController {
 
     private final DelayRiskService service;
+    private final CachedDelayRisk cached;
 
-    public DelayRiskController(DelayRiskService service) {
+    public DelayRiskController(DelayRiskService service, CachedDelayRisk cached) {
         this.service = service;
+        this.cached = cached;
     }
 
     @GetMapping("/trips")
@@ -49,8 +53,13 @@ public class DelayRiskController {
     @Parameter(name = "X-Company-Id", in = ParameterIn.HEADER, required = true,
             description = "Id of a company the caller is a member of")
     public ResponseEntity<TripsView> trips(CompanyScope scope,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.trips(scope, date));
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @Parameter(description = "Only this trip (the trip workspace). Omitted: every trip of the day")
+            @RequestParam(required = false) UUID tripId,
+            @Parameter(description = "false leaves each trip's stops list empty - the trip-level figures are "
+                    + "unchanged. For screens that draw one badge per trip; default true")
+            @RequestParam(name = "stops", required = false, defaultValue = "true") boolean stops) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(cached.trips(scope, date, tripId, stops));
     }
 
     @PostMapping("/fit")
@@ -61,7 +70,10 @@ public class DelayRiskController {
     @Parameter(name = "X-Company-Id", in = ParameterIn.HEADER, required = true,
             description = "Id of a company the caller is a member of")
     public FitView fit(CompanyScope scope) {
-        return service.fit(scope);
+        FitView fitted = service.fit(scope);
+        // The new model applies from the next read, not after the read cache expires (workstream E2).
+        cached.evictCompany(scope.companyId());
+        return fitted;
     }
 
     @GetMapping("/backtest")
