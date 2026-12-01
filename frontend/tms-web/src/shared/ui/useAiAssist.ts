@@ -29,6 +29,7 @@ export function useAiAssist(): AiAssistState {
   // lee el contexto siempre, en el mismo orden, y solo después lanza: el try no altera los hooks.
   let company: Pick<ReturnType<typeof useCompany>, "selected" | "hasCapability"> | null;
   try {
+    // oxlint-disable-next-line react-hooks/rules-of-hooks -- always called, in the same order; only the throw is caught
     company = useCompany();
   } catch {
     company = null;
