@@ -35,3 +35,26 @@
 
 - Todas las suites en verde (backend, frontend, E2E local), migraciones contiguas, checklist de despliegue
   actualizado y un informe final con lo hecho, lo medido y lo pendiente.
+
+## 5 · Resultado de la ejecución (2026-12-01, madrugada)
+
+Todo integrado en `feature/tms-vs-drivin`; migraciones contiguas **V77–V93**; nada subido ni desplegado.
+
+| # | Frente | Resultado |
+|---|---|---|
+| E1 | E2E | 22/22 flujos de la demo en navegador real contra backend real + Supabase local con Valle Norte; **3 bugs de producto corregidos** (paleta de comandos, 500 en lista de facturas, comparación de montos con/sin IGV) |
+| E2 | Rendimiento | 20 usuarios: de 13,8 req/s con la base caída por memoria a **60,7 req/s sin fallas**; torre de control 137 → 3 consultas; V91 índices; propuesta de reescritura RLS (×2,4) pendiente de ADR |
+| E3 | Frontend | Errores contenidos por pantalla y widget; estados de red; **arranque −34 %** (604 → 399 kB gzip); accesibilidad corregida |
+| E4 | Releases | CI completo probado en local (3433 pruebas, Trivy/npm audit limpios tras subir Spring Boot a 4.0.10); PRD como código; respaldo y restauración ensayados (corrigió la pérdida de `btree_gist` al restaurar); Prometheus, 27 alertas con pruebas, Grafana; vuelta atrás |
+| E5 | Conectores II | Jumpseller, Tiendanube/Nuvemshop y SAP Business One (V92) |
+| E6 | Paridad II | Cobranza contra entrega con rendición de cuatro ojos, scorecard de conductores, constancia en PDF (V93, ADR-041) |
+| E7 | IA | 163 casos de evaluación en 9 funciones (modo simulado 100 %); interruptor por función; barandas de salida; **fuga de datos personales en importación sin encabezados corregida** |
+
+### Decisiones y acciones humanas
+
+1. **Urgente:** confirmar que `TMS_DB_URL` de QAS usa el puerto **5432** (modo sesión) y no 6543: en modo
+   transacción el rol y la empresa por sesión se mezclan entre clientes.
+2. Aprobar o no la reescritura de políticas RLS (`docs/performance/proposed/`), con ADR y revisión.
+3. Readiness incluye la base de datos (decisión revertible con `TMS_READINESS_GROUP`).
+4. Push, primera corrida de CI en GitHub, protección de ramas, crear PRD (`docs/environments/PRD.md`).
+5. Corrida **live** de las evaluaciones de IA con la clave real antes de encender la IA a un cliente.

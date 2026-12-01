@@ -1,4 +1,4 @@
-# Checklist de despliegue · rama `feature/tms-vs-drivin` (V77–V90)
+# Checklist de despliegue · rama `feature/tms-vs-drivin` (V77–V93)
 
 > Para el equipo de despliegue. En castellano. Escrito el 2026-11-30. Nada de esto se ejecutó: el
 > desarrollo no tocó ningún ambiente remoto. Cada paso dice **quién** (Dev / Ops / Negocio) y si es
@@ -55,7 +55,7 @@ aquí), CodeQL, nada contra Render, Amplify ni un Supabase remoto.
 
 | # | Paso | Quién | Oblig. |
 |---|---|---|---|
-| D1 | Flyway aplica **V77–V90** solo al arrancar el backend (QAS hoy en V76). No ejecutar SQL a mano. | Ops | Sí |
+| D1 | Flyway aplica **V77–V93** solo al arrancar el backend (QAS hoy en V76). No ejecutar SQL a mano. | Ops | Sí |
 | D2 | V89 endurece PostGIS (`spatial_ref_sys` con RLS, `st_estimatedextent` sin EXECUTE para `anon`/`authenticated`). Si el usuario de Flyway no es dueño, deja un `NOTICE` y sigue: revisar el log y, si apareció, aplicarlo como dueño. | Ops | Sí |
 | D2b | La revisión de seguridad (L-01…) advierte que el `REVOKE` de V89 puede ser un no-op silencioso en Supabase hosted (las funciones de PostGIS pertenecen a `supabase_admin`). Tras desplegar, volver a mirar Advisors › Security; si sigue el aviso, revocar desde el SQL editor como dueño. Detalle: `docs/security/REVIEW_2026-11-30_NEW_SURFACES.md`. | Ops | Sí |
 | D3 | Panel de Supabase › Auth › **activar "Leaked password protection"** (aviso de seguridad). | Ops | Sí |
@@ -137,7 +137,7 @@ aquí), CodeQL, nada contra Render, Amplify ni un Supabase remoto.
 
 ## 6 · Verificación después del despliegue
 
-1. `/actuator/health/readiness` y `/actuator/health/liveness` UP; `tms.flyway_schema_history` en **90**
+1. `/actuator/health/readiness` y `/actuator/health/liveness` UP; `tms.flyway_schema_history` en **93**
    sin fallas (el log ahora muestra las líneas de Flyway); revisar `NOTICE` de V89.
 2. Login de oficina y de transportista; abrir Torre de control (copiloto), Mapa en vivo, Optimizar
    secuencia de un viaje en borrador.
