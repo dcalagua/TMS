@@ -31,11 +31,19 @@ WORKDIR="${SUPABASE_WORKDIR:-$REPO_ROOT}"
 mkdir -p "$VN_HOME/evidence"
 chmod 700 "$VN_HOME"
 
+# A process and everything it started: `npm run dev` runs vite as a child, and /usr/bin/java on macOS can be
+# a launcher whose JDK java is a child too.
+kill_tree() {
+  local child
+  for child in $(pgrep -P "$1" 2>/dev/null || true); do kill_tree "$child"; done
+  kill "$1" 2>/dev/null || true
+}
+
 stop_apps() {
   for name in backend frontend; do
     if [ -f "$VN_HOME/$name.pid" ] && kill -0 "$(cat "$VN_HOME/$name.pid")" 2>/dev/null; then
       log "stopping $name"
-      kill "$(cat "$VN_HOME/$name.pid")" || true
+      kill_tree "$(cat "$VN_HOME/$name.pid")"
     fi
     rm -f "$VN_HOME/$name.pid"
   done
