@@ -263,6 +263,59 @@ class RouteOptimizationIntegrationTest {
                 .andExpect(jsonPath("$.unplanned.length()").value(0));
     }
 
+    @Test
+    @DisplayName("fleet simulation (ADR-040): baseline first, every scenario measured, nothing written, tenant-scoped")
+    void simulatesFleetsWithoutWritingAnything() throws Exception {
+        LocalDate date = nextDate();
+        String depot = location(COMPANY_A, "SIM-DEPOT", "ORIGIN", DEPOT[0], DEPOT[1]);
+        String secondDepot = location(COMPANY_A, "SIM-CALLAO", "ORIGIN", "-12.0508", "-77.1181");
+        String[][] stops = {{"-11.9900", "-77.0700"}, {"-11.9800", "-77.0800"}, {"-12.1500", "-77.0200"},
+            {"-12.1600", "-77.0100"}, {"-12.0500", "-77.1000"}, {"-12.0600", "-77.1100"}};
+        for (int i = 0; i < stops.length; i++) {
+            order(COMPANY_A, depot, location(COMPANY_A, "SIM-D" + i, "DESTINATION", stops[i][0], stops[i][1]), date);
+        }
+        String carrier = insertReturningId("INSERT INTO tms.carrier (company_id, code, business_name, tax_id_type,"
+                + " tax_id_value) VALUES ('" + COMPANY_A + "', 'SIM-CARR', 'SIM Carrier', 'RUC', '20100000888')");
+        String type = insertReturningId("INSERT INTO tms.vehicle_type (company_id, code, name, max_weight_kg,"
+                + " max_volume_m3, max_pallets) VALUES ('" + COMPANY_A + "', 'SIM-TYPE', 'SIM type', 350, 40, 20)");
+        for (int i = 1; i <= 2; i++) {
+            insertReturningId("INSERT INTO tms.vehicle (company_id, code, license_plate, carrier_id, vehicle_type_id)"
+                    + " VALUES ('" + COMPANY_A + "', 'SIM-VEH-" + i + "', 'SIM-PLT-" + i + "', '" + carrier + "', '"
+                    + type + "')");
+        }
+        String runId = newRun(depot, date);
+        String body = "{\"scenarios\":[{\"kind\":\"FLEET_SIZE\",\"vehicles\":1},{\"kind\":\"FLEET_SIZE\",\"vehicles\":4},"
+                + "{\"kind\":\"WIDER_WINDOWS\",\"windowMinutes\":30},"
+                + "{\"kind\":\"SECOND_DEPOT\",\"depotId\":\"" + secondDepot + "\",\"vehiclesAtDepot\":1}]}";
+
+        String response = mockMvc.perform(asPlanner(post(PLANNING + "/runs/" + runId + "/fleet-simulation"), COMPANY_A)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.baselineId").value("S0"))
+                .andExpect(jsonPath("$.scenarios.length()").value(5))
+                .andExpect(jsonPath("$.scenarios[0].kind").value("CURRENT_FLEET"))
+                .andExpect(jsonPath("$.scenarios[2].fleetSize").value(4))
+                .andExpect(jsonPath("$.scenarios[2].virtualVehicles").value(2))
+                .andExpect(jsonPath("$.scenarios[4].depotCode").value("SIM-CALLAO"))
+                .andReturn().getResponse().getContentAsString();
+        List<String> statuses = JsonPath.read(response, "$.scenarios[*].status");
+        assertThat(statuses).containsOnly("SOLVED");
+        assertThat(JsonPath.<String>read(response, "$.recommendedId")).isNotNull();
+        assertThat(JsonPath.<Integer>read(response, "$.scenarios[0].plannedOrders")
+                + JsonPath.<Integer>read(response, "$.scenarios[0].unplannedOrders")).isEqualTo(6);
+
+        // A simulation is a question: no trip was written for this run.
+        assertThat(queryLong("SELECT count(*) FROM tms.trip WHERE planning_run_id = '" + runId + "'")).isZero();
+        // Another company's planner cannot simulate this run.
+        mockMvc.perform(asPlanner(post(PLANNING + "/runs/" + runId + "/fleet-simulation"), COMPANY_B)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isNotFound());
+        // An empty request is refused.
+        mockMvc.perform(asPlanner(post(PLANNING + "/runs/" + runId + "/fleet-simulation"), COMPANY_A)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"scenarios\":[]}"))
+                .andExpect(status().isBadRequest());
+    }
+
     // --- fixture ----------------------------------------------------------------------
 
     private record ZigZag(String id, List<String> lineOrder) {

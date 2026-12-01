@@ -156,6 +156,14 @@ tms:
       partition-from-jobs: ${TMS_PLANNING_OPTIMIZATION_PARTITION_FROM_JOBS:300}
       jobs-per-partition: ${TMS_PLANNING_OPTIMIZATION_JOBS_PER_PARTITION:200}
       parallelism: ${TMS_PLANNING_OPTIMIZATION_PARALLELISM:0}
+    fleet-simulation:
+      # The fleet simulator (ADR-040). Synchronous with a hard cap: the budget is shared across the
+      # scenarios as each search's ceiling, and a scenario still running past it is TIMED_OUT.
+      max-scenarios: ${TMS_FLEET_SIMULATION_MAX_SCENARIOS:8}
+      total-budget: ${TMS_FLEET_SIMULATION_TOTAL_BUDGET:60s}
+      parallelism: ${TMS_FLEET_SIMULATION_PARALLELISM:2}
+      min-scenario-time-limit: ${TMS_FLEET_SIMULATION_MIN_SCENARIO_TIME_LIMIT:3s}
+      max-fleet-size: ${TMS_FLEET_SIMULATION_MAX_FLEET_SIZE:200}
   settlement:
     # Payment terms of a carrier invoice (ADR-023 section 2, V67, D-06): what a carrier without its
     # own terms gets when its company has no default either. due_date = invoice_date + terms, frozen
