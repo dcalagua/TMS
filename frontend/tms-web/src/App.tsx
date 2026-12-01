@@ -18,7 +18,7 @@ import { ResetPasswordPage } from "./pages/ResetPasswordPage";
 import { PortalLayout } from "./pages/portal/PortalLayout";
 import {
   AuditPage, CarriersPage, CompanySettingsPage, ControlTowerPage, DestinationsPage, DriversPage,
-  FrequenciesPage, IntegrationsPage, LocationsPage, MaterialProfilesPage, OrdersPage, OriginsPage, PlanningBoardPage,
+  FrequenciesPage, IntegrationsPage, LocationsPage, MaterialProfilesPage, OrdersPage, SmartImportPage, OriginsPage, PlanningBoardPage,
   AppointmentsPage,
   SettlementPage, TolerancePoliciesPage, AccrualsPage, PayablesPage, CostToServePage,
   ClaimsPage, IncidentsPage,
@@ -120,6 +120,9 @@ export default function App() {
                     {/* Solo lectura y tras `masterdata.material_profile:read`, que la propia
                         pantalla comprueba: la capability del grupo Maestros no lo implica. */}
                     <Route path="masters/material-profiles" element={<MaterialProfilesPage />} />
+                    {/* La puerta de entrada de un cliente que migra: cada maestro exige su propio
+                        permiso de gestión, que la pantalla y el backend comprueban. */}
+                    <Route path="masters/smart-import" element={<SmartImportPage />} />
 
                     <Route path="fleet/carriers" element={<CarriersPage />} />
                     <Route path="fleet/vehicle-types" element={<VehicleTypesPage />} />

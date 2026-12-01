@@ -14,6 +14,7 @@ import {
   FactCheckRounded,
   RouteRounded,
   Inventory2Rounded,
+  AutoAwesomeRounded,
   TuneRounded,
   AccountBalanceWalletRounded,
   PaymentsRounded,
@@ -103,6 +104,7 @@ export const ICON_TINTS: Record<string, string> = {
   "/masters/frequencies": "#26C6DA",
   "/masters/routes": "#FFB74D",
   "/masters/material-profiles": "#A1887F",
+  "/masters/smart-import": "#7E4FB0",
   "/fleet/carriers": "#7986CB",
   "/fleet/vehicle-types": "#B0BEC5",
   "/fleet/vehicles": "#42A5F5",
@@ -238,6 +240,10 @@ export const NAV_SECTIONS: NavSection[] = [
       // porque MASTER_DATA_VIEW se concede con cualquier lectura de maestros.
       { to: "/masters/material-profiles", label: "Perfiles de material", icon: <Inventory2Rounded />,
         permission: "masterdata.material_profile:read" },
+      // Para quien viene de Drivin u otro sistema. Con el permiso de gestión de ubicaciones, el
+      // maestro por el que se empieza; flota y pedidos piden el suyo dentro del asistente.
+      { to: "/masters/smart-import", label: "Importación inteligente", icon: <AutoAwesomeRounded />,
+        permission: "masterdata.location:manage" },
     ],
   },
   {
