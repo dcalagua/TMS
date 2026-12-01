@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import {
-  SpeedRounded, BroadcastOnPersonalRounded, BarChartRounded,
+  SpeedRounded, BroadcastOnPersonalRounded, BarChartRounded, CompareArrowsRounded,
   AssignmentTurnedInRounded, ViewKanbanRounded, MapRounded,
   PlaceRounded, EditLocationAltRounded, TripOriginRounded, PinDropRounded, CropFreeRounded, CalendarViewWeekRounded, AltRouteRounded,
   BusinessRounded, AccountTreeRounded, LocalShippingRounded, BadgeRounded,
@@ -114,6 +114,7 @@ export const ICON_TINTS: Record<string, string> = {
   "/scheduling": "#5C6BC0",
   "/planning": "#B085F5",
   "/planning/fleet-simulator": "#9575CD",
+  "/planning/drivin-comparator": "#7E57C2",
   "/trips": "#66BB6A",
   "/delivery-tracking": "#FF7043",
   "/shipment-tracking": "#EC407A",
@@ -217,6 +218,10 @@ export const NAV_SECTIONS: NavSection[] = [
       { to: "/planning/fleet-simulator", label: "Simulador de flota", icon: <ScienceRounded />,
         capability: "PLANNING_VIEW", permission: "orders.order:read",
         keywords: ["camiones", "escenarios", "what-if", "flota"] },
+      // La exportación de rutas de Drivin medida y re-planificada con la misma regla. No guarda nada.
+      { to: "/planning/drivin-comparator", label: "Comparador Drivin", icon: <CompareArrowsRounded />,
+        capability: "PLANNING_VIEW", permission: "orders.order:read",
+        keywords: ["drivin", "comparar", "competencia", "ahorro", "kilómetros"] },
       // Mantener la ficha de un camión y planificar su día son trabajos distintos.
       { to: "/work-assignments", label: "Días de trabajo", icon: <EventNoteRounded />,
         capability: "WORK_ASSIGNMENT_VIEW", keywords: ["turnos", "disponibilidad"] },
