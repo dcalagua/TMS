@@ -728,6 +728,24 @@ export interface ProposedTripView {
   routeId: string | null
   orderNumbers: string[]
   stopCount: number
+  /** Las paradas en el orden de visita, con coordenadas (null si la ubicación no tiene) y los
+   * pedidos que recibe cada una. Opcional: un backend anterior no las envía. */
+  stops?: ProposedStopView[]
+}
+
+export interface ProposedStopView {
+  locationId: string
+  name: string | null
+  latitude: number | null
+  longitude: number | null
+  orderNumbers: string[]
+}
+
+export interface PlaceView {
+  locationId: string
+  name: string | null
+  latitude: number
+  longitude: number
 }
 
 /**
@@ -827,6 +845,8 @@ export interface AutoPlanView {
   ordersConsidered: number
   vehiclesOffered: number
   kpis: PlanningKpis
+  /** Donde salen los viajes, para el mapa de la propuesta. Null si el origen no tiene coordenadas. */
+  origin?: PlaceView | null
 }
 
 /** What automatic planning would do. Writes nothing. */

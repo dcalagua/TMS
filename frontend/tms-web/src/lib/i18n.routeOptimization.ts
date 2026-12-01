@@ -83,4 +83,12 @@ export const EN_ROUTE_OPTIMIZATION: Record<string, string> = {
   "Optimizado": "Optimised",
   "{{engine}} · recomendado": "{{engine}} · recommended",
   "Generado con el motor «{{engine}}». La misma entrada produce siempre la misma propuesta.": "Generated with the «{{engine}}» engine. The same input always produces the same proposal.",
+  // Mapa de la propuesta (planificación automática)
+  "Mapa de la propuesta": "Proposal map",
+  "Origen": "Origin",
+  "Mapa de los viajes propuestos": "Map of the proposed trips",
+  "Mostrando solo {{vehicle}}. Pulsa de nuevo su fila para ver todos los viajes.": "Showing {{vehicle}} only. Click its row again to see every trip.",
+  "Un color por unidad, en el orden de visita. Pulsa un viaje de la tabla para verlo solo.": "One colour per vehicle, in visiting order. Click a trip in the table to see it alone.",
+  "Las líneas unen las paradas en orden; no siguen las calles.": "Lines join the stops in order; they do not follow the streets.",
+  "{{n}} parada(s) sin coordenadas no aparecen en el mapa.": "{{n}} stop(s) without coordinates are not on the map.",
 };

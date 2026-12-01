@@ -85,7 +85,10 @@ export function ColorModeProvider({ children }: { children: ReactNode }) {
             "--tms-ai-gradient": `linear-gradient(135deg, color-mix(in srgb, ${th.palette.primary.main} 45%, #000) 0%, color-mix(in srgb, ${th.palette.primary.main} 68%, #000) 100%)`,
             "--tms-ai-gradient-soft": `linear-gradient(135deg, color-mix(in srgb, ${th.palette.primary.main} ${th.palette.mode === "dark" ? 14 : 10}%, transparent) 0%, color-mix(in srgb, ${th.palette.primary.main} ${th.palette.mode === "dark" ? 6 : 4}%, transparent) 100%)`,
           },
-          "html, body, #root": { maxWidth: "100%", overflowX: "hidden" },
+          // `clip` y no `hidden`: `hidden` vuelve a #root un contenedor con scroll propio y ningún
+          // `position: sticky` de adentro (la barra del portal, su buscador, la cabecera del viaje)
+          // se queda fijo al desplazar la ventana. `clip` corta igual el desborde horizontal.
+          "html, body, #root": { maxWidth: "100%", overflowX: "clip" },
           ".tnum": { fontFeatureSettings: '"tnum"' },
           ":focus-visible": { outline: `2px solid ${th.palette.primary.dark}`, outlineOffset: "2px", borderRadius: "6px" },
           // Diseño v2, estilo de mapa: en claro las teselas por defecto de OSM se apagan (casi en gris)

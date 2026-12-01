@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Alert, Box, Button, Chip, Paper, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, Typography,
@@ -17,6 +17,8 @@ import { notifyError, notifySuccess } from "../../lib/ui";
 import { t } from "../../lib/i18n";
 import { fmtDecimal, fmtQuantity } from "../../lib/locale";
 import { EngineComparisonTable } from "./EngineComparisonTable";
+import { MultiRouteMap } from "../../shared/maps/MultiRouteMap";
+import { proposalRoutes } from "./autoPlanMap";
 
 interface AutoPlanDrawerProps {
   companyId: string;
@@ -163,6 +165,14 @@ const REASON_COPY = {
 
 function AutoPlanBody({ plan }: { plan: AutoPlanView }) {
   const plannedOrders = plan.proposed.reduce((total, trip) => total + trip.orderNumbers.length, 0);
+  const routes = useMemo(() => proposalRoutes(plan), [plan]);
+  // Un clic en un viaje de la tabla lo deja solo en el mapa; otro clic vuelve a mostrarlos todos.
+  const [focused, setFocused] = useState<string | null>(null);
+  const focusedRoute = routes.find((route) => route.id === focused) ?? null;
+  const shownRoutes = useMemo(() => (focusedRoute ? [focusedRoute] : routes), [focusedRoute, routes]);
+  const routeIdOf = (index: number) => `${plan.proposed[index].vehicleId}-${index}`;
+  const unlocated = plan.proposed.reduce(
+    (total, trip) => total + (trip.stops ?? []).filter((stop) => stop.latitude == null || stop.longitude == null).length, 0);
 
   return (
     <>
@@ -243,6 +253,24 @@ function AutoPlanBody({ plan }: { plan: AutoPlanView }) {
         </DetailSection>
       )}
 
+      {routes.length > 0 && (
+        <DetailSection title={t("Mapa de la propuesta")}>
+          <MultiRouteMap
+            routes={shownRoutes}
+            depot={plan.origin ? { latitude: plan.origin.latitude, longitude: plan.origin.longitude, label: plan.origin.name ?? t("Origen") } : null}
+            height={420}
+            ariaLabel={t("Mapa de los viajes propuestos")}
+          />
+          <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.75 }}>
+            {focusedRoute
+              ? t("Mostrando solo {{vehicle}}. Pulsa de nuevo su fila para ver todos los viajes.", { vehicle: focusedRoute.label })
+              : t("Un color por unidad, en el orden de visita. Pulsa un viaje de la tabla para verlo solo.")}
+            {" "}{t("Las líneas unen las paradas en orden; no siguen las calles.")}
+            {unlocated > 0 && ` ${t("{{n}} parada(s) sin coordenadas no aparecen en el mapa.", { n: unlocated })}`}
+          </Typography>
+        </DetailSection>
+      )}
+
       <DetailSection title={t("Viajes propuestos")}>
         {plan.proposed.length === 0 ? (
           <Alert severity="info">
@@ -259,9 +287,23 @@ function AutoPlanBody({ plan }: { plan: AutoPlanView }) {
                 </TableRow>
               </TableHead>
               <TableBody>
-                {plan.proposed.map((trip, index) => (
-                  <TableRow key={`${trip.vehicleId}-${index}`}>
-                    <TableCell sx={{ fontWeight: 700 }}>{trip.vehicleCode ?? trip.vehicleId}</TableCell>
+                {plan.proposed.map((trip, index) => {
+                  const route = routes.find((candidate) => candidate.id === routeIdOf(index));
+                  const selected = focused !== null && focused === route?.id;
+                  return (
+                  <TableRow
+                    key={`${trip.vehicleId}-${index}`}
+                    hover={!!route}
+                    selected={selected}
+                    onClick={route ? () => setFocused(selected ? null : route.id) : undefined}
+                    sx={{ cursor: route ? "pointer" : undefined }}
+                  >
+                    <TableCell sx={{ fontWeight: 700 }}>
+                      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                        {route && <Box aria-hidden sx={{ width: 10, height: 10, borderRadius: "50%", bgcolor: route.color, flexShrink: 0 }} />}
+                        {trip.vehicleCode ?? trip.vehicleId}
+                      </Box>
+                    </TableCell>
                     <TableCell className="numeric-col">{fmtQuantity(trip.stopCount)}</TableCell>
                     <TableCell>
                       <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
@@ -271,7 +313,8 @@ function AutoPlanBody({ plan }: { plan: AutoPlanView }) {
                       </Box>
                     </TableCell>
                   </TableRow>
-                ))}
+                  );
+                })}
               </TableBody>
             </Table>
           </TableContainer>
