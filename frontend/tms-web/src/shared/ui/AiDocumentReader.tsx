@@ -12,7 +12,7 @@ import {
 import { downscalePhoto } from "../../lib/images";
 import { t } from "../../lib/i18n";
 import { fmtDecimal } from "../../lib/locale";
-import { AI_ACCENT, AiDisclaimer, AiInsightCard } from "./AiInsightCard";
+import { AI_ACCENT, AiDisclaimer, AiInsightCard, aiAlpha } from "./AiInsightCard";
 import { FormDrawer } from "./components";
 import {
   DOCUMENT_TYPE_LABEL, confidenceLevel, crossCheckMessage, crossCheckSeverity, displayValue,
@@ -82,7 +82,7 @@ export function AiDocumentReader({
     <Button
       size="small" variant="outlined" startIcon={<AutoAwesomeRounded />}
       onClick={() => input.current?.click()} disabled={!ai.enabled}
-      sx={{ color: AI_ACCENT, borderColor: `${AI_ACCENT}66`, "&:hover": { borderColor: AI_ACCENT } }}
+      sx={{ color: AI_ACCENT, borderColor: aiAlpha(0.4), "&:hover": { borderColor: AI_ACCENT } }}
     >
       {buttonLabel ?? t("Leer con IA")}
     </Button>
@@ -213,7 +213,7 @@ export function ExtractionPanel({ loading, view, errorMessage }: {
               </Box>
             )}
             {view.notes.length > 0 && (
-              <Box sx={{ mt: 1.5, p: 1.25, borderRadius: 1, bgcolor: `${AI_ACCENT}0F`, borderLeft: "3px solid", borderLeftColor: AI_ACCENT }}>
+              <Box sx={{ mt: 1.5, p: 1.25, borderRadius: 1, bgcolor: aiAlpha(0.06), borderLeft: "3px solid", borderLeftColor: AI_ACCENT }}>
                 <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700 }}>
                   {t("Observaciones de la IA")}
                 </Typography>

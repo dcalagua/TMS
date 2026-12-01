@@ -3,6 +3,7 @@ import { Box, Button, Typography } from "@mui/material";
 import { RefreshRounded } from "@mui/icons-material";
 import { TableSearch } from "./TableSearch";
 import { t } from "../../../lib/i18n";
+import { FONT_DISPLAY } from "../../../theme";
 
 interface PageHeaderProps {
   /** Título de la página (h5). */
@@ -58,12 +59,15 @@ export function PageHeader({
               const [k, sub = "main"] = tint.split(".");
               const palette = th.palette as unknown as Record<string, Record<string, string>>;
               const main = tint.startsWith("#") ? tint : (palette[k]?.[sub] ?? th.palette.primary.main);
-              // Baldosa plana del diseño v2: color sólido, sin degradado ni sombra.
+              // Baldosa v2: el primario con un brillo suave arriba y un filo interior, sin sombra
+              // pesada. Se lee como «icono de producto» y no como un botón.
               return {
-                width: 44, height: 44, flexShrink: 0, borderRadius: "12px",
+                width: 42, height: 42, flexShrink: 0, borderRadius: "12px",
                 display: "grid", placeItems: "center",
                 bgcolor: main, color: "#fff",
-                "& svg": { fontSize: 22 },
+                backgroundImage: "linear-gradient(160deg, rgba(255,255,255,.22) 0%, rgba(255,255,255,0) 55%)",
+                boxShadow: `inset 0 0 0 1px rgba(255,255,255,.12), 0 6px 14px -8px ${main}`,
+                "& svg": { fontSize: 21 },
               };
             }}
           >
@@ -72,7 +76,7 @@ export function PageHeader({
         )}
         <Box sx={{ minWidth: 0 }}>
           <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
-            <Typography variant="h5" noWrap sx={{ fontSize: 21, fontWeight: 800, letterSpacing: "-0.02em" }}>{title}</Typography>
+            <Typography variant="h5" component="h1" noWrap sx={{ fontFamily: FONT_DISPLAY, fontSize: { xs: 19, md: 22 }, fontWeight: 800, letterSpacing: "-0.025em" }}>{title}</Typography>
             {meta}
           </Box>
           {subtitle && (

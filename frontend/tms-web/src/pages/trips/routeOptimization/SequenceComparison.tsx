@@ -1,5 +1,7 @@
 import { Alert, Box, Chip, Paper, Tooltip, Typography } from "@mui/material";
 import { InfoOutlined, TrendingDownRounded, TrendingUpRounded } from "@mui/icons-material";
+import { alpha } from "@mui/material/styles";
+import { FONT_DISPLAY } from "../../../theme";
 import type { ReactNode } from "react";
 import type { SequenceOptimizationView, SequencePlan, SequenceStop } from "../../../shared/api/routeOptimizationApi";
 import { RouteComparisonMap, type RoutePoint } from "../../../shared/maps/RouteComparisonMap";
@@ -89,7 +91,7 @@ function KpiCompare({ label, before, after, delta }: { label: string; before: st
   return (
     <Paper variant="outlined" sx={{ p: 1.5, minWidth: 0 }}>
       <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>{label}</Typography>
-      <Typography sx={{ fontSize: 18, fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{after}</Typography>
+      <Typography sx={{ fontFamily: FONT_DISPLAY, fontSize: 20, fontWeight: 800, letterSpacing: "-0.02em", fontVariantNumeric: "tabular-nums" }}>{after}</Typography>
       <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
         {better && <TrendingDownRounded fontSize="small" color="success" />}
         {worse && <TrendingUpRounded fontSize="small" color="error" />}
@@ -105,9 +107,13 @@ function SavingsCard({ view }: { view: SequenceOptimizationView }) {
   const positive = view.savingsKm > 0.0005;
   const tone = positive ? "success.main" : "text.secondary";
   return (
-    <Paper variant="outlined" sx={{ p: 1.5, minWidth: 0, borderColor: positive ? "success.main" : "divider", borderWidth: positive ? 2 : 1 }}>
-      <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>{t("Ahorro")}</Typography>
-      <Typography sx={{ fontSize: 18, fontWeight: 800, fontVariantNumeric: "tabular-nums", color: tone }}>
+    // Diseño v2: el ahorro es la cifra que se viene a buscar — fondo de éxito suave y la cifra en grande.
+    <Paper variant="outlined" sx={(th) => ({
+      p: 1.5, minWidth: 0, borderColor: positive ? alpha(th.palette.success.main, 0.5) : "divider",
+      bgcolor: positive ? alpha(th.palette.success.main, th.palette.mode === "dark" ? 0.14 : 0.07) : undefined,
+    })}>
+      <Typography variant="caption" color="text.secondary" sx={{ display: "block", fontWeight: 700 }}>{t("Ahorro")}</Typography>
+      <Typography sx={{ fontFamily: FONT_DISPLAY, fontSize: 24, fontWeight: 800, letterSpacing: "-0.03em", fontVariantNumeric: "tabular-nums", color: tone }}>
         {`${fmtNumber(view.savingsPercent, { maximumFractionDigits: 1 })} %`}
       </Typography>
       <Typography variant="caption" color="text.secondary" sx={{ fontVariantNumeric: "tabular-nums" }}>

@@ -1,5 +1,5 @@
 import { keepPreviousData, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Box, Button, Tooltip, Typography } from "@mui/material";
 import {
@@ -154,7 +154,7 @@ export function OrdersPage() {
   const canInsertUrgent = hasPermission("planning.trip:read");
   const queryClient = useQueryClient();
 
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [page, setPage] = useState(0);
   // `?orderNumber=` abre la lista ya filtrada: es el "Ir al pedido" de Programación y Liberación.
   // Los filtros se aplican al momento: no hay borrador ni botón de aplicar.
@@ -162,6 +162,23 @@ export function OrdersPage() {
     () => ({ ...DEFAULT_ORDER_FILTERS, orderNumber: searchParams.get("orderNumber") ?? "" }));
   const [modal, setModal] = useState<ModalState>(null);
   const setFilters = useCallback((next: OrderFilters) => { setFiltersState(next); setPage(0); }, []);
+
+  // Diseño v2, paleta de comandos: `?intake=ai` abre «Crear pedidos con IA» y `?order=<id>` la ficha
+  // de un pedido. Solo abren el cajón que la pantalla ya ofrecía, con su mismo permiso; el parámetro
+  // se consume para que recargar no lo vuelva a abrir.
+  const intakeParam = searchParams.get("intake");
+  const orderParam = searchParams.get("order");
+  useEffect(() => {
+    if (!intakeParam && !orderParam) return;
+    if (intakeParam === "ai" && canUseAiIntake) setModal({ mode: "ai" });
+    else if (orderParam) setModal({ mode: "edit", orderId: orderParam });
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.delete("intake");
+      next.delete("order");
+      return next;
+    }, { replace: true });
+  }, [intakeParam, orderParam, canUseAiIntake, setSearchParams]);
 
   const ordersQuery = useQuery({
     queryKey: ["orders", companyId, page, filters],

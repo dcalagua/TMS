@@ -242,11 +242,6 @@ export function ControlTowerPage() {
         }
       />
 
-      {/* IA-1 (ADR-035): el copiloto, arriba de todo. Sin AI_COPILOT_VIEW no se pinta ni se pide. */}
-      <Box sx={{ mb: 3, "&:empty": { display: "none" } }}>
-        <CopilotPanel date={date || undefined} />
-      </Box>
-
       {/* La franja del día entero: no obedece a los filtros de abajo a propósito. Dos bandas: lo
           que pasa con los envíos y lo que está en riesgo. */}
       <Box sx={{
@@ -286,6 +281,12 @@ export function ControlTowerPage() {
             <BandMetric icon={<PendingActionsRounded />} color="text.secondary" title={t("Pedidos sin planificar")} value={fmtQuantity(summary.ordersUnplanned)} />
           )}
         </KpiBand>
+      </Box>
+
+      {/* IA-1 (ADR-035): el copiloto. Diseño v2: debajo de las cifras del día, que se leen de un vistazo,
+          y encima de los paneles que detalla. Sin AI_COPILOT_VIEW no se pinta ni se pide. */}
+      <Box sx={{ mb: 3, "&:empty": { display: "none" } }}>
+        <CopilotPanel date={date || undefined} />
       </Box>
 
       {/* Paneles en dos filas de alturas iguales: tres arriba, dos abajo. */}

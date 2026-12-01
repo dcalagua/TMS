@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Box, Card, CardContent, Typography, Skeleton, LinearProgress } from "@mui/material";
 import { useTheme, alpha } from "@mui/material/styles";
-import { R, T } from "../../../theme";
+import { FONT_DISPLAY, R, T } from "../../../theme";
 import { CountUp } from "./CountUp";
 
 interface KpiCardProps {
@@ -65,7 +65,7 @@ export function KpiCard({ title, value, icon, color = "primary.main", sub, loadi
         </Box>
 
         <Typography component="div" sx={{
-          fontWeight: 800, fontSize: T.kpiCard + 2, letterSpacing: "-0.03em",
+          fontFamily: FONT_DISPLAY, fontWeight: 800, fontSize: T.kpiCard + 2, letterSpacing: "-0.03em",
           lineHeight: 1, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap",
           color: isError ? "error.dark" : "text.primary",
         }}>

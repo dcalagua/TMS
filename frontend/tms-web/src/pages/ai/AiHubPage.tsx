@@ -5,7 +5,6 @@ import {
   Alert, Box, Button, Card, Chip, Divider, FormControlLabel, LinearProgress, Switch, Table, TableBody, TableCell,
   TableHead, TableRow, Tooltip, Typography,
 } from "@mui/material";
-import { alpha } from "@mui/material/styles";
 import {
   AutoAwesomeRounded, ChevronRightRounded, InsightsRounded, NotificationsActiveOutlined, PsychologyOutlined,
   RadarOutlined, SavingsOutlined, TipsAndUpdatesOutlined, VisibilityOutlined,
@@ -16,7 +15,7 @@ import {
 import type { ApiError } from "../../shared/api/httpClient";
 import { describeApiError } from "../../shared/api/problemMessages";
 import { useCompany } from "../../shared/company/CompanyContext";
-import { AI_ACCENT } from "../../shared/ui/AiInsightCard";
+import { AI_ACCENT, AI_GRADIENT, aiAlpha } from "../../shared/ui/AiInsightCard";
 import { askAi } from "../../shared/ui/askAiBus";
 import { ErrorState, LoadingState } from "../../shared/ui/components";
 import { notifyError, toast } from "../../lib/ui";
@@ -112,8 +111,8 @@ function Hero({ hub }: { hub: AiHubView }) {
       component="header"
       sx={(theme) => ({
         borderRadius: `${R.xl}px`, p: { xs: 2.5, md: 4 }, position: "relative", overflow: "hidden",
-        border: "1px solid", borderColor: alpha(AI_ACCENT, 0.35),
-        background: `linear-gradient(135deg, ${alpha(AI_ACCENT, theme.palette.mode === "dark" ? 0.32 : 0.14)} 0%, ${alpha(AI_ACCENT, 0.02)} 70%)`,
+        border: "1px solid", borderColor: aiAlpha(0.35),
+        background: `linear-gradient(135deg, ${aiAlpha(theme.palette.mode === "dark" ? 0.32 : 0.14)} 0%, ${aiAlpha(0.02)} 70%)`,
       })}
     >
       <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1 }}>
@@ -136,7 +135,7 @@ function Hero({ hub }: { hub: AiHubView }) {
         <Button
           variant="contained" startIcon={<AutoAwesomeRounded />}
           onClick={() => askAi(t("¿Qué debería revisar primero hoy?"))}
-          sx={{ bgcolor: AI_ACCENT, "&:hover": { bgcolor: alpha(AI_ACCENT, 0.85) } }}
+          sx={{ background: AI_GRADIENT, color: "#fff", "&:hover": { background: AI_GRADIENT, filter: "brightness(1.06)" } }}
         >
           {t("Preguntar a la IA")}
         </Button>
@@ -234,7 +233,7 @@ function UsageCard({ hub }: { hub: AiHubView }) {
           </Box>
           <LinearProgress
             variant="determinate" value={percent} aria-label={t("Tokens hoy")}
-            sx={{ mt: 0.75, height: 8, borderRadius: 4, bgcolor: alpha(AI_ACCENT, 0.12), "& .MuiLinearProgress-bar": { bgcolor: percent >= 90 ? "error.main" : AI_ACCENT } }}
+            sx={{ mt: 0.75, height: 8, borderRadius: 4, bgcolor: aiAlpha(0.12), "& .MuiLinearProgress-bar": { bgcolor: percent >= 90 ? "error.main" : AI_ACCENT } }}
           />
           <Typography variant="caption" color="text.secondary">{t("El cupo diario se renueva a las 00:00 UTC.")}</Typography>
         </Box>

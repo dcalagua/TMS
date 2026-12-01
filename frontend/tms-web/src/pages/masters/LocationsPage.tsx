@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link as RouterLink } from "react-router-dom";
+import { Link as RouterLink, useSearchParams } from "react-router-dom";
 import {
   Box, Button, Chip, Table, TableBody, TableCell, TableContainer, TableHead,
   TableRow, Typography, Paper,
@@ -91,7 +91,10 @@ export function LocationsPage({ view }: LocationsPageProps = {}) {
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   // Los filtros se aplican al momento: no hay borrador ni botón de aplicar.
-  const [filters, setFiltersState] = useState<AppliedFilters>(defaultFilters);
+  // `?search=` llega de la paleta de comandos (diseño v2): abre la lista ya filtrada.
+  const [searchParams] = useSearchParams();
+  const [filters, setFiltersState] = useState<AppliedFilters>(
+    () => ({ ...defaultFilters, search: searchParams.get("search") ?? "" }));
   const setFilters = (next: AppliedFilters) => { setFiltersState(next); setPage(0); };
   const [modal, setModal] = useState<ModalState>(null);
   const [geofenceFor, setGeofenceFor] = useState<LocationView | null>(null);

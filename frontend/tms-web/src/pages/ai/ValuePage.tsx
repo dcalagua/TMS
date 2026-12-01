@@ -5,7 +5,6 @@ import {
   Alert, Box, Button, Card, Chip, ClickAwayListener, Divider, IconButton, InputAdornment, TextField, Tooltip,
   Typography,
 } from "@mui/material";
-import { alpha } from "@mui/material/styles";
 import {
   AltRouteRounded, AutoAwesomeRounded, ChecklistRounded, Co2Rounded, DescriptionOutlined, DownloadRounded,
   HelpOutlineRounded, ReceiptLongRounded, SavingsOutlined, ScheduleRounded, SentimentSatisfiedAltRounded,
@@ -19,7 +18,7 @@ import type { ApiError } from "../../shared/api/httpClient";
 import { saveDownloadedFile } from "../../shared/api/httpClient";
 import { describeApiError } from "../../shared/api/problemMessages";
 import { useCompany } from "../../shared/company/CompanyContext";
-import { AI_ACCENT } from "../../shared/ui/AiInsightCard";
+import { AI_ACCENT, aiAlpha } from "../../shared/ui/AiInsightCard";
 import { DateRangeFilter, ErrorState, FormDrawer, LoadingState, PageHeader } from "../../shared/ui/components";
 import { buildXlsx, XLSX_MIME } from "../../lib/xlsx";
 import { lastDays } from "../../lib/dateRange";
@@ -124,8 +123,8 @@ function Report({ report }: { report: ValueReport }) {
     <Box sx={{ display: "grid", gap: 2.5 }}>
       <Box
         sx={(theme) => ({
-          borderRadius: `${R.xl}px`, p: { xs: 2.5, md: 3.5 }, border: "1px solid", borderColor: alpha(AI_ACCENT, 0.35),
-          background: `linear-gradient(135deg, ${alpha(AI_ACCENT, theme.palette.mode === "dark" ? 0.3 : 0.12)} 0%, ${alpha(AI_ACCENT, 0.02)} 75%)`,
+          borderRadius: `${R.xl}px`, p: { xs: 2.5, md: 3.5 }, border: "1px solid", borderColor: aiAlpha(0.35),
+          background: `linear-gradient(135deg, ${aiAlpha(theme.palette.mode === "dark" ? 0.3 : 0.12)} 0%, ${aiAlpha(0.02)} 75%)`,
           display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", md: "minmax(0, 2fr) minmax(0, 1fr)" }, alignItems: "center",
         })}
       >
@@ -207,7 +206,7 @@ function MetricTile({ metric, report }: { metric: ValueMetric; report: ValueRepo
   return (
     <Card variant="outlined" data-testid={`value-metric-${metric.code}`} sx={{ p: 2, display: "flex", flexDirection: "column", gap: 1, height: "100%" }}>
       <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-        <Box aria-hidden sx={{ width: 30, height: 30, borderRadius: "8px", display: "grid", placeItems: "center", bgcolor: alpha(AI_ACCENT, 0.12), color: AI_ACCENT, "& svg": { fontSize: 18 } }}>
+        <Box aria-hidden sx={{ width: 30, height: 30, borderRadius: "8px", display: "grid", placeItems: "center", bgcolor: aiAlpha(0.12), color: AI_ACCENT, "& svg": { fontSize: 18 } }}>
           {METRIC_ICON[metric.code] ?? <SavingsOutlined />}
         </Box>
         <Typography variant="body2" sx={{ fontWeight: 700, color: "text.secondary", flex: 1, lineHeight: 1.3 }}>
