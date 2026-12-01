@@ -9,8 +9,8 @@ import type { ApiError } from "../../shared/api/httpClient";
 import { describeApiError } from "../../shared/api/problemMessages";
 import { fetchOrigins } from "../../shared/api/originsApi";
 import {
-  createOrderConnector, updateOrderConnector, ORDER_CONNECTOR_TYPES,
-  type OrderConnectorRequest, type OrderConnectorType, type OrderConnectorView,
+  createOrderConnector, isPulled, updateOrderConnector, ORDER_CONNECTOR_TYPES,
+  type OrderConnectorRequest, type OrderConnectorType, type OrderConnectorView, type SapB1Document,
 } from "../../shared/api/orderConnectorsApi";
 import { appEnv } from "../../shared/config/env";
 import { ActiveBadge, FormDrawer, FormMeta, FormRow, FormSection, OptionCard } from "../../shared/ui/components";
@@ -18,7 +18,8 @@ import { t } from "../../lib/i18n";
 import { fmtDateTime } from "../../lib/locale";
 import { notifySuccess } from "../../lib/ui";
 import {
-  DEFAULT_STATUSES, generateSecret, normaliseStatuses, PLATFORM_LABEL, SETUP_STEPS, STATUS_FIELD, webhookUrlOf,
+  DEFAULT_STATUSES, generateSecret, normaliseFingerprint, normaliseStatuses, PLATFORM_LABEL, SETUP_STEPS, STATUS_FIELD,
+  webhookUrlOf,
 } from "./orderConnectors";
 
 const PRIORITIES = ["LOW", "NORMAL", "HIGH", "URGENT"] as const;
@@ -29,7 +30,34 @@ const PRIORITY_LABEL: Record<(typeof PRIORITIES)[number], string> = {
 const TYPE_HELP: Record<OrderConnectorType, string> = {
   SHOPIFY: "La tienda envía cada pedido a TMS por webhook firmado.",
   WOOCOMMERCE: "WordPress + WooCommerce envía cada pedido por webhook firmado.",
+  JUMPSELLER: "La tienda envía cada pedido por webhook firmado con su Hooks Token.",
+  TIENDANUBE: "Tiendanube / Nuvemshop avisa por webhook firmado y TMS lee el pedido con el token de la tienda.",
   ODOO: "TMS lee de Odoo las entregas salientes (stock.picking) con una clave API.",
+  SAP_B1: "TMS lee del Service Layer los pedidos de cliente (o entregas) abiertos.",
+};
+
+/** Cómo se llama la clave en cada plataforma. */
+const SECRET_LABEL: Record<OrderConnectorType, string> = {
+  SHOPIFY: "Clave de firma",
+  WOOCOMMERCE: "Clave de firma",
+  JUMPSELLER: "Hooks Token de Jumpseller",
+  TIENDANUBE: "Client secret de la app",
+  ODOO: "Clave API de Odoo",
+  SAP_B1: "Contraseña de SAP Business One",
+};
+
+const CONNECTION_HELP: Record<OrderConnectorType, string> = {
+  SHOPIFY: "La clave con la que la tienda firma cada webhook.",
+  WOOCOMMERCE: "La clave con la que la tienda firma cada webhook.",
+  JUMPSELLER: "La clave con la que la tienda firma cada webhook.",
+  TIENDANUBE: "La tienda, el token con que TMS lee sus pedidos y la clave con que la app firma los webhooks.",
+  ODOO: "Dónde está Odoo y con qué usuario se lee.",
+  SAP_B1: "Dónde está el Service Layer, con qué compañía y usuario se lee.",
+};
+
+const SAPB1_DOCUMENT_LABEL: Record<SapB1Document, string> = {
+  ORDERS: "Pedidos de cliente abiertos (Orders)",
+  DELIVERY_NOTES: "Entregas abiertas (DeliveryNotes)",
 };
 
 interface Props {
@@ -55,6 +83,15 @@ interface FormState {
   odooDatabase: string;
   odooUsername: string;
   odooWriteBack: boolean;
+  storeId: string;
+  apiToken: string;
+  sapb1BaseUrl: string;
+  sapb1CompanyDb: string;
+  sapb1Username: string;
+  sapb1Document: SapB1Document;
+  sapb1WriteBack: boolean;
+  sapb1WriteBackField: string;
+  sapb1TlsSha256: string;
   enabled: boolean;
 }
 
@@ -75,8 +112,44 @@ function initial(connector: OrderConnectorView | null): FormState {
     odooDatabase: connector?.odooDatabase ?? "",
     odooUsername: connector?.odooUsername ?? "",
     odooWriteBack: connector?.odooWriteBack ?? false,
+    storeId: connector?.storeId ?? "",
+    apiToken: "",
+    sapb1BaseUrl: connector?.sapb1BaseUrl ?? "",
+    sapb1CompanyDb: connector?.sapb1CompanyDb ?? "",
+    sapb1Username: connector?.sapb1Username ?? "",
+    sapb1Document: connector?.sapb1Document ?? "ORDERS",
+    sapb1WriteBack: connector?.sapb1WriteBack ?? false,
+    sapb1WriteBackField: connector?.sapb1WriteBackField ?? "",
+    sapb1TlsSha256: connector?.sapb1TlsSha256 ?? "",
     enabled: connector?.enabled ?? false,
   };
+}
+
+/** Los campos propios de cada plataforma, como los espera el backend. */
+function platformFields(type: OrderConnectorType, form: FormState): Partial<OrderConnectorRequest> {
+  switch (type) {
+    case "ODOO":
+      return {
+        odooBaseUrl: form.odooBaseUrl.trim(),
+        odooDatabase: form.odooDatabase.trim(),
+        odooUsername: form.odooUsername.trim(),
+        odooWriteBack: form.odooWriteBack,
+      };
+    case "TIENDANUBE":
+      return { storeId: form.storeId.trim(), apiToken: form.apiToken.trim() || null };
+    case "SAP_B1":
+      return {
+        sapb1BaseUrl: form.sapb1BaseUrl.trim(),
+        sapb1CompanyDb: form.sapb1CompanyDb.trim(),
+        sapb1Username: form.sapb1Username.trim(),
+        sapb1Document: form.sapb1Document,
+        sapb1WriteBack: form.sapb1WriteBack,
+        sapb1WriteBackField: form.sapb1WriteBackField.trim() || null,
+        sapb1TlsSha256: normaliseFingerprint(form.sapb1TlsSha256) || null,
+      };
+    default:
+      return {};
+  }
 }
 
 /**
@@ -128,6 +201,23 @@ export function OrderConnectorDrawer({ companyId, connector, onClose, onSaved }:
       setError(t("La clave debe tener al menos 8 caracteres."));
       return;
     }
+    if (type === "TIENDANUBE" && !/^[0-9]{1,20}$/.test(form.storeId.trim())) {
+      setError(t("El número de tienda de Tiendanube son solo dígitos."));
+      return;
+    }
+    if (type === "TIENDANUBE" && !isEdit && form.apiToken.trim().length < 8) {
+      setError(t("Pega el token de acceso de Tiendanube."));
+      return;
+    }
+    if (type === "SAP_B1" && normaliseFingerprint(form.sapb1TlsSha256) === null) {
+      setError(t("La huella del certificado son 64 caracteres hexadecimales (SHA-256)."));
+      return;
+    }
+    if (type === "SAP_B1" && form.sapb1WriteBackField.trim() !== ""
+      && !/^U_[A-Za-z0-9_]{1,50}$/.test(form.sapb1WriteBackField.trim())) {
+      setError(t("El campo de usuario de SAP B1 empieza con U_ (vacío = Comentarios)."));
+      return;
+    }
     const request: OrderConnectorRequest = {
       type,
       name: form.name.trim(),
@@ -142,14 +232,7 @@ export function OrderConnectorDrawer({ companyId, connector, onClose, onSaved }:
       secret: form.secret.trim() || null,
       enabled: form.enabled,
       version: connector?.version ?? null,
-      ...(type === "ODOO"
-        ? {
-          odooBaseUrl: form.odooBaseUrl.trim(),
-          odooDatabase: form.odooDatabase.trim(),
-          odooUsername: form.odooUsername.trim(),
-          odooWriteBack: form.odooWriteBack,
-        }
-        : {}),
+      ...platformFields(type, form),
     };
     setSaving(true);
     try {
@@ -215,7 +298,7 @@ export function OrderConnectorDrawer({ companyId, connector, onClose, onSaved }:
                 ))}
               </Box>
             </Paper>
-            {type !== "ODOO" && (
+            {!isPulled(type) && (
               webhookUrl ? (
                 <TextField
                   label={t("URL del webhook")} size="small" fullWidth value={webhookUrl}
@@ -243,7 +326,7 @@ export function OrderConnectorDrawer({ companyId, connector, onClose, onSaved }:
           </FormSection>
 
           <FormSection title={isEdit ? t("Conexión") : t("3. Conexión")}
-            help={type === "ODOO" ? t("Dónde está Odoo y con qué usuario se lee.") : t("La clave con la que la tienda firma cada webhook.")}>
+            help={t(CONNECTION_HELP[type])}>
             <FormRow cols={1}>
               <TextField label={t("Nombre del conector")} required size="small" fullWidth value={form.name}
                 onChange={(e) => set("name", e.target.value)} slotProps={{ htmlInput: { maxLength: 120 } }} />
@@ -259,8 +342,54 @@ export function OrderConnectorDrawer({ companyId, connector, onClose, onSaved }:
                   </FormRow>
                 </>
               )}
+              {type === "SAP_B1" && (
+                <>
+                  <TextField label={t("URL del Service Layer")} required size="small" fullWidth
+                    placeholder="https://sapb1.miempresa.com:50000"
+                    value={form.sapb1BaseUrl} onChange={(e) => set("sapb1BaseUrl", e.target.value)}
+                    helperText={t("Sin /b1s/v1: TMS lo agrega. Debe ser https y alcanzable desde TMS.")} />
+                  <FormRow cols={2}>
+                    <TextField label={t("Base de datos de la compañía (CompanyDB)")} required size="small"
+                      value={form.sapb1CompanyDb} onChange={(e) => set("sapb1CompanyDb", e.target.value)} />
+                    <TextField label={t("Usuario de SAP B1")} required size="small" value={form.sapb1Username}
+                      onChange={(e) => set("sapb1Username", e.target.value)} />
+                  </FormRow>
+                  <TextField select label={t("Documentos que se leen")} size="small" fullWidth value={form.sapb1Document}
+                    onChange={(e) => set("sapb1Document", e.target.value as SapB1Document)}>
+                    {(Object.keys(SAPB1_DOCUMENT_LABEL) as SapB1Document[]).map((document) => (
+                      <MenuItem key={document} value={document}>{t(SAPB1_DOCUMENT_LABEL[document])}</MenuItem>
+                    ))}
+                  </TextField>
+                  <TextField label={t("Huella SHA-256 del certificado (opcional)")} size="small" fullWidth
+                    placeholder="AB:CD:…" value={form.sapb1TlsSha256}
+                    onChange={(e) => set("sapb1TlsSha256", e.target.value)}
+                    slotProps={{ input: { sx: { fontFamily: "monospace", fontSize: 12.5 } } }}
+                    helperText={t("Solo si el Service Layer usa un certificado autofirmado: TMS confiará únicamente en ese certificado.")} />
+                </>
+              )}
+              {type === "TIENDANUBE" && (
+                <>
+                  <TextField label={t("Número de tienda")} required size="small" fullWidth placeholder="4567890"
+                    value={form.storeId} onChange={(e) => set("storeId", e.target.value)}
+                    slotProps={{ htmlInput: { inputMode: "numeric", maxLength: 20 } }}
+                    helperText={t("El user_id que Tiendanube entrega al instalar la app.")} />
+                  <TextField
+                    label={t("Token de acceso de Tiendanube")}
+                    required={!isEdit}
+                    size="small"
+                    fullWidth
+                    type="password"
+                    autoComplete="new-password"
+                    value={form.apiToken}
+                    onChange={(e) => set("apiToken", e.target.value)}
+                    helperText={isEdit && connector.apiTokenConfigured
+                      ? t("Guardado (termina en {{hint}}). Déjalo vacío para conservarlo.", { hint: connector.apiTokenHint ?? "····" })
+                      : t("Se guarda cifrado y nunca se vuelve a mostrar.")}
+                  />
+                </>
+              )}
               <TextField
-                label={type === "ODOO" ? t("Clave API de Odoo") : t("Clave de firma")}
+                label={t(SECRET_LABEL[type])}
                 required={!isEdit}
                 size="small"
                 fullWidth
@@ -333,6 +462,18 @@ export function OrderConnectorDrawer({ companyId, connector, onClose, onSaved }:
                 <FormControlLabel control={<Switch checked={form.odooWriteBack}
                   onChange={(e) => set("odooWriteBack", e.target.checked)} />}
                   label={t("Dejar una nota en Odoo con el número de TMS, el enlace de seguimiento y la entrega")} />
+              )}
+              {type === "SAP_B1" && (
+                <>
+                  <FormControlLabel control={<Switch checked={form.sapb1WriteBack}
+                    onChange={(e) => set("sapb1WriteBack", e.target.checked)} />}
+                    label={t("Escribir en SAP B1 el enlace de seguimiento del cliente")} />
+                  {form.sapb1WriteBack && (
+                    <TextField label={t("Campo de usuario (opcional)")} size="small" placeholder="U_TMS_TRACKING"
+                      value={form.sapb1WriteBackField} onChange={(e) => set("sapb1WriteBackField", e.target.value)}
+                      helperText={t("Vacío: se agrega a Comentarios sin borrar lo escrito (máx. 254 caracteres). Un campo U_ es solo de TMS.")} />
+                  )}
+                </>
               )}
               <FormControlLabel control={<Switch checked={form.enabled}
                 onChange={(e) => set("enabled", e.target.checked)} />}

@@ -8,7 +8,7 @@ import {
 import type { ApiError } from "../../shared/api/httpClient";
 import { describeApiError } from "../../shared/api/problemMessages";
 import {
-  CONNECTOR_EVENT_STATUSES, fetchOrderConnectorEvents, fetchOrderConnectors, retryOrderConnectorEvent,
+  CONNECTOR_EVENT_STATUSES, fetchOrderConnectorEvents, fetchOrderConnectors, isPulled, retryOrderConnectorEvent,
   setOrderConnectorEnabled, syncOrderConnector, testOrderConnector,
   type ConnectorEventStatus, type OrderConnectorEventView, type OrderConnectorView,
 } from "../../shared/api/orderConnectorsApi";
@@ -52,8 +52,9 @@ export function OrderConnectorsPanel({ companyId, canManage }: Props) {
     if (connector.enabled) {
       const confirmed = await confirmDialog({
         title: t("¿Desactivar {{name}}?", { name: connector.name }),
-        text: connector.type === "ODOO"
-          ? t("TMS deja de leer Odoo hasta que lo vuelvas a activar. Lo que cambie mientras tanto se lee después.")
+        text: isPulled(connector.type)
+          ? t("TMS deja de leer {{platform}} hasta que lo vuelvas a activar. Lo que cambie mientras tanto se lee después.",
+            { platform: PLATFORM_LABEL[connector.type] })
           : t("TMS rechaza los webhooks de la tienda mientras esté desactivado; la tienda los reintenta durante unas horas."),
         confirmLabel: t("Desactivar"),
         dangerous: true,
@@ -129,7 +130,7 @@ export function OrderConnectorsPanel({ companyId, canManage }: Props) {
       render: (connector) => (
         <Box>
           <Typography variant="body2">{connector.lastEventAt ? fmtDateTime(connector.lastEventAt) : t("Nunca")}</Typography>
-          {connector.type === "ODOO" && connector.lastPolledAt && (
+          {isPulled(connector.type) && connector.lastPolledAt && (
             <Typography variant="caption" color="text.secondary">
               {t("Leído {{when}}", { when: fmtDateTime(connector.lastPolledAt) })}
             </Typography>
@@ -149,7 +150,7 @@ export function OrderConnectorsPanel({ companyId, canManage }: Props) {
               ? [
                 { key: "edit", label: t("Configurar"), icon: <EditRounded />, onSelect: () => setEditing(connector) },
                 { key: "test", label: t("Probar conexión"), icon: <WifiTetheringRounded />, onSelect: () => void test(connector) },
-                ...(connector.type === "ODOO"
+                ...(isPulled(connector.type)
                   ? [{ key: "sync", label: t("Sincronizar ahora"), icon: <SyncRounded />, disabled: !connector.enabled, onSelect: () => void sync(connector) }]
                   : []),
                 {
@@ -181,7 +182,7 @@ export function OrderConnectorsPanel({ companyId, canManage }: Props) {
         )}
       />
       <Alert severity="info" icon={<HubRounded />} sx={{ mb: 2 }}>
-        {t("Los pedidos de Shopify, WooCommerce u Odoo entran solos, con las mismas reglas que un pedido cargado a mano. Una cancelación en la tienda nunca anula: retiene el pedido para que un planificador decida.")}
+        {t("Los pedidos de Shopify, WooCommerce, Jumpseller, Tiendanube, Odoo o SAP Business One entran solos, con las mismas reglas que un pedido cargado a mano. Una cancelación en la tienda o el ERP nunca anula: retiene el pedido para que un planificador decida.")}
       </Alert>
       <DataTable
         columns={columns}
@@ -191,7 +192,7 @@ export function OrderConnectorsPanel({ companyId, canManage }: Props) {
         error={connectorsQuery.isError ? describeApiError(connectorsQuery.error as ApiError) : null}
         onRetry={() => void connectorsQuery.refetch()}
         emptyTitle={t("Sin conectores")}
-        emptyMessage={t("Conecta una tienda Shopify o WooCommerce, o un Odoo, para que sus pedidos lleguen solos.")}
+        emptyMessage={t("Conecta una tienda (Shopify, WooCommerce, Jumpseller, Tiendanube) o un ERP (Odoo, SAP Business One) para que sus pedidos lleguen solos.")}
       />
 
       {(creating || editing) && (

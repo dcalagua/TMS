@@ -1,4 +1,4 @@
-// ── Conectores de pedidos (ADR-038, V87): Shopify, WooCommerce y Odoo ──
+// ── Conectores de pedidos (ADR-038, V87/V92): Shopify, WooCommerce, Jumpseller, Tiendanube, Odoo y SAP B1 ──
 // La pestaña de Integraciones, el asistente de alta, el registro de eventos y el origen en el pedido.
 // Su propio mapa, fundido en `i18n.ts`. La clave sigue siendo el texto en español.
 export const EN_CONNECTORS: Record<string, string> = {
@@ -13,8 +13,8 @@ export const EN_CONNECTORS: Record<string, string> = {
   "Registro de eventos": "Event log",
   "Configurar": "Configure",
   "Probar conexión": "Test connection",
-  "TMS deja de leer Odoo hasta que lo vuelvas a activar. Lo que cambie mientras tanto se lee después.":
-    "TMS stops reading Odoo until you enable it again. Whatever changes meanwhile is read afterwards.",
+  "TMS deja de leer {{platform}} hasta que lo vuelvas a activar. Lo que cambie mientras tanto se lee después.":
+    "TMS stops reading {{platform}} until you enable it again. Whatever changes meanwhile is read afterwards.",
   "TMS rechaza los webhooks de la tienda mientras esté desactivado; la tienda los reintenta durante unas horas.":
     "TMS refuses the shop's webhooks while it is disabled; the shop retries them for a few hours.",
   "Conector desactivado": "Connector disabled",
@@ -27,11 +27,11 @@ export const EN_CONNECTORS: Record<string, string> = {
   "Sincronización terminada": "Sync finished",
   "Leídas {{read}}: {{created}} creadas, {{updated}} actualizadas, {{held}} retenidas, {{failed}} fallidas.":
     "Read {{read}}: {{created}} created, {{updated}} updated, {{held}} held, {{failed}} failed.",
-  "Los pedidos de Shopify, WooCommerce u Odoo entran solos, con las mismas reglas que un pedido cargado a mano. Una cancelación en la tienda nunca anula: retiene el pedido para que un planificador decida.":
-    "Orders from Shopify, WooCommerce or Odoo arrive on their own, under the same rules as an order entered by hand. A cancellation in the shop never cancels: it holds the order for a planner to decide.",
+  "Los pedidos de Shopify, WooCommerce, Jumpseller, Tiendanube, Odoo o SAP Business One entran solos, con las mismas reglas que un pedido cargado a mano. Una cancelación en la tienda o el ERP nunca anula: retiene el pedido para que un planificador decida.":
+    "Orders from Shopify, WooCommerce, Jumpseller, Tiendanube, Odoo or SAP Business One arrive on their own, under the same rules as an order entered by hand. A cancellation in the shop or the ERP never cancels: it holds the order for a planner to decide.",
   "Sin conectores": "No connectors",
-  "Conecta una tienda Shopify o WooCommerce, o un Odoo, para que sus pedidos lleguen solos.":
-    "Connect a Shopify or WooCommerce shop, or an Odoo, so its orders arrive on their own.",
+  "Conecta una tienda (Shopify, WooCommerce, Jumpseller, Tiendanube) o un ERP (Odoo, SAP Business One) para que sus pedidos lleguen solos.":
+    "Connect a shop (Shopify, WooCommerce, Jumpseller, Tiendanube) or an ERP (Odoo, SAP Business One) so its orders arrive on their own.",
   // Registro de eventos
   "Pedido en la plataforma": "Platform order",
   "Pedido TMS": "TMS order",
@@ -126,6 +126,74 @@ export const EN_CONNECTORS: Record<string, string> = {
     "Click «Test connection»: it must say how many outgoing deliveries are in the chosen states.",
   "Activa el conector y pulsa «Sincronizar ahora». La sincronización programada la activa el equipo de despliegue (tms.connectors.odoo.polling.enabled).":
     "Enable the connector and click «Sync now». Scheduled sync is switched on by the deployment team (tms.connectors.odoo.polling.enabled).",
+  // V92: Jumpseller, Tiendanube y SAP Business One
+  "La tienda envía cada pedido por webhook firmado con su Hooks Token.":
+    "The shop sends each order by a webhook signed with its Hooks Token.",
+  "Tiendanube / Nuvemshop avisa por webhook firmado y TMS lee el pedido con el token de la tienda.":
+    "Tiendanube / Nuvemshop notifies by signed webhook and TMS reads the order with the store's token.",
+  "TMS lee del Service Layer los pedidos de cliente (o entregas) abiertos.":
+    "TMS reads open sales orders (or deliveries) from the Service Layer.",
+  "Hooks Token de Jumpseller": "Jumpseller Hooks Token",
+  "Client secret de la app": "App client secret",
+  "Contraseña de SAP Business One": "SAP Business One password",
+  "La tienda, el token con que TMS lee sus pedidos y la clave con que la app firma los webhooks.":
+    "The store, the token TMS reads its orders with and the key the app signs the webhooks with.",
+  "Dónde está el Service Layer, con qué compañía y usuario se lee.":
+    "Where the Service Layer is, and which company and user it is read with.",
+  "Pedidos de cliente abiertos (Orders)": "Open sales orders (Orders)",
+  "Entregas abiertas (DeliveryNotes)": "Open deliveries (DeliveryNotes)",
+  "El número de tienda de Tiendanube son solo dígitos.": "The Tiendanube store number is digits only.",
+  "Pega el token de acceso de Tiendanube.": "Paste the Tiendanube access token.",
+  "La huella del certificado son 64 caracteres hexadecimales (SHA-256).":
+    "The certificate fingerprint is 64 hexadecimal characters (SHA-256).",
+  "El campo de usuario de SAP B1 empieza con U_ (vacío = Comentarios).":
+    "The SAP B1 user-defined field starts with U_ (empty = Remarks).",
+  "URL del Service Layer": "Service Layer URL",
+  "Sin /b1s/v1: TMS lo agrega. Debe ser https y alcanzable desde TMS.":
+    "Without /b1s/v1: TMS adds it. It must be https and reachable from TMS.",
+  "Base de datos de la compañía (CompanyDB)": "Company database (CompanyDB)",
+  "Usuario de SAP B1": "SAP B1 user",
+  "Documentos que se leen": "Documents read",
+  "Huella SHA-256 del certificado (opcional)": "Certificate SHA-256 fingerprint (optional)",
+  "Solo si el Service Layer usa un certificado autofirmado: TMS confiará únicamente en ese certificado.":
+    "Only if the Service Layer uses a self-signed certificate: TMS will trust that certificate and no other.",
+  "Número de tienda": "Store number",
+  "El user_id que Tiendanube entrega al instalar la app.": "The user_id Tiendanube returns when the app is installed.",
+  "Token de acceso de Tiendanube": "Tiendanube access token",
+  "Guardado (termina en {{hint}}). Déjalo vacío para conservarlo.": "Saved (ends in {{hint}}). Leave it empty to keep it.",
+  "Se guarda cifrado y nunca se vuelve a mostrar.": "Stored encrypted and never shown again.",
+  "Escribir en SAP B1 el enlace de seguimiento del cliente": "Write the customer tracking link into SAP B1",
+  "Campo de usuario (opcional)": "User-defined field (optional)",
+  "Vacío: se agrega a Comentarios sin borrar lo escrito (máx. 254 caracteres). Un campo U_ es solo de TMS.":
+    "Empty: appended to Remarks without erasing what is there (max. 254 characters). A U_ field belongs to TMS only.",
+  "En el admin de Jumpseller entra a Cuenta › API y copia el «Hooks Token» de la tienda: pégalo aquí como clave del conector.":
+    "In the Jumpseller admin go to Account › API and copy the store's «Hooks Token»: paste it here as the connector key.",
+  "Entra a Configuración › Notificaciones › Webhooks y crea un webhook por evento con la URL de abajo: «Pedido creado», «Pedido actualizado», «Pedido pagado» y «Pedido cancelado».":
+    "Go to Settings › Notifications › Webhooks and create one webhook per event with the URL below: «Order created», «Order updated», «Order paid» and «Order canceled».",
+  "Jumpseller firma cada aviso con ese token (cabecera Jumpseller-Hmac-Sha256); si regeneras el token, actualízalo aquí.":
+    "Jumpseller signs every notification with that token (Jumpseller-Hmac-Sha256 header); if you regenerate the token, update it here.",
+  "Guarda y activa el conector, y haz un pedido de prueba pagado: en el registro de eventos debe aparecer «Pedido creado».":
+    "Save and enable the connector and place a paid test order: the event log must show «Order created».",
+  "Instala en la tienda la app de Tiendanube de tu integrador (Portal de socios › Apps): al instalarla entrega el número de tienda (user_id) y un token de acceso con permiso read_orders.":
+    "Install your integrator's Tiendanube app in the store (Partners portal › Apps): installing it returns the store number (user_id) and an access token with the read_orders scope.",
+  "Pega aquí el número de tienda, el token de acceso y, como clave de firma, la «Client secret» de la app.":
+    "Paste the store number, the access token and, as signing key, the app's «Client secret» here.",
+  "Registra los webhooks order/created, order/updated y order/cancelled apuntando a la URL de abajo (POST /v1/{tienda}/webhooks con el token). «Probar conexión» confirma que los tres apuntan aquí.":
+    "Register the order/created, order/updated and order/cancelled webhooks pointing at the URL below (POST /v1/{store}/webhooks with the token). «Test connection» confirms all three point here.",
+  "Los avisos solo traen números: TMS lee el pedido completo desde la API de Tiendanube con el token.":
+    "The notifications carry only numbers: TMS reads the full order from the Tiendanube API with the token.",
+  "Activa el conector y haz un pedido de prueba pagado: en el registro de eventos debe aparecer «Pedido creado».":
+    "Enable the connector and place a paid test order: the event log must show «Order created».",
+  "En SAP Business One crea (o elige) un usuario con lectura de Pedidos de cliente (o Entregas) y de Interlocutores comerciales.":
+    "In SAP Business One create (or pick) a user with read access to Sales Orders (or Deliveries) and Business Partners.",
+  "Escribe la URL del Service Layer (https://servidor:50000), la base de datos de la compañía (CompanyDB), el usuario y su contraseña.":
+    "Enter the Service Layer URL (https://server:50000), the company database (CompanyDB), the user and their password.",
+  "Si el Service Layer usa un certificado autofirmado, pega aquí su huella SHA-256: TMS confiará solo en ese certificado, sin apagar la verificación TLS.":
+    "If the Service Layer uses a self-signed certificate, paste its SHA-256 fingerprint here: TMS will trust only that certificate, without switching TLS verification off.",
+  "El Service Layer debe ser alcanzable desde TMS por https. Si está en la red de la empresa, se necesita una VPN y que el equipo de despliegue habilite TMS_CONNECTORS_SAPB1_ALLOW_PRIVATE_NETWORK.":
+    "The Service Layer must be reachable from TMS over https. If it is on the company network, a VPN is needed and the deployment team must enable TMS_CONNECTORS_SAPB1_ALLOW_PRIVATE_NETWORK.",
+  "Pulsa «Probar conexión» (debe contar los documentos abiertos), activa el conector y pulsa «Sincronizar ahora». La sincronización programada la activa el equipo de despliegue (tms.connectors.sapb1.polling.enabled).":
+    "Click «Test connection» (it must count the open documents), enable the connector and click «Sync now». Scheduled sync is switched on by the deployment team (tms.connectors.sapb1.polling.enabled).",
   // Pedido
   "Llegó por conector": "Arrived through a connector",
   "Pedido {{number}} en la plataforma": "Order {{number}} on the platform",
