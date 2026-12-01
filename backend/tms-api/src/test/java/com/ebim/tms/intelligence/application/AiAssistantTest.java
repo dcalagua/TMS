@@ -104,7 +104,7 @@ class AiAssistantTest {
     private AiAssistant assistant(long budget) {
         AiProperties properties = new AiProperties(true, "claude-opus-5-5", "low", 4000, budget, null, null, true, null);
         return new AiAssistant(port, companySwitch, ledger, new AiResponseCache(properties, CLOCK), properties,
-                new AuditActorProvider(), CLOCK);
+                new AuditActorProvider(), CLOCK, AiFeatureSwitches.allOn());
     }
 
     @Test
@@ -214,7 +214,7 @@ class AiAssistantTest {
         };
         AiProperties properties = new AiProperties(true, "claude-opus-5-5", "low", 4000, 10_000, null, null, true, null);
         AiAssistant assistant = new AiAssistant(blocking, companySwitch, ledger, new AiResponseCache(properties, CLOCK),
-                properties, new AuditActorProvider(), CLOCK);
+                properties, new AuditActorProvider(), CLOCK, AiFeatureSwitches.allOn());
 
         Thread first = new Thread(() -> assistant.complete(SCOPE, REQUEST));
         first.start();

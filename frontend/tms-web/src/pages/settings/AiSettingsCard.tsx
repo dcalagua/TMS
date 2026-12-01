@@ -15,6 +15,7 @@ const AVAILABILITY_COPY: Record<AiAvailability, string> = {
   COMPANY_DISABLED: "Desactivada para esta empresa.",
   INSTALLATION_DISABLED: "La instalación no tiene la IA activada (tms.ai.enabled). Puede dejarla preparada para esta empresa.",
   NOT_CONFIGURED: "La instalación tiene la IA activada pero falta la clave del proveedor.",
+  FEATURE_DISABLED: "El operador desactivó esta función de IA para toda la instalación.",
 };
 
 /**

@@ -10,13 +10,15 @@ import type { GeocodePreview, GeocodePreviewRequest } from './geocodingApi'
 const BASE = '/intelligence'
 
 /** Por qué la IA está o no disponible para la empresa, en el orden en que se comprueba. */
-export type AiAvailability = 'INSTALLATION_DISABLED' | 'NOT_CONFIGURED' | 'COMPANY_DISABLED' | 'ENABLED'
+/** `FEATURE_DISABLED`: el operador apagó esa función para toda la instalación (`tms.ai.features.<código>.enabled`). */
+export type AiAvailability = 'INSTALLATION_DISABLED' | 'NOT_CONFIGURED' | 'FEATURE_DISABLED' | 'COMPANY_DISABLED' | 'ENABLED'
 
 /** Si el texto vino del modelo y, si no, por qué. Solo `GENERATED` trae prosa. */
 export type AiNarrationStatus =
   | 'GENERATED'
   | 'INSTALLATION_DISABLED'
   | 'NOT_CONFIGURED'
+  | 'FEATURE_DISABLED'
   | 'COMPANY_DISABLED'
   | 'BUDGET_EXHAUSTED'
   | 'REFUSED'

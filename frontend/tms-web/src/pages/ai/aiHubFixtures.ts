@@ -22,6 +22,11 @@ export const HUB_FIXTURE: AiHubView = {
     costPerMillionTokens: 10, costCurrency: "USD", estimatedCostToday: 0.5, estimatedCostThisMonth: 0.49,
   },
   proactive: { enabled: true, scheduled: false, intervalMinutes: 10 },
+  featureSwitches: [
+    { feature: "CONTROL_TOWER_BRIEFING", enabled: true, property: "tms.ai.features.control-tower-briefing.enabled" },
+    { feature: "ASK_TMS", enabled: true, property: "tms.ai.features.ask-tms.enabled" },
+    { feature: "DOCUMENT_READER", enabled: true, property: "tms.ai.features.document-reader.enabled" },
+  ],
 };
 
 export const INSIGHTS_FIXTURE: AiInsightsView = {

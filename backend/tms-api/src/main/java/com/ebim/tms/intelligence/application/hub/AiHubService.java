@@ -1,6 +1,7 @@
 package com.ebim.tms.intelligence.application.hub;
 
 import com.ebim.tms.intelligence.application.AiAvailability;
+import com.ebim.tms.intelligence.application.AiFeatureSwitches;
 import com.ebim.tms.intelligence.application.AiFeatures;
 import com.ebim.tms.intelligence.application.AiSettingsService;
 import com.ebim.tms.intelligence.application.AiSettingsView;
@@ -107,12 +108,13 @@ public class AiHubService {
     private final SequenceSavingsService sequenceSavings;
     private final AiHubSettingsStore settingsStore;
     private final ProactiveAlertProperties proactiveProperties;
+    private final AiFeatureSwitches featureSwitches;
     private final Clock clock;
 
     public AiHubService(AiSettingsService settingsService, AiUsageStatistics usageStatistics,
             DelayRiskModelStore delayRiskModels, DelayRiskProperties delayRiskProperties,
             SequenceSavingsService sequenceSavings, AiHubSettingsStore settingsStore,
-            ProactiveAlertProperties proactiveProperties, Clock clock) {
+            ProactiveAlertProperties proactiveProperties, AiFeatureSwitches featureSwitches, Clock clock) {
         this.settingsService = settingsService;
         this.usageStatistics = usageStatistics;
         this.delayRiskModels = delayRiskModels;
@@ -120,6 +122,7 @@ public class AiHubService {
         this.sequenceSavings = sequenceSavings;
         this.settingsStore = settingsStore;
         this.proactiveProperties = proactiveProperties;
+        this.featureSwitches = featureSwitches == null ? AiFeatureSwitches.allOn() : featureSwitches;
         this.clock = clock;
     }
 
@@ -155,8 +158,12 @@ public class AiHubService {
                 cost(tokensToday, price), cost(tokensMonth, price));
         AiHubView.Proactive proactive = new AiHubView.Proactive(hubSettings.proactiveAlerts(),
                 proactiveProperties.enabled(), proactiveProperties.interval().toMinutes());
+        List<AiHubView.FeatureSwitch> switches = AiFeatures.ALL.stream()
+                .map(feature -> new AiHubView.FeatureSwitch(feature, featureSwitches.isEnabled(feature),
+                        AiHubView.FeatureSwitch.property(feature)))
+                .toList();
         return new AiHubView(OffsetDateTime.now(clock), ai.availability(), ai.installationEnabled(), ai.companyEnabled(),
-                ai.model(), capabilities, usage, proactive);
+                ai.model(), capabilities, usage, proactive, switches);
     }
 
     private Capability capability(Definition definition, CompanyScope scope, AiSettingsView ai, AiHubSettings hub,
@@ -166,12 +173,18 @@ public class AiHubService {
         Map<String, Object> detail = new LinkedHashMap<>();
         if (LANGUAGE_MODEL.equals(definition.kind())) {
             AiUsageStatistics.FeatureUsage month = monthByFeature.get(definition.feature());
-            boolean on = ai.availability() == AiAvailability.ENABLED;
+            AiAvailability effective = effective(ai.availability(), definition.feature());
+            boolean on = effective == AiAvailability.ENABLED;
             if ("DRIVER_ASSISTANT".equals(definition.code())) {
                 detail.put("where", "CARRIER_PORTAL");
             }
+            boolean switchOn = featureSwitches.isEnabled(definition.feature());
+            detail.put("featureSwitch", switchOn);
+            if (!switchOn) {
+                detail.put("featureSwitchProperty", AiHubView.FeatureSwitch.property(definition.feature()));
+            }
             return new Capability(definition.code(), definition.kind(), definition.feature(), on,
-                    ai.availability().name(), definition.link(), accessible, lastUse.get(definition.feature()),
+                    effective.name(), definition.link(), accessible, lastUse.get(definition.feature()),
                     month == null ? 0L : month.calls(), month == null ? 0L : month.okCalls(),
                     month == null ? 0L : month.tokens(), detail);
         }
@@ -183,6 +196,18 @@ public class AiHubService {
                     null, null, null, Map.of("scheduled", proactiveProperties.enabled(),
                             "intervalMinutes", proactiveProperties.interval().toMinutes()));
         };
+    }
+
+    /**
+     * A language-model capability's verdict: the installation's answer first, then the operator's kill
+     * switch for that feature ({@code FEATURE_DISABLED}), then the company's switch - the order
+     * {@code AiAssistant.availability(scope, feature)} checks them in.
+     */
+    private AiAvailability effective(AiAvailability company, String feature) {
+        if (company == AiAvailability.INSTALLATION_DISABLED || company == AiAvailability.NOT_CONFIGURED) {
+            return company;
+        }
+        return featureSwitches.isEnabled(feature) ? company : AiAvailability.FEATURE_DISABLED;
     }
 
     /** Always on: a fitted model answers when it has enough history, the rule otherwise (ADR-036 §2). */

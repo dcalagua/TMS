@@ -2,6 +2,7 @@ package com.ebim.tms.intelligence.application.smartimport;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -108,7 +109,7 @@ class SmartImportServiceTest {
     @Test
     @DisplayName("AI off: the Drivin preset maps the file and every row is previewed; the model is never called")
     void aiOff() {
-        when(assistant.availability(SCOPE)).thenReturn(AiAvailability.COMPANY_DISABLED);
+        when(assistant.availability(eq(SCOPE), anyString())).thenReturn(AiAvailability.COMPANY_DISABLED);
 
         SmartImportAnalysis analysis = analyze(true);
 
@@ -143,7 +144,7 @@ class SmartImportServiceTest {
     @Test
     @DisplayName("AI on: the model gets labels and masked samples only; Java drops what it got wrong")
     void aiOn() {
-        when(assistant.availability(SCOPE)).thenReturn(AiAvailability.ENABLED);
+        when(assistant.availability(eq(SCOPE), anyString())).thenReturn(AiAvailability.ENABLED);
         when(assistant.complete(eq(SCOPE), any())).thenReturn(AiResult.ok("""
                 {"mappings":[
                   {"column":"Código cliente","field":"code","transform":"UPPERCASE","confidence":"HIGH","reason":"Es el código"},
@@ -189,7 +190,7 @@ class SmartImportServiceTest {
     @Test
     @DisplayName("a spent budget, a refusal or no copilot permission: the preset answers instead of an error")
     void degrades() {
-        when(assistant.availability(any())).thenReturn(AiAvailability.ENABLED);
+        when(assistant.availability(any(), anyString())).thenReturn(AiAvailability.ENABLED);
         when(assistant.complete(any(), any())).thenThrow(new AiBudgetExhaustedException());
         assertThat(analyze(true).aiStatus()).isEqualTo("BUDGET_EXHAUSTED");
         assertThat(analyze(true).mappingSource()).isEqualTo(MappingSource.PRESET);
@@ -221,7 +222,7 @@ class SmartImportServiceTest {
     @Test
     @DisplayName("duplicates: same code in the master is skipped, same name and address under another code is flagged")
     void duplicates() {
-        when(assistant.availability(SCOPE)).thenReturn(AiAvailability.COMPANY_DISABLED);
+        when(assistant.availability(eq(SCOPE), anyString())).thenReturn(AiAvailability.COMPANY_DISABLED);
         Map<String, ExistingMasters.Entry> byCode = new HashMap<>();
         byCode.put("VN-001", new ExistingMasters.Entry("VN-001", "Bodega Santa Rosa", "x"));
         Map<String, ExistingMasters.Entry> bySecondary = new HashMap<>();
@@ -241,7 +242,7 @@ class SmartImportServiceTest {
     @Test
     @DisplayName("commit: written through LocationService, then skipped on the second send - nothing twice")
     void commitIsIdempotent() {
-        when(assistant.availability(SCOPE)).thenReturn(AiAvailability.COMPANY_DISABLED);
+        when(assistant.availability(eq(SCOPE), anyString())).thenReturn(AiAvailability.COMPANY_DISABLED);
         String noCodes = """
                 Nombre,Dirección,Comuna
                 Bodega Santa Rosa,Av. Túpac Amaru 1550,Comas
@@ -305,7 +306,7 @@ class SmartImportServiceTest {
     @ValueSource(strings = {"drivin-export-clientes.csv", "drivin-export-clientes.xlsx"})
     @DisplayName("the «Grupo Valle Norte» demo export reads as the demo script says, with AI off")
     void demoSample(String fileName) throws Exception {
-        when(assistant.availability(SCOPE)).thenReturn(AiAvailability.COMPANY_DISABLED);
+        when(assistant.availability(eq(SCOPE), anyString())).thenReturn(AiAvailability.COMPANY_DISABLED);
         Path sample = Path.of("../../docs/demo/valle-norte-samples", fileName);
         SmartImportAnalysis analysis = service.analyze(SCOPE, SmartImportTarget.CUSTOMERS, Files.readAllBytes(sample),
                 fileName, ImportPreset.DRIVIN, true, null);

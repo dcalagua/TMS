@@ -6,8 +6,8 @@ import {
   TableHead, TableRow, Tooltip, Typography,
 } from "@mui/material";
 import {
-  AutoAwesomeRounded, ChevronRightRounded, InsightsRounded, NotificationsActiveOutlined, PsychologyOutlined,
-  RadarOutlined, SavingsOutlined, TipsAndUpdatesOutlined, VisibilityOutlined,
+  AutoAwesomeRounded, ChevronRightRounded, InsightsRounded, NotificationsActiveOutlined, PowerSettingsNewRounded,
+  PsychologyOutlined, RadarOutlined, SavingsOutlined, TipsAndUpdatesOutlined, VisibilityOutlined,
 } from "@mui/icons-material";
 import {
   aiHubKeys, fetchAiHub, runProactiveScan, updateAiHubSettings, type AiCapability, type AiHubView,
@@ -45,6 +45,7 @@ const FEATURE_NAME: Record<string, string> = {
   ORDER_INTAKE: "Crear pedidos desde texto",
   DRIVER_INCIDENT_ASSIST: "Asistente de voz del conductor",
   ROUTE_STOP_SEQUENCE: "Asistente de secuencia de rutas",
+  SMART_IMPORT_MAPPING: "Importación inteligente",
 };
 
 /**
@@ -98,6 +99,7 @@ export function AiHubPage() {
           <AiValueSummaryCard />
           <UsageCard hub={hub} />
           <ProactiveCard hub={hub} admin={admin} companyId={companyId} />
+          <FeatureSwitchesCard hub={hub} />
         </Box>
       </Box>
     </Box>
@@ -335,6 +337,62 @@ function ProactiveCard({ hub, admin, companyId }: { hub: AiHubView; admin: boole
           </Box>
         )}
         {lastScan && <Alert severity="info">{lastScan}</Alert>}
+      </Box>
+    </Card>
+  );
+}
+
+/**
+ * Los interruptores del operador por función (ADR-035, adenda «Evals e interruptores»): apagar UNA
+ * función de IA que se porta mal sin apagar las demás. Se cambian en la configuración del servidor
+ * (`tms.ai.features.<código>.enabled`), no aquí: esta tarjeta solo los muestra.
+ */
+function FeatureSwitchesCard({ hub }: { hub: AiHubView }) {
+  const switches = hub.featureSwitches ?? [];
+  if (switches.length === 0) return null;
+  const off = switches.filter((featureSwitch) => !featureSwitch.enabled);
+  return (
+    <Card variant="outlined" data-testid="ai-feature-switches">
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 2, py: 1.25 }}>
+        <PowerSettingsNewRounded sx={{ color: AI_ACCENT }} aria-hidden />
+        <Typography component="h2" variant="subtitle1" sx={{ fontWeight: 700, flex: 1 }}>{t("Interruptores por función")}</Typography>
+        <Chip
+          size="small" color={off.length === 0 ? "success" : "warning"}
+          label={off.length === 0 ? t("Todas activas") : t("{{n}} apagadas", { n: off.length })}
+        />
+      </Box>
+      <Divider />
+      <Box sx={{ p: 2, display: "grid", gap: 1 }}>
+        <Typography variant="body2" color="text.secondary">
+          {t("El operador de la instalación puede apagar una sola función de IA sin apagar las demás. Se cambia en la configuración del servidor, no en esta pantalla.")}
+        </Typography>
+        {off.length > 0 && (
+          <Alert severity="warning">
+            {t("Apagadas por el operador: {{names}}.", { names: off.map((featureSwitch) => t(FEATURE_NAME[featureSwitch.feature] ?? featureSwitch.feature)).join(", ") })}
+          </Alert>
+        )}
+        <Table size="small" aria-label={t("Interruptores por función")}>
+          <TableBody>
+            {switches.map((featureSwitch) => (
+              <TableRow key={featureSwitch.feature}>
+                <TableCell sx={{ pl: 0 }}>
+                  <Typography variant="body2">{t(FEATURE_NAME[featureSwitch.feature] ?? featureSwitch.feature)}</Typography>
+                  {!featureSwitch.enabled && (
+                    <Typography variant="caption" color="text.secondary" sx={{ fontFamily: "monospace" }}>{featureSwitch.property}=false</Typography>
+                  )}
+                </TableCell>
+                <TableCell align="right" sx={{ pr: 0 }}>
+                  <Chip
+                    size="small" label={featureSwitch.enabled ? t("ON") : t("OFF")}
+                    color={featureSwitch.enabled ? "success" : "default"} variant={featureSwitch.enabled ? "filled" : "outlined"}
+                    sx={{ fontWeight: 800, height: 20 }}
+                    data-testid={`feature-switch-${featureSwitch.feature}`}
+                  />
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       </Box>
     </Card>
   );

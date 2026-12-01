@@ -2,6 +2,7 @@ package com.ebim.tms.intelligence.application.documents;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -80,7 +81,7 @@ class DocumentReaderTest {
         CompanyScope scope = scope(Permission.INTELLIGENCE_COPILOT_READ, Permission.ORDERS_ORDER_READ);
         when(collector.collect(eq(scope), eq(ReadableDocumentType.REMISSION_GUIDE), any()))
                 .thenReturn(DocumentFacts.empty(LocalDate.of(2026, 11, 30), LIMA));
-        when(assistant.availability(scope)).thenReturn(AiAvailability.COMPANY_DISABLED);
+        when(assistant.availability(eq(scope), anyString())).thenReturn(AiAvailability.COMPANY_DISABLED);
 
         DocumentExtractionView view = reader.read(scope, ReadableDocumentType.REMISSION_GUIDE, PDF, "guia.pdf",
                 DocumentContext.none());
@@ -105,7 +106,7 @@ class DocumentReaderTest {
                         null));
         when(collector.collect(eq(scope), eq(ReadableDocumentType.REMISSION_GUIDE), any())).thenReturn(facts);
         when(collector.enrich(eq(scope), eq(facts), any())).thenReturn(facts);
-        when(assistant.availability(scope)).thenReturn(AiAvailability.ENABLED);
+        when(assistant.availability(eq(scope), anyString())).thenReturn(AiAvailability.ENABLED);
         when(assistant.complete(eq(scope), any())).thenReturn(AiResult.ok("""
                 {"isExpectedDocument": true,
                  "fields": {"documentNumber": {"value": "T001-00000123", "confidence": 0.95},
@@ -142,7 +143,7 @@ class DocumentReaderTest {
     void modelFailures() {
         CompanyScope scope = scope(Permission.INTELLIGENCE_COPILOT_READ, Permission.PLANNING_DOCUMENT_DELIVERY_READ);
         when(collector.collect(eq(scope), any(), any())).thenReturn(DocumentFacts.empty(LocalDate.now(), LIMA));
-        when(assistant.availability(scope)).thenReturn(AiAvailability.ENABLED);
+        when(assistant.availability(eq(scope), anyString())).thenReturn(AiAvailability.ENABLED);
 
         when(assistant.complete(eq(scope), any())).thenReturn(AiResult.notOk(AiOutcome.REFUSED, "m", 10, 0, "refusal"));
         assertThat(reader.read(scope, ReadableDocumentType.SIGNED_CARGO, PDF, null, null).aiStatus())

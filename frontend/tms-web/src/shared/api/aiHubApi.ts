@@ -18,7 +18,8 @@ export interface AiCapability {
   /** El código con que se mide en `tms.ai_usage`; null si no gasta tokens. */
   feature: string | null
   on: boolean
-  /** ENABLED, INSTALLATION_DISABLED, NOT_CONFIGURED, COMPANY_DISABLED, ALWAYS_ON, HISTORY, RULE, PROACTIVE_ON/OFF */
+  /** ENABLED, INSTALLATION_DISABLED, NOT_CONFIGURED, FEATURE_DISABLED (interruptor del operador), COMPANY_DISABLED,
+   * ALWAYS_ON, HISTORY, RULE, PROACTIVE_ON/OFF */
   reason: string
   link: string | null
   /** Si quien mira tiene los permisos de la pantalla donde vive. */
@@ -59,6 +60,17 @@ export interface AiHubView {
   capabilities: AiCapability[]
   usage: AiHubUsage
   proactive: { enabled: boolean; scheduled: boolean; intervalMinutes: number }
+  /** Los interruptores del operador por función (`tms.ai.features.<código>.enabled`): solo lectura aquí. */
+  featureSwitches?: AiFeatureSwitch[]
+}
+
+/** Un interruptor por función de IA: configuración de la instalación, no de la empresa (ADR-035, adenda «Evals»). */
+export interface AiFeatureSwitch {
+  /** El código de medición (`tms.ai_usage.feature`). */
+  feature: string
+  enabled: boolean
+  /** La propiedad que lo cambia, p. ej. `tms.ai.features.order-intake.enabled`. */
+  property: string
 }
 
 export type InsightSeverity = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW'

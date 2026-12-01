@@ -7,6 +7,7 @@ import com.ebim.tms.intelligence.application.AiConversationRequest;
 import com.ebim.tms.intelligence.application.AiFeatures;
 import com.ebim.tms.intelligence.application.AiMessage;
 import com.ebim.tms.intelligence.application.AiNarrationStatus;
+import com.ebim.tms.intelligence.application.AiTextGuard;
 import com.ebim.tms.intelligence.application.AiToolCall;
 import com.ebim.tms.intelligence.application.AiToolDefinition;
 import com.ebim.tms.intelligence.application.AiToolResult;
@@ -46,6 +47,9 @@ import org.springframework.stereotype.Service;
 @Service
 public class AskTmsService {
 
+    /** A concise answer is about 150 words; this bounds a runaway one. */
+    static final int MAX_ANSWER_CHARS = 8000;
+
     private final AiAssistant assistant;
     private final AskToolbox toolbox;
     private final AskTmsProperties properties;
@@ -69,7 +73,7 @@ public class AskTmsService {
             // that way, so the assistant is not theirs.
             throw new AccessDeniedException("The assistant is not available to carrier users.");
         }
-        AiAvailability availability = assistant.availability(scope);
+        AiAvailability availability = assistant.availability(scope, AiFeatures.ASK_TMS);
         if (availability != AiAvailability.ENABLED) {
             return view(null, List.of(), Map.of(), AiNarrationStatus.of(availability), null);
         }
@@ -87,7 +91,12 @@ public class AskTmsService {
         String model = null;
 
         int maxIterations = properties.maxIterations();
+        java.time.Instant deadline = clock.instant().plus(properties.maxDuration());
         for (int iteration = 0; iteration < maxIterations; iteration++) {
+            if (iteration > 0 && clock.instant().isAfter(deadline)) {
+                // A slow provider or slow reads: stop starting turns rather than hold the request for minutes.
+                return view(null, uses, links, AiNarrationStatus.TRUNCATED, model);
+            }
             boolean finalTurn = iteration == maxIterations - 1 || tokens >= properties.maxTokensPerQuestion();
             AiConversationRequest turnRequest = new AiConversationRequest(AiFeatures.ASK_TMS, systemPrompt, messages,
                     definitions, !finalTurn && !definitions.isEmpty(), properties.turnEffort(),
@@ -109,7 +118,8 @@ public class AskTmsService {
                 return view(null, uses, links, AiNarrationStatus.of(turn.asResult()), model);
             }
             if (!turn.wantsTools()) {
-                String answer = turn.text() == null ? "" : turn.text().strip();
+                // Links are the screen's, built by code: whatever the model wrote as one is dropped (ADR-035).
+                String answer = turn.text() == null ? "" : AiTextGuard.clean(turn.text(), MAX_ANSWER_CHARS);
                 return answer.isEmpty() ? view(null, uses, links, AiNarrationStatus.FAILED, model)
                         : view(answer, uses, links, AiNarrationStatus.GENERATED, model);
             }

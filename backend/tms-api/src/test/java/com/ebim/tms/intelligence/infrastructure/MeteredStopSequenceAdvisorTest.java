@@ -8,6 +8,7 @@ import com.ebim.tms.intelligence.application.AiAssistant;
 import com.ebim.tms.intelligence.application.AiAvailability;
 import com.ebim.tms.intelligence.application.AiBudgetExhaustedException;
 import com.ebim.tms.intelligence.application.AiCompanySwitch;
+import com.ebim.tms.intelligence.application.AiFeatureSwitches;
 import com.ebim.tms.intelligence.application.AiFeatures;
 import com.ebim.tms.intelligence.application.AiOutcome;
 import com.ebim.tms.intelligence.application.AiProperties;
@@ -121,7 +122,7 @@ class MeteredStopSequenceAdvisorTest {
     private MeteredStopSequenceAdvisor advisor() {
         AiProperties properties = new AiProperties(true, "claude-opus-5-5", "low", 4000, 5000, null, null, true, null);
         AiAssistant assistant = new AiAssistant(port, companySwitch, ledger, new AiResponseCache(properties, CLOCK),
-                properties, new AuditActorProvider(), CLOCK);
+                properties, new AuditActorProvider(), CLOCK, AiFeatureSwitches.allOn());
         return new MeteredStopSequenceAdvisor(assistant, provider);
     }
 

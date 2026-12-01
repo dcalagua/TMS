@@ -7,6 +7,7 @@ import com.ebim.tms.intelligence.application.AiFeatures;
 import com.ebim.tms.intelligence.application.AiNarrationStatus;
 import com.ebim.tms.intelligence.application.AiRequest;
 import com.ebim.tms.intelligence.application.AiResult;
+import com.ebim.tms.intelligence.application.AiTextGuard;
 import com.ebim.tms.planning.application.PortalTripDetailView;
 import com.ebim.tms.planning.application.PortalTripService;
 import com.ebim.tms.planning.domain.DeliveryResult;
@@ -111,7 +112,7 @@ public class DriverProblemAssistant {
         }
         List<String> allowed = allowed(request.context(), request.stopId() != null);
 
-        AiAvailability availability = assistant.availability(scope);
+        AiAvailability availability = assistant.availability(scope, AiFeatures.DRIVER_INCIDENT_ASSIST);
         if (availability != AiAvailability.ENABLED) {
             return none(AiNarrationStatus.of(availability), request.context(), allowed);
         }
@@ -160,7 +161,11 @@ public class DriverProblemAssistant {
                 "additionalProperties", false);
     }
 
-    /** The driver's text and the catalogue - nothing about the trip, the stop or any person. */
+    /**
+     * The driver's text and the catalogue - nothing about the trip, the stop or any person. E-mail
+     * addresses and phone or document numbers the driver dictated are replaced before sending: choosing a
+     * category does not need them, and the cleaned-up account must not carry them.
+     */
     String userContent(ProblemClassificationRequest request, List<String> allowed) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("form", switch (request.context()) {
@@ -172,8 +177,8 @@ public class DriverProblemAssistant {
         allowed.forEach(code -> categories.put(code, LABELS.getOrDefault(code, code)));
         payload.put("allowedCategories", categories);
         return "Form and allowed categories (JSON):\n" + objectMapper.writeValueAsString(payload)
-                + "\n\nWhat the driver told, between the markers:\n<<<DRIVER\n" + request.text().strip()
-                + "\nDRIVER>>>";
+                + "\n\nWhat the driver told, between the markers:\n<<<DRIVER\n"
+                + AiTextGuard.scrubContactData(request.text().strip()) + "\nDRIVER>>>";
     }
 
     Optional<Suggestion> read(String text, List<String> allowed) {
@@ -191,10 +196,9 @@ public class DriverProblemAssistant {
             // Outside the catalogue: no suggestion rather than a value the form cannot submit.
             return Optional.empty();
         }
-        String description = suggestion.description() == null ? "" : suggestion.description().strip();
-        if (description.length() > 500) {
-            description = description.substring(0, 500);
-        }
+        // The prompt says to leave phone and document numbers out; this makes sure, and drops links.
+        String description = suggestion.description() == null ? ""
+                : AiTextGuard.clean(AiTextGuard.scrubContactData(suggestion.description()), 500);
         return Optional.of(new Suggestion(category, description, level(suggestion.urgency(), "MEDIUM"),
                 level(suggestion.confidence(), "LOW")));
     }

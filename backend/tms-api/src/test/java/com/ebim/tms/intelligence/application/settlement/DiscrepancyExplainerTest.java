@@ -2,6 +2,7 @@ package com.ebim.tms.intelligence.application.settlement;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -77,7 +78,7 @@ class DiscrepancyExplainerTest {
     void aiOff() {
         when(query.context(SCOPE, DISCREPANCY)).thenReturn(context(DiscrepancyType.LINE_AMOUNT, "180.00",
                 FreightDiscrepancy.Status.OPEN));
-        when(assistant.availability(SCOPE)).thenReturn(AiAvailability.COMPANY_DISABLED);
+        when(assistant.availability(eq(SCOPE), anyString())).thenReturn(AiAvailability.COMPANY_DISABLED);
 
         DiscrepancyExplanationView view = explainer.explain(SCOPE, DISCREPANCY);
 
@@ -93,7 +94,7 @@ class DiscrepancyExplainerTest {
     void aiOn() {
         when(query.context(SCOPE, DISCREPANCY)).thenReturn(context(DiscrepancyType.LINE_AMOUNT, "180.00",
                 FreightDiscrepancy.Status.OPEN));
-        when(assistant.availability(SCOPE)).thenReturn(AiAvailability.ENABLED);
+        when(assistant.availability(eq(SCOPE), anyString())).thenReturn(AiAvailability.ENABLED);
         when(assistant.complete(eq(SCOPE), any())).thenReturn(AiResult.ok("""
                 {"summary":"El transportista facturó 180 por encima de lo esperado.",
                  "likelyCauses":["Recargo de combustible no pactado", "  "],
@@ -119,7 +120,7 @@ class DiscrepancyExplainerTest {
     void badAnswer() {
         when(query.context(SCOPE, DISCREPANCY)).thenReturn(context(DiscrepancyType.LINE_AMOUNT, "180.00",
                 FreightDiscrepancy.Status.OPEN));
-        when(assistant.availability(SCOPE)).thenReturn(AiAvailability.ENABLED);
+        when(assistant.availability(eq(SCOPE), anyString())).thenReturn(AiAvailability.ENABLED);
         when(assistant.complete(eq(SCOPE), any())).thenReturn(AiResult.ok("{\"summary\":\"x\",\"recommendation\":\"PAY_DOUBLE\"}",
                 "m", 1, 1));
 
@@ -134,7 +135,7 @@ class DiscrepancyExplainerTest {
     void refused() {
         when(query.context(SCOPE, DISCREPANCY)).thenReturn(context(DiscrepancyType.LINE_AMOUNT, "180.00",
                 FreightDiscrepancy.Status.OPEN));
-        when(assistant.availability(SCOPE)).thenReturn(AiAvailability.ENABLED);
+        when(assistant.availability(eq(SCOPE), anyString())).thenReturn(AiAvailability.ENABLED);
         when(assistant.complete(eq(SCOPE), any())).thenReturn(AiResult.notOk(AiOutcome.REFUSED, "m", 5, 0, "refusal"));
 
         assertThat(explainer.explain(SCOPE, DISCREPANCY).aiStatus()).isEqualTo(AiNarrationStatus.REFUSED);
@@ -145,7 +146,7 @@ class DiscrepancyExplainerTest {
     void budget() {
         when(query.context(SCOPE, DISCREPANCY)).thenReturn(context(DiscrepancyType.LINE_AMOUNT, "180.00",
                 FreightDiscrepancy.Status.OPEN));
-        when(assistant.availability(SCOPE)).thenReturn(AiAvailability.ENABLED);
+        when(assistant.availability(eq(SCOPE), anyString())).thenReturn(AiAvailability.ENABLED);
         when(assistant.complete(eq(SCOPE), any())).thenThrow(new AiBudgetExhaustedException());
 
         assertThatThrownBy(() -> explainer.explain(SCOPE, DISCREPANCY)).isInstanceOf(AiBudgetExhaustedException.class);

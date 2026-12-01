@@ -34,6 +34,11 @@
           deliberate task for a run that can actually start containers.
         -->
         <testcontainers.version>1.21.4</testcontainers.version>
+        <!--
+          JUnit tags the default build skips. "ai-eval" is the AI eval suite (docs/ai/EVALS.md): run it
+          with scripts/ai-evals/run.sh, which passes -Dtms.test.excludedGroups=none -Dgroups=ai-eval.
+        -->
+        <tms.test.excludedGroups>ai-eval</tms.test.excludedGroups>
     </properties>
 
     <dependencyManagement>
@@ -204,6 +209,13 @@
 
     <build>
         <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <excludedGroups>${tms.test.excludedGroups}</excludedGroups>
+                </configuration>
+            </plugin>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>

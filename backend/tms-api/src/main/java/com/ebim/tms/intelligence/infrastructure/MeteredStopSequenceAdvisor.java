@@ -4,6 +4,7 @@ import com.ebim.tms.intelligence.application.AiAssistant;
 import com.ebim.tms.intelligence.application.AiAvailability;
 import com.ebim.tms.intelligence.application.AiFeatures;
 import com.ebim.tms.intelligence.application.AiOutcome;
+import com.ebim.tms.intelligence.application.AiTextGuard;
 import com.ebim.tms.shared.api.FeatureNotConfiguredException;
 import com.ebim.tms.shared.reference.StopSequenceAdvisorPort;
 import com.ebim.tms.shared.security.CompanyScope;
@@ -33,6 +34,8 @@ import org.springframework.stereotype.Component;
 @Primary
 public class MeteredStopSequenceAdvisor implements StopSequenceAdvisorPort {
 
+    static final int MAX_RATIONALE_CHARS = 600;
+
     private final AiAssistant assistant;
     private final StopSequenceAdvisorPort provider;
 
@@ -44,12 +47,14 @@ public class MeteredStopSequenceAdvisor implements StopSequenceAdvisorPort {
 
     @Override
     public void requireAvailable(CompanyScope scope) {
-        AiAvailability availability = assistant.availability(scope);
+        AiAvailability availability = assistant.availability(scope, AiFeatures.ROUTE_STOP_SEQUENCE);
         switch (availability) {
             case INSTALLATION_DISABLED -> throw new FeatureNotConfiguredException(
                     "AI assistance is switched off for this installation (tms.ai.enabled).");
             case NOT_CONFIGURED -> throw new FeatureNotConfiguredException(
                     "The AI assistant is not configured: set tms.ai.anthropic.api-key (ANTHROPIC_API_KEY).");
+            case FEATURE_DISABLED -> throw new FeatureNotConfiguredException(
+                    "The route assistant is switched off by the operator (tms.ai.features.route-stop-sequence.enabled).");
             case COMPANY_DISABLED -> throw new FeatureNotConfiguredException(
                     "AI assistance is switched off for this company; an administrator can turn it on in the "
                             + "company settings.");
@@ -80,7 +85,9 @@ public class MeteredStopSequenceAdvisor implements StopSequenceAdvisorPort {
         AiOutcome outcome = StopSequenceAdvisorPort.namesEveryStopOnce(advice.sequence(), question.stops().size())
                 ? AiOutcome.OK : AiOutcome.FAILED;
         meter(scope, advice.model(), advice.inputTokens(), advice.outputTokens(), outcome, started);
-        return advice;
+        // The rationale is shown to the dispatcher: no link or markup survives (ADR-035 addendum).
+        return new StopSequenceAdvice(advice.sequence(), AiTextGuard.clean(advice.rationale(), MAX_RATIONALE_CHARS),
+                advice.model(), advice.inputTokens(), advice.outputTokens());
     }
 
     private void meter(CompanyScope scope, String model, long in, long out, AiOutcome outcome, long started) {

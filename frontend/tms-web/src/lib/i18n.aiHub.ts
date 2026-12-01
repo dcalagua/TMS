@@ -1,6 +1,20 @@
 // ── Centro de IA y Valor generado (ADR-035, adenda «AI hub») ──
 // Su propio mapa, como los demás módulos recientes; `i18n.ts` solo lo funde. La clave es el español.
 export const EN_AI_HUB: Record<string, string> = {
+  // Interruptores del operador por función (adenda «Evals e interruptores»)
+  "Interruptores por función": "Per-feature switches",
+  "Todas activas": "All on",
+  "{{n}} apagadas": "{{n}} off",
+  "El operador de la instalación puede apagar una sola función de IA sin apagar las demás. Se cambia en la configuración del servidor, no en esta pantalla.":
+    "The installation's operator can switch off a single AI feature without turning off the others. It is changed in the server configuration, not on this screen.",
+  "Apagadas por el operador: {{names}}.": "Switched off by the operator: {{names}}.",
+  "Desactivada por el operador de la instalación para todas las empresas ({{property}}).":
+    "Switched off by the installation's operator for every company ({{property}}).",
+  "El asistente está desactivado temporalmente por el operador de la instalación.":
+    "The assistant is temporarily switched off by the installation's operator.",
+  "El operador desactivó esta función de IA para toda la instalación.":
+    "The operator switched this AI feature off for the whole installation.",
+
   // Navegación y cabecera
   "Centro de IA": "AI Hub",
   "Cargando el Centro de IA…": "Loading the AI Hub…",

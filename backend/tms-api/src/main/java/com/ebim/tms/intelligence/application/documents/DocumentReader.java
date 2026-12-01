@@ -70,7 +70,7 @@ public class DocumentReader {
         DocumentFile file = DocumentFile.of(data, filename);
         DocumentFacts facts = collector.collect(scope, type, context == null ? DocumentContext.none() : context);
 
-        AiAvailability availability = assistant.availability(scope);
+        AiAvailability availability = assistant.availability(scope, AiFeatures.DOCUMENT_READER);
         if (availability != AiAvailability.ENABLED) {
             return empty(type, AiNarrationStatus.of(availability));
         }

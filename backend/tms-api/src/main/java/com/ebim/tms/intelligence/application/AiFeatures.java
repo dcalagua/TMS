@@ -42,6 +42,14 @@ public final class AiFeatures {
      */
     public static final String ROUTE_STOP_SEQUENCE = "ROUTE_STOP_SEQUENCE";
 
+    /**
+     * Every model feature, in the order «Centro de IA» lists them. The per-feature kill switches
+     * ({@link AiFeatureSwitches}) are keyed by these codes.
+     */
+    public static final java.util.List<String> ALL = java.util.List.of(CONTROL_TOWER_BRIEFING, ASK_TMS,
+            SETTLEMENT_DISCREPANCY_EXPLANATION, DOCUMENT_READER, ORDER_INTAKE, ADDRESS_NORMALIZER,
+            ROUTE_STOP_SEQUENCE, DRIVER_INCIDENT_ASSIST, SMART_IMPORT_MAPPING);
+
     /** Same shape as {@code ck_ai_usage_feature} (V77). */
     private static final Pattern SHAPE = Pattern.compile("^[A-Z][A-Z0-9_]{1,63}$");
 
