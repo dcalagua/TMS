@@ -33,6 +33,9 @@ public class PlanningTravelResolver {
 
     private static final Logger log = LoggerFactory.getLogger(PlanningTravelResolver.class);
 
+    /** The provider name of the zero leg between two places on the same point. */
+    static final String CO_LOCATED = "co-located";
+
     private final RoutingPort routingPort;
 
     public PlanningTravelResolver(RoutingPort routingPort) {
@@ -44,21 +47,28 @@ public class PlanningTravelResolver {
      * coordinates are absent, which every engine already treats as "unknown".
      */
     public TravelMatrix resolve(UUID companyId, List<UUID> placeIds, Map<UUID, MasterReference> places) {
-        Map<GeoPoint, UUID> idByPoint = new LinkedHashMap<>();
-        List<GeoPoint> points = new ArrayList<>();
+        // Several places may share one point - the stalls of a market, the shops of a mall. The
+        // router is asked about each point once, and every place on it gets that point's legs:
+        // leaving the second stall out of the matrix made it zero km from everywhere (an unknown
+        // leg reads as zero), so the engine scattered a market's stalls across trucks for free.
+        Map<GeoPoint, List<UUID>> idsByPoint = new LinkedHashMap<>();
         for (UUID id : placeIds.stream().distinct().toList()) {
             MasterReference place = places.get(id);
-            GeoPoint point = place == null ? null : GeoPoint.of(place.latitude(), place.longitude());
-            if (point != null && idByPoint.putIfAbsent(point, id) == null) {
-                points.add(point);
+            // Keyed on the value, not the scale: -12.10 and -12.1 are one point.
+            GeoPoint point = place == null || place.latitude() == null || place.longitude() == null ? null
+                    : GeoPoint.of(place.latitude().stripTrailingZeros(), place.longitude().stripTrailingZeros());
+            if (point != null) {
+                idsByPoint.computeIfAbsent(point, ignored -> new ArrayList<>()).add(id);
             }
         }
+        List<GeoPoint> points = new ArrayList<>(idsByPoint.keySet());
+        TravelMatrix.Builder builder = new TravelMatrix.Builder();
+        idsByPoint.values().forEach(ids -> addColocated(builder, ids));
         if (points.size() < 2) {
-            return TravelMatrix.EMPTY;
+            return builder.build();
         }
 
         Map<RoutingPort.Leg, TravelEstimate> answered = routingPort.matrix(companyId, points, points);
-        TravelMatrix.Builder builder = new TravelMatrix.Builder();
         int filled = 0;
         int missing = 0;
         for (GeoPoint origin : points) {
@@ -76,7 +86,11 @@ public class PlanningTravelResolver {
                         filled++;
                     }
                 }
-                builder.add(idByPoint.get(origin), idByPoint.get(destination), estimate);
+                for (UUID from : idsByPoint.get(origin)) {
+                    for (UUID to : idsByPoint.get(destination)) {
+                        builder.add(from, to, estimate);
+                    }
+                }
             }
         }
         int wanted = points.size() * (points.size() - 1);
@@ -94,5 +108,23 @@ public class PlanningTravelResolver {
                     filled, wanted, points.size());
         }
         return builder.build();
+    }
+
+    /**
+     * Places on the same point are zero kilometres and zero minutes apart. A fact of the
+     * coordinates rather than an estimate, so it does not mark the day's distances as estimated;
+     * the time spent walking between stalls is each place's own service time.
+     */
+    private static void addColocated(TravelMatrix.Builder builder, List<UUID> ids) {
+        if (ids.size() < 2) {
+            return;
+        }
+        TravelEstimate zero = TravelEstimate.computed(java.math.BigDecimal.ZERO.setScale(3), java.time.Duration.ZERO,
+                CO_LOCATED, com.ebim.tms.shared.reference.RoutingSource.PROVIDER, java.time.OffsetDateTime.now());
+        for (UUID from : ids) {
+            for (UUID to : ids) {
+                builder.add(from, to, zero);
+            }
+        }
     }
 }

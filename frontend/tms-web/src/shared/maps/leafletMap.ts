@@ -71,7 +71,7 @@ export function stopIcon(label: string, filled: boolean, ink: string): L.DivIcon
       `<svg width="30" height="30" viewBox="0 0 30 30" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">` +
       `<circle cx="15" cy="15" r="12.5" fill="${fill}" stroke="${ink}" stroke-width="2"/>` +
       `<text x="15" y="19.5" text-anchor="middle" font-family="Helvetica, Arial, sans-serif"` +
-      ` font-size="12" font-weight="700" fill="${text}">${label}</text>` +
+      ` font-size="${label.length > 3 ? 9 : 12}" font-weight="700" fill="${text}">${label}</text>` +
       `</svg>`,
     iconSize: [30, 30],
     iconAnchor: [15, 15],

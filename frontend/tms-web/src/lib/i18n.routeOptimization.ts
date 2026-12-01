@@ -91,4 +91,5 @@ export const EN_ROUTE_OPTIMIZATION: Record<string, string> = {
   "Un color por unidad, en el orden de visita. Pulsa un viaje de la tabla para verlo solo.": "One colour per vehicle, in visiting order. Click a trip in the table to see it alone.",
   "Las líneas unen las paradas en orden; no siguen las calles.": "Lines join the stops in order; they do not follow the streets.",
   "{{n}} parada(s) sin coordenadas no aparecen en el mapa.": "{{n}} stop(s) without coordinates are not on the map.",
+  "{{n}} paradas en este punto": "{{n}} stops at this point",
 };
