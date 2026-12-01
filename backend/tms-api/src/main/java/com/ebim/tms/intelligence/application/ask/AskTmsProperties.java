@@ -15,22 +15,28 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *     next turn is the forced final answer
  * @param maxOutputTokens output ceiling of each turn
  * @param effort thinking depth of each turn
+ * @param maxDuration wall-clock bound of one question, every turn and tool included: once passed, no
+ *     further turn is started and the question ends {@code TRUNCATED} with the tools already read (each
+ *     provider call is bounded on its own by {@code tms.ai.request-timeout})
  */
 @ConfigurationProperties(prefix = "tms.ai.ask")
 public record AskTmsProperties(
         @DefaultValue("6") int maxIterations,
         @DefaultValue("80000") long maxTokensPerQuestion,
         @DefaultValue("3000") int maxOutputTokens,
-        @DefaultValue("low") String effort) {
+        @DefaultValue("low") String effort,
+        @DefaultValue("120s") java.time.Duration maxDuration) {
 
     public AskTmsProperties {
         maxIterations = Math.max(2, Math.min(maxIterations, 10));
         maxTokensPerQuestion = maxTokensPerQuestion <= 0 ? 80_000 : maxTokensPerQuestion;
         maxOutputTokens = maxOutputTokens <= 0 ? 3000 : maxOutputTokens;
+        maxDuration = maxDuration == null || maxDuration.isNegative() || maxDuration.isZero()
+                ? java.time.Duration.ofSeconds(120) : maxDuration;
     }
 
     public static AskTmsProperties defaults() {
-        return new AskTmsProperties(6, 80_000, 3000, "low");
+        return new AskTmsProperties(6, 80_000, 3000, "low", java.time.Duration.ofSeconds(120));
     }
 
     public AiEffort turnEffort() {

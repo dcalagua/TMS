@@ -7,6 +7,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -17,8 +18,8 @@ import org.springframework.stereotype.Service;
 
 /**
  * The one door every AI feature goes through (ADR-035). In front of {@link AiAssistPort} it puts,
- * in this order: the installation switch, the company switch, the cache, the daily token budget
- * and, after the call, the usage ledger.
+ * in this order: the installation switch, the feature's kill switch ({@link AiFeatureSwitches}), the
+ * company switch, the cache, the daily token budget and, after the call, the usage ledger.
  *
  * <p><b>Not transactional, on purpose.</b> A model call takes seconds; holding a pooled connection
  * (and a tenant-scoped transaction) open across it would let a slow provider starve the API. The
@@ -48,11 +49,12 @@ public class AiAssistant {
     private final AiProperties properties;
     private final AuditActorProvider actorProvider;
     private final Clock clock;
+    private final AiFeatureSwitches featureSwitches;
     /** Tokens reserved by calls in flight, per company, on this instance. */
     private final ConcurrentHashMap<UUID, AtomicLong> inFlight = new ConcurrentHashMap<>();
 
     public AiAssistant(AiAssistPort port, AiCompanySwitch companySwitch, AiUsageLedger ledger, AiResponseCache cache,
-            AiProperties properties, AuditActorProvider actorProvider, Clock clock) {
+            AiProperties properties, AuditActorProvider actorProvider, Clock clock, AiFeatureSwitches featureSwitches) {
         this.port = port;
         this.companySwitch = companySwitch;
         this.ledger = ledger;
@@ -60,6 +62,14 @@ public class AiAssistant {
         this.properties = properties;
         this.actorProvider = actorProvider;
         this.clock = clock;
+        this.featureSwitches = featureSwitches == null ? AiFeatureSwitches.allOn() : featureSwitches;
+        List<String> unknown = this.featureSwitches.unknownKeys(AiFeatures.ALL);
+        if (!unknown.isEmpty()) {
+            log.warn("tms.ai.features names no known AI feature for {}: those switches change nothing (known: {})",
+                    unknown, AiFeatures.ALL);
+        }
+        AiFeatures.ALL.stream().filter(feature -> !this.featureSwitches.isEnabled(feature))
+                .forEach(feature -> log.warn("AI feature {} is switched off by tms.ai.features", feature));
     }
 
     /** Where this company stands: the first gate that says no, or {@link AiAvailability#ENABLED}. */
@@ -69,6 +79,27 @@ public class AiAssistant {
             return installation;
         }
         return companySwitch.isEnabled(scope.companyId()) ? AiAvailability.ENABLED : AiAvailability.COMPANY_DISABLED;
+    }
+
+    /**
+     * Where this company stands for one feature: the installation, then the operator's kill switch for
+     * that feature ({@link AiAvailability#FEATURE_DISABLED}), then the company's switch. A feature asks
+     * this before doing any work for the model.
+     */
+    public AiAvailability availability(CompanyScope scope, String feature) {
+        AiAvailability installation = port.availability();
+        if (installation != AiAvailability.ENABLED) {
+            return installation;
+        }
+        if (!featureSwitches.isEnabled(feature)) {
+            return AiAvailability.FEATURE_DISABLED;
+        }
+        return companySwitch.isEnabled(scope.companyId()) ? AiAvailability.ENABLED : AiAvailability.COMPANY_DISABLED;
+    }
+
+    /** The operator's kill switch for one feature ({@code tms.ai.features.<code>.enabled}), whatever the company. */
+    public boolean isFeatureEnabled(String feature) {
+        return featureSwitches.isEnabled(feature);
     }
 
     public String model() {
@@ -91,7 +122,7 @@ public class AiAssistant {
      * @throws AiBudgetExhaustedException when the company has spent its daily budget
      */
     public AiResult complete(CompanyScope scope, AiRequest request) {
-        AiAvailability availability = availability(scope);
+        AiAvailability availability = availability(scope, request.feature());
         if (availability != AiAvailability.ENABLED) {
             return AiResult.disabled(availability.name());
         }
@@ -135,7 +166,7 @@ public class AiAssistant {
      * @throws AiBudgetExhaustedException when the company has spent its daily budget
      */
     public AiTurn converse(CompanyScope scope, AiConversationRequest request) {
-        AiAvailability availability = availability(scope);
+        AiAvailability availability = availability(scope, request.feature());
         if (availability != AiAvailability.ENABLED) {
             return AiTurn.disabled(availability.name());
         }

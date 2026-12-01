@@ -14,6 +14,7 @@ import java.util.Map;
  *
  * @param availability the AI switches' verdict for the company (installation, key, company)
  * @param capabilities in the order the hub shows them
+ * @param featureSwitches the operator's per-feature kill switches, every model feature listed
  */
 public record AiHubView(
         OffsetDateTime generatedAt,
@@ -23,10 +24,28 @@ public record AiHubView(
         String model,
         List<Capability> capabilities,
         Usage usage,
-        Proactive proactive) {
+        Proactive proactive,
+        List<FeatureSwitch> featureSwitches) {
 
     public AiHubView {
         capabilities = List.copyOf(capabilities);
+        featureSwitches = featureSwitches == null ? List.of() : List.copyOf(featureSwitches);
+    }
+
+    /**
+     * The operator's kill switch of one model feature ({@code tms.ai.features.<code>.enabled}, ADR-035
+     * addendum "Evals and kill switches"). Read-only here: it is configuration of the deployment, not a
+     * company setting.
+     *
+     * @param feature the metering code ({@code AiFeatures})
+     * @param enabled false: switched off for every company until the operator turns it back on
+     * @param property the configuration property that switches it
+     */
+    public record FeatureSwitch(String feature, boolean enabled, String property) {
+
+        public static String property(String feature) {
+            return "tms.ai.features." + feature.toLowerCase(java.util.Locale.ROOT).replace('_', '-') + ".enabled";
+        }
     }
 
     /**
@@ -39,7 +58,8 @@ public record AiHubView(
      *     from the company's history, no tokens) or ALGORITHM (deterministic, no tokens)
      * @param feature the {@code tms.ai_usage.feature} it is metered under, or null when it spends no tokens
      * @param on whether it works for this company now
-     * @param reason why: ENABLED, INSTALLATION_DISABLED, NOT_CONFIGURED, COMPANY_DISABLED, ALWAYS_ON,
+     * @param reason why: ENABLED, INSTALLATION_DISABLED, NOT_CONFIGURED, FEATURE_DISABLED (the operator's
+     *     kill switch), COMPANY_DISABLED, ALWAYS_ON,
      *     HISTORY, RULE, PROACTIVE_ON, PROACTIVE_OFF
      * @param link the screen where it lives, or null (ASK_TMS opens from the top bar; DRIVER_ASSISTANT is
      *     in the carrier portal)

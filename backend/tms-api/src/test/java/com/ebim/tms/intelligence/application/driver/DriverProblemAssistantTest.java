@@ -2,6 +2,7 @@ package com.ebim.tms.intelligence.application.driver;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -56,7 +57,7 @@ class DriverProblemAssistantTest {
     @DisplayName("the suggestion comes from the portal's catalogue; only the driver's text and the catalogue are sent")
     void classifies() {
         tripWithOneStop();
-        when(assistant.availability(SCOPE)).thenReturn(AiAvailability.ENABLED);
+        when(assistant.availability(eq(SCOPE), anyString())).thenReturn(AiAvailability.ENABLED);
         when(assistant.complete(eq(SCOPE), any())).thenReturn(AiResult.ok(
                 "{\"category\":\"CUSTOMER_CLOSED\",\"description\":\"Llegué a las 10:20 y el local estaba cerrado.\","
                         + "\"urgency\":\"MEDIUM\",\"confidence\":\"HIGH\"}", "scripted", 300, 60));
@@ -93,7 +94,7 @@ class DriverProblemAssistantTest {
     @DisplayName("a value outside the catalogue is no suggestion (FAILED), never passed on")
     void outsideTheCatalogue() {
         tripWithOneStop();
-        when(assistant.availability(SCOPE)).thenReturn(AiAvailability.ENABLED);
+        when(assistant.availability(eq(SCOPE), anyString())).thenReturn(AiAvailability.ENABLED);
         when(assistant.complete(eq(SCOPE), any())).thenReturn(AiResult.ok(
                 "{\"category\":\"CUSTOMER_CLOSED\",\"description\":\"x\",\"urgency\":\"LOW\",\"confidence\":\"LOW\"}",
                 "scripted", 1, 1));
@@ -109,7 +110,7 @@ class DriverProblemAssistantTest {
     @DisplayName("AI off: no call, no suggestion; a stop of another trip is 404; a stop form needs a stop")
     void guards() {
         tripWithOneStop();
-        when(assistant.availability(SCOPE)).thenReturn(AiAvailability.INSTALLATION_DISABLED);
+        when(assistant.availability(eq(SCOPE), anyString())).thenReturn(AiAvailability.INSTALLATION_DISABLED);
 
         ProblemClassificationView view = driver.classify(SCOPE, TRIP,
                 new ProblemClassificationRequest(ProblemContext.INCIDENT, "se pinchó la llanta", null));

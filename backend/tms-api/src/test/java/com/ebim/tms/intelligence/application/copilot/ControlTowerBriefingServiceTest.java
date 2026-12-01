@@ -1,6 +1,7 @@
 package com.ebim.tms.intelligence.application.copilot;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -44,7 +45,7 @@ class ControlTowerBriefingServiceTest {
     @DisplayName("AI off: the ranked findings, no narration, no call")
     void aiOff() {
         busyDay();
-        when(assistant.availability(SCOPE)).thenReturn(AiAvailability.INSTALLATION_DISABLED);
+        when(assistant.availability(eq(SCOPE), anyString())).thenReturn(AiAvailability.INSTALLATION_DISABLED);
 
         BriefingView view = service.briefing(SCOPE, CopilotFixtures.DAY);
 
@@ -60,7 +61,7 @@ class ControlTowerBriefingServiceTest {
     @DisplayName("AI on: the model's words are attached to the rules' findings, in the rules' order")
     void aiOn() {
         busyDay();
-        when(assistant.availability(SCOPE)).thenReturn(AiAvailability.ENABLED);
+        when(assistant.availability(eq(SCOPE), anyString())).thenReturn(AiAvailability.ENABLED);
         when(assistant.complete(eq(SCOPE), any())).thenReturn(AiResult.ok("""
                 {"summary":"Una avería en SH-1 es lo primero.",
                  "findings":[
@@ -82,7 +83,7 @@ class ControlTowerBriefingServiceTest {
     @DisplayName("model failure or garbage: the findings survive with FAILED")
     void failure() {
         busyDay();
-        when(assistant.availability(SCOPE)).thenReturn(AiAvailability.ENABLED);
+        when(assistant.availability(eq(SCOPE), anyString())).thenReturn(AiAvailability.ENABLED);
         when(assistant.complete(eq(SCOPE), any())).thenReturn(AiResult.ok("not json", "m", 1, 1));
         assertThat(service.briefing(SCOPE, CopilotFixtures.DAY).aiStatus()).isEqualTo(AiNarrationStatus.FAILED);
 
@@ -96,7 +97,7 @@ class ControlTowerBriefingServiceTest {
     @DisplayName("a spent budget degrades the briefing instead of failing it")
     void budget() {
         busyDay();
-        when(assistant.availability(SCOPE)).thenReturn(AiAvailability.ENABLED);
+        when(assistant.availability(eq(SCOPE), anyString())).thenReturn(AiAvailability.ENABLED);
         when(assistant.complete(eq(SCOPE), any())).thenThrow(new AiBudgetExhaustedException());
 
         BriefingView view = service.briefing(SCOPE, CopilotFixtures.DAY);
@@ -109,7 +110,7 @@ class ControlTowerBriefingServiceTest {
     @DisplayName("nothing found: no call, NOTHING_TO_NARRATE")
     void quiet() {
         when(collector.collect(SCOPE, CopilotFixtures.DAY)).thenReturn(CopilotFixtures.quiet());
-        when(assistant.availability(SCOPE)).thenReturn(AiAvailability.ENABLED);
+        when(assistant.availability(eq(SCOPE), anyString())).thenReturn(AiAvailability.ENABLED);
 
         assertThat(service.briefing(SCOPE, CopilotFixtures.DAY).aiStatus())
                 .isEqualTo(AiNarrationStatus.NOTHING_TO_NARRATE);

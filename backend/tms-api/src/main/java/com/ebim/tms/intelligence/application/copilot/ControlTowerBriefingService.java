@@ -2,6 +2,7 @@ package com.ebim.tms.intelligence.application.copilot;
 
 import com.ebim.tms.intelligence.application.AiAssistant;
 import com.ebim.tms.intelligence.application.AiAvailability;
+import com.ebim.tms.intelligence.application.AiFeatures;
 import com.ebim.tms.intelligence.application.AiBudgetExhaustedException;
 import com.ebim.tms.intelligence.application.AiNarrationStatus;
 import com.ebim.tms.intelligence.application.AiResult;
@@ -47,7 +48,7 @@ public class ControlTowerBriefingService {
         CopilotFacts facts = collector.collect(scope, date);
         List<Finding> findings = CopilotRules.evaluate(facts);
 
-        AiAvailability availability = assistant.availability(scope);
+        AiAvailability availability = assistant.availability(scope, AiFeatures.CONTROL_TOWER_BRIEFING);
         if (availability != AiAvailability.ENABLED) {
             return deterministic(facts, findings, AiNarrationStatus.of(availability));
         }
@@ -64,7 +65,7 @@ public class ControlTowerBriefingService {
         if (!result.isOk()) {
             return deterministic(facts, findings, AiNarrationStatus.of(result));
         }
-        Optional<BriefingNarrator.Narration> narration = narrator.read(result.text(), findings);
+        Optional<BriefingNarrator.Narration> narration = narrator.read(result.text(), facts.date(), findings);
         if (narration.isEmpty()) {
             return deterministic(facts, findings, AiNarrationStatus.FAILED);
         }

@@ -654,6 +654,33 @@ tms:
       max-tokens-per-question: ${TMS_AI_ASK_MAX_TOKENS_PER_QUESTION:80000}
       max-output-tokens: ${TMS_AI_ASK_MAX_OUTPUT_TOKENS:3000}
       effort: ${TMS_AI_ASK_EFFORT:low}
+      # Wall-clock bound of one question; past it no further turn starts (answer TRUNCATED).
+      max-duration: ${TMS_AI_ASK_MAX_DURATION:120s}
+    # Per-feature kill switches (ADR-035 addendum "Evals and kill switches"): every AI feature is on unless
+    # switched off here, so an operator can stop ONE misbehaving feature for every company without turning
+    # all AI off. Keys are the metering codes (AiFeatures), matched loosely: ORDER_INTAKE, order-intake and
+    # the env var TMS_AI_FEATURES_ORDERINTAKE_ENABLED=false all switch the order reader off. «Centro de IA»
+    # shows the switches read-only. Before enabling a feature for a customer, its eval must pass
+    # (docs/ai/EVALS.md).
+    features:
+      control-tower-briefing:
+        enabled: ${TMS_AI_FEATURES_CONTROLTOWERBRIEFING_ENABLED:true}
+      ask-tms:
+        enabled: ${TMS_AI_FEATURES_ASKTMS_ENABLED:true}
+      settlement-discrepancy-explanation:
+        enabled: ${TMS_AI_FEATURES_SETTLEMENTDISCREPANCYEXPLANATION_ENABLED:true}
+      document-reader:
+        enabled: ${TMS_AI_FEATURES_DOCUMENTREADER_ENABLED:true}
+      order-intake:
+        enabled: ${TMS_AI_FEATURES_ORDERINTAKE_ENABLED:true}
+      address-normalizer:
+        enabled: ${TMS_AI_FEATURES_ADDRESSNORMALIZER_ENABLED:true}
+      route-stop-sequence:
+        enabled: ${TMS_AI_FEATURES_ROUTESTOPSEQUENCE_ENABLED:true}
+      driver-incident-assist:
+        enabled: ${TMS_AI_FEATURES_DRIVERINCIDENTASSIST_ENABLED:true}
+      smart-import-mapping:
+        enabled: ${TMS_AI_FEATURES_SMARTIMPORTMAPPING_ENABLED:true}
     # Proactive AI alerts (V90, ADR-035 addendum "AI hub"): a sweep that rings the office bell when the
     # delay-risk model rates a trip on the road HIGH or the copilot's rules find something CRITICAL on a
     # trip. No model call, no token spent, never a customer message; one alert per trip, type and day.

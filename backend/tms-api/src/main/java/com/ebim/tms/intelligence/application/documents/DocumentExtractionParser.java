@@ -1,5 +1,6 @@
 package com.ebim.tms.intelligence.application.documents;
 
+import com.ebim.tms.intelligence.application.AiTextGuard;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -87,8 +88,8 @@ public final class DocumentExtractionParser {
         List<String> notes = new ArrayList<>();
         if (root.get("notes") instanceof List<?> rawNotes) {
             for (Object note : rawNotes) {
-                String text = text(note);
-                if (text != null && notes.size() < MAX_NOTES) {
+                String text = text(note) == null ? null : AiTextGuard.clean(text(note), MAX_TEXT);
+                if (text != null && !text.isBlank() && notes.size() < MAX_NOTES) {
                     notes.add(text);
                 }
             }

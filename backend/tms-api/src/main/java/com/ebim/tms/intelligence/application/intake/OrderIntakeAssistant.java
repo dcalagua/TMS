@@ -7,6 +7,7 @@ import com.ebim.tms.intelligence.application.AiFeatures;
 import com.ebim.tms.intelligence.application.AiNarrationStatus;
 import com.ebim.tms.intelligence.application.AiRequest;
 import com.ebim.tms.intelligence.application.AiResult;
+import com.ebim.tms.intelligence.application.AiTextGuard;
 import com.ebim.tms.intelligence.application.ContextHash;
 import com.ebim.tms.shared.security.CompanyScope;
 import java.time.Clock;
@@ -107,7 +108,7 @@ public class OrderIntakeAssistant {
 
     public OrderIntakeView read(CompanyScope scope, OrderIntakeRequest request) {
         OrderIntakeSource source = request.source() == null ? OrderIntakeSource.TEXT : request.source();
-        AiAvailability availability = assistant.availability(scope);
+        AiAvailability availability = assistant.availability(scope, AiFeatures.ORDER_INTAKE);
         if (availability != AiAvailability.ENABLED) {
             return empty(AiNarrationStatus.of(availability), source);
         }
@@ -127,13 +128,18 @@ public class OrderIntakeAssistant {
         List<OrderDraftView> drafts = OrderDraftBuilder.build(extraction.get(), masters.forScope(scope), today);
         List<String> warnings = extraction.get().warnings() == null ? List.of()
                 : extraction.get().warnings().stream().filter(warning -> warning != null && !warning.isBlank())
-                        .map(String::strip).limit(20).toList();
+                        .map(warning -> AiTextGuard.clean(warning, 300)).filter(warning -> !warning.isBlank())
+                        .limit(20).toList();
         int ready = (int) drafts.stream().filter(OrderDraftView::ready).count();
         return new OrderIntakeView(AiNarrationStatus.GENERATED, result.model(), result.cached(), source, drafts,
                 warnings, ready, OffsetDateTime.now(clock));
     }
 
-    /** Only the text, the date and the catalogue of allowed values: no master, no other tenant data. */
+    /**
+     * Only the text, the date and the catalogue of allowed values: no master, no other tenant data. The
+     * senders' e-mail addresses and international phones become {@code [contacto N]} - one alias per
+     * sender, so two customers in one chat are still two - because reading an order does not need them.
+     */
     String userContent(OrderIntakeRequest request, OrderIntakeSource source, LocalDate today) {
         Map<String, Object> context = new LinkedHashMap<>();
         context.put("today", today.toString());
@@ -144,7 +150,8 @@ public class OrderIntakeAssistant {
         }
         context.put("allowedPriorities", Extraction.PRIORITIES);
         return "Context (JSON):\n" + objectMapper.writeValueAsString(context)
-                + "\n\nText to read, between the markers:\n<<<TEXT\n" + request.text() + "\nTEXT>>>";
+                + "\n\nText to read, between the markers:\n<<<TEXT\n" + AiTextGuard.pseudonymizeContacts(request.text())
+                + "\nTEXT>>>";
     }
 
     /** The same text on the same day reads the same: served from the cache within its TTL. */

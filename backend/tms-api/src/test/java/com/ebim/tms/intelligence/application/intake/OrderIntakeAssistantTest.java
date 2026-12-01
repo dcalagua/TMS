@@ -2,6 +2,7 @@ package com.ebim.tms.intelligence.application.intake;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -84,7 +85,7 @@ class OrderIntakeAssistantTest {
             ],"warnings":["La segunda línea no tiene código de material."]}""";
 
     private void enabled() {
-        when(assistant.availability(SCOPE)).thenReturn(AiAvailability.ENABLED);
+        when(assistant.availability(eq(SCOPE), anyString())).thenReturn(AiAvailability.ENABLED);
         when(companyMasters.forScope(SCOPE)).thenReturn(masters);
     }
 
@@ -149,7 +150,7 @@ class OrderIntakeAssistantTest {
     @Test
     @DisplayName("AI off for the company: no call, no drafts, the status says why")
     void disabled() {
-        when(assistant.availability(SCOPE)).thenReturn(AiAvailability.COMPANY_DISABLED);
+        when(assistant.availability(eq(SCOPE), anyString())).thenReturn(AiAvailability.COMPANY_DISABLED);
 
         OrderIntakeView view = intake.read(SCOPE, new OrderIntakeRequest(EMAIL, OrderIntakeSource.EMAIL, null));
 

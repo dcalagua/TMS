@@ -6,6 +6,7 @@ import com.ebim.tms.intelligence.application.AiFeatures;
 import com.ebim.tms.intelligence.application.AiNarrationStatus;
 import com.ebim.tms.intelligence.application.AiRequest;
 import com.ebim.tms.intelligence.application.AiResult;
+import com.ebim.tms.intelligence.application.AiTextGuard;
 import com.ebim.tms.intelligence.application.ContextHash;
 import com.ebim.tms.masterdata.application.GeocodePreviewRequest;
 import com.ebim.tms.shared.geocoding.GeocodeQuery;
@@ -90,7 +91,7 @@ public class AddressNormalizer {
         if (!query.isSearchable()) {
             return AddressNormalizationView.without(AiNarrationStatus.NOTHING_TO_NARRATE, original);
         }
-        AiAvailability availability = assistant.availability(scope);
+        AiAvailability availability = assistant.availability(scope, AiFeatures.ADDRESS_NORMALIZER);
         if (availability != AiAvailability.ENABLED) {
             return AddressNormalizationView.without(AiNarrationStatus.of(availability), original);
         }
@@ -100,6 +101,7 @@ public class AddressNormalizer {
             return AddressNormalizationView.without(AiNarrationStatus.of(result), original);
         }
         return read(result.text(), query.country())
+                .map(parts -> grounded(parts, query))
                 .map(parts -> new AddressNormalizationView(AiNarrationStatus.GENERATED, result.model(), result.cached(),
                         original, parts.street(), parts.number(), parts.district(), parts.city(), parts.region(),
                         parts.country(), parts.reference(), line(parts), parts.confidence()))
@@ -146,6 +148,51 @@ public class AddressNormalizer {
                 Math.round(confidence * 100) / 100.0));
     }
 
+    /**
+     * "Never invent a number", enforced (ADR-035 addendum "Evals and kill switches"): a street number whose
+     * digits are not written in the address as typed is dropped - a geocoder would otherwise place the pin
+     * at a door nobody named - and the confidence is capped at 0.5. {@code S/N} stands only when the text
+     * says "sin número". The country is the one the input gave, when it gave one.
+     */
+    static Parts grounded(Parts parts, GeocodeQuery query) {
+        String input = Stream.of(query.address(), query.district(), query.province(), query.department())
+                .filter(Objects::nonNull).collect(Collectors.joining(" "));
+        String number = parts.number();
+        double confidence = parts.confidence();
+        if (number != null && !numberWritten(number, input)) {
+            number = null;
+            confidence = Math.min(confidence, 0.5);
+        }
+        String country = parts.country();
+        if (query.country() != null && query.country().strip().length() == 2) {
+            country = query.country().strip().toUpperCase(Locale.ROOT);
+        }
+        return new Parts(parts.street(), number, parts.district(), parts.city(), parts.region(), country,
+                parts.reference(), confidence);
+    }
+
+    static boolean numberWritten(String number, String input) {
+        java.util.Set<String> written = new java.util.HashSet<>();
+        java.util.regex.Matcher digits = java.util.regex.Pattern.compile("\\d+").matcher(input);
+        while (digits.find()) {
+            written.add(digits.group().replaceFirst("^0+(?=\\d)", ""));
+        }
+        java.util.regex.Matcher wanted = java.util.regex.Pattern.compile("\\d+").matcher(number);
+        boolean any = false;
+        while (wanted.find()) {
+            any = true;
+            if (!written.contains(wanted.group().replaceFirst("^0+(?=\\d)", ""))) {
+                return false;
+            }
+        }
+        if (any) {
+            return true;
+        }
+        String folded = input.toLowerCase(Locale.ROOT);
+        return !number.replaceAll("[^A-Za-z]", "").equalsIgnoreCase("SN")
+                || folded.matches("(?s).*\\b(s/n|s\\.n\\.|sn|sin n(u|ú)mero|sin nro)\\b.*");
+    }
+
     /** "street number, district, city, region" - the country is added by the geocoding query. */
     static String line(Parts parts) {
         String first = parts.number() == null ? parts.street() : parts.street() + " " + parts.number();
@@ -165,10 +212,7 @@ public class AddressNormalizer {
         if (raw == null) {
             return null;
         }
-        String value = String.valueOf(raw).strip().replaceAll("\\s+", " ");
-        if (value.length() > 200) {
-            value = value.substring(0, 200);
-        }
+        String value = AiTextGuard.clean(String.valueOf(raw), 200).replaceAll("\\s+", " ");
         return value.isEmpty() ? null : value;
     }
 

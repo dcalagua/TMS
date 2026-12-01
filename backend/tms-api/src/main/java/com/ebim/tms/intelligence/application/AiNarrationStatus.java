@@ -8,6 +8,8 @@ public enum AiNarrationStatus {
     GENERATED,
     INSTALLATION_DISABLED,
     NOT_CONFIGURED,
+    /** The operator switched this feature off ({@code tms.ai.features.<code>.enabled=false}). */
+    FEATURE_DISABLED,
     COMPANY_DISABLED,
     BUDGET_EXHAUSTED,
     REFUSED,
@@ -31,6 +33,7 @@ public enum AiNarrationStatus {
         return switch (availability) {
             case INSTALLATION_DISABLED -> INSTALLATION_DISABLED;
             case NOT_CONFIGURED -> NOT_CONFIGURED;
+            case FEATURE_DISABLED -> FEATURE_DISABLED;
             case COMPANY_DISABLED -> COMPANY_DISABLED;
             case ENABLED -> GENERATED;
         };

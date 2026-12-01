@@ -1,6 +1,7 @@
 package com.ebim.tms.intelligence.application.addresses;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -52,7 +53,7 @@ class AddressNormalizerTest {
     @Test
     @DisplayName("the parts come back, the reference is separated and the geocoded line is built in Java")
     void normalises() {
-        when(assistant.availability(SCOPE)).thenReturn(AiAvailability.ENABLED);
+        when(assistant.availability(eq(SCOPE), anyString())).thenReturn(AiAvailability.ENABLED);
         when(assistant.complete(eq(SCOPE), any())).thenReturn(AiResult.ok(ANSWER, "scripted", 200, 60));
 
         AddressNormalizationView view = normalizer.normalize(SCOPE, MESSY);
@@ -75,13 +76,13 @@ class AddressNormalizerTest {
     @Test
     @DisplayName("AI off, nothing to normalise, or an answer without a street: no parts and a reason")
     void withoutParts() {
-        when(assistant.availability(SCOPE)).thenReturn(AiAvailability.INSTALLATION_DISABLED);
+        when(assistant.availability(eq(SCOPE), anyString())).thenReturn(AiAvailability.INSTALLATION_DISABLED);
         assertThat(normalizer.normalize(SCOPE, MESSY).aiStatus()).isEqualTo(AiNarrationStatus.INSTALLATION_DISABLED);
         assertThat(normalizer.normalize(SCOPE, new GeocodePreviewRequest(" ", null, null, null, "PE")).aiStatus())
                 .isEqualTo(AiNarrationStatus.NOTHING_TO_NARRATE);
         verify(assistant, never()).complete(any(), any());
 
-        when(assistant.availability(SCOPE)).thenReturn(AiAvailability.ENABLED);
+        when(assistant.availability(eq(SCOPE), anyString())).thenReturn(AiAvailability.ENABLED);
         when(assistant.complete(eq(SCOPE), any())).thenReturn(AiResult.ok("{\"street\": \"\"}", "m", 1, 1));
         AddressNormalizationView empty = normalizer.normalize(SCOPE, MESSY);
         assertThat(empty.aiStatus()).isEqualTo(AiNarrationStatus.FAILED);
@@ -93,7 +94,7 @@ class AddressNormalizerTest {
     void geocodingRetry() {
         LocationGeocodingService geocoding = mock(LocationGeocodingService.class);
         AiGeocodingService service = new AiGeocodingService(normalizer, geocoding, mock(LocationService.class));
-        when(assistant.availability(SCOPE)).thenReturn(AiAvailability.ENABLED);
+        when(assistant.availability(eq(SCOPE), anyString())).thenReturn(AiAvailability.ENABLED);
         when(assistant.complete(eq(SCOPE), any())).thenReturn(AiResult.ok(ANSWER, "scripted", 200, 60));
 
         // Raw: two street-level matches kilometres apart - ambiguous.

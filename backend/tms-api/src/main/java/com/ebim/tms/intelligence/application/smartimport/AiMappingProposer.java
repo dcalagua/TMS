@@ -7,6 +7,7 @@ import com.ebim.tms.intelligence.application.AiFeatures;
 import com.ebim.tms.intelligence.application.AiNarrationStatus;
 import com.ebim.tms.intelligence.application.AiRequest;
 import com.ebim.tms.intelligence.application.AiResult;
+import com.ebim.tms.intelligence.application.AiTextGuard;
 import com.ebim.tms.intelligence.application.ContextHash;
 import com.ebim.tms.shared.security.CompanyScope;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
@@ -88,16 +89,17 @@ public class AiMappingProposer {
      * the deterministic answer, so the importer degrades instead of failing.
      */
     public Proposal propose(CompanyScope scope, SmartImportTarget target, List<ColumnProfile> profiles) {
-        AiAvailability availability = assistant.availability(scope);
+        AiAvailability availability = assistant.availability(scope, AiFeatures.SMART_IMPORT_MAPPING);
         if (availability != AiAvailability.ENABLED) {
             return Proposal.unavailable(AiNarrationStatus.of(availability));
         }
         if (profiles.isEmpty()) {
             return Proposal.unavailable(AiNarrationStatus.NOTHING_TO_NARRATE);
         }
-        String user = userContent(target, profiles);
+        ColumnLabels labels = ColumnLabels.of(profiles);
+        String user = userContent(target, profiles, labels);
         AiRequest request = AiRequest.structured(AiFeatures.SMART_IMPORT_MAPPING, SYSTEM_PROMPT, user,
-                schema(target, profiles), ContextHash.of(PROMPT_VERSION + '|' + user));
+                schema(target, labels), ContextHash.of(PROMPT_VERSION + '|' + user));
         request = new AiRequest(request.feature(), request.systemPrompt(), request.content(), request.responseSchema(),
                 null, MAX_OUTPUT_TOKENS, request.cacheKey());
         AiResult result;
@@ -123,18 +125,32 @@ public class AiMappingProposer {
             if (line == null || line.field() == null || IGNORE.equals(line.field()) || line.column() == null) {
                 continue;
             }
-            mapping.add(ColumnMapping.column(line.field(), line.column(), transform(line.transform()),
-                    confidence(line.confidence()), MappingSource.AI, line.reason()));
+            // A label the model was never shown stays as written: MappingValidator drops it and says so
+            // (AI_LINE_DROPPED), so an invented column is visible to the person, not silently lost.
+            String real = labels.real(line.column());
+            String column = real == null ? line.column() : real;
+            mapping.add(ColumnMapping.column(line.field(), column, transform(line.transform()),
+                    confidence(line.confidence()), MappingSource.AI, AiTextGuard.clean(line.reason(), 300)));
         }
         List<String> notes = answer.notes() == null ? List.of() : answer.notes().stream()
                 .filter(note -> note != null && !note.isBlank())
-                .map(note -> note.strip().length() > 300 ? note.strip().substring(0, 300) : note.strip())
+                .map(note -> AiTextGuard.clean(note, 300)).filter(note -> !note.isBlank())
                 .limit(10).toList();
+        if (labels.headerless()) {
+            List<String> withWarning = new ArrayList<>();
+            withWarning.add(HEADERLESS_NOTE);
+            withWarning.addAll(notes);
+            notes = List.copyOf(withWarning);
+        }
         return new Proposal(mapping, notes, AiNarrationStatus.GENERATED, result.model());
     }
 
     /** The only content sent: the target's fields, the transforms and the masked column profiles. */
     String userContent(SmartImportTarget target, List<ColumnProfile> profiles) {
+        return userContent(target, profiles, ColumnLabels.of(profiles));
+    }
+
+    String userContent(SmartImportTarget target, List<ColumnProfile> profiles, ColumnLabels labels) {
         Map<String, Object> content = new LinkedHashMap<>();
         content.put("target", target.name());
         List<Map<String, Object>> fields = new ArrayList<>();
@@ -157,7 +173,7 @@ public class AiMappingProposer {
         List<Map<String, Object>> columns = new ArrayList<>();
         for (ColumnProfile profile : profiles) {
             Map<String, Object> entry = new LinkedHashMap<>();
-            entry.put("column", profile.column());
+            entry.put("column", labels.sent(profile.column()));
             entry.put("shape", profile.shape());
             entry.put("filled", profile.filled());
             entry.put("distinct", profile.distinct());
@@ -170,12 +186,16 @@ public class AiMappingProposer {
 
     /** Closed enums: the file's own labels, the target's fields (+ IGNORE) and the transforms. */
     static Map<String, Object> schema(SmartImportTarget target, List<ColumnProfile> profiles) {
+        return schema(target, ColumnLabels.of(profiles));
+    }
+
+    static Map<String, Object> schema(SmartImportTarget target, ColumnLabels labels) {
         List<String> fieldKeys = new ArrayList<>(SmartImportSchema.fields(target).stream().map(TargetField::key).toList());
         fieldKeys.add(IGNORE);
         Map<String, Object> line = Map.of(
                 "type", "object",
                 "properties", Map.of(
-                        "column", Map.of("type", "string", "enum", profiles.stream().map(ColumnProfile::column).toList()),
+                        "column", Map.of("type", "string", "enum", labels.sentLabels()),
                         "field", Map.of("type", "string", "enum", fieldKeys),
                         "transform", Map.of("type", "string",
                                 "enum", Arrays.stream(ImportTransform.values()).map(Enum::name).toList()),
@@ -211,6 +231,61 @@ public class AiMappingProposer {
             return MappingConfidence.valueOf(raw.strip().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException unknown) {
             return MappingConfidence.LOW;
+        }
+    }
+
+    /** Said to the person when the first row was data rather than headers (and so was masked). */
+    static final String HEADERLESS_NOTE = "La primera fila del archivo parece ser de datos y no de encabezados: "
+            + "revise que la columna de cada campo sea la correcta.";
+
+    /**
+     * The column labels as the model sees them (ADR-035 §5, the smart importer's "never an unmasked
+     * phone"). A header is normally a word ("Teléfono") and is sent as is. A label that is itself data - a
+     * phone, an e-mail, a coordinate, a long id - is masked like a sample, and when most of the first row
+     * looks like data the file had no header row at all: then every label is masked, the customer's name
+     * included. The model answers with the label it was shown; {@link #real} maps it back.
+     */
+    record ColumnLabels(Map<String, String> sentByReal, Map<String, String> realBySent, boolean headerless) {
+
+        static ColumnLabels of(List<ColumnProfile> profiles) {
+            List<String> real = profiles.stream().map(ColumnProfile::column).toList();
+            long dataLike = real.stream().filter(ColumnLabels::looksLikeData).count();
+            boolean headerless = real.size() >= 2 && dataLike * 2 >= real.size();
+            Map<String, String> sentByReal = new LinkedHashMap<>();
+            Map<String, String> realBySent = new LinkedHashMap<>();
+            for (String label : real) {
+                String sent = headerless || looksLikeData(label) ? SampleMasker.mask(label) : label;
+                if (sent.isBlank()) {
+                    sent = "Columna";
+                }
+                String unique = sent;
+                for (int n = 2; realBySent.containsKey(unique); n++) {
+                    unique = sent + " (" + n + ")";
+                }
+                sentByReal.put(label, unique);
+                realBySent.put(unique, label);
+            }
+            return new ColumnLabels(java.util.Collections.unmodifiableMap(sentByReal),
+                    java.util.Collections.unmodifiableMap(realBySent), headerless);
+        }
+
+        static boolean looksLikeData(String label) {
+            String shape = ColumnProfile.shapeOf(label);
+            return List.of("PHONE", "EMAIL", "LAT_LNG", "COORDINATE").contains(shape)
+                    || label.replaceAll("\\D", "").length() >= 7;
+        }
+
+        String sent(String real) {
+            return sentByReal.getOrDefault(real, real);
+        }
+
+        /** The file's own label for what the model answered, or {@code null} for a label it was never shown. */
+        String real(String sent) {
+            return sent == null ? null : realBySent.get(sent);
+        }
+
+        List<String> sentLabels() {
+            return List.copyOf(realBySent.keySet());
         }
     }
 
