@@ -57,11 +57,11 @@ function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 }
 
-function renderPage() {
+function renderPage(path = "/settings/customer-notifications") {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={["/settings/customer-notifications"]}>
+      <MemoryRouter initialEntries={[path]}>
         <CustomerNotificationsPage />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -177,6 +177,59 @@ describe("accesibilidad (axe)", () => {
   it("no tiene violaciones detectables con los datos cargados", async () => {
     const { container } = renderPage();
     await screen.findByText("Tu pedido salió");
+    expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+// «Canal WhatsApp Business (Meta)»: el estado sale de lo que el backend expone y nunca se inventa.
+describe("Canal WhatsApp", () => {
+  it("in demo mode says notices never leave the system and nothing is configured, and lists the seven templates", async () => {
+    renderPage("/settings/customer-notifications?tab=whatsapp");
+
+    expect(await screen.findByText("Modo demostración: los avisos se registran y no salen del sistema")).toBeInTheDocument();
+    expect(screen.queryByText("WhatsApp Business (Meta) configurado en este servidor")).not.toBeInTheDocument();
+    expect(screen.getAllByText("Pendiente: se configura en la puesta en marcha")).toHaveLength(5);
+    expect(screen.getByText(/Lo configura EBIM en la puesta en marcha/)).toBeInTheDocument();
+
+    const cards = screen.getAllByRole("article");
+    expect(cards).toHaveLength(7);
+    expect(screen.getAllByText("Lista para enviar a Meta")).toHaveLength(7);
+    const dispatched = screen.getByRole("article", { name: "Plantilla tms_pedido_despachado" });
+    expect(within(dispatched).getByText(/Hola María, tu pedido TO-000123 de Distribuidora Andina ya salió/)).toBeInTheDocument();
+    expect(within(dispatched).getByText("Seguir mi pedido")).toBeInTheDocument();
+    expect(within(screen.getByRole("article", { name: "Plantilla tms_conductor_llego" })).queryByText("Seguir mi pedido")).not.toBeInTheDocument();
+  });
+
+  it("shows the Meta connection as configured only when the backend says WhatsApp Business is ready, and marks the assigned template", async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).includes("/customer-notifications/settings")) {
+        return json({
+          ...SETTINGS, provider: "WHATSAPP_CLOUD", providerReady: true,
+          policies: SETTINGS.policies.map((item) => (item.eventType === "TRIP_DISPATCHED" ? { ...item, templateKey: "tms_pedido_despachado" } : item)),
+        });
+      }
+      return json({ content: [], page: 0, size: 25, totalElements: 0 });
+    });
+    renderPage("/settings/customer-notifications?tab=whatsapp");
+
+    expect(await screen.findByText("WhatsApp Business (Meta) configurado en este servidor")).toBeInTheDocument();
+    expect(screen.getAllByText("Configurado en el servidor")).toHaveLength(5);
+    expect(within(screen.getByRole("article", { name: "Plantilla tms_pedido_despachado" })).getByText("Asignada al aviso")).toBeInTheDocument();
+    expect(screen.getAllByText("Asignada al aviso")).toHaveLength(1);
+  });
+
+  it("says the credentials are missing when WhatsApp Business is chosen but not ready", async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).includes("/customer-notifications/settings")) return json({ ...SETTINGS, provider: "WHATSAPP_CLOUD", providerReady: false });
+      return json({ content: [], page: 0, size: 25, totalElements: 0 });
+    });
+    renderPage("/settings/customer-notifications?tab=whatsapp");
+    expect(await screen.findByText("WhatsApp Business elegido, pero faltan sus credenciales en el servidor")).toBeInTheDocument();
+  });
+
+  it("has no detectable accessibility violations", async () => {
+    const { container } = renderPage("/settings/customer-notifications?tab=whatsapp");
+    await screen.findByText("Plantillas predeterminadas");
     expect(await axe(container)).toHaveNoViolations();
   });
 });

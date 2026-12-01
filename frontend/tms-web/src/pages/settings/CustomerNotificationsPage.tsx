@@ -17,12 +17,13 @@ import { fmtDateTime } from "../../lib/locale";
 import { notifyError, notifySuccess } from "../../lib/ui";
 import { CustomerNotificationPolicyDrawer } from "./CustomerNotificationPolicyDrawer";
 import { CustomerNotificationHistory } from "./CustomerNotificationHistory";
+import { WhatsAppChannelPanel } from "./WhatsAppChannelPanel";
 import {
   channelLabel, emailProviderLabel, eventLabel, eventTrigger, policyChannels, providerLabel, recipientRuleLabel,
   renderTemplate,
 } from "./customerNotifications";
 
-type TabKey = "policies" | "history";
+type TabKey = "policies" | "history" | "whatsapp";
 
 /**
  * «Avisos al cliente» (ADR-032): qué mensajes recibe el cliente final, por dónde y con qué texto, y el
@@ -35,7 +36,8 @@ export function CustomerNotificationsPage() {
   const canView = hasCapability(CAPABILITY.CUSTOMER_NOTIFICATIONS_VIEW) || hasCapability(CAPABILITY.CUSTOMER_NOTIFICATIONS_MANAGE);
   const canManage = hasCapability(CAPABILITY.CUSTOMER_NOTIFICATIONS_MANAGE);
   const [searchParams, setSearchParams] = useSearchParams();
-  const tab: TabKey = searchParams.get("tab") === "history" ? "history" : "policies";
+  const requested = searchParams.get("tab");
+  const tab: TabKey = requested === "history" || requested === "whatsapp" ? requested : "policies";
 
   function setTab(next: TabKey) {
     const params = new URLSearchParams(searchParams);
@@ -62,10 +64,11 @@ export function CustomerNotificationsPage() {
       <Tabs value={tab} onChange={(_, value: TabKey) => setTab(value)} sx={{ mb: 2, borderBottom: 1, borderColor: "divider" }}>
         <Tab value="policies" label={t("Avisos")} />
         <Tab value="history" label={t("Avisos enviados")} />
+        <Tab value="whatsapp" label={t("Canal WhatsApp")} />
       </Tabs>
-      {tab === "policies"
-        ? <PoliciesTab companyId={companyId} canManage={canManage} />
-        : <CustomerNotificationHistory companyId={companyId} canManage={canManage} />}
+      {tab === "policies" && <PoliciesTab companyId={companyId} canManage={canManage} />}
+      {tab === "history" && <CustomerNotificationHistory companyId={companyId} canManage={canManage} />}
+      {tab === "whatsapp" && <WhatsAppChannelPanel companyId={companyId} />}
     </>
   );
 }
