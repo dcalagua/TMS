@@ -2,6 +2,7 @@ package com.ebim.tms.intelligence.api;
 
 import com.ebim.tms.intelligence.application.smartimport.ColumnMapping;
 import com.ebim.tms.intelligence.application.smartimport.ImportPreset;
+import com.ebim.tms.intelligence.application.smartimport.PreviewRow;
 import com.ebim.tms.intelligence.application.smartimport.SmartImportAnalysis;
 import com.ebim.tms.intelligence.application.smartimport.SmartImportCommitReport;
 import com.ebim.tms.intelligence.application.smartimport.SmartImportCommitRequest;
@@ -84,6 +85,15 @@ public class SmartImportController {
             description = "Id of a company the caller is a member of")
     public SmartImportCommitReport commit(CompanyScope scope, @Valid @RequestBody SmartImportCommitRequest request) {
         return smartImport.commit(scope, request);
+    }
+
+    @PostMapping("/validate")
+    @PreAuthorize(ANY_IMPORTABLE_MASTER)
+    @Operation(summary = "Re-check rows corrected in the preview, exactly as the commit would (writes nothing)")
+    @Parameter(name = "X-Company-Id", in = ParameterIn.HEADER, required = true,
+            description = "Id of a company the caller is a member of")
+    public List<PreviewRow> validate(CompanyScope scope, @Valid @RequestBody SmartImportCommitRequest request) {
+        return smartImport.validate(scope, request);
     }
 
     private List<ColumnMapping> mapping(String json) {

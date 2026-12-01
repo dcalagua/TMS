@@ -10,9 +10,11 @@ import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.security.Permission;
 import com.ebim.tms.shared.settings.CompanySettingsPort;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.access.AccessDeniedException;
@@ -131,20 +133,24 @@ public class SmartImportService {
                 SmartImportAnalysis.Summary.of(rows), geocodingPlan(target, rows), snapshot.complete(), rows);
     }
 
+    /**
+     * Re-checks rows the person corrected inline, exactly as the preview and the commit check them.
+     * Writes nothing.
+     */
+    public List<PreviewRow> validate(CompanyScope scope, SmartImportCommitRequest request) {
+        authorize(scope, request.target());
+        ImportPreset preset = request.preset() == null ? ImportPreset.AUTO : request.preset();
+        ExistingMasters.Snapshot snapshot = masters.snapshot(scope, request.target());
+        MasterRequests.Context context = context(scope, request.fileHash(), preset, snapshot);
+        return previewer.evaluate(scope, request.target(), normalised(request), context);
+    }
+
     /** Writes one batch of confirmed rows; see {@link SmartImportCommitRequest}. */
     public SmartImportCommitReport commit(CompanyScope scope, SmartImportCommitRequest request) {
         SmartImportTarget target = request.target();
         authorize(scope, target);
         ImportPreset preset = request.preset() == null ? ImportPreset.AUTO : request.preset();
-        List<RowTransformer.Mapped> mapped = new ArrayList<>(request.rows().size());
-        java.util.Set<Integer> seen = new java.util.HashSet<>();
-        for (SmartImportCommitRequest.Row row : request.rows()) {
-            if (!seen.add(row.rowNumber())) {
-                throw new InvalidRequestException("Row " + row.rowNumber() + " is sent twice in one batch.");
-            }
-            RowTransformer.Normalised normalised = RowTransformer.normalise(target, row.values());
-            mapped.add(new RowTransformer.Mapped(row.rowNumber(), normalised.values(), normalised.issues()));
-        }
+        List<RowTransformer.Mapped> mapped = normalised(request);
         ExistingMasters.Snapshot snapshot = masters.snapshot(scope, target);
         MasterRequests.Context context = context(scope, request.fileHash(), preset, snapshot);
         List<PreviewRow> rows = previewer.evaluate(scope, target, mapped, context);
@@ -171,6 +177,20 @@ public class SmartImportService {
                 scope.companyId(), target, results.size(), created, skipped, failed);
         return new SmartImportCommitReport(target, results.size(), created, skipped, failed, withoutCoordinates,
                 results);
+    }
+
+    /** The values the screen sent back, normalised by kind like a mapped cell. */
+    private static List<RowTransformer.Mapped> normalised(SmartImportCommitRequest request) {
+        List<RowTransformer.Mapped> mapped = new ArrayList<>(request.rows().size());
+        Set<Integer> seen = new HashSet<>();
+        for (SmartImportCommitRequest.Row row : request.rows()) {
+            if (!seen.add(row.rowNumber())) {
+                throw new InvalidRequestException("Row " + row.rowNumber() + " is sent twice in one batch.");
+            }
+            RowTransformer.Normalised normalised = RowTransformer.normalise(request.target(), row.values());
+            mapped.add(new RowTransformer.Mapped(row.rowNumber(), normalised.values(), normalised.issues()));
+        }
+        return mapped;
     }
 
     /** The master's own manage permission; carrier users never. */

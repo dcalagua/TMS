@@ -375,6 +375,8 @@ a person confirms it.**
   geocoding plan. Writes nothing.
 - `POST /api/v1/intelligence/import/commit` (JSON: `target`, `fileHash`, `preset`, at most 200 `rows` of
   `{rowNumber, values}`). The screen sends the confirmed rows in batches and shows progress.
+- `POST /api/v1/intelligence/import/validate` (the commit's body): re-checks rows the person corrected
+  inline in the preview, exactly as the commit will. Writes nothing.
 
 `CUSTOMERS` are locations of type `CUSTOMER` with the `DESTINATION` role: what a routing tool calls a
 "cliente" is, in TMS, a place goods are delivered to.

@@ -296,6 +296,20 @@ class SmartImportApiIntegrationTest {
                 .andExpect(jsonPath("$.rows[1].issues[0].code").value("UNKNOWN_REFERENCE"));
         assertThat(value("SELECT code || '|' || license_plate || '|' || max_weight_override_kg FROM tms.vehicle"
                 + " WHERE company_id = '" + COMPANY_A + "'")).isEqualTo("ABC-123|ABC-123|3500.00");
+
+        // The person fixes the refused row inline and re-checks it before importing: nothing is written.
+        String fixed = """
+                {"target":"VEHICLES","fileHash":"%s","rows":[
+                  {"rowNumber":3,"values":{"licensePlate":"BCD-456","vehicleTypeCode":"c2","maxWeightOverrideKg":"10000"}},
+                  {"rowNumber":2,"values":{"code":"ABC-123","licensePlate":"ABC-123","vehicleTypeCode":"C2"}}]}"""
+                .formatted(JsonPath.<String>read(analysis, "$.fileHash"));
+        as(ADMIN_AUTH, COMPANY_A, post("/api/v1/intelligence/import/validate").contentType(MediaType.APPLICATION_JSON)
+                .content(fixed))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].status").value("VALID"))
+                .andExpect(jsonPath("$[0].values.code").value("BCD-456"))
+                .andExpect(jsonPath("$[1].status").value("DUPLICATE"));
+        assertThat(value("SELECT count(*) FROM tms.vehicle WHERE company_id = '" + COMPANY_A + "'")).isEqualTo("1");
     }
 
     @Test
