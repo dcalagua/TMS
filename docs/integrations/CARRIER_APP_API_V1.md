@@ -496,12 +496,44 @@ A `200` means the whole request is settled: remove it from the queue.
 | 423 | `tenant-suspended` | The tenant is suspended (ADR-021). | Keep the queue; retry later with backoff. |
 | 5xx / network | - | Transient. | Retry with exponential backoff (5 s, 10 s, 20 s... up to 5 min), same `Idempotency-Key`. |
 
+### Does this truck need the phone? `locationFeed` (2026-12-01)
+
+Every trip of `GET /api/v1/portal/trips` (and `trip` inside `GET /api/v1/portal/trips/{tripId}`) carries,
+**only while the trip is `IN_TRANSIT`** (otherwise `null`):
+
+```json
+"locationFeed": { "gpsReporting": false, "lastPositionAt": "2026-12-01T11:02:10-05:00", "lastPositionSource": "DEVICE" }
+```
+
+| Field | Meaning |
+|---|---|
+| `gpsReporting` | `true` when the trip's latest position came from a **telematics feed** (the truck's own GPS, through a GPS provider connection) within the last 30 min. `false` means the office does not see the truck unless the driver shares. |
+| `lastPositionAt` | The trip's latest position, whoever sent it; `null` when there is none. |
+| `lastPositionSource` | `DEVICE` (this portal or the driver app) or `GPS` (a vendor feed); `null` when there is no position. |
+
+It says whether a GPS is **reporting**, not whether one is installed: a carrier session never reads the
+shipper's telematics accounts (V85 `p_carrier_scope`). The office's view carries the installed fact
+(`vehicleHasGps`, below).
+
+**What the app should do with it:** when `gpsReporting` is `false` on a trip on the road, prompt the
+driver to share (the web portal shows «Este camión no está enviando GPS: comparte tu ubicación…»). A
+prompt, never an automatic start: consent stays a gesture of the driver.
+
+**Background sharing (native app):** the web portal can only share while it is open on screen (it keeps
+the screen on with the Screen Wake Lock while sharing, and says so when the browser paused it in the
+background). The Android app should share **in the background** through a foreground service with its
+persistent notification, posting the same batches to `POST …/positions` with an `Idempotency-Key` per
+batch and the sampling above. Nothing else changes in the contract.
+
 ### What the office sees
 
 `GET /api/v1/monitoring/live-fleet` (office permission `monitoring.transport:read`) returns each trip
 on the road with its last position, `source`, age, signal (`LIVE` < 10 min, `STALE`, `NONE`), next
-stop with ETA and a state (`ON_TIME`, `AT_RISK`, `LATE`, `NO_SIGNAL`, `UNKNOWN`). The office screen
-«Mapa en vivo» polls it every 25 s.
+stop with ETA and a state (`ON_TIME`, `AT_RISK`, `LATE`, `NO_SIGNAL`, `UNKNOWN`), and
+`vehicleHasGps` (the truck has a device mapped on an enabled GPS provider connection, V85). The office
+screen «Mapa en vivo» polls it every 25 s, labels each position «GPS del camión» or «Celular del
+conductor», and for a truck without signal offers «Pedir ubicación al conductor»: a fixed message in the
+trip chat (§5), which also reaches the phone as a push (ADR-039).
 
 ## 7b. Driver assistant: classify a problem the driver told (IA-6, ADR-035)
 
