@@ -222,7 +222,10 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       }]
       : [];
 
-    if (q && looksLikeQuestion(q)) out.push(...ai, ...records, ...matchedActions, ...screens);
+    // Three words look like a question, but «Mapa en vivo» or «Torre de control» typed in full is the name
+    // of a screen: when an action or a screen starts with what was typed, Enter opens it, not the AI.
+    const namesAScreen = [...matchedActions, ...screens].some((item) => fold(item.label).startsWith(fold(q)));
+    if (q && looksLikeQuestion(q) && !namesAScreen) out.push(...ai, ...records, ...matchedActions, ...screens);
     else out.push(...records, ...matchedActions, ...screens, ...ai);
     return out;
     // `go` y `onClose` son estables en la práctica; lo que cambia la lista es la consulta y los datos.
