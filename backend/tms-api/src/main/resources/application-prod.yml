@@ -73,6 +73,11 @@ logging:
   level:
     root: WARN
     com.ebim.tms: INFO
+    # Flyway's "Successfully validated N migrations" / "Migrating schema to version ..." / "Schema is up
+    # to date" are the deploy log's record of what a boot did to the schema, and the lines
+    # BACKUP_AND_RESTORE.md section 8 tells an operator to find. Under root WARN they were silent.
+    # A handful of lines per boot.
+    org.flywaydb: INFO
   structured:
     format:
       # One JSON object per line instead of the text pattern, for a log platform that indexes fields
