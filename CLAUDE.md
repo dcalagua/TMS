@@ -270,6 +270,18 @@ Authoritative documents live under `docs/architecture/`:
   `GET /planning/runs/{id}/auto-plan/comparison`. Proposes, a human applies, only before dispatch;
   V78 records `trip.sequence_source` and km before/after. Amends ADR-013 §9 (stop order may change on
   a committed plan, announced as `SHIPMENT_CHANGED`).
+  Scale addendum (2026-11-30): a large day is never planned without distances (`matrix-limit` 250 000
+  legs, beyond it the geodesic estimate marked FALLBACK; bulk cache path; no table touched without a
+  road provider), jsprit tuned for size (fast regret, spatial filter), days from 300 stops split into
+  zones solved in parallel (each search single-threaded and seeded - jsprit `THREADS>1` is not
+  deterministic), ceiling scaled with size (max 30 s), and **multi-depot** (`PlanningInput.vehicleOrigins`,
+  per-vehicle start). 800 stops / 40 trucks: 16-21 s, -70 % km vs `HEURISTIC_V1`, fits in 768 MB. Benchmark: `VrpScaleBenchmarkTest`.
+- `ADR-040-fleet-sizing-simulator.md` - «Simulador de flota»: `POST /planning/runs/{id}/fleet-simulation`
+  plans the run's day with `OPTIMIZED_VRP_V1` under up to 8 scenarios (current fleet as baseline, fleet
+  size N with flagged copies of a real truck, vehicle mix, windows +N min, second depot) and measures each
+  with one ruler: trips, km, hours, utilisation, late/unplanned, cost (`ProposalPricer`, never partial),
+  CO2 (V73, no factor no figure), deltas vs today and a recommendation. Synchronous with a hard cap
+  (`tms.planning.fleet-simulation.*`, 60 s), writes nothing, no new permission (preview's authorities).
 - `ADR-033-live-fleet-map.md` - the live fleet map (V81) lifted from "Deferred" for a prospect migrating
   from Drivin: `GET /api/v1/monitoring/live-fleet[/{tripId}]` (`monitoring.transport:read`) lists the
   `IN_TRANSIT` trips with last position, signal, next stop, ETA (`StopScheduleEngine` over the uncached

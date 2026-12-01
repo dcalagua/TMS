@@ -36,7 +36,7 @@ either direction — it caught two wrong names in the first version of this docu
 | `tms.integration.requests` | `outcome`, `provider` | The first place a partner's broken client shows up |
 | `tms.notification.raised` | | Notifications actually created |
 | `tms.notification.suppressed` | | Deduplicated. A high suppressed:raised ratio means the window is doing its job; **both at zero during business hours means notifications are dead** |
-| `tms.routing.lookups` | `outcome` | `miss` climbing = the cache is cold or locations are ungeocoded |
+| `tms.routing.lookups` | `outcome` | `miss` climbing = the cache is cold or locations are ungeocoded; `over-budget-estimated` / `bulk-estimated` = legs answered by the local estimate in a large matrix (ADR-034 scale addendum) |
 | `tms.routing.provider.calls` | `outcome`, `provider` | Calls that actually left the process |
 | `tms.routing.provider.duration` | `provider` | Timer. Latency here becomes planning latency |
 | `tms.routing.matrix.duration` | | Timer. One planning run's whole distance resolution |
