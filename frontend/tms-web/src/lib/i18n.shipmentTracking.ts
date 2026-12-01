@@ -60,4 +60,15 @@ export const EN_SHIPMENT_TRACKING: Record<string, string> = {
   "Destino sin nombre": "Unnamed destination",
   "{{pending}} pendientes de {{total}}": "{{pending}} pending of {{total}}",
   "Abrir el documento {{doc}}": "Open document {{doc}}",
+  // Seguimiento de reparto: lo que pasó en cada parada (StopDeliveriesPanel).
+  "Paradas y entregas": "Stops and deliveries",
+  "{{done}} de {{total}} pedidos registrados": "{{done}} of {{total}} orders recorded",
+  "Nota de la parada": "Stop note",
+  "El transportista todavía no registró la entrega de este pedido.": "The carrier has not recorded this order's delivery yet.",
+  "Esta parada no tiene pedidos asignados.": "This stop has no orders assigned.",
+  "Motivo o nota": "Reason or note",
+  "Sin fotos, firma ni video en esta entrega.": "No photos, signature or video for this delivery.",
+  "Sin estimación": "No estimate",
+  "fuera de ventana": "outside the window",
+  "estimada": "estimated",
 };

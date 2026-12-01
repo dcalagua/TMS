@@ -12,7 +12,8 @@ import { R } from "../../theme";
 
 export interface EvidenceItem {
   id: string;
-  evidenceType: "PHOTO" | "SIGNATURE";
+  /** Un DOCUMENT que no es imagen se muestra con su icono y se descarga al pulsarlo. */
+  evidenceType: "PHOTO" | "SIGNATURE" | "DOCUMENT";
   contentType: string;
   uploadedAt?: string;
   /** Nombre con el que se guarda al descargarla, si el servidor no sugiere otro. */

@@ -1,5 +1,5 @@
-import { useMemo, useState, type ReactNode } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   Alert, Badge, Box, Button, ButtonBase, CircularProgress, Fab, IconButton, LinearProgress, Paper, Skeleton, Tab, Tabs,
   Typography,
@@ -44,6 +44,9 @@ import { arrivalPosition } from "./arrivalPosition";
 import { PortalTripChat, usePortalUnread } from "./PortalTripChat";
 import { PortalLoadCheckCard, PortalLoadCheckDrawer, usePortalLoadCheck } from "./PortalLoadCheck";
 import { StopLocationProposal, usePortalProposals } from "./PortalLocationProposal";
+import { PortalFinderBar } from "./PortalFinderBar";
+import { ScanCodeSheet } from "./ScanCodeSheet";
+import { filterStops, findStopByCode } from "./stopFinder";
 
 type ShownStop = ShownTripDetail["stops"][number];
 
@@ -70,6 +73,10 @@ export function PortalTripPage() {
   const { entries } = usePortalOffline();
   const companyId = selected?.id ?? "";
   const [openDocumentId, setOpenDocumentId] = useState<string | null>(null);
+  // El buscador de paradas: llega relleno (`?q=`) cuando se escaneó desde «Mis viajes».
+  const [searchParams] = useSearchParams();
+  const [query, setQuery] = useState(() => searchParams.get("q") ?? "");
+  const [scanOpen, setScanOpen] = useState(false);
   const [deliveryFor, setDeliveryFor] = useState<{ stopId: string; stopLabel: string; order: ShownOrder } | null>(null);
   // V93: «Registrar cobro» de un pedido ya entregado.
   const [collectFor, setCollectFor] = useState<{ stopId: string; stopLabel: string; order: ShownOrder } | null>(null);
@@ -98,6 +105,25 @@ export function PortalTripPage() {
   const documents = useMemo(() => detail?.stops.flatMap((stop) => stop.documents) ?? [], [detail]);
   const openDocument = openDocumentId === null ? null : documents.find((doc) => doc.documentId === openDocumentId) ?? null;
   const nextPending = detail ? nextPendingDocument(detail) : null;
+  const shownStops = useMemo(() => (detail ? filterStops(detail.stops, query) : []), [detail, query]);
+
+  /** Un código leído o escrito: se queda solo su parada a la vista, y se dice qué se encontró. */
+  const onScanned = useCallback((code: string) => {
+    setScanOpen(false);
+    if (!detail) return;
+    const hit = findStopByCode(detail.stops, code);
+    if (!hit) {
+      setQuery(code);
+      notifyError(t("Este viaje no lleva ese código"), code);
+      return;
+    }
+    setQuery(hit.query);
+    notifySuccess(
+      hit.match.kind === "order" ? t("Pedido {{code}}", { code: hit.match.code }) : t("Guía {{code}}", { code: hit.match.code }),
+      stopLabelOf(hit.stop),
+    );
+    window.setTimeout(() => document.getElementById("portal-stops")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+  }, [detail]);
 
   function saved(outcome: SaveOutcome, document: { documentId: string }) {
     const next = detail ? nextPendingDocument(detail, document.documentId) : null;
@@ -247,6 +273,9 @@ export function PortalTripPage() {
               canWrite={hasPermission(PORTAL_STOP_EXECUTE)} />
           ) : (
           <>
+          {detail.stops.length > 0 && (
+            <PortalFinderBar value={query} onChange={setQuery} onScan={() => setScanOpen(true)} />
+          )}
           {onTheRoad && (
             <PortalLoadCheckCard state={loadCheck} canExecute={canExecute} onOpen={() => setLoadCheckOpen(true)} />
           )}
@@ -268,15 +297,33 @@ export function PortalTripPage() {
           )}
           <TripIncidents incidents={detail.incidents} />
 
+          {query.trim() !== "" && detail.stops.length > 0 && (
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+              <Typography sx={{ fontSize: 15, fontWeight: 700, flex: 1 }} role="status">
+                {t("{{shown}} de {{total}} paradas coinciden con «{{query}}»", {
+                  shown: shownStops.length, total: detail.stops.length, query: query.trim(),
+                })}
+              </Typography>
+              <Button onClick={() => setQuery("")} sx={{ minHeight: 44, fontWeight: 800, textTransform: "none" }}>
+                {t("Ver todas")}
+              </Button>
+            </Box>
+          )}
+
           {detail.stops.length === 0 ? (
             <EmptyState title={t("Sin documentos")} message={t("Este viaje no lleva documentos que reportar.")} />
+          ) : shownStops.length === 0 ? (
+            <EmptyState
+              title={t("Ninguna parada coincide")}
+              message={t("Prueba con otra parte del nombre del cliente, el número de pedido o el de la guía.")}
+            />
           ) : (
-            <Box component="ol" aria-label={t("Paradas")} sx={{ listStyle: "none", m: 0, p: 0 }}>
-              {detail.stops.map((stop, index) => (
+            <Box component="ol" id="portal-stops" aria-label={t("Paradas")} sx={{ listStyle: "none", m: 0, p: 0 }}>
+              {shownStops.map((stop, index) => (
                 <StopStep
                   key={stop.stopId ?? `unassigned-${index}`}
                   stop={stop}
-                  last={index === detail.stops.length - 1}
+                  last={index === shownStops.length - 1}
                   onOpen={(doc) => setOpenDocumentId(doc.documentId)}
                   execution={stop.stopId === null ? null : (
                     <>
@@ -329,6 +376,8 @@ export function PortalTripPage() {
           onSaved={saved}
         />
       )}
+
+      {scanOpen && <ScanCodeSheet onClose={() => setScanOpen(false)} onCode={onScanned} />}
 
       {deliveryFor && detail && (
         <PortalDeliveryDrawer

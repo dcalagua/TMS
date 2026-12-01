@@ -1,13 +1,18 @@
 import { useState, type ReactNode } from "react";
+import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import {
   Box, Card, CardActionArea, CircularProgress, IconButton, Skeleton, ToggleButton, ToggleButtonGroup, Typography,
 } from "@mui/material";
 import {
   ArrowDownwardRounded, AssignmentTurnedInRounded, ChevronRightRounded, CloudUploadRounded, DescriptionRounded,
-  LocalShippingRounded, PersonRounded, RefreshRounded, ScheduleRounded, TripOriginRounded,
+  LocalShippingRounded, PersonRounded, PlaceRounded, RefreshRounded, ScheduleRounded, SearchOffRounded, TripOriginRounded,
 } from "@mui/icons-material";
-import { fetchPortalTrips, type PortalTripSummary } from "../../shared/api/portalApi";
+import { fetchPortalTrip, fetchPortalTrips, type PortalStop, type PortalTripSummary } from "../../shared/api/portalApi";
+import { notifyError, notifySuccess } from "../../lib/ui";
+import { PortalFinderBar } from "./PortalFinderBar";
+import { ScanCodeSheet } from "./ScanCodeSheet";
+import { filterStops, findStopByCode, scannedCandidates, sameCode, tripMatches } from "./stopFinder";
 import { useCompany } from "../../shared/company/CompanyContext";
 import { EmptyState, ErrorState, StatusChip } from "../../shared/ui/components";
 import { t } from "../../lib/i18n";
@@ -78,6 +83,59 @@ export function PortalTripsPage() {
   const trips = tripsQuery.data?.data ?? [];
   const queued = queuedByTrip(entries, companyId);
 
+  // El buscador: por cliente, pedido o guía en todos los viajes de la lista. Las paradas están en el
+  // detalle de cada viaje, que se pide solo al buscar (los primeros FINDER_MAX viajes).
+  const queryClient = useQueryClient();
+  const [query, setQuery] = useState("");
+  const [scanOpen, setScanOpen] = useState(false);
+  const searching = query.trim() !== "";
+  const finderTrips = trips.slice(0, FINDER_MAX);
+  const detailOptions = (tripId: string) => ({
+    queryKey: ["portal-finder", companyId, tripId],
+    queryFn: ({ signal }: { signal?: AbortSignal }) => fetchPortalTrip(companyId, tripId, signal),
+    staleTime: 60_000,
+  });
+  const details = useQueries({
+    queries: finderTrips.map((trip) => ({ ...detailOptions(trip.tripId), enabled: searching && companyId !== "" })),
+  });
+  const lookingUp = searching && details.some((detail) => detail.isPending && detail.fetchStatus === "fetching");
+  const results = searching
+    ? finderTrips.flatMap((trip, index) => {
+      const stops = (details[index]?.data?.stops ?? []).filter((stop) => stop.stopId !== null);
+      const hits = filterStops(stops, query);
+      const own = tripMatches(trip, query);
+      return own || hits.length > 0 ? [{ trip, stops: hits.length === stops.length ? [] : hits }] : [];
+    })
+    : [];
+
+  function openTrip(tripId: string, focus?: string) {
+    navigate(focus ? `/portal/trips/${tripId}?q=${encodeURIComponent(focus)}` : `/portal/trips/${tripId}`);
+  }
+
+  /** Un código escaneado: directo a la parada del viaje que lo lleva. */
+  async function onScanned(code: string) {
+    setScanOpen(false);
+    const candidates = scannedCandidates(code);
+    const byShipment = trips.find((trip) => candidates.some((candidate) => sameCode(candidate, trip.shipmentNumber)));
+    if (byShipment) { openTrip(byShipment.tripId); return; }
+    for (const trip of finderTrips) {
+      try {
+        const detail = await queryClient.fetchQuery(detailOptions(trip.tripId));
+        const hit = findStopByCode(detail.stops, code);
+        if (hit) {
+          notifySuccess(
+            hit.match.kind === "order" ? t("Pedido {{code}}", { code: hit.match.code }) : t("Guía {{code}}", { code: hit.match.code }),
+            `${trip.shipmentNumber} · ${hit.stop.destinationName ?? ""}`,
+          );
+          openTrip(trip.tripId, hit.query);
+          return;
+        }
+      } catch { /* sin señal o sin acceso a ese viaje: se sigue con el siguiente */ }
+    }
+    setQuery(code);
+    notifyError(t("Ninguno de tus viajes lleva ese código"), code);
+  }
+
   return (
     <Box {...pull.handlers} sx={PORTAL_PAGE_GRID}>
       <Box aria-hidden={!pull.refreshing} sx={{
@@ -102,6 +160,11 @@ export function PortalTripsPage() {
       </Box>
 
       <OfflineBanner savedAt={tripsQuery.data?.savedAt ?? null} />
+
+      {trips.length > 0 && (
+        <PortalFinderBar value={query} onChange={setQuery} onScan={() => setScanOpen(true)} />
+      )}
+      {scanOpen && <ScanCodeSheet onClose={() => setScanOpen(false)} onCode={(code) => void onScanned(code)} />}
 
       <ToggleButtonGroup
         exclusive fullWidth value={pendingOnly ? "pending" : "all"}
@@ -144,6 +207,8 @@ export function PortalTripsPage() {
             ? t("No tienes documentos por reportar ni entregas por registrar en los viajes de estos días.")
             : t("Los viajes aparecen aquí cuando el almacén los despacha a tu transportista. Si esperas uno, tira hacia abajo para recargar o pregunta en el almacén.")}
         />
+      ) : searching ? (
+        <FinderResults results={results} lookingUp={lookingUp} query={query.trim()} queued={queued} onOpen={openTrip} />
       ) : (
         <>
         {trips.filter((trip) => trip.status === "IN_TRANSIT").map((trip) => (
@@ -159,6 +224,71 @@ export function PortalTripsPage() {
           ))}
         </Box>
         </>
+      )}
+    </Box>
+  );
+}
+
+const FINDER_MAX = 20;
+
+/** Lo encontrado: el viaje y, debajo, las paradas que coinciden, cada una un atajo a su parada. */
+function FinderResults({ results, lookingUp, query, queued, onOpen }: {
+  results: { trip: PortalTripSummary; stops: PortalStop[] }[];
+  lookingUp: boolean;
+  query: string;
+  queued: Map<string, number>;
+  onOpen: (tripId: string, focus?: string) => void;
+}) {
+  if (results.length === 0) {
+    return lookingUp ? (
+      <Box role="status" sx={{ display: "flex", alignItems: "center", gap: 1.5, py: 2 }}>
+        <CircularProgress size={22} />
+        <Typography sx={{ fontSize: 15 }}>{t("Buscando en tus viajes...")}</Typography>
+      </Box>
+    ) : (
+      <EmptyState
+        icon={<SearchOffRounded />}
+        title={t("Sin resultados para «{{query}}»", { query })}
+        message={t("Busca por el nombre del cliente, el número de pedido, la guía, la placa o el número de envío.")}
+      />
+    );
+  }
+  return (
+    <Box component="ul" aria-label={t("Resultados de la búsqueda")} sx={{ listStyle: "none", m: 0, p: 0, display: "grid", gap: 1.5 }}>
+      {results.map(({ trip, stops }) => (
+        <Box component="li" key={trip.tripId} sx={{ display: "grid", gap: 0.75 }}>
+          <PortalTripCard trip={trip} queued={queued.get(trip.tripId) ?? 0}
+            onOpen={() => onOpen(trip.tripId, stops.length > 0 ? query : undefined)} />
+          {stops.map((stop) => {
+            const customers = [...new Set((stop.orders ?? []).map((order) => order.customerName).filter(Boolean))].join(", ");
+            return (
+              <Card key={stop.stopId} variant="outlined" sx={{ borderRadius: `${R.md}px`, ml: 2 }}>
+                <CardActionArea onClick={() => onOpen(trip.tripId, query)} sx={{ p: 1.5, display: "flex", gap: 1.25, minHeight: 56 }}
+                  aria-label={t("Ir a la parada {{n}} de {{trip}}", { n: stop.sequence ?? "", trip: trip.shipmentNumber })}>
+                  <Box sx={{
+                    width: 32, height: 32, borderRadius: "50%", bgcolor: "primary.main", color: "primary.contrastText",
+                    display: "grid", placeItems: "center", fontWeight: 800, flexShrink: 0,
+                  }}>
+                    {stop.sequence ?? <PlaceRounded sx={{ fontSize: 18 }} />}
+                  </Box>
+                  <Box sx={{ flex: 1, minWidth: 0 }}>
+                    <Typography sx={{ fontWeight: 800, fontSize: 16 }} noWrap>{stop.destinationName ?? t("Parada")}</Typography>
+                    <Typography color="text.secondary" sx={{ fontSize: 14 }} noWrap>
+                      {[customers, (stop.orders ?? []).map((order) => order.orderNumber).join(", ")].filter(Boolean).join(" · ")}
+                    </Typography>
+                  </Box>
+                  <ChevronRightRounded color="action" />
+                </CardActionArea>
+              </Card>
+            );
+          })}
+        </Box>
+      ))}
+      {lookingUp && (
+        <Box role="status" sx={{ display: "flex", alignItems: "center", gap: 1, color: "text.secondary" }}>
+          <CircularProgress size={18} />
+          <Typography sx={{ fontSize: 14 }}>{t("Buscando en tus viajes...")}</Typography>
+        </Box>
       )}
     </Box>
   );
