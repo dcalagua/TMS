@@ -1,0 +1,87 @@
+{
+  "order": {
+    "id": 10423,
+    "created_at": "2026-11-28 15:15:30 UTC",
+    "updated_at": "2026-11-28 15:20:02 UTC",
+    "completed_at": "2026-11-28 15:20:02 UTC",
+    "invoice_number": null,
+    "status": "Paid",
+    "status_enum": "paid",
+    "shipment_status": "requested",
+    "tracking_number": null,
+    "tracking_company": null,
+    "currency": "CLP",
+    "subtotal": 35970.0,
+    "tax": 0.0,
+    "shipping_tax": 0.0,
+    "shipping": 3990.0,
+    "shipping_required": true,
+    "total": 39960.0,
+    "discount": 0.0,
+    "shipping_discount": 0.0,
+    "payment_method_name": "Webpay Plus",
+    "shipping_method_name": "Despacho a domicilio",
+    "shipping_method_id": 4511,
+    "additional_information": "Dejar en conserjería",
+    "additional_fields": [
+      { "label": "Fecha de entrega", "value": "2026-12-02" },
+      { "label": "RUT", "value": "12.345.678-5" }
+    ],
+    "customer": {
+      "id": 551,
+      "email": "camila.rojas@example.com",
+      "phone": "+56 9 8765 4321",
+      "fullname": "Camila Rojas"
+    },
+    "shipping_address": {
+      "name": "Camila",
+      "surname": "Rojas",
+      "address": "Av. Apoquindo 4501",
+      "complement": "Depto 1203",
+      "city": "Santiago",
+      "postal": "7550000",
+      "municipality": "Las Condes",
+      "region": "Metropolitana de Santiago",
+      "country": "CL",
+      "country_name": "Chile",
+      "latitude": -33.4113,
+      "longitude": -70.5786
+    },
+    "billing_address": {
+      "name": "Camila",
+      "surname": "Rojas",
+      "taxid": "12.345.678-5",
+      "address": "Av. Apoquindo 4501",
+      "city": "Santiago",
+      "postal": "7550000",
+      "municipality": "Las Condes",
+      "region": "Metropolitana de Santiago",
+      "country": "CL",
+      "country_name": "Chile"
+    },
+    "products": [
+      {
+        "id": 9001,
+        "variant_id": 12001,
+        "sku": "TE-VERDE-100",
+        "name": "Té verde orgánico 100 g",
+        "qty": 3,
+        "price": 5990.0,
+        "discount": 0.0,
+        "weight": 0.12,
+        "image": "https://example.invalid/te-verde.jpg"
+      },
+      {
+        "id": 9002,
+        "variant_id": 12007,
+        "sku": "",
+        "name": "Tetera de hierro fundido",
+        "qty": 1,
+        "price": 17999.0,
+        "discount": 0.0,
+        "weight": 1.4,
+        "image": "https://example.invalid/tetera.jpg"
+      }
+    ]
+  }
+}

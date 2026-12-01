@@ -101,6 +101,52 @@ final class ConnectorJson {
     }
 
     /**
+     * The other shapes a shop writes an instant in (V92), on top of {@link #offsetDateTime}'s ISO-8601:
+     *
+     * <ul>
+     *   <li>Tiendanube: {@code 2026-11-28T10:15:30+0000} - an offset without its colon;</li>
+     *   <li>Jumpseller: {@code 2026-11-28 15:15:30 UTC}, or {@code 2026-11-28 10:15:30 -0500}.</li>
+     * </ul>
+     *
+     * Anything else that is a bare local date-time is read as UTC; what cannot be read is null.
+     */
+    static OffsetDateTime flexibleDateTime(JsonNode node, String field) {
+        return flexibleDateTime(text(node, field));
+    }
+
+    static OffsetDateTime flexibleDateTime(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        String text = raw.strip();
+        try {
+            return OffsetDateTime.parse(text);
+        } catch (DateTimeParseException notIso) {
+            // fall through to the shapes below
+        }
+        String normalised = text.replace(' ', 'T');
+        if (normalised.endsWith("TUTC") || normalised.endsWith("TGMT")) {
+            return utcDateTime(normalised.substring(0, normalised.length() - 4));
+        }
+        if (normalised.endsWith("Z")) {
+            return utcDateTime(normalised.substring(0, normalised.length() - 1));
+        }
+        java.util.regex.Matcher offset = OFFSET_WITHOUT_COLON.matcher(normalised);
+        if (offset.matches()) {
+            try {
+                return OffsetDateTime.parse(offset.group(1) + offset.group(2) + ":" + offset.group(3));
+            } catch (DateTimeParseException unreadable) {
+                return null;
+            }
+        }
+        return utcDateTime(text);
+    }
+
+    /** {@code 2026-11-28T10:15:30+0000} or {@code 2026-11-28T10:15:30T-0500} (a space before the offset). */
+    private static final java.util.regex.Pattern OFFSET_WITHOUT_COLON =
+            java.util.regex.Pattern.compile("^(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?)T?([+-]\\d{2})(\\d{2})$");
+
+    /**
      * A local date-time that the platform documents as UTC: WooCommerce's {@code *_gmt} fields
      * ({@code 2026-11-28T15:15:30}) and every Odoo datetime ({@code 2026-11-28 15:15:30}).
      */

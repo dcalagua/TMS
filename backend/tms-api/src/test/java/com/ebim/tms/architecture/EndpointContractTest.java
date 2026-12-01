@@ -117,6 +117,10 @@ class EndpointContractTest {
             // connector's, and the work runs as its integration credential under RLS.
             "CommerceWebhookController#shopify",
             "CommerceWebhookController#woocommerce",
+            // V92: Jumpseller and Tiendanube on the same chain, by the same rule (Tiendanube also checks the
+            // store id in the body against the connector before reading the order from its API).
+            "CommerceWebhookController#jumpseller",
+            "CommerceWebhookController#tiendanube",
             // V86, ADR-029 addendum 2: the tracking widget lookup - the same chain; the widget key is a public
             // identifier, the order number and the consignee's last four phone digits are the proof, every
             // refusal is the same 404 after the same minimum time, and it is limited per address, per key

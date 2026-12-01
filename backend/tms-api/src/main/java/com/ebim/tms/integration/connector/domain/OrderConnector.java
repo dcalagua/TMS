@@ -20,8 +20,9 @@ import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.annotations.UuidGenerator;
 
 /**
- * One order source of one company (V87, ADR-038): a Shopify shop, a WooCommerce shop or an Odoo
- * database, the origin its orders ship from and how its fields map onto a transport order.
+ * One order source of one company (V87/V92, ADR-038): a Shopify, WooCommerce, Jumpseller or Tiendanube
+ * shop, an Odoo database or a SAP Business One company, the origin its orders ship from and how its fields
+ * map onto a transport order.
  *
  * <p>Holds ciphertext and never the key: the secret is sealed and opened by
  * {@code WebhookSecretVault}, the one place in the application that holds
@@ -94,6 +95,41 @@ public class OrderConnector {
 
     @Column(name = "odoo_write_back", nullable = false)
     private boolean odooWriteBack;
+
+    /** Tiendanube (V92): the store a webhook must name, and the sealed REST access token. */
+    @Column(name = "tiendanube_store_id")
+    private String tiendanubeStoreId;
+
+    @Column(name = "api_token_ciphertext")
+    private String apiTokenCiphertext;
+
+    @Column(name = "api_token_algorithm")
+    private String apiTokenAlgorithm;
+
+    @Column(name = "api_token_hint")
+    private String apiTokenHint;
+
+    /** SAP Business One Service Layer (V92). */
+    @Column(name = "sapb1_base_url")
+    private String sapb1BaseUrl;
+
+    @Column(name = "sapb1_company_db")
+    private String sapb1CompanyDb;
+
+    @Column(name = "sapb1_username")
+    private String sapb1Username;
+
+    @Column(name = "sapb1_document")
+    private String sapb1Document;
+
+    @Column(name = "sapb1_write_back", nullable = false)
+    private boolean sapb1WriteBack;
+
+    @Column(name = "sapb1_write_back_field")
+    private String sapb1WriteBackField;
+
+    @Column(name = "sapb1_tls_sha256")
+    private String sapb1TlsSha256;
 
     @Column(name = "poll_cursor", insertable = false, updatable = false)
     private String pollCursor;
@@ -179,6 +215,31 @@ public class OrderConnector {
         this.updatedBy = actorId;
     }
 
+    /** Tiendanube (V92): the store whose webhooks this connector accepts and whose orders it reads. */
+    public void configureTiendanube(String storeId, UUID actorId) {
+        if (type != OrderConnectorType.TIENDANUBE) {
+            throw new IllegalStateException("only a Tiendanube connector names a Tiendanube store");
+        }
+        this.tiendanubeStoreId = storeId;
+        this.updatedBy = actorId;
+    }
+
+    /** SAP Business One (V92): the Service Layer, the documents read and the optional write-back and pin. */
+    public void configureSapB1(String baseUrl, String companyDb, String username, String document, boolean writeBack,
+            String writeBackField, String tlsSha256, UUID actorId) {
+        if (type != OrderConnectorType.SAP_B1) {
+            throw new IllegalStateException("only a SAP Business One connector reads a Service Layer");
+        }
+        this.sapb1BaseUrl = baseUrl;
+        this.sapb1CompanyDb = companyDb;
+        this.sapb1Username = username;
+        this.sapb1Document = document;
+        this.sapb1WriteBack = writeBack;
+        this.sapb1WriteBackField = writeBackField;
+        this.sapb1TlsSha256 = tlsSha256;
+        this.updatedBy = actorId;
+    }
+
     public void replaceSecret(String ciphertext, String algorithm, String hint, UUID actorId) {
         this.secretCiphertext = ciphertext;
         this.secretAlgorithm = algorithm;
@@ -186,9 +247,25 @@ public class OrderConnector {
         this.updatedBy = actorId;
     }
 
+    /** Tiendanube's REST access token (V92), sealed like the secret. */
+    public void replaceApiToken(String ciphertext, String algorithm, String hint, UUID actorId) {
+        if (type != OrderConnectorType.TIENDANUBE) {
+            throw new IllegalStateException("only a Tiendanube connector holds an API access token");
+        }
+        this.apiTokenCiphertext = ciphertext;
+        this.apiTokenAlgorithm = algorithm;
+        this.apiTokenHint = hint;
+        this.updatedBy = actorId;
+    }
+
+    /** Whether everything the connector needs to act is stored: its secret and, for Tiendanube, the token. */
+    public boolean hasCredentials() {
+        return secretCiphertext != null && (type != OrderConnectorType.TIENDANUBE || apiTokenCiphertext != null);
+    }
+
     public void setEnabled(boolean enabled, UUID actorId) {
-        if (enabled && secretCiphertext == null) {
-            throw new IllegalStateException("a connector without a secret cannot be enabled");
+        if (enabled && !hasCredentials()) {
+            throw new IllegalStateException("a connector without its secret cannot be enabled");
         }
         this.enabled = enabled;
         this.updatedBy = actorId;
@@ -272,6 +349,50 @@ public class OrderConnector {
 
     public String cancelStatuses() {
         return cancelStatuses;
+    }
+
+    public String tiendanubeStoreId() {
+        return tiendanubeStoreId;
+    }
+
+    public String apiTokenCiphertext() {
+        return apiTokenCiphertext;
+    }
+
+    public String apiTokenHint() {
+        return apiTokenHint;
+    }
+
+    public boolean hasApiToken() {
+        return apiTokenCiphertext != null;
+    }
+
+    public String sapb1BaseUrl() {
+        return sapb1BaseUrl;
+    }
+
+    public String sapb1CompanyDb() {
+        return sapb1CompanyDb;
+    }
+
+    public String sapb1Username() {
+        return sapb1Username;
+    }
+
+    public String sapb1Document() {
+        return sapb1Document;
+    }
+
+    public boolean sapb1WriteBack() {
+        return sapb1WriteBack;
+    }
+
+    public String sapb1WriteBackField() {
+        return sapb1WriteBackField;
+    }
+
+    public String sapb1TlsSha256() {
+        return sapb1TlsSha256;
     }
 
     public String odooBaseUrl() {
