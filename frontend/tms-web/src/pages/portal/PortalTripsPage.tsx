@@ -25,7 +25,7 @@ import { usePortalOffline } from "./offline/offlineContext";
 import { queuedByTrip } from "./offline/overlay";
 import { usePortalQuery } from "./offline/usePortalQuery";
 import { describeLoadError, portalTripsKey } from "./portalReport";
-import { PORTAL_PAGE_GRID } from "./portalUi";
+import { PORTAL_BAR_HEIGHT, PORTAL_PAGE_GRID, SAFE_AREA } from "./portalUi";
 import { usePullToRefresh } from "./usePullToRefresh";
 
 const DAY_OPTIONS = [7, 14, 30] as const;
@@ -161,8 +161,14 @@ export function PortalTripsPage() {
 
       <OfflineBanner savedAt={tripsQuery.data?.savedAt ?? null} />
 
+      {/* Anclado bajo la barra del portal: al bajar por la lista el buscador y «Escanear» siguen a mano. */}
       {trips.length > 0 && (
-        <PortalFinderBar value={query} onChange={setQuery} onScan={() => setScanOpen(true)} />
+        <Box sx={{
+          position: "sticky", top: `calc(${SAFE_AREA.top} + ${PORTAL_BAR_HEIGHT}px)`, zIndex: 2,
+          mx: -2, px: 2, py: 1, bgcolor: "background.default", borderBottom: "1px solid", borderColor: "divider",
+        }}>
+          <PortalFinderBar value={query} onChange={setQuery} onScan={() => setScanOpen(true)} />
+        </Box>
       )}
       {scanOpen && <ScanCodeSheet onClose={() => setScanOpen(false)} onCode={(code) => void onScanned(code)} />}
 

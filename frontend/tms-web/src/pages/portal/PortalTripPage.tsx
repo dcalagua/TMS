@@ -224,6 +224,12 @@ export function PortalTripPage() {
             sx={{ height: 8, borderRadius: 8, mt: 1 }}
           />
         )}
+        {/* El buscador va en la cabecera fija: a mitad de la ruta sigue a mano, sin volver arriba. */}
+        {tab === "route" && detail && detail.stops.length > 0 && (
+          <Box sx={{ mt: 1.25 }}>
+            <PortalFinderBar value={query} onChange={setQuery} onScan={() => setScanOpen(true)} />
+          </Box>
+        )}
       </Box>
 
       {tripQuery.isPending ? (
@@ -273,9 +279,6 @@ export function PortalTripPage() {
               canWrite={hasPermission(PORTAL_STOP_EXECUTE)} />
           ) : (
           <>
-          {detail.stops.length > 0 && (
-            <PortalFinderBar value={query} onChange={setQuery} onScan={() => setScanOpen(true)} />
-          )}
           {onTheRoad && (
             <PortalLoadCheckCard state={loadCheck} canExecute={canExecute} onOpen={() => setLoadCheckOpen(true)} />
           )}
@@ -318,7 +321,7 @@ export function PortalTripPage() {
               message={t("Prueba con otra parte del nombre del cliente, el número de pedido o el de la guía.")}
             />
           ) : (
-            <Box component="ol" id="portal-stops" aria-label={t("Paradas")} sx={{ listStyle: "none", m: 0, p: 0 }}>
+            <Box component="ol" id="portal-stops" aria-label={t("Paradas")} sx={{ listStyle: "none", m: 0, p: 0, scrollMarginTop: 240 }}>
               {shownStops.map((stop, index) => (
                 <StopStep
                   key={stop.stopId ?? `unassigned-${index}`}
