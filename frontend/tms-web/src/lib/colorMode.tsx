@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useMemo, useEffect, type ReactNode } from "react";
 import { ThemeProvider, CssBaseline, GlobalStyles } from "@mui/material";
-import { getTheme, type ColorMode, type ThemeKey, type Density, THEMES, DENSITY } from "../theme";
+import { AI, getTheme, type ColorMode, type ThemeKey, type Density, THEMES, DENSITY } from "../theme";
 
 const KEY = "ebim-color-mode";
 const THEME_KEY = "ebim-theme";
@@ -74,6 +74,15 @@ export function ColorModeProvider({ children }: { children: ReactNode }) {
       <ThemeProvider theme={theme}>
         <CssBaseline />
         <GlobalStyles styles={(th) => ({
+          // Diseño v2: el acento IA como variables, reescritas con el modo. `AI_ACCENT` y compañía
+          // apuntan aquí, así que una superficie de IA pasa AA en claro y en oscuro sin saberlo.
+          ":root": {
+            "--tms-ai": th.palette.mode === "dark" ? AI.onDark : AI.main,
+            "--tms-ai-soft": th.palette.mode === "dark" ? "rgba(185,164,255,.14)" : "rgba(109,74,224,.08)",
+            "--tms-ai-border": th.palette.mode === "dark" ? "rgba(185,164,255,.38)" : "rgba(109,74,224,.30)",
+            "--tms-ai-gradient": AI.gradient,
+            "--tms-ai-gradient-soft": th.palette.mode === "dark" ? AI.gradientSoftDark : AI.gradientSoftLight,
+          },
           "html, body, #root": { maxWidth: "100%", overflowX: "hidden" },
           ".tnum": { fontFeatureSettings: '"tnum"' },
           ":focus-visible": { outline: `2px solid ${th.palette.primary.dark}`, outlineOffset: "2px", borderRadius: "6px" },

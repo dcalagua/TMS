@@ -43,13 +43,17 @@ export function EmptyState({
 }: { title?: string; message?: string; action?: ReactNode; icon?: ReactNode }) {
   return (
     <Box sx={{ display: "grid", placeItems: "center", textAlign: "center", py: 5, px: 2, gap: 1 }}>
-      <Box sx={{
-        width: 52, height: 52, borderRadius: "50%", display: "grid", placeItems: "center",
-        bgcolor: "action.hover", color: "text.disabled", "& svg": { fontSize: 28 },
-      }}>
+      {/* Diseño v2: el icono dentro de dos anillos concéntricos, el gesto de «aquí aún no hay
+          nada» de todo el producto. Decorativo: el título ya lo dice. */}
+      <Box aria-hidden sx={(th) => ({
+        width: 76, height: 76, borderRadius: "50%", display: "grid", placeItems: "center", mb: 0.5,
+        background: `radial-gradient(circle, ${th.palette.mode === "dark" ? "rgba(255,255,255,.07)" : "rgba(15,27,28,.05)"} 0 38%, transparent 39%),
+          radial-gradient(circle, ${th.palette.mode === "dark" ? "rgba(255,255,255,.035)" : "rgba(15,27,28,.025)"} 0 70%, transparent 71%)`,
+        color: "text.secondary", "& svg": { fontSize: 26 },
+      })}>
         {icon ?? <InboxRounded />}
       </Box>
-      <Typography variant="subtitle1">{title ?? t("Sin resultados")}</Typography>
+      <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>{title ?? t("Sin resultados")}</Typography>
       {message && (
         <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 460 }}>{message}</Typography>
       )}

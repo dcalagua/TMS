@@ -9,7 +9,7 @@ import {
 import {
   aiGeocodePreview, type AddressNormalizationView, type AiGeocodePreview,
 } from "../../shared/api/intelligenceApi";
-import { AI_ACCENT, AiDisclaimer } from "../../shared/ui/AiInsightCard";
+import { AI_ACCENT, AiDisclaimer, aiAlpha } from "../../shared/ui/AiInsightCard";
 import { useAiAssist } from "../../shared/ui/useAiAssist";
 import { isRoutablePrecision, precisionLabel } from "./geoProvenance";
 import { t } from "../../lib/i18n";
@@ -195,7 +195,7 @@ function NormalizedAddress({ result, onUse }: {
   const normalization = result.normalization;
   return (
     <Box
-      sx={{ mt: 1.5, p: 1.25, borderRadius: 1, bgcolor: `${AI_ACCENT}0F`, borderLeft: "3px solid", borderLeftColor: AI_ACCENT }}
+      sx={{ mt: 1.5, p: 1.25, borderRadius: 1, bgcolor: aiAlpha(0.06), borderLeft: "3px solid", borderLeftColor: AI_ACCENT }}
       aria-label={t("Dirección normalizada por IA")}
     >
       <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, mb: 0.5, flexWrap: "wrap" }}>
