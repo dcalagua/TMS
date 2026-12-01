@@ -4,6 +4,8 @@ import {
   DARK_TILE_FILTER, DEFAULT_CENTER, L, needsDarkTileFilter, stopIcon, tileLayer, vehicleIcon, ZOOM_COUNTRY,
 } from "./leafletMap";
 import { t } from "../../lib/i18n";
+import { WidgetBoundary } from "../errors/WidgetBoundary";
+import type { ComponentProps } from "react";
 
 /** La forma del marcador de origen: un viaje tiene como mucho uno, dibujado como parada "0". */
 export interface TripStopMapOrigin {
@@ -60,7 +62,7 @@ const LINE = "#6c757d";
  * dependía de `VITE_GOOGLE_MAPS_API_KEY` y sin ella la pestaña Mapa mostraba un aviso en lugar
  * del mapa, que es justo lo que no sirve cuando alguien quiere ver por dónde va un viaje.
  */
-export function TripStopMap({
+function TripStopMapView({
   origin, stops, vehicle = null, selectedStopId = null, onSelectStop, height = 320,
 }: TripStopMapProps) {
   const theme = useTheme();
@@ -227,4 +229,9 @@ export function TripStopMap({
       )}
     </Box>
   );
+}
+
+/** Protegido por su propio límite: si falla, falla en su recuadro y no tumba la pantalla. */
+export function TripStopMap(props: ComponentProps<typeof TripStopMapView>) {
+  return <WidgetBoundary label="el mapa"><TripStopMapView {...props} /></WidgetBoundary>;
 }

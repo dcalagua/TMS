@@ -1,4 +1,5 @@
 import { appEnv } from "../config/env";
+import { noteNetworkFailure, noteNetworkSuccess } from "./connectivity";
 
 /** Nombres de cabecera del contrato de API. En un solo sitio para que un renombrado no se
  * desincronice entre el cliente, la capa de auth y los tests. */
@@ -35,6 +36,12 @@ export type ProblemCode =
   | "missing-coordinates"
   /** ADR-030: el asistente de IA falló, tardó demasiado o respondió algo inutilizable. HTTP 502. */
   | "ai-unavailable"
+  /** ADR-018 §5: la misma `Idempotency-Key` llegó con otro cuerpo. HTTP 409. */
+  | "idempotency-key-reused"
+  /** El fichero supera el tamaño que acepta el servidor. HTTP 413. */
+  | "payload-too-large"
+  /** ADR-006/020: el almacén de evidencias no está configurado. HTTP 503. */
+  | "storage-unavailable"
   | "internal-error";
 
 export interface ProblemFieldError {
@@ -70,8 +77,11 @@ export class ApiError extends Error {
   readonly correlationId: string | null;
   readonly fieldErrors: ProblemFieldError[];
   readonly problem: ProblemDetails | null;
+  /** `Retry-After` de un 429/503, en segundos; null si el servidor no lo mandó. */
+  readonly retryAfterSeconds: number | null;
 
-  constructor(status: number, problem: ProblemDetails | null, correlationId: string, fallbackMessage: string) {
+  constructor(status: number, problem: ProblemDetails | null, correlationId: string, fallbackMessage: string,
+    retryAfterSeconds: number | null = null) {
     super(problem?.detail ?? fallbackMessage);
     this.name = "ApiError";
     this.status = status;
@@ -79,7 +89,17 @@ export class ApiError extends Error {
     this.correlationId = problem?.correlationId ?? correlationId;
     this.fieldErrors = problem?.errors ?? [];
     this.problem = problem;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
+}
+
+/** `Retry-After` en segundos (la forma que usa el backend); una fecha HTTP se convierte. */
+function parseRetryAfter(value: string | null): number | null {
+  if (!value) return null;
+  const seconds = Number(value);
+  if (Number.isFinite(seconds) && seconds >= 0) return Math.round(seconds);
+  const at = Date.parse(value);
+  return Number.isNaN(at) ? null : Math.max(0, Math.round((at - Date.now()) / 1000));
 }
 
 /** Los dos `code` que significan "este bearer token ya no se acepta". Un 401 pelado cuenta
@@ -332,16 +352,28 @@ async function sendRequest(path: string, options: RequestOptions, token: string 
     headers[COMPANY_ID_HEADER] = companyId;
   }
 
-  const response = formData && options.onUploadProgress && typeof XMLHttpRequest !== "undefined"
-    ? await sendWithProgress(buildUrl(path, query), method, headers, formData, signal, options.onUploadProgress)
-    : await fetch(buildUrl(path, query), {
-      method,
-      headers,
-      signal,
-      // `Content-Type` se omite deliberadamente con FormData: fetch lo añade junto con el
-      // boundary del multipart, y ponerlo a mano produce un cuerpo que el servidor no sabe partir.
-      body: formData ?? (body === undefined ? undefined : JSON.stringify(body)),
-    });
+  let response: Response;
+  try {
+    response = formData && options.onUploadProgress && typeof XMLHttpRequest !== "undefined"
+      ? await sendWithProgress(buildUrl(path, query), method, headers, formData, signal, options.onUploadProgress)
+      : await fetch(buildUrl(path, query), {
+        method,
+        headers,
+        signal,
+        // `Content-Type` se omite deliberadamente con FormData: fetch lo añade junto con el
+        // boundary del multipart, y ponerlo a mano produce un cuerpo que el servidor no sabe partir.
+        body: formData ?? (body === undefined ? undefined : JSON.stringify(body)),
+      });
+  } catch (failure) {
+    // Sin respuesta: se anota para el aviso de conexión de la oficina y se relanza tal cual. Sigue
+    // siendo el `TypeError` de siempre, que es lo que la cola del portal lee como «sin red».
+    // Una cancelación (cambiar de pantalla) no dice nada de la red.
+    if (!(failure instanceof DOMException && failure.name === "AbortError") && signal?.aborted !== true) {
+      noteNetworkFailure();
+    }
+    throw failure;
+  }
+  noteNetworkSuccess();
 
   const payload = await parseBody(response, responseType);
 
@@ -355,6 +387,7 @@ async function sendRequest(path: string, options: RequestOptions, token: string 
     problem,
     response.headers.get(CORRELATION_ID_HEADER) ?? correlationId,
     `${method} ${path} falló con ${response.status}`,
+    parseRetryAfter(response.headers.get("Retry-After")),
   );
   return { ok: false, payload, error };
 }

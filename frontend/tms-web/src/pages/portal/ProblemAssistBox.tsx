@@ -13,6 +13,8 @@ import { t } from "../../lib/i18n";
 import { R } from "../../theme";
 import { usePortalOffline } from "./offline/offlineContext";
 import { haptic } from "./offline/network";
+import { WidgetBoundary } from "../../shared/errors/WidgetBoundary";
+import type { ComponentProps } from "react";
 
 /** Lo mínimo de la Web Speech API que se usa: sin dependencia nueva y sin tipos del DOM que no todos traen. */
 interface SpeechRecognitionLike {
@@ -57,7 +59,7 @@ interface ProblemAssistBoxProps {
  * la acción de siempre, que funciona sin señal. Sin señal el asistente no está («Sin señal») y el
  * reporte se hace a mano como antes; nunca bloquea.
  */
-export function ProblemAssistBox({ companyId, tripId, stopId, context, options, onApply }: ProblemAssistBoxProps) {
+function ProblemAssistBoxView({ companyId, tripId, stopId, context, options, onApply }: ProblemAssistBoxProps) {
   const offline = usePortalOffline();
   const [text, setText] = useState("");
   const [listening, setListening] = useState(false);
@@ -181,4 +183,9 @@ export function ProblemAssistBox({ companyId, tripId, stopId, context, options, 
       )}
     </Box>
   );
+}
+
+/** Protegido por su propio límite: si falla, falla en su recuadro y no tumba la pantalla. */
+export function ProblemAssistBox(props: ComponentProps<typeof ProblemAssistBoxView>) {
+  return <WidgetBoundary label="el asistente de IA"><ProblemAssistBoxView {...props} /></WidgetBoundary>;
 }

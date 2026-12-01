@@ -5,7 +5,7 @@ import {
 import type { Theme } from "@mui/material/styles";
 import { ChevronRightRounded } from "@mui/icons-material";
 import { dataTableSx, TABLE_MAX_H } from "./tableStyles";
-import { EmptyState, ErrorState, SkeletonTable } from "./states";
+import { EmptyState, ErrorState, SkeletonTable, StaleDataNotice } from "./states";
 import { t } from "../../../lib/i18n";
 import { fmtQuantity } from "../../../lib/locale";
 import { R, T } from "../../../theme";
@@ -101,7 +101,9 @@ export function DataTable<T>({
   maxHeight = TABLE_MAX_H,
 }: DataTableProps<T>) {
   const theme = useTheme();
-  if (error) {
+  // Con filas ya cargadas, un refresco fallido no borra la lista: se queda, con un aviso encima
+  // (ver más abajo). La pantalla de error es para cuando no hay nada que enseñar.
+  if (error && rows.length === 0) {
     return (
       <Paper variant="outlined" sx={{ borderRadius: `${R.lg}px` }}>
         <ErrorState message={error} onRetry={onRetry} />
@@ -124,6 +126,12 @@ export function DataTable<T>({
 
   return (
     <Paper variant="outlined" sx={{ borderRadius: `${R.lg}px`, overflow: "hidden" }}>
+      {error && (
+        <Box sx={{ px: 1.5, pt: 1.5 }}>
+          <StaleDataNotice onRetry={onRetry}
+            message={`${error} ${t("Mostrando los últimos datos cargados.")}`} />
+        </Box>
+      )}
       {total !== undefined && (
         /* `role="status"`: al cambiar un filtro, el conteo nuevo se anuncia sin que haya que ir
            a buscarlo. Es la única forma de que quien no ve la tabla se entere de que el filtro

@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { Box, Button, Typography } from "@mui/material";
 import { AddRounded, FactCheckRounded, ReceiptLongRounded, TuneRounded } from "@mui/icons-material";
 import { CAPABILITY } from "../../shared/api/meApi";
+import { describeApiError } from "../../shared/api/problemMessages";
 import {
   INVOICE_STATUSES, fetchInvoices,
   type CarrierInvoiceSummaryView, type InvoiceStatus,
@@ -180,6 +181,8 @@ export function SettlementPage() {
         rows={pageData?.content ?? []}
         columns={columns}
         isLoading={invoicesQuery.isLoading}
+        error={invoicesQuery.isError ? describeApiError(invoicesQuery.error) : null}
+        onRetry={() => void invoicesQuery.refetch()}
         rowKey={(row) => row.id}
         onRowClick={(row) => setOpenInvoiceId(row.id)}
         total={pageData?.totalElements}

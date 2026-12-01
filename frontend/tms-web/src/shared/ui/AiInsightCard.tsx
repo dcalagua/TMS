@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { Alert, Box, Button, Card, CardContent, LinearProgress, Typography } from "@mui/material";
 import { AutoAwesomeRounded, RefreshRounded } from "@mui/icons-material";
 import { t } from "../../lib/i18n";
+import { WidgetBoundary } from "../errors/WidgetBoundary";
+import type { ComponentProps } from "react";
 
 /**
  * El acento de todo lo que redacta la IA: el mismo violeta en cada pantalla, para reconocerlo.
@@ -80,7 +82,7 @@ export interface AiInsightCardProps {
  *
  * Reutilizable por las siguientes funciones de IA: solo cambian el título, el texto y el contenido.
  */
-export function AiInsightCard({
+function AiInsightCardView({
   title, aiText, statusMessage, model, cached, loading = false, onRegenerate, regenerateLabel, actions, children,
 }: AiInsightCardProps) {
   return (
@@ -143,4 +145,9 @@ export function AiDisclaimer({ model, cached, text }: { model?: string | null; c
       {cached ? ` · ${t("en caché")}` : ""}
     </Typography>
   );
+}
+
+/** Protegido por su propio límite: si falla, falla en su recuadro y no tumba la pantalla. */
+export function AiInsightCard(props: ComponentProps<typeof AiInsightCardView>) {
+  return <WidgetBoundary label="el panel de IA"><AiInsightCardView {...props} /></WidgetBoundary>;
 }

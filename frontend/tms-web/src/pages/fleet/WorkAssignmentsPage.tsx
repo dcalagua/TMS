@@ -13,7 +13,9 @@ import {
 } from "../../shared/api/workAssignmentsApi";
 import type { ApiError } from "../../shared/api/httpClient";
 import { describeApiError } from "../../shared/api/problemMessages";
-import { FilterBar, PageHeader, SectionHeader, StatusChip } from "../../shared/ui/components";
+import {
+  FilterBar, PageHeader, QueryErrorState, SectionHeader, SkeletonTable, StaleDataNotice, StatusChip,
+} from "../../shared/ui/components";
 import { ICON_TINTS } from "../../shared/ui/navConfig";
 import { useCompany } from "../../shared/company/CompanyContext";
 import { confirmDialog, notifyError, notifySuccess } from "../../lib/ui";
@@ -94,8 +96,13 @@ export function WorkAssignmentsPage() {
         fields={[{ type: "date", key: "date", label: t("Fecha") }]}
       />
 
+      {assignmentsQuery.isError && assignments.length > 0 && (
+        <StaleDataNotice updatedAt={assignmentsQuery.dataUpdatedAt} onRetry={() => void assignmentsQuery.refetch()} />
+      )}
       {assignmentsQuery.isLoading ? (
-        <Typography variant="body2" color="text.secondary">{t("Cargando...")}</Typography>
+        <SkeletonTable columns={4} rows={3} />
+      ) : assignmentsQuery.isError && assignments.length === 0 ? (
+        <QueryErrorState error={assignmentsQuery.error} onRetry={() => void assignmentsQuery.refetch()} />
       ) : assignments.length === 0 ? (
         <Alert severity="info" sx={{ borderRadius: `${R.md}px` }}>
           {t("Nadie tiene trabajo planificado para este día.")}

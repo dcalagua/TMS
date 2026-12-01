@@ -5,7 +5,11 @@ import App from "./App";
 import { ColorModeProvider } from "./lib/colorMode";
 import { registerServiceWorker } from "./lib/serviceWorker";
 import { DatePickersProvider } from "./shared/ui/components/DateInputs";
+import { installErrorReporting } from "./shared/errors/reporting";
 import "./index.css";
+
+// Antes del primer render: un error de arranque también tiene que quedar en el registro.
+installErrorReporting();
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

@@ -11,6 +11,8 @@ import {
 import { geocodeAddress, GeocoderUnavailableError, type GeocodeResult } from "./geocoding";
 import type { MapLoadStatus } from "./types";
 import { t } from "../../lib/i18n";
+import { WidgetBoundary } from "../errors/WidgetBoundary";
+import type { ComponentProps } from "react";
 
 export interface LocationPickerMapProps {
   /** `null` significa que aún no se eligieron coordenadas: el mapa centra una vista por defecto sin marcador. */
@@ -42,7 +44,7 @@ export interface LocationPickerMapProps {
  * Los dos campos de latitud y longitud siguen siendo la fuente de verdad: este componente
  * escribe en ellos y los lee, y nunca guarda estado de coordenadas propio.
  */
-export function LocationPickerMap({
+function LocationPickerMapView({
   latitude, longitude, onChange, initialSearchValue, height = 260, candidates, onCandidateSelect,
 }: LocationPickerMapProps) {
   const theme = useTheme();
@@ -296,4 +298,9 @@ export function LocationPickerMap({
       </Typography>
     </Box>
   );
+}
+
+/** Protegido por su propio límite: si falla, falla en su recuadro y no tumba la pantalla. */
+export function LocationPickerMap(props: ComponentProps<typeof LocationPickerMapView>) {
+  return <WidgetBoundary label="el mapa"><LocationPickerMapView {...props} /></WidgetBoundary>;
 }

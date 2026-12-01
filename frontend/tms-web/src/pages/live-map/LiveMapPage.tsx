@@ -8,14 +8,12 @@ import {
   fetchLiveFleet, fetchLiveFleetTrip, liveFleetKey, liveFleetTripKey, LIVE_MARKER_STATES,
   type LiveMarkerState, type LiveVehicle,
 } from "../../shared/api/liveFleetApi";
-import { describeApiError } from "../../shared/api/problemMessages";
-import type { ApiError } from "../../shared/api/httpClient";
 import { useCompany } from "../../shared/company/CompanyContext";
 import { LiveFleetMap } from "../../shared/maps/LiveFleetMap";
 import type { DelayRiskTrip } from "../../shared/api/delayRiskApi";
 import { DelayRiskBadge } from "../../shared/ui/DelayRiskBadge";
 import { canReadDelayRisk, useDelayRisk } from "../../shared/ui/useDelayRisk";
-import { EmptyState, ErrorState, PageHeader } from "../../shared/ui/components";
+import { EmptyState, PageHeader, QueryErrorState, StaleDataNotice } from "../../shared/ui/components";
 import { t, tp } from "../../lib/i18n";
 import { fmtTime } from "../../lib/locale";
 import { LiveVehiclePanel } from "./LiveVehiclePanel";
@@ -56,6 +54,8 @@ export function LiveMapPage() {
     enabled: companyId !== "",
     placeholderData: keepPreviousData,
     refetchInterval: (query) => (paused ? false : (query.state.data?.refreshSeconds ?? DEFAULT_REFRESH_SECONDS) * 1000),
+    // El mapa muestra el ahora: al volver a la pestaña se refresca (salvo en pausa).
+    refetchOnWindowFocus: !paused,
   });
   const tripQuery = useQuery({
     queryKey: liveFleetTripKey(companyId, selectedId ?? ""),
@@ -63,6 +63,7 @@ export function LiveMapPage() {
     enabled: companyId !== "" && selectedId !== null,
     placeholderData: keepPreviousData,
     refetchInterval: paused ? false : (fleetQuery.data?.refreshSeconds ?? DEFAULT_REFRESH_SECONDS) * 1000,
+    refetchOnWindowFocus: !paused,
   });
 
   // ADR-036: el riesgo de retraso predicho por viaje. Informa; nunca cambia el viaje ni avisa al cliente.
@@ -103,7 +104,7 @@ export function LiveMapPage() {
   );
 
   if (fleetQuery.isError && !fleetQuery.data) {
-    return <ErrorState message={describeApiError(fleetQuery.error as ApiError)} onRetry={() => void fleetQuery.refetch()} />;
+    return <QueryErrorState error={fleetQuery.error} onRetry={() => void fleetQuery.refetch()} />;
   }
 
   return (
@@ -122,6 +123,11 @@ export function LiveMapPage() {
           </Button>
         )}
       />
+
+      {fleetQuery.isError && (
+        <StaleDataNotice updatedAt={fleetQuery.dataUpdatedAt} onRetry={() => void fleetQuery.refetch()}
+          message={t("No se pudo actualizar el mapa. Las posiciones son de hace {{age}}.", { age: updatedAge ?? "—" })} />
+      )}
 
       <Stack direction="row" spacing={1} sx={{ mb: 1.5, flexWrap: "wrap" }} useFlexGap>
         {LIVE_STATE_ORDER.map((state) => (

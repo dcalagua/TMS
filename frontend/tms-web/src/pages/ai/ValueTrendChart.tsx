@@ -8,6 +8,8 @@ import { datavizSeries } from "../../theme";
 import { EmptyState } from "../../shared/ui/components";
 import { t } from "../../lib/i18n";
 import { fmtDate, fmtMoney } from "../../lib/locale";
+import { WidgetBoundary } from "../../shared/errors/WidgetBoundary";
+import type { ComponentProps } from "react";
 
 /**
  * El dinero ahorrado por tramo (semana o mes), apilado por origen: rutas optimizadas, facturas
@@ -15,7 +17,7 @@ import { fmtDate, fmtMoney } from "../../lib/locale";
  * el CO₂ van en sus baldosas, no aquí, porque otra escala en la misma gráfica contaría una historia
  * que los datos no cuentan. Leyenda siempre: la identidad no depende solo del color.
  */
-export function ValueTrendChart({ points, currency, height = 300 }: {
+function ValueTrendChartView({ points, currency, height = 300 }: {
   points: ValueTrendPoint[];
   currency: string;
   height?: number;
@@ -54,4 +56,9 @@ export function ValueTrendChart({ points, currency, height = 300 }: {
       </ResponsiveContainer>
     </Box>
   );
+}
+
+/** Protegido por su propio límite: si falla, falla en su recuadro y no tumba la pantalla. */
+export function ValueTrendChart(props: ComponentProps<typeof ValueTrendChartView>) {
+  return <WidgetBoundary label="el gráfico"><ValueTrendChartView {...props} /></WidgetBoundary>;
 }

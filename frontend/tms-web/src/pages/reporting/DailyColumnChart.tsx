@@ -8,6 +8,8 @@ import { datavizSeries } from "../../theme";
 import { EmptyState } from "../../shared/ui/components";
 import { t } from "../../lib/i18n";
 import { fmtDate, fmtQuantity } from "../../lib/locale";
+import { WidgetBoundary } from "../../shared/errors/WidgetBoundary";
+import type { ComponentProps } from "react";
 
 export interface DailySeries {
   /** La clave numérica de `KpiDailyRow` que pinta esta serie. */
@@ -36,7 +38,7 @@ interface DailyColumnChartProps {
  * La leyenda está siempre que haya dos o más series, así que la identidad nunca depende solo del
  * color.
  */
-export function DailyColumnChart({ rows, series, height = 280 }: DailyColumnChartProps) {
+function DailyColumnChartView({ rows, series, height = 280 }: DailyColumnChartProps) {
   const theme = useTheme();
   const mode = theme.palette.mode === "dark" ? "dark" : "light";
   const colors = datavizSeries(mode);
@@ -127,4 +129,9 @@ export function DailyColumnChart({ rows, series, height = 280 }: DailyColumnChar
       </ResponsiveContainer>
     </Box>
   );
+}
+
+/** Protegido por su propio límite: si falla, falla en su recuadro y no tumba la pantalla. */
+export function DailyColumnChart(props: ComponentProps<typeof DailyColumnChartView>) {
+  return <WidgetBoundary label="el gráfico"><DailyColumnChartView {...props} /></WidgetBoundary>;
 }

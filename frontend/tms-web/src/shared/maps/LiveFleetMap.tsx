@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Alert, Box, useTheme } from "@mui/material";
 import { DARK_TILE_FILTER, DEFAULT_CENTER, L, needsDarkTileFilter, stopIcon, tileLayer, ZOOM_COUNTRY } from "./leafletMap";
 import { t } from "../../lib/i18n";
+import { WidgetBoundary } from "../errors/WidgetBoundary";
+import type { ComponentProps } from "react";
 
 /** Un vehículo en el mapa en vivo: dónde está, de qué color, y hacia dónde va si se sabe. */
 export interface LiveMapVehicle {
@@ -74,7 +76,7 @@ export function truckIcon(color: string, heading: number | null, label: string |
  * biblioteca de clustering en el proyecto y, a la escala objetivo (100-300 vehículos), el mapa es
  * legible; una agrupación escondería justo el camión rojo.
  */
-export function LiveFleetMap({ vehicles, selectedId = null, onSelect, route = null, height = 480, compact = false }: LiveFleetMapProps) {
+function LiveFleetMapView({ vehicles, selectedId = null, onSelect, route = null, height = 480, compact = false }: LiveFleetMapProps) {
   const theme = useTheme();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -212,4 +214,9 @@ export function LiveFleetMap({ vehicles, selectedId = null, onSelect, route = nu
       }}
     />
   );
+}
+
+/** Protegido por su propio límite: si falla, falla en su recuadro y no tumba la pantalla. */
+export function LiveFleetMap(props: ComponentProps<typeof LiveFleetMapView>) {
+  return <WidgetBoundary label="el mapa"><LiveFleetMapView {...props} /></WidgetBoundary>;
 }

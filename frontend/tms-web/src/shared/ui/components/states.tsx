@@ -1,7 +1,10 @@
 import type { ReactNode } from "react";
-import { Box, Button, CircularProgress, Skeleton as MuiSkeleton, Stack, Typography } from "@mui/material";
+import { Alert, Box, Button, CircularProgress, Skeleton as MuiSkeleton, Stack, Typography } from "@mui/material";
 import { InboxRounded, ErrorOutlineRounded, RefreshRounded } from "@mui/icons-material";
 import { t } from "../../../lib/i18n";
+import { fmtTime } from "../../../lib/locale";
+import { ApiError } from "../../api/httpClient";
+import { describeApiError, errorTitle, isRetryable } from "../../api/problemMessages";
 
 /**
  * Los tres estados que toda pantalla de lista tiene que saber pintar — cargando, error y
@@ -17,7 +20,13 @@ export function LoadingState({ label, minHeight = 220 }: { label?: string; minHe
   );
 }
 
-export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
+export function ErrorState({ message, onRetry, title, correlationId }: {
+  message: string; onRetry?: () => void;
+  /** Por defecto «Algo salió mal». */
+  title?: string;
+  /** El `X-Correlation-Id` del backend, para que soporte encuentre la traza. */
+  correlationId?: string | null;
+}) {
   return (
     <Box sx={{ display: "grid", placeItems: "center", textAlign: "center", py: 5, px: 2, gap: 1 }}>
       <Box sx={{
@@ -27,14 +36,60 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
       }}>
         <ErrorOutlineRounded />
       </Box>
-      <Typography variant="subtitle1">{t("Algo salió mal")}</Typography>
+      <Typography variant="subtitle1">{title ?? t("Algo salió mal")}</Typography>
       <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 460 }}>{message}</Typography>
+      {correlationId && (
+        <Typography variant="caption" color="text.secondary">
+          {t("Código de referencia")}:{" "}
+          <Box component="code" sx={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", userSelect: "all", wordBreak: "break-all" }}>
+            {correlationId}
+          </Box>
+        </Typography>
+      )}
       {onRetry && (
         <Button onClick={onRetry} startIcon={<RefreshRounded />} size="small" sx={{ mt: 1 }}>
           {t("Reintentar")}
         </Button>
       )}
     </Box>
+  );
+}
+
+/**
+ * {@link ErrorState} a partir del error de una consulta: el texto, el título y el código de
+ * referencia salen del propio error, y «Reintentar» solo aparece cuando reintentar puede servir
+ * (un 403 no se arregla pulsando otra vez).
+ */
+export function QueryErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+  return (
+    <ErrorState
+      title={errorTitle(error)}
+      message={describeApiError(error)}
+      correlationId={error instanceof ApiError ? error.correlationId : null}
+      onRetry={onRetry && isRetryable(error) ? onRetry : undefined}
+    />
+  );
+}
+
+/**
+ * La consulta falló al refrescarse pero hay datos de antes: se siguen mostrando, con este aviso
+ * encima. Mejor una lista de hace dos minutos, dicha como tal, que una pantalla de error.
+ */
+export function StaleDataNotice({ onRetry, updatedAt, message }: {
+  onRetry?: () => void;
+  /** `query.dataUpdatedAt` (ms). */
+  updatedAt?: number;
+  message?: string;
+}) {
+  const when = updatedAt ? fmtTime(new Date(updatedAt)) : null;
+  return (
+    <Alert severity="warning" variant="outlined" role="status"
+      action={onRetry ? <Button color="inherit" size="small" onClick={onRetry}>{t("Reintentar")}</Button> : undefined}
+      sx={{ mb: 1.5, py: 0.25 }}>
+      {message ?? (when
+        ? t("No se pudo actualizar. Mostrando los datos de las {{time}}.", { time: when })
+        : t("No se pudo actualizar. Mostrando los últimos datos cargados."))}
+    </Alert>
   );
 }
 

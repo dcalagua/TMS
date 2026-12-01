@@ -12,6 +12,7 @@ import { useAuth } from "../../shared/auth/AuthContext";
 import { useCompany } from "../../shared/company/CompanyContext";
 import { EmptyState, ErrorState, LoadingState } from "../../shared/ui/components";
 import { TenantSuspendedBanner } from "../../shared/ui/TenantSuspendedBanner";
+import { RouteErrorBoundary } from "../../shared/errors/RouteErrorBoundary";
 import { useColorMode } from "../../lib/colorMode";
 import { t, tp } from "../../lib/i18n";
 import { applyServiceWorkerUpdate, useServiceWorkerUpdate } from "../../lib/serviceWorker";
@@ -222,9 +223,13 @@ function PortalShell({ allowed }: { allowed: boolean }) {
             {/* ADR-021: el mismo aviso que la oficina; los reportes pendientes esperan en la cola. */}
             <TenantSuspendedBanner company={selected} />
             {hasCapability(CAPABILITY.CARRIER_INVOICES) && <PortalSections />}
-            <Suspense fallback={<LoadingState minHeight="50vh" />}>
-              <Outlet />
-            </Suspense>
+            {/* Un fallo al pintar una pantalla del portal se queda en el hueco: la barra y la
+                cola de reportes pendientes siguen en pie. */}
+            <RouteErrorBoundary homePath="/portal">
+              <Suspense fallback={<LoadingState minHeight="50vh" />}>
+                <Outlet />
+              </Suspense>
+            </RouteErrorBoundary>
           </>
         )}
       </Box>
