@@ -448,6 +448,18 @@ export function getTheme(mode: ColorMode, themeKey: ThemeKey = "forest", brandAc
           },
         ],
       },
+      /**
+       * La etiqueta va SIEMPRE arriba del campo.
+       *
+       * Con `register` de react-hook-form el input no es controlado: MUI decide si la etiqueta
+       * sube mirando los eventos del teclado, y un valor puesto por código (la IA que lee una
+       * factura, «Calcular IGV», la geolocalización, un `reset()` al cargar para editar) no
+       * dispara ninguno. La etiqueta se quedaba encima del valor. Fija arriba no depende de
+       * cómo llegó el valor, en ningún formulario.
+       */
+      MuiTextField: {
+        defaultProps: { slotProps: { inputLabel: { shrink: true } } },
+      },
       MuiOutlinedInput: {
         styleOverrides: {
           root: {
