@@ -159,7 +159,7 @@ export function InvoiceFormDrawer({ companyId, onClose, onSaved }: InvoiceFormDr
   });
 
   const {
-    register, control, handleSubmit, setError, setValue, getValues,
+    register, control, handleSubmit, setError, setValue, getValues, trigger,
     formState: { errors, isDirty, isSubmitting },
   } = useForm<InvoiceFormValues>({
     defaultValues: {
@@ -228,6 +228,8 @@ export function InvoiceFormDrawer({ companyId, onClose, onSaved }: InvoiceFormDr
     const tax = taxOf(subtotal, rate);
     setValue("taxAmount", tax.toFixed(2), { shouldDirty: true, shouldValidate: true });
     setValue("totalAmount", (subtotal + tax).toFixed(2), { shouldDirty: true, shouldValidate: true });
+    // El subtotal se valida junto con el impuesto: con el impuesto ya puesto, su error «van juntos» caduca.
+    void trigger("subtotalAmount");
   }
 
   // V71: los reclamos aceptados de este transportista que esta factura podría descontar. Una
@@ -293,9 +295,12 @@ export function InvoiceFormDrawer({ companyId, onClose, onSaved }: InvoiceFormDr
    */
   function applyAiReading(view: DocumentExtractionView) {
     const prefill = invoicePrefill(view, (carriersQuery.data?.content ?? []).map((carrier) => carrier.id));
+    // Primero todos los valores y después UNA validación: validar campo a campo marcaba «Subtotal, tasa e
+    // impuesto van juntos» porque el subtotal se validaba antes de que llegara el impuesto.
     for (const [name, value] of Object.entries(prefill.values)) {
-      setValue(name as keyof InvoiceFormValues, value as never, { shouldDirty: true, shouldValidate: true });
+      setValue(name as keyof InvoiceFormValues, value as never, { shouldDirty: true });
     }
+    void trigger(Object.keys(prefill.values) as (keyof InvoiceFormValues)[]);
     if (prefill.lines.length > 0) {
       replace(prefill.lines.map((line) => ({ ...EMPTY_LINE, ...line })));
     }
