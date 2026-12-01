@@ -5,7 +5,7 @@ import { Box, Button, Typography } from "@mui/material";
 import { AddRounded, FactCheckRounded, ReceiptLongRounded, TuneRounded } from "@mui/icons-material";
 import { CAPABILITY } from "../../shared/api/meApi";
 import {
-  INVOICE_STATUSES, fetchInvoices,
+  INVOICE_STATUSES, comparableInvoiced, fetchInvoices,
   type CarrierInvoiceSummaryView, type InvoiceStatus,
 } from "../../shared/api/settlementApi";
 import {
@@ -97,11 +97,23 @@ export function SettlementPage() {
       key: "totalAmount",
       header: t("Facturado"),
       numeric: true,
-      render: (row) => (
-        <Typography variant="body2" component="span" sx={{ fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
-          {`${fmtDecimal(row.totalAmount, 2)} ${row.currency}`}
-        </Typography>
-      ),
+      // Lo mismo que se comparó (antes de impuestos), para que Esperado, Facturado y Diferencia cuadren a la
+      // vista; el total del comprobante con impuestos va debajo.
+      render: (row) => {
+        const invoiced = comparableInvoiced(row);
+        return (
+          <Box>
+            <Typography variant="body2" component="span" sx={{ fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
+              {`${fmtDecimal(invoiced.amount, 2)} ${row.currency}`}
+            </Typography>
+            {invoiced.withTaxes !== null && (
+              <Typography variant="caption" color="text.secondary" component="div" sx={{ fontVariantNumeric: "tabular-nums" }}>
+                {t("Total con impuestos {{amount}}", { amount: fmtDecimal(invoiced.withTaxes, 2) })}
+              </Typography>
+            )}
+          </Box>
+        );
+      },
     },
     {
       key: "differenceAmount",

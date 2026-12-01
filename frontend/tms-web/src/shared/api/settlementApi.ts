@@ -102,6 +102,26 @@ export interface CarrierInvoiceSummaryView {
   dueDate?: string | null
   paidAmount?: number
   onHoldReason?: string | null
+  /**
+   * Lo que la comparación enfrentó a `expectedAmount`: el flete **antes de impuestos**, del último cotejo;
+   * null sin cotejo (o en un servidor anterior). `totalAmount` es el total del comprobante CON impuestos y
+   * no se compara con lo esperado.
+   */
+  invoicedAmount?: number | null
+}
+
+/**
+ * El «Facturado» que se pone al lado del «Esperado»: el mismo importe que comparó el servidor (antes de
+ * impuestos). Sin cotejo, el total del comprobante. `withTaxes` es el total cuando difiere del comparado,
+ * para decirlo aparte y que nadie reste un total con IGV de un esperado sin IGV.
+ */
+export function comparableInvoiced(row: Pick<CarrierInvoiceSummaryView, 'totalAmount' | 'invoicedAmount'>): {
+  amount: number
+  withTaxes: number | null
+} {
+  const compared = row.invoicedAmount ?? null
+  if (compared === null) return { amount: row.totalAmount, withTaxes: null }
+  return { amount: compared, withTaxes: compared === row.totalAmount ? null : row.totalAmount }
 }
 
 /** Mirrors `CarrierInvoiceView.LineView`. */

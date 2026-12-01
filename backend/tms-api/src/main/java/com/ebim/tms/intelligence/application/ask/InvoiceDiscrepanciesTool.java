@@ -66,8 +66,11 @@ public class InvoiceDiscrepanciesTool implements AskTool {
             view.put("invoiceDate", invoice.invoiceDate() == null ? null : invoice.invoiceDate().toString());
             view.put("status", invoice.status() == null ? null : invoice.status().name());
             view.put("currency", invoice.currency());
-            view.put("billed", invoice.totalAmount());
+            // Billed and expected on the same basis (before taxes), as the match compared them; the document
+            // total with taxes travels apart so the model never subtracts one from the other.
+            view.put("billed", invoice.invoicedAmount() != null ? invoice.invoicedAmount() : invoice.totalAmount());
             view.put("expected", invoice.expectedAmount());
+            view.put("documentTotalWithTaxes", invoice.totalAmount());
             view.put("difference", invoice.differenceAmount());
             view.put("dueDate", invoice.dueDate() == null ? null : invoice.dueDate().toString());
             return view;
