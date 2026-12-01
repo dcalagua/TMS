@@ -78,4 +78,9 @@ export const EN_ROUTE_OPTIMIZATION: Record<string, string> = {
     "Distances estimated from coordinates. Every row uses the same rule, so the comparison holds.",
   "Optimiza a la vez qué unidad lleva cada pedido y en qué orden, con ventanas horarias, capacidad y jornada. Menos kilómetros.":
     "Optimises which vehicle carries each order and in what order at once, with time windows, capacity and shift. Fewer kilometres.",
+  "Rápido por corredor": "Fast, by corridor",
+  "Por cercanía": "By proximity",
+  "Optimizado": "Optimised",
+  "{{engine}} · recomendado": "{{engine}} · recommended",
+  "Generado con el motor «{{engine}}». La misma entrada produce siempre la misma propuesta.": "Generated with the «{{engine}}» engine. The same input always produces the same proposal.",
 };

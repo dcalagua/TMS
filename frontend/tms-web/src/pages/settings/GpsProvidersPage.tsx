@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Box, Button, Chip, Tooltip, Typography } from "@mui/material";
+import { Alert, Box, Button, Chip, IconButton, Tooltip, Typography } from "@mui/material";
 import {
   AddRounded, DeleteOutlineRounded, EditRounded, NetworkCheckRounded, RouterRounded, GpsFixedRounded,
 } from "@mui/icons-material";
@@ -167,23 +167,36 @@ export function GpsProvidersPage() {
       key: "actions", header: "", actions: true,
       render: (connection) => (
         <Box sx={{ display: "flex", gap: 0.5, justifyContent: "flex-end" }} onClick={(event) => event.stopPropagation()}>
+          {/* Íconos con su nombre en el tooltip: con botones de texto la columna tapaba la de
+              vehículos. */}
           {connection.polled && canManage && (
-            <Button size="small" startIcon={<NetworkCheckRounded />} onClick={() => setDevices({ connection, test: true })}>
-              {t("Probar conexión")}
-            </Button>
+            <Tooltip title={t("Probar conexión")}>
+              <IconButton size="small" color="primary" aria-label={t("Probar conexión")}
+                onClick={() => setDevices({ connection, test: true })}>
+                <NetworkCheckRounded fontSize="small" />
+              </IconButton>
+            </Tooltip>
           )}
-          <Button size="small" startIcon={<RouterRounded />} onClick={() => setDevices({ connection, test: false })}>
-            {t("Dispositivos")}
-          </Button>
-          <Button size="small" startIcon={<EditRounded />} onClick={() => { setSaveError(null); setEditing({ connection }); }}>
-            {canManage ? t("Editar") : t("Ver")}
-          </Button>
+          <Tooltip title={t("Dispositivos")}>
+            <IconButton size="small" color="primary" aria-label={t("Dispositivos")}
+              onClick={() => setDevices({ connection, test: false })}>
+              <RouterRounded fontSize="small" />
+            </IconButton>
+          </Tooltip>
+          <Tooltip title={canManage ? t("Editar") : t("Ver")}>
+            <IconButton size="small" color="primary" aria-label={canManage ? t("Editar") : t("Ver")}
+              onClick={() => { setSaveError(null); setEditing({ connection }); }}>
+              <EditRounded fontSize="small" />
+            </IconButton>
+          </Tooltip>
           {canManage && (
-            <Button size="small" color="error" startIcon={<DeleteOutlineRounded />}
-              aria-label={t("Eliminar «{{name}}»", { name: connection.displayName })}
-              onClick={() => void confirmDelete(connection)}>
-              {t("Eliminar")}
-            </Button>
+            <Tooltip title={t("Eliminar")}>
+              <IconButton size="small" color="error"
+                aria-label={t("Eliminar «{{name}}»", { name: connection.displayName })}
+                onClick={() => void confirmDelete(connection)}>
+                <DeleteOutlineRounded fontSize="small" />
+              </IconButton>
+            </Tooltip>
           )}
         </Box>
       ),

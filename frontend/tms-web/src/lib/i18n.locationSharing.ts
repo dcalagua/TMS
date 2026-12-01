@@ -1,0 +1,23 @@
+// ── Compartir ubicación del conductor (ADR-033): banner del portal, pantalla encendida, fuente en el mapa ──
+export const EN_LOCATION_SHARING: Record<string, string> = {
+  "La torre no recibe el GPS de este camión: comparte tu ubicación para que te vea.": "The control tower gets no GPS from this truck: share your location so it can see you.",
+  "Compartir ubicación": "Share location",
+  "Compartir": "Share",
+  "Comparte tu ubicación · {{shipment}}": "Share your location · {{shipment}}",
+  "Este camión no está enviando GPS: comparte tu ubicación para que la torre te vea.": "This truck is not sending GPS: share your location so the control tower can see you.",
+  "Así la torre ve dónde vas y avisa a tus clientes la hora de llegada.": "So the control tower sees where you are and tells your customers when you arrive.",
+  "La ubicación se pausó mientras la app estaba en segundo plano. Ya se reanudó.": "Location paused while the app was in the background. It has resumed.",
+  "Mantener la pantalla encendida": "Keep the screen on",
+  "La web comparte mientras está abierta en pantalla. Para compartir con el teléfono bloqueado, usa la app Android del conductor.": "The web app shares while it is open on screen. To share with the phone locked, use the Android driver app.",
+  "¿Pedir la ubicación al conductor?": "Ask the driver for their location?",
+  "Le llega este mensaje en el chat del viaje: «{{message}}»": "They receive this message in the trip chat: «{{message}}»",
+  "Enviar mensaje": "Send message",
+  "Mensaje enviado al conductor": "Message sent to the driver",
+  "No se pudo enviar el mensaje": "The message could not be sent",
+  "Revisa la conexión e inténtalo de nuevo.": "Check the connection and try again.",
+  "Por favor, comparte tu ubicación desde la app: el camión no está enviando posición.": "Please share your location from the app: the truck is not sending its position.",
+  "GPS del camión": "Truck GPS",
+  "Camión con GPS propio": "Truck has its own GPS",
+  "Camión sin GPS: depende del celular": "Truck without GPS: relies on the phone",
+  "Pedir ubicación al conductor": "Ask the driver for location",
+};

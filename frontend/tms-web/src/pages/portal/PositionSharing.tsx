@@ -1,7 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Alert, Box, Button, Chip, ListItemIcon, Menu, MenuItem, Paper, Stack, Typography } from "@mui/material";
 import {
-  LocationOffRounded, MyLocationRounded, PauseRounded, PlayArrowRounded, StopCircleRounded,
+  Alert, Box, Button, Chip, FormControlLabel, ListItemIcon, Menu, MenuItem, Paper, Stack, Switch, Typography,
+} from "@mui/material";
+import {
+  GpsOffRounded, LocationOffRounded, MyLocationRounded, PauseRounded, PlayArrowRounded, StopCircleRounded,
 } from "@mui/icons-material";
 import { t } from "../../lib/i18n";
 import { formatAge, secondsSince } from "../live-map/liveMap";
@@ -45,6 +47,20 @@ interface PositionSharingValue {
   resume(): void;
   /** «Dejar de compartir»: se apaga y no vuelve a empezar solo. */
   stop(): void;
+  /**
+   * «Mantener la pantalla encendida» (Screen Wake Lock): el navegador deja de leer el GPS cuando la
+   * pantalla se apaga, así que mientras se comparte se pide que no se apague. Sin soporte, `null`.
+   */
+  keepAwake: boolean | null;
+  setKeepAwake(on: boolean): void;
+  /** La app pasó a segundo plano mientras compartía: al volver se avisa que hubo una pausa. */
+  backgroundPause: boolean;
+  dismissBackgroundPause(): void;
+}
+
+/** El `navigator.wakeLock` del navegador, o el falso de las pruebas. */
+export interface WakeLockApi {
+  request(type: "screen"): Promise<{ release(): Promise<void> }>;
 }
 
 const PositionSharingContext = createContext<PositionSharingValue | null>(null);
@@ -69,10 +85,12 @@ function writeConsent(userId: string | null, on: boolean) {
   } catch { /* sin almacenamiento: se pregunta cada vez */ }
 }
 
-export function PositionSharingProvider({ children, geolocation }: {
+export function PositionSharingProvider({ children, geolocation, wakeLock }: {
   children: ReactNode;
   /** Pruebas: un `navigator.geolocation` falso. */
   geolocation?: Geolocation | null;
+  /** Pruebas: un `navigator.wakeLock` falso (`null`: el navegador no lo tiene). */
+  wakeLock?: WakeLockApi | null;
 }) {
   const { userId, enqueue, store, sync, online } = usePortalOffline();
   const [active, setActive] = useState<SharedTrip | null>(null);
@@ -86,6 +104,12 @@ export function PositionSharingProvider({ children, geolocation }: {
   const geo = geolocation === undefined
     ? (typeof navigator !== "undefined" && navigator.geolocation ? navigator.geolocation : null)
     : geolocation;
+  const lockApi: WakeLockApi | null = wakeLock === undefined
+    ? (typeof navigator !== "undefined" && "wakeLock" in navigator
+      ? (navigator as unknown as { wakeLock: WakeLockApi }).wakeLock : null)
+    : wakeLock;
+  const [keepAwakeOn, setKeepAwakeOn] = useState(true);
+  const [backgroundPause, setBackgroundPause] = useState(false);
 
   const begin = useCallback((trip: SharedTrip) => {
     setActive((current) => (current?.tripId === trip.tripId ? current : trip));
@@ -175,11 +199,52 @@ export function PositionSharingProvider({ children, geolocation }: {
     return () => { if (watchId !== null) geo.clearWatch(watchId); };
   }, [active, paused, geo, record]);
 
+  // Pantalla encendida mientras se comparte: se pide al empezar, se vuelve a pedir al volver a primer
+  // plano (el navegador la suelta al ocultarse la página) y se suelta al pausar o dejar de compartir.
+  const sharingNow = active !== null && !paused;
+  useEffect(() => {
+    if (!sharingNow || !keepAwakeOn || !lockApi) return;
+    let lock: { release(): Promise<void> } | null = null;
+    let cancelled = false;
+    const acquire = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      lockApi.request("screen").then((granted) => {
+        if (cancelled) { void granted.release().catch(() => undefined); return; }
+        lock = granted;
+      }).catch(() => { /* batería baja o pestaña oculta: se reintenta al volver */ });
+    };
+    const onVisibility = () => { if (document.visibilityState === "visible") acquire(); };
+    acquire();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      cancelled = true;
+      document.removeEventListener("visibilitychange", onVisibility);
+      if (lock) void lock.release().catch(() => undefined);
+      lock = null;
+    };
+  }, [sharingNow, keepAwakeOn, lockApi]);
+
+  // En segundo plano el navegador deja de dar posiciones: al volver se dice, sin culpar a nadie.
+  useEffect(() => {
+    if (!sharingNow || typeof document === "undefined") return;
+    let hidden = false;
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") hidden = true;
+      else if (hidden) { hidden = false; setBackgroundPause(true); }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [sharingNow]);
+
   const value = useMemo<PositionSharingValue>(() => ({
     active, paused, status, lastRecordedAt, offer, start, release, stop,
     pause: () => setPaused(true),
     resume: () => setPaused(false),
-  }), [active, paused, status, lastRecordedAt, offer, start, release, stop]);
+    keepAwake: lockApi ? keepAwakeOn : null,
+    setKeepAwake: setKeepAwakeOn,
+    backgroundPause,
+    dismissBackgroundPause: () => setBackgroundPause(false),
+  }), [active, paused, status, lastRecordedAt, offer, start, release, stop, lockApi, keepAwakeOn, backgroundPause]);
 
   return <PositionSharingContext.Provider value={value}>{children}</PositionSharingContext.Provider>;
 }
@@ -224,7 +289,12 @@ export function PositionSharingChip() {
  * La tarjeta del viaje en ruta: ofrece compartir la primera vez y, compartiendo, dice cuándo salió
  * la última ubicación. Fuera de ruta no se pinta y suelta lo que estuviera compartiendo.
  */
-export function PositionSharingCard({ trip, onTheRoad }: { trip: SharedTrip; onTheRoad: boolean }) {
+export function PositionSharingCard({ trip, onTheRoad, gpsReporting }: {
+  trip: SharedTrip;
+  onTheRoad: boolean;
+  /** El GPS del camión está mandando posición (ADR-033). Sin dato, `undefined`: no se insiste. */
+  gpsReporting?: boolean;
+}) {
   const sharing = usePositionSharing();
   const [now, setNow] = useState(() => Date.now());
   const offer = sharing?.offer;
@@ -247,18 +317,28 @@ export function PositionSharingCard({ trip, onTheRoad }: { trip: SharedTrip; onT
   const mine = sharing.active?.tripId === trip.tripId;
 
   if (!mine) {
+    const urgent = gpsReporting === false;
     return (
-      <Paper variant="outlined" sx={{ p: 1.5, borderRadius: "12px", display: "grid", gap: 1 }}>
+      <Paper variant="outlined" sx={{
+        p: 1.5, borderRadius: "12px", display: "grid", gap: 1,
+        ...(urgent ? { borderColor: "warning.main", borderWidth: 2 } : {}),
+      }}>
         <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-          <MyLocationRounded color="primary" />
+          {urgent ? <GpsOffRounded color="warning" /> : <MyLocationRounded color="primary" />}
           <Typography sx={{ fontWeight: 800, fontSize: 16 }}>{t("Compartir mi ubicación")}</Typography>
         </Stack>
+        {urgent && (
+          <Typography sx={{ fontSize: 15, fontWeight: 700 }}>
+            {t("La torre no recibe el GPS de este camión: comparte tu ubicación para que te vea.")}
+          </Typography>
+        )}
         <Typography color="text.secondary" sx={{ fontSize: 14 }}>
           {t("Mientras el viaje está en ruta y la app está abierta, la oficina ve dónde vas en su mapa. Puedes pausarlo cuando quieras; nunca se comparte fuera de un viaje en ruta.")}
         </Typography>
         <Box>
-          <Button variant="contained" startIcon={<MyLocationRounded />} onClick={() => sharing.start(trip)} sx={{ minHeight: 44 }}>
-            {t("Activar")}
+          <Button variant="contained" color={urgent ? "warning" : "primary"} startIcon={<MyLocationRounded />}
+            onClick={() => sharing.start(trip)} sx={{ minHeight: 48, fontSize: 16 }}>
+            {t("Compartir ubicación")}
           </Button>
         </Box>
       </Paper>
@@ -276,16 +356,68 @@ export function PositionSharingCard({ trip, onTheRoad }: { trip: SharedTrip; onT
   }
 
   return (
-    <Alert severity={sharing.paused ? "info" : "success"} icon={sharing.paused ? <LocationOffRounded /> : <MyLocationRounded />}
+    <Box sx={{ display: "grid", gap: 1 }}>
+      {sharing.backgroundPause && !sharing.paused && (
+        <Alert severity="info" onClose={sharing.dismissBackgroundPause}>
+          {t("La ubicación se pausó mientras la app estaba en segundo plano. Ya se reanudó.")}
+        </Alert>
+      )}
+      <Alert severity={sharing.paused ? "info" : "success"} icon={sharing.paused ? <LocationOffRounded /> : <MyLocationRounded />}
+        action={(
+          <Button color="inherit" size="small" onClick={() => (sharing.paused ? sharing.resume() : sharing.pause())}>
+            {sharing.paused ? t("Reanudar") : t("Pausar")}
+          </Button>
+        )}>
+        {sharing.paused ? t("Ubicación en pausa")
+          : sharing.lastRecordedAt
+            ? t("Última ubicación enviada hace {{age}}", { age: formatAge(secondsSince(sharing.lastRecordedAt, now)) })
+            : t("Esperando la primera ubicación...")}
+      </Alert>
+      {!sharing.paused && (
+        <Box sx={{ px: 0.5 }}>
+          {sharing.keepAwake !== null && (
+            <FormControlLabel
+              control={<Switch checked={sharing.keepAwake} onChange={(e) => sharing.setKeepAwake(e.target.checked)} />}
+              label={t("Mantener la pantalla encendida")}
+              sx={{ "& .MuiFormControlLabel-label": { fontSize: 15, fontWeight: 700 } }}
+            />
+          )}
+          <Typography color="text.secondary" sx={{ fontSize: 13 }}>
+            {t("La web comparte mientras está abierta en pantalla. Para compartir con el teléfono bloqueado, usa la app Android del conductor.")}
+          </Typography>
+        </Box>
+      )}
+    </Box>
+  );
+}
+
+/**
+ * «Comparte tu ubicación» en la lista de viajes (ADR-033): un toque y empieza, sin entrar al viaje. Solo
+ * para un viaje en ruta que aún no se comparte; insiste cuando el GPS del camión no está reportando.
+ */
+export function ShareLocationBanner({ trip, gpsReporting }: { trip: SharedTrip; gpsReporting?: boolean }) {
+  const sharing = usePositionSharing();
+  if (!sharing || sharing.active?.tripId === trip.tripId) return null;
+  const urgent = gpsReporting === false;
+  return (
+    <Alert
+      severity={urgent ? "warning" : "info"}
+      icon={urgent ? <GpsOffRounded /> : <MyLocationRounded />}
       action={(
-        <Button color="inherit" size="small" onClick={() => (sharing.paused ? sharing.resume() : sharing.pause())}>
-          {sharing.paused ? t("Reanudar") : t("Pausar")}
+        <Button color="inherit" variant="outlined" onClick={() => sharing.start(trip)} sx={{ minHeight: 44, fontWeight: 800 }}>
+          {t("Compartir")}
         </Button>
-      )}>
-      {sharing.paused ? t("Ubicación en pausa")
-        : sharing.lastRecordedAt
-          ? t("Última ubicación enviada hace {{age}}", { age: formatAge(secondsSince(sharing.lastRecordedAt, now)) })
-          : t("Esperando la primera ubicación...")}
+      )}
+      sx={{ alignItems: "center" }}
+    >
+      <Typography sx={{ fontWeight: 800, fontSize: 15 }}>
+        {t("Comparte tu ubicación · {{shipment}}", { shipment: trip.shipmentNumber })}
+      </Typography>
+      <Typography sx={{ fontSize: 14 }}>
+        {urgent
+          ? t("Este camión no está enviando GPS: comparte tu ubicación para que la torre te vea.")
+          : t("Así la torre ve dónde vas y avisa a tus clientes la hora de llegada.")}
+      </Typography>
     </Alert>
   );
 }

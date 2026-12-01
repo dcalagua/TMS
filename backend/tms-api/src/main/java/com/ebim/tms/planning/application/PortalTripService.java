@@ -14,6 +14,8 @@ import com.ebim.tms.planning.infrastructure.TripRepository;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
 import com.ebim.tms.shared.reference.CashOnDeliveryLookupPort;
+import com.ebim.tms.shared.reference.LatestPositionPort;
+import com.ebim.tms.shared.reference.ReportedPosition;
 import com.ebim.tms.shared.reference.MasterReference;
 import com.ebim.tms.shared.reference.OrderReferencePort;
 import com.ebim.tms.shared.reference.OriginLookupPort;
@@ -62,13 +64,19 @@ public class PortalTripService {
     private final OrderReferencePort orderReferencePort;
     private final CashOnDeliveryLookupPort cashOnDeliveryTerms;
     private final CodCollectionStore codCollections;
+    private final LatestPositionPort positions;
+
+    /** A vendor position older than this no longer counts as «the truck's GPS is reporting». */
+    static final java.time.Duration GPS_FEED_FRESH = java.time.Duration.ofMinutes(30);
 
     @SuppressWarnings("java:S107")
     public PortalTripService(DocumentDeliveryQueries queries, DocumentDeliveryRepository deliveries,
             DocumentDeliveryEvidenceRepository evidence, DocumentDeliveryViews views,
             DocumentEvidenceStore evidenceStore, TripRepository trips, PlanningRunRepository planningRuns,
             OriginLookupPort origins, TripViewAssembler assembler, Clock clock, OrderReferencePort orderReferencePort,
-            CashOnDeliveryLookupPort cashOnDeliveryTerms, CodCollectionStore codCollections) {
+            CashOnDeliveryLookupPort cashOnDeliveryTerms, CodCollectionStore codCollections,
+            LatestPositionPort positions) {
+        this.positions = positions;
         this.cashOnDeliveryTerms = cashOnDeliveryTerms;
         this.codCollections = codCollections;
         this.orderReferencePort = orderReferencePort;
@@ -299,6 +307,11 @@ public class PortalTripService {
                 .filter(run -> run.originId() != null)
                 .collect(Collectors.toMap(PlanningRun::id, PlanningRun::originId, (left, right) -> left));
         Set<UUID> originIds = Set.copyOf(originByRun.values());
+        List<UUID> onRoad = rows.stream().filter(row -> row.status() == com.ebim.tms.planning.domain.TripStatus.IN_TRANSIT)
+                .map(PortalTripRow::tripId).toList();
+        Map<UUID, ReportedPosition> latest = onRoad.isEmpty() ? Map.of()
+                : positions.latestByTrip(scope.companyId(), onRoad);
+        OffsetDateTime now = OffsetDateTime.now(clock);
         Map<UUID, MasterReference> originNames = originIds.isEmpty() ? Map.of()
                 : origins.findAllInCompany(originIds, scope.companyId());
 
@@ -310,8 +323,25 @@ public class PortalTripService {
                     row.dispatchedAt(), origin == null ? null : origin.name(),
                     crew == null ? null : crew.plate(), crew == null ? null : crew.driverName(), row.stopCount(),
                     row.documentCount(), row.pendingCount(), row.deliveredCount(), row.rejectedCount(),
-                    row.notDeliveredCount(), row.returnedCount(), row.orderCount(), row.recordedOrderCount());
+                    row.notDeliveredCount(), row.returnedCount(), row.orderCount(), row.recordedOrderCount(),
+                    row.status() == com.ebim.tms.planning.domain.TripStatus.IN_TRANSIT
+                            ? locationFeed(latest.get(row.tripId()), now) : null);
         }).toList();
+    }
+
+    /** What the portal can say about who is reporting this trip's position (see {@link PortalTripSummaryView.LocationFeed}). */
+    static PortalTripSummaryView.LocationFeed locationFeed(ReportedPosition latest, OffsetDateTime now) {
+        if (latest == null) {
+            return new PortalTripSummaryView.LocationFeed(false, null, null);
+        }
+        boolean device = isDeviceProvider(latest.provider());
+        boolean fresh = latest.occurredAt() != null && !latest.occurredAt().isBefore(now.minus(GPS_FEED_FRESH));
+        return new PortalTripSummaryView.LocationFeed(!device && fresh, latest.occurredAt(), device ? "DEVICE" : "GPS");
+    }
+
+    /** The driver's own phone: the web portal or the native app (PortalPositionService's provider slugs). */
+    static boolean isDeviceProvider(String provider) {
+        return PortalPositionService.PROVIDER.equals(provider) || PortalPositionService.ANDROID_PROVIDER.equals(provider);
     }
 
     static DeliveryEvidenceDownload downloadOf(DocumentEvidenceStore store, UUID companyId,

@@ -31,5 +31,22 @@ public record PortalTripSummaryView(
          * How many of them have a delivery recorded on this trip, with any result - the carrier's
          * report is what is counted, not a good outcome. The same rule «Pendientes» reads.
          */
-        int recordedOrderCount) {
+        int recordedOrderCount,
+        LocationFeed locationFeed) {
+
+    /**
+     * Whether the office already sees this truck without the driver's help, for the portal's «Comparte tu
+     * ubicación» banner (ADR-033). Only for a trip on the road; {@code null} otherwise.
+     *
+     * <p>{@code gpsReporting} is true when the trip's latest position came from a telematics feed (not the
+     * driver's phone) within the last {@link PortalTripService#GPS_FEED_FRESH} - a carrier session cannot
+     * read the shipper's device mappings (V85 {@code p_carrier_scope}), so what the portal can honestly
+     * say is whether a GPS is <em>reporting</em>, not whether one is installed.
+     *
+     * @param gpsReporting       a vendor feed reported recently
+     * @param lastPositionAt     the trip's latest position, whoever sent it; null when there is none
+     * @param lastPositionSource {@code DEVICE} (this portal or the driver app) or {@code GPS}; null when none
+     */
+    public record LocationFeed(boolean gpsReporting, OffsetDateTime lastPositionAt, String lastPositionSource) {
+    }
 }

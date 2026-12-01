@@ -6,7 +6,8 @@ import {
   Tooltip, Typography,
 } from "@mui/material";
 import {
-  AltRouteRounded, ArrowBackRounded, FlagRounded, GpsFixedRounded, GpsOffRounded, OpenInNewRounded, ReportProblemRounded, ShareRounded,
+  AltRouteRounded, ArrowBackRounded, FlagRounded, GpsFixedRounded, GpsOffRounded, OpenInNewRounded, PhoneIphoneRounded,
+  ReportProblemRounded, SendToMobileRounded, ShareRounded,
 } from "@mui/icons-material";
 import { liveFleetKey, type LiveOrderRef, type LiveTripDetail, type LiveVehicle } from "../../shared/api/liveFleetApi";
 import type { DelayRiskTrip } from "../../shared/api/delayRiskApi";
@@ -18,7 +19,14 @@ import { t, tp } from "../../lib/i18n";
 import { fmtDateTime, fmtTime } from "../../lib/locale";
 import { enumLabel } from "../../lib/enums";
 import { ShareTrackingDrawer } from "../trips/ShareTrackingDrawer";
-import { LIVE_STATE_COLOR, LIVE_STATE_LABEL, formatAge, secondsSince, sourceLabel, windowTime } from "./liveMap";
+import {
+  LIVE_STATE_COLOR, LIVE_STATE_LABEL, formatAge, isDeviceSource, secondsSince, sourceLabel, windowTime,
+} from "./liveMap";
+import { sendTripMessage } from "../../shared/api/driverAppApi";
+import { confirmDialog, notifyError, toast } from "../../lib/ui";
+
+/** El texto fijo que recibe el conductor en su chat (y como aviso en el teléfono, ADR-039). */
+export const ASK_LOCATION_MESSAGE = "Por favor, comparte tu ubicación desde la app: el camión no está enviando posición.";
 
 /**
  * El panel lateral de un vehículo del mapa en vivo (ADR-033): quién es, dónde está y desde cuándo,
@@ -48,6 +56,29 @@ export function LiveVehiclePanel({ vehicle, detail, loading, companyId, now, onB
   const next = vehicle.nextStop;
   const orders = detail?.nextStopOrders ?? [];
   const source = vehicle.position ? sourceLabel(vehicle.position.source) : null;
+  const fromPhone = vehicle.position ? isDeviceSource(vehicle.position.source) : false;
+  const canMessage = hasPermission("planning.trip:execute");
+  const silent = vehicle.signal !== "LIVE";
+  const [asking, setAsking] = useState(false);
+
+  async function askLocation() {
+    const ok = await confirmDialog({
+      title: t("¿Pedir la ubicación al conductor?"),
+      text: t("Le llega este mensaje en el chat del viaje: «{{message}}»", { message: t(ASK_LOCATION_MESSAGE) }),
+      confirmLabel: t("Enviar mensaje"),
+    });
+    if (!ok) return;
+    setAsking(true);
+    try {
+      await sendTripMessage(companyId, vehicle.tripId,
+        { body: t(ASK_LOCATION_MESSAGE), sentAt: new Date().toISOString(), photo: null }, crypto.randomUUID());
+      toast(t("Mensaje enviado al conductor"));
+    } catch {
+      notifyError(t("No se pudo enviar el mensaje"), t("Revisa la conexión e inténtalo de nuevo."));
+    } finally {
+      setAsking(false);
+    }
+  }
   const progress = vehicle.stopsTotal > 0 ? (vehicle.stopsDone / vehicle.stopsTotal) * 100 : 0;
 
   const etaLine = (() => {
@@ -97,6 +128,23 @@ export function LiveVehiclePanel({ vehicle, detail, loading, companyId, now, onB
             <GpsOffRounded fontSize="small" color="disabled" />
             <Typography variant="body2" color="text.secondary">{t("Sin posición todavía")}</Typography>
           </Stack>
+        )}
+        <Stack direction="row" spacing={0.75} sx={{ mt: 0.75, flexWrap: "wrap", rowGap: 0.75 }}>
+          {vehicle.position && (
+            <Chip size="small" variant="outlined"
+              icon={fromPhone ? <PhoneIphoneRounded /> : <GpsFixedRounded />}
+              label={fromPhone ? t("Celular del conductor") : t("GPS del camión")} />
+          )}
+          {vehicle.vehicleHasGps !== undefined && (
+            <Chip size="small" variant="outlined" color={vehicle.vehicleHasGps ? "default" : "warning"}
+              label={vehicle.vehicleHasGps ? t("Camión con GPS propio") : t("Camión sin GPS: depende del celular")} />
+          )}
+        </Stack>
+        {silent && canMessage && (
+          <Button size="small" variant="outlined" startIcon={<SendToMobileRounded />} disabled={asking}
+            onClick={() => void askLocation()} sx={{ mt: 1 }}>
+            {t("Pedir ubicación al conductor")}
+          </Button>
         )}
       </Box>
 

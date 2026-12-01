@@ -62,6 +62,8 @@ export interface LiveVehicle {
   stopsDone: number
   stopsTotal: number
   openIncidents: number
+  /** El camión tiene GPS propio (un equipo asignado en una conexión activa). Opcional en respuestas antiguas. */
+  vehicleHasGps?: boolean
 }
 
 export interface LiveFleetTotals {

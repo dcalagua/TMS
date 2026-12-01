@@ -65,6 +65,9 @@ export const dataTableSx: SxProps<Theme> = {
     bgcolor: "background.paper",
     whiteSpace: "nowrap",
     textAlign: "right",
+    // Una sombra apenas visible a la izquierda: cuando la tabla se desplaza, deja ver que hay
+    // columnas pasando por debajo en vez de que parezcan cortadas.
+    boxShadow: "-10px 0 10px -10px rgba(16, 24, 20, .22)",
     /**
      * Sin regla vertical.
      *

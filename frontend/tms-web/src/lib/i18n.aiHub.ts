@@ -113,6 +113,7 @@ export const EN_AI_HUB: Record<string, string> = {
   "{{ref}} ({{name}}) solo está ubicada a nivel de distrito o región.":
     "{{ref}} ({{name}}) is only located at district or region level.",
   "Viaje {{ref}}: {{n}} mensajes del conductor sin leer.": "Trip {{ref}}: {{n}} unread driver messages.",
+  "Viaje {{ref}}: 1 mensaje del conductor sin leer.": "Trip {{ref}}: 1 unread driver message.",
   "¿Por qué el viaje {{ref}} tiene riesgo de retraso y qué puedo hacer ahora?":
     "Why is trip {{ref}} at risk of delay and what can I do now?",
   "¿Qué facturas tienen diferencias abiertas y cuál es la de {{ref}}?":

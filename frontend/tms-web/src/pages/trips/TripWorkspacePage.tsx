@@ -59,6 +59,7 @@ import { TenderWaterfallCard } from "./TenderWaterfallCard";
 import { WorkspaceCard } from "./WorkspaceCard";
 import { ShareTrackingDrawer } from "./ShareTrackingDrawer";
 import { TripChatButton } from "./TripChatDrawer";
+import { IncidentPlaybook } from "../claims/IncidentPlaybook";
 import { TripLoadCheckCard } from "./TripLoadCheckCard";
 import { useCanShareTracking } from "../orders/trackingLinks";
 import { DelayRiskBadge } from "../../shared/ui/DelayRiskBadge";
@@ -1093,24 +1094,6 @@ export function TripWorkspacePage() {
                             : t("Ver video")}
                         </Button>
                       )}
-                      {canClaim && trip.carrierId !== null && (
-                        <Button
-                          size="small" variant="outlined" color="inherit" sx={QUIET_OUTLINE}
-                          startIcon={<GavelRounded />} component={Link}
-                          to={`/settlement/claims?fromException=${exception.id}`}
-                        >
-                          {t("Abrir reclamo")}
-                        </Button>
-                      )}
-                      {canExecute && exception.status === "OPEN" && (
-                        <Button
-                          size="small" variant="outlined" color="inherit" sx={QUIET_OUTLINE}
-                          startIcon={<CheckRounded />}
-                          disabled={busy} onClick={() => void resolveProblem(exception)}
-                        >
-                          {t("Resolver")}
-                        </Button>
-                      )}
                     </Box>
                     <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
                       {exception.stopSequence !== null && `${exception.stopSequence}. ${exception.stopDestinationName ?? ""} · `}
@@ -1124,6 +1107,23 @@ export function TripWorkspacePage() {
                         {exception.resolutionNotes}
                       </Typography>
                     )}
+                    <Box sx={{ mt: 1.25 }}>
+                      <IncidentPlaybook
+                        companyId={companyId}
+                        exceptionId={exception.id}
+                        exceptionType={exception.exceptionType}
+                        open={exception.status === "OPEN"}
+                        trip={detail}
+                        canResolve={canExecute}
+                        canClaim={canClaim}
+                        canChat={canExecute}
+                        canReoptimize={hasPermission("planning.trip:read")}
+                        canApplyReoptimization={hasPermission("planning.trip:manage")}
+                        busy={busy}
+                        onResolve={() => void resolveProblem(exception)}
+                        onChanged={refresh}
+                      />
+                    </Box>
                   </Paper>
                 ))}
               </Box>

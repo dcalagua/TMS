@@ -53,7 +53,7 @@ describe("la tabla de comparación de motores", () => {
     );
 
     const table = await screen.findByRole("table", { name: "Comparación de motores" });
-    const optimized = within(table).getByText("OPTIMIZED_VRP_V1").closest("tr") as HTMLElement;
+    const optimized = within(table).getByText("Optimizado").closest("tr") as HTMLElement;
     expect(within(optimized).getByText("31,6 km")).toBeInTheDocument();
     expect(within(optimized).getByText("76,6 %")).toBeInTheDocument();
     expect(within(optimized).getByText("Menos km")).toBeInTheDocument();

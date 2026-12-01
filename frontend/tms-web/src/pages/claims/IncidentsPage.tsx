@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link as RouterLink, useNavigate } from "react-router-dom";
-import { Alert, Box, Button, Link, Typography } from "@mui/material";
+import { Alert, Box, IconButton, Link, Tooltip, Typography } from "@mui/material";
 import {
   CheckRounded, GavelRounded, HourglassTopRounded, ReportProblemRounded, WarningAmberRounded,
 } from "@mui/icons-material";
@@ -23,6 +23,8 @@ import { t } from "../../lib/i18n";
 import { fmtDateTime, fmtQuantity } from "../../lib/locale";
 import { Money } from "../settlement/Money";
 import { CLAIM_STATUS_TONE, ageLabel, ageTone } from "./claimUi";
+import { IncidentDrawer } from "./IncidentDrawer";
+import { claimIsPrimary } from "./IncidentPlaybook";
 import type { ClaimStatus } from "../../shared/api/claimsApi";
 
 interface Filters {
@@ -68,6 +70,7 @@ export function IncidentsPage() {
   const [defaults] = useState(defaultFilters);
   const [filters, setFilters] = useState<Filters>(defaults);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [opened, setOpened] = useState<IncidentRow | null>(null);
 
   const query: IncidentQuery = {
     status: filters.status as IncidentStatusGroup,
@@ -106,6 +109,7 @@ export function IncidentsPage() {
     try {
       await resolveTripException(companyId, row.tripId, row.id, { notes });
       notifySuccess(t("Incidencia resuelta"), row.shipmentNumber ?? undefined);
+      setOpened((current) => (current?.id === row.id ? null : current));
       refresh();
     } catch (error) {
       notifyError(t("No se pudo completar la acción"), describePlanningError(error as ApiError));
@@ -191,17 +195,25 @@ export function IncidentsPage() {
       actions: true,
       render: (row) => (
         <Box sx={{ display: "flex", gap: 0.5, justifyContent: "flex-end" }}>
+          {/* Íconos con su nombre en el tooltip: con botones de texto la columna tapaba la
+              antigüedad y el importe. El panel de la incidencia trae las mismas acciones con texto. */}
           {row.kind === "EXCEPTION" && row.open && canResolve && (
-            <Button size="small" startIcon={<CheckRounded />} disabled={busyId === row.id}
-              onClick={(e) => { e.stopPropagation(); void resolve(row); }}>
-              {t("Resolver")}
-            </Button>
+            <Tooltip title={t("Resolver")}>
+              <span>
+                <IconButton size="small" color="primary" aria-label={t("Resolver")} disabled={busyId === row.id}
+                  onClick={(e) => { e.stopPropagation(); void resolve(row); }}>
+                  <CheckRounded fontSize="small" />
+                </IconButton>
+              </span>
+            </Tooltip>
           )}
-          {row.kind === "EXCEPTION" && canOpenClaim && row.carrierId && (
-            <Button size="small" startIcon={<GavelRounded />}
-              onClick={(e) => { e.stopPropagation(); navigate(`/settlement/claims?fromException=${row.id}`); }}>
-              {t("Abrir reclamo")}
-            </Button>
+          {row.kind === "EXCEPTION" && canOpenClaim && row.carrierId && claimIsPrimary(row.type) && (
+            <Tooltip title={t("Abrir reclamo")}>
+              <IconButton size="small" color="primary" aria-label={t("Abrir reclamo")}
+                onClick={(e) => { e.stopPropagation(); navigate(`/settlement/claims?fromException=${row.id}`); }}>
+                <GavelRounded fontSize="small" />
+              </IconButton>
+            </Tooltip>
           )}
         </Box>
       ),
@@ -284,10 +296,24 @@ export function IncidentsPage() {
         isLoading={incidentsQuery.isPending && companyId !== ""}
         error={incidentsQuery.isError ? describeApiError(incidentsQuery.error as ApiError) : null}
         onRetry={() => void incidentsQuery.refetch()}
-        onRowClick={(row) => navigate(row.kind === "CLAIM" ? `/settlement/claims?claim=${row.id}` : `/trips/${row.tripId}`)}
+        onRowClick={(row) => (row.kind === "CLAIM" ? navigate(`/settlement/claims?claim=${row.id}`) : setOpened(row))}
         rowAccent={(row) => (row.open && row.ageDays > 30 ? "error.main" : null)}
         emptyTitle={t("Nada pendiente con estos filtros")}
         emptyMessage={t("Las incidencias se reportan desde el viaje; los reclamos, desde una entrega o una incidencia.")}
+      />
+
+      <IncidentDrawer
+        companyId={companyId}
+        row={opened}
+        canResolve={canResolve}
+        canClaim={canOpenClaim}
+        canChat={canResolve}
+        canReoptimize={hasPermission("planning.trip:read")}
+        canApplyReoptimization={hasPermission("planning.trip:manage")}
+        busy={opened !== null && busyId === opened.id}
+        onResolve={(row) => void resolve(row)}
+        onClose={() => setOpened(null)}
+        onChanged={refresh}
       />
     </>
   );
