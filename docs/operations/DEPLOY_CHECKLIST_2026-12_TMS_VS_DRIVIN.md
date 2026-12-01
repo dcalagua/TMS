@@ -61,6 +61,7 @@
 | `TMS_GEOCODING_PROVIDER=NOMINATIM`, `TMS_GEOCODING_NOMINATIM_COUNTRY_CODES=pe,ec` (opcional `..._BASE_URL` propio) | Público: 1 consulta/s, solo pilotos |
 | `TMS_GPS_POLLING_ENABLED=true` | Solo si una empresa conecta Geotab/Wialon |
 | `TMS_CONNECTORS_PUBLIC_API_BASE_URL=<api-qas>`, `TMS_CONNECTORS_ODOO_POLLING_ENABLED=true` | Conectores de pedidos |
+| `TMS_CONNECTORS_TIENDANUBE_USER_AGENT="<app> (<contacto>)"`, `TMS_CONNECTORS_SAPB1_POLLING_ENABLED=true`; `TMS_CONNECTORS_SAPB1_ALLOW_PRIVATE_NETWORK=true` solo si SAP B1 se alcanza por VPN | Conectores V92 (Tiendanube, SAP B1) |
 | `TMS_PUSH_PROVIDER=FCM`, `TMS_PUSH_FCM_SERVICE_ACCOUNT_JSON` (o `..._PROJECT_ID`/`..._CLIENT_EMAIL`/`..._PRIVATE_KEY`) | Push a la app Android |
 | `TMS_EVIDENCE_MAX_VIDEO_SIZE=30MB`, `TMS_MULTIPART_MAX_FILE_SIZE=32MB`, `TMS_MULTIPART_MAX_REQUEST_SIZE=64MB` | Defaults ya correctos |
 

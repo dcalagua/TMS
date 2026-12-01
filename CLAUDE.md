@@ -323,6 +323,14 @@ Authoritative documents live under `docs/architecture/`:
   connector acts as an integration credential it is created with. Secrets sealed by the V35 vault; the event
   log is idempotent on (connector, topic, external id, payload hash) and keeps the payload only until success.
   Permissions `integration.client:read|manage`. Contract: `docs/integrations/ORDER_CONNECTORS_V1.md`.
+  Its V92 addendum adds Jumpseller (`Jumpseller-Hmac-Sha256`, base64, hooks token), Tiendanube/Nuvemshop
+  (`x-linkedstore-hmac-sha256`, hex, app secret; the body's `store_id` must match, then the order is read from
+  the REST API with a second sealed secret - the access token - and that answer is the payload) and SAP
+  Business One Service Layer, pulled like Odoo (Login cookie `B1SESSION`/`ROUTEID`, paged `Orders` or
+  `DeliveryNotes` by `UpdateDate|UpdateTime`, Logout always, re-login on 401; optional tracking-link
+  write-back into a `U_` field or appended to `Comments`; a per-connector pinned certificate SHA-256 instead of
+  ever disabling TLS; private networks only with `TMS_CONNECTORS_SAPB1_ALLOW_PRIVATE_NETWORK`, never loopback
+  or link-local).
 
 Database and security detail lives in `docs/database/DATA_MODEL.md`,
 `docs/database/MIGRATION_STRATEGY.md` and `docs/security/RLS_STRATEGY.md`.
@@ -339,11 +347,12 @@ Read these before changing schema, security or module boundaries. If an implemen
 
 ERP integration, Kafka/microservices/event sourcing, Supabase Realtime and Storage (except evidence, ADR-020). Add them only when a concrete requirement and an ADR justify them.
 
-Order intake from e-commerce (Shopify, WooCommerce) and from Odoo is not on this list: ADR-038, on a
-concrete requirement (a prospect migrating from Drivin whose orders live in Odoo; EBIM is an Odoo partner).
-Odoo is an **order-intake connector only** - outgoing deliveries become TMS orders and a note may be
-written back. ERP integration as master-data synchronisation (customers, products, prices, invoices) and
-the other ERPs (SAP Business One, Dynamics) stay deferred.
+Order intake from e-commerce (Shopify, WooCommerce, Jumpseller, Tiendanube) and from Odoo and SAP Business
+One is not on this list: ADR-038 and its V92 addendum, on a concrete requirement (prospects migrating from
+Drivin; EBIM is an Odoo and SAP B1 partner). Odoo and SAP B1 are **order-intake connectors only** - their
+documents become TMS orders, and a note (Odoo) or the tracking link (SAP B1, a `U_` field or appended to
+Comments) may be written back. ERP integration as master-data synchronisation (customers, products, prices,
+invoices) and Dynamics stay deferred.
 
 Route optimisation has left this list under ADR-034, on a concrete requirement (a prospect migrating
 from Drivin): sequence and multi-vehicle VRPTW behind `RouteSequenceOptimizer`, on jsprit. It
