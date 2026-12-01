@@ -19,6 +19,7 @@ const ROUTE_PAGES: Record<string, { preload: () => Promise<unknown> }> = {
   "/masters/origins": pages.OriginsPage,
   "/masters/destinations": pages.DestinationsPage,
   "/masters/zones": pages.ZonesPage,
+  "/masters/order-types": pages.OrderTypesPage,
   "/masters/frequencies": pages.FrequenciesPage,
   "/masters/routes": pages.RoutesPage,
   "/masters/material-profiles": pages.MaterialProfilesPage,

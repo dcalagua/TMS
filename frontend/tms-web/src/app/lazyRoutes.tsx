@@ -46,6 +46,8 @@ export const OriginsPage = lazyPage(() =>
   import("../pages/masters/OriginsPage").then((m) => ({ default: m.OriginsPage })));
 export const DestinationsPage = lazyPage(() =>
   import("../pages/masters/DestinationsPage").then((m) => ({ default: m.DestinationsPage })));
+export const OrderTypesPage = lazyPage(() =>
+  import("../pages/masters/OrderTypesPage").then((m) => ({ default: m.OrderTypesPage })));
 export const ZonesPage = lazyPage(() =>
   import("../pages/masters/ZonesPage").then((m) => ({ default: m.ZonesPage })));
 export const FrequenciesPage = lazyPage(() =>

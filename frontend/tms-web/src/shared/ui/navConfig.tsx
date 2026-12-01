@@ -134,6 +134,7 @@ export const ICON_TINTS: Record<string, string> = {
   "/masters/origins": "#4DB6AC",
   "/masters/destinations": "#7986CB",
   "/masters/zones": "#9CCC65",
+  "/masters/order-types": "#7E57C2",
   "/masters/frequencies": "#26C6DA",
   "/masters/routes": "#FFB74D",
   "/masters/material-profiles": "#A1887F",
@@ -296,6 +297,9 @@ export const NAV_SECTIONS: NavSection[] = [
       { to: "/masters/origins", label: "Orígenes", icon: <TripOriginRounded />, capability: "MASTER_DATA_VIEW", keywords: ["almacenes", "cd"] },
       { to: "/masters/destinations", label: "Destinos", icon: <PinDropRounded />, capability: "MASTER_DATA_VIEW" },
       { to: "/masters/zones", label: "Zonas", icon: <CropFreeRounded />, capability: "MASTER_DATA_VIEW" },
+      // V94 (ADR-042): el tipo que envía el ERP decide el prefijo del pedido.
+      { to: "/masters/order-types", label: "Tipos de pedido", icon: <ReceiptLongRounded />, capability: "MASTER_DATA_VIEW",
+        keywords: ["prefijo", "numeración", "pedido de venta", "traslado", "devolución"] },
       { to: "/masters/frequencies", label: "Frecuencias", icon: <CalendarViewWeekRounded />, capability: "MASTER_DATA_VIEW" },
       { to: "/masters/routes", label: "Rutas", icon: <AltRouteRounded />, capability: "MASTER_DATA_VIEW" },
       // Lo mantiene el almacén (EWM) y aquí solo se consulta.

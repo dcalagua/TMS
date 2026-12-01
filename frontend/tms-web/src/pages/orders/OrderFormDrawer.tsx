@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import {
-  Alert, Box, Button, Collapse, IconButton, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
+  Alert, Box, Button, Collapse, IconButton, MenuItem, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
 } from "@mui/material";
 import {
   AssignmentTurnedInRounded, AddRounded, ArrowForwardRounded, CheckRounded, DeleteOutlineRounded,
@@ -13,6 +13,7 @@ import { applyApiFieldErrors } from "../../shared/api/formErrors";
 import type { ApiError } from "../../shared/api/httpClient";
 import { fetchDestinations } from "../../shared/api/destinationsApi";
 import { fetchOrigins } from "../../shared/api/originsApi";
+import { fetchOrderTypes } from "../../shared/api/numberingApi";
 import {
   ORDER_PRIORITIES, createOrder, fetchOrder, updateOrder,
   type OrderDetailView, type OrderPriority, type OrderRequest,
@@ -53,6 +54,8 @@ interface OrderLineFormValues {
 }
 
 interface OrderFormValues {
+  /** V94 (ADR-042): id of the order type; empty keeps the company prefix. */
+  orderTypeId: string;
   externalSource: string;
   externalReference: string;
   originId: string;
@@ -226,6 +229,14 @@ function OrderForm({
     assignedOption(order?.destinationId ?? null, order?.destinationCode ?? null, order?.destinationName ?? null),
   );
 
+  // V94 (ADR-042): los tipos que envía el ERP; el elegido decide el prefijo del número.
+  const orderTypesQuery = useQuery({
+    queryKey: ["order-types", companyId],
+    queryFn: ({ signal }) => fetchOrderTypes(companyId, signal),
+    staleTime: 60_000,
+  });
+  const orderTypes = orderTypesQuery.data ?? [];
+
   async function searchOrigins(term: string, signal: AbortSignal): Promise<LookupOption[]> {
     const page = await fetchOrigins({
       companyId, size: LOOKUP_PAGE_SIZE, active: true, sort: "code,asc",
@@ -247,6 +258,7 @@ function OrderForm({
     formState: { errors, isDirty, isSubmitting },
   } = useForm<OrderFormValues>({
     defaultValues: {
+      orderTypeId: order?.orderTypeId ?? "",
       externalSource: order?.externalSource ?? "",
       externalReference: order?.externalReference ?? "",
       originId: order?.originId ?? "",
@@ -286,6 +298,7 @@ function OrderForm({
     setFormError(null);
 
     const request: OrderRequest = {
+      orderType: orderTypes.find((type) => type.id === values.orderTypeId)?.code ?? null,
       externalSource: values.externalSource.trim() === "" ? null : values.externalSource.trim(),
       externalReference: values.externalReference.trim() === "" ? null : values.externalReference.trim(),
       originId: values.originId,
@@ -502,6 +515,25 @@ function OrderForm({
         </Step>
 
         <Step n={3} title={t("Cliente")} hint={t("Opcional")}>
+          {orderTypes.length > 0 && (
+            <Controller
+              control={control} name="orderTypeId"
+              render={({ field }) => (
+                <TextField
+                  select label={t("Tipo de pedido")} size="small" fullWidth sx={{ mb: 1.5 }}
+                  disabled={!isEditable} value={field.value} onChange={field.onChange}
+                  helperText={order
+                    ? t("Cambiar el tipo no renumera el pedido.")
+                    : t("El prefijo del número sale del tipo. Sin tipo, se usa el de la empresa.")}
+                >
+                  <MenuItem value="">{t("Sin tipo (prefijo de la empresa)")}</MenuItem>
+                  {orderTypes.filter((type) => type.active || type.id === field.value).map((type) => (
+                    <MenuItem key={type.id} value={type.id}>{`${type.code} · ${type.name} (${type.numberPrefix})`}</MenuItem>
+                  ))}
+                </TextField>
+              )}
+            />
+          )}
           <Box sx={row2}>
             <TextField
               label={t("Nombre del cliente")} size="small" fullWidth disabled={!isEditable}
