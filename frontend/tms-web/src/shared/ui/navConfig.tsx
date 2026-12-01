@@ -24,7 +24,6 @@ import {
   ReportProblemRounded,
   VerifiedUserRounded,
   SatelliteAltRounded,
-  AutoAwesomeRounded,
   ScienceRounded,
 } from "@mui/icons-material";
 
