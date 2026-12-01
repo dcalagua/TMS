@@ -183,8 +183,12 @@ proceso o mapear `LocalTime` sin conversión).
 
 ## 8 · Aplicar en QAS (sólo con autorización humana expresa)
 
-**Nada de esto se hace sin que una persona responsable de QAS lo autorice por escrito.** El runner se niega a
-correr contra algo que no sea local, a propósito. Si se autoriza:
+**Nada de esto se hace sin que una persona responsable de QAS lo autorice por escrito.** Por defecto el runner
+se niega a correr contra algo que no sea local. **El procedimiento vigente es `docs/demo/VALLE_NORTE_QAS.md`**:
+el modo remoto del runner (`--target remote … --i-understand-this-writes-to-a-shared-environment`, con
+`--dry-run` y `--refresh-day`), con los secretos sólo en variables de entorno de la Terminal de la persona y la
+guardia de tenant sobre cada seed. Lo que sigue es el procedimiento manual anterior, por si el runner no se puede
+usar:
 
 1. Confirmar que QAS está en **V89** (`docs/operations/DEPLOY_CHECKLIST_2026-12_TMS_VS_DRIVIN.md`) y que las
    variables de `DEMO_VS_DRIVIN.md` §3 están puestas (simulador, IA, `TMS_PUBLIC_BASE_URL`,
