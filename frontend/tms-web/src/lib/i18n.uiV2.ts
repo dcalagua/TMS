@@ -90,6 +90,7 @@ export const EN_UI_V2: Record<string, string> = {
   "Priorizado por el copiloto IA": "Prioritised by the AI copilot",
   "Lo que pide acción hoy": "What needs action today",
   "Torre": "Tower",
+  "Traer clientes, flota o conductores desde otro sistema": "Bring customers, fleet or drivers from another system",
   "Valor generado · 30 días": "Value generated · 30 days",
   "¿Qué es lo más urgente de este turno y qué hago primero?": "What is most urgent this shift, and what do I do first?",
   "Abre «Pregúntale al TMS» con la pregunta escrita": "Opens “Ask the TMS” with the question typed in",

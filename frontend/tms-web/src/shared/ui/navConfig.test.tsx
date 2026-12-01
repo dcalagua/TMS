@@ -64,6 +64,9 @@ describe("menú por trabajos", () => {
     expect(sectionOf("/settlement")).toBe("Finanzas");
     expect(sectionOf("/fleet/drivers")).toBe("Maestros");
     expect(sectionOf("/ai")).toBe("Inteligencia");
+    expect(sectionOf("/masters/smart-import")).toBe("Maestros");
+    expect(visiblePaths(["MASTER_DATA_VIEW"])).not.toContain("/masters/smart-import");
+    expect(visiblePaths(["MASTER_DATA_VIEW"], ["masterdata.location:manage"])).toContain("/masters/smart-import");
     expect(sectionOf("/value")).toBe("Inteligencia");
     expect(visiblePaths(["TRANSPORT_MONITOR_VIEW"])).not.toContain("/ai");
     expect(visiblePaths(["AI_COPILOT_VIEW"])).toEqual(expect.arrayContaining(["/ai", "/value"]));

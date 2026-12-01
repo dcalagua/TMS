@@ -13,6 +13,7 @@ import { fetchControlTower, type ControlTowerSummaryView } from "../shared/api/c
 import { fetchControlTowerBriefing, type BriefingFindingView, type FindingSeverity } from "../shared/api/intelligenceApi";
 import { fetchKpiReport } from "../shared/api/reportingApi";
 import { fetchLiveFleet, liveFleetKey } from "../shared/api/liveFleetApi";
+import { fetchLocations } from "../shared/api/locationsApi";
 import { fetchOrders } from "../shared/api/ordersApi";
 import { fetchSystemInfo } from "../shared/api/systemApi";
 import { CAPABILITY } from "../shared/api/meApi";
@@ -88,6 +89,9 @@ export function DashboardPage() {
     fetchOrders({ companyId, size: 1, status: "NOT_READY", signal }));
   const ordersPlanned = useCount("orders-planned", canSeeOrders, (signal) =>
     fetchOrders({ companyId, size: 1, status: "PLANNED", signal }));
+  // Una empresa sin ninguna ubicación acaba de llegar: lo primero es traer sus maestros.
+  const canImport = hasPermission("masterdata.location:manage");
+  const anyLocation = useCount("locations-any", canImport, (signal) => fetchLocations({ companyId, size: 1, signal }));
 
   // Misma clave que ControlTowerPage con el día por defecto ("" = hoy para el backend).
   const tower = useQuery({
@@ -158,6 +162,9 @@ export function DashboardPage() {
           {t("No se pudo contactar con el backend. Revisa que esté levantado y que VITE_API_BASE_URL apunte a él.")}
         </Alert>
       )}
+
+      {/* Empresa vacía: la bienvenida de la «Importación inteligente» va antes que todo lo demás. */}
+      {canImport && ready && anyLocation.data === 0 && <OnboardingImportCard />}
 
       {/* 2 · Resumen del turno por IA */}
       {canAi && ready && (
@@ -271,6 +278,49 @@ export function DashboardPage() {
 
 function toneMain(theme: Theme, tone: Tone): string {
   return tone === "neutral" ? theme.palette.text.secondary : theme.palette[tone].main;
+}
+
+/**
+ * La bienvenida de una empresa vacía (sin ninguna ubicación): traer los maestros desde Drivin u otro
+ * sistema con la «Importación inteligente», empezando por los clientes. Solo con permiso de gestionar
+ * ubicaciones, que es lo que pide el asistente para empezar.
+ */
+function OnboardingImportCard() {
+  return (
+    <Paper
+      component="section"
+      variant="outlined"
+      aria-label={t("Empiece trayendo sus maestros")}
+      sx={{
+        position: "relative", overflow: "hidden", borderRadius: `${R.xl - 2}px`, borderColor: AI_BORDER,
+        background: AI_GRADIENT_SOFT, p: { xs: 2, md: 2.5 },
+        "&::before": { content: '""', position: "absolute", inset: "0 0 auto 0", height: 3, background: AI_GRADIENT },
+      }}
+    >
+      <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1.5, flexWrap: "wrap" }}>
+        <AiGlyph size={36} />
+        <Box sx={{ flex: 1, minWidth: 240 }}>
+          <Typography component="h2" sx={{ fontFamily: FONT_DISPLAY, fontWeight: 800, fontSize: 17, letterSpacing: "-0.01em" }}>
+            {t("Empiece trayendo sus maestros")}
+          </Typography>
+          <Typography sx={{ fontSize: T.bodyStrong, color: "text.secondary", mt: 0.5, maxWidth: 720 }}>
+            {t("¿Viene de Drivin u otro sistema? Suba su exportación de clientes, flota o conductores: la IA propone el mapeo de columnas, TMS valida cada fila y usted confirma.")}
+          </Typography>
+        </Box>
+        <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", alignSelf: "center" }}>
+          <Button
+            variant="contained" component={RouterLink} to="/masters/smart-import?target=CUSTOMERS"
+            sx={{ background: AI_GRADIENT, color: "#fff", "&:hover": { background: AI_GRADIENT, filter: "brightness(1.06)" } }}
+          >
+            {t("Importar clientes")}
+          </Button>
+          <Button variant="outlined" component={RouterLink} to="/masters/smart-import">
+            {t("Ver qué se puede importar")}
+          </Button>
+        </Box>
+      </Box>
+    </Paper>
+  );
 }
 
 function Card({ children, sx, component, ariaLabel }: { children: ReactNode; sx?: object; component?: "section" | "div"; ariaLabel?: string }) {

@@ -5,7 +5,7 @@ import { Box, ButtonBase, CircularProgress, Dialog, InputBase, Typography } from
 import { alpha } from "@mui/material/styles";
 import {
   AutoAwesomeRounded, KeyboardReturnRounded, LocalShippingRounded, PlaceRounded, ReceiptRounded, SearchRounded,
-  BoltRounded, SatelliteAltRounded, ViewKanbanRounded, BroadcastOnPersonalRounded,
+  BoltRounded, SatelliteAltRounded, ViewKanbanRounded, BroadcastOnPersonalRounded, UploadFileRounded,
 } from "@mui/icons-material";
 import { fetchOrders } from "../api/ordersApi";
 import { fetchTrips } from "../api/planningApi";
@@ -144,6 +144,12 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         icon: <AutoAwesomeRounded />, to: "/orders?intake=ai",
         allowed: ready && hasCapability("ORDERS_VIEW") && hasPermission("orders.order:manage") && hasPermission("intelligence.copilot:read"),
         keywords: ["nuevo pedido", "correo", "whatsapp", "ia"],
+      },
+      {
+        id: "action-smart-import", label: t("Importación inteligente"), hint: t("Traer clientes, flota o conductores desde otro sistema"),
+        icon: <UploadFileRounded />, to: "/masters/smart-import",
+        allowed: ready && hasCapability("MASTER_DATA_VIEW") && hasPermission("masterdata.location:manage"),
+        keywords: ["importar", "excel", "migrar", "drivin", "maestros", "clientes"],
       },
       {
         id: "action-optimize", label: t("Optimizar plan"), hint: t("Planificación y secuencia de paradas"),

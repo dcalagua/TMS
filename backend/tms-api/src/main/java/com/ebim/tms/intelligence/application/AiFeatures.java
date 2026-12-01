@@ -31,6 +31,12 @@ public final class AiFeatures {
     public static final String DRIVER_INCIDENT_ASSIST = "DRIVER_INCIDENT_ASSIST";
 
     /**
+     * «Importación inteligente»: which column of a migrated spreadsheet feeds which master field. The
+     * model sees column labels and masked samples only (ADR-035 addendum, smart importer).
+     */
+    public static final String SMART_IMPORT_MAPPING = "SMART_IMPORT_MAPPING";
+
+    /**
      * ADR-030: «Optimizar paradas» on the route master. The call is made by the ADR-030 provider, not
      * through {@link AiAssistPort}; {@code MeteredStopSequenceAdvisor} gates and meters it here.
      */

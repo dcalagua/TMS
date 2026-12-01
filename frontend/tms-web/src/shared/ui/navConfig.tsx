@@ -14,6 +14,7 @@ import {
   FactCheckRounded,
   RouteRounded,
   Inventory2Rounded,
+  AutoAwesomeRounded,
   TuneRounded,
   AccountBalanceWalletRounded,
   PaymentsRounded,
@@ -31,7 +32,6 @@ import {
   StorageRounded,
   SettingsRounded,
   PrecisionManufacturingRounded,
-  AutoAwesomeRounded,
   SavingsRounded,
 } from "@mui/icons-material";
 
@@ -130,6 +130,7 @@ export const ICON_TINTS: Record<string, string> = {
   "/masters/frequencies": "#26C6DA",
   "/masters/routes": "#FFB74D",
   "/masters/material-profiles": "#A1887F",
+  "/masters/smart-import": "#7E4FB0",
   "/fleet/carriers": "#7986CB",
   "/fleet/vehicle-types": "#B0BEC5",
   "/fleet/vehicles": "#42A5F5",
@@ -280,6 +281,11 @@ export const NAV_SECTIONS: NavSection[] = [
       // Lo mantiene el almacén (EWM) y aquí solo se consulta.
       { to: "/masters/material-profiles", label: "Perfiles de material", icon: <Inventory2Rounded />,
         capability: "MASTER_DATA_VIEW", permission: "masterdata.material_profile:read" },
+      // Para quien viene de Drivin u otro sistema. Con el permiso de gestión de ubicaciones, el
+      // maestro por el que se empieza; flota y pedidos piden el suyo dentro del asistente.
+      { to: "/masters/smart-import", label: "Importación inteligente", icon: <AutoAwesomeRounded />,
+        capability: "MASTER_DATA_VIEW", permission: "masterdata.location:manage",
+        keywords: ["importar", "excel", "migrar", "drivin", "maestros"] },
       // Antes en «Flota», con FLEET_VIEW hoja a hoja.
       { to: "/fleet/carriers", label: "Transportistas", icon: <BusinessRounded />, capability: "FLEET_VIEW" },
       { to: "/fleet/vehicle-types", label: "Tipos de vehículo", icon: <AccountTreeRounded />, capability: "FLEET_VIEW" },

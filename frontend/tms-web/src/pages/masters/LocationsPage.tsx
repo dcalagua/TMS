@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link as RouterLink, useSearchParams } from "react-router-dom";
 import {
   Box, Button, Chip, Table, TableBody, TableCell, TableContainer, TableHead,
   TableRow, Typography, Paper,
@@ -8,7 +8,7 @@ import {
 import {
   AddRounded, UploadRounded, EditRounded, BlockRounded, CheckCircleRounded,
   PlaceRounded, TripOriginRounded, PinDropRounded, MyLocationRounded, MeetingRoomRounded,
-  CategoryRounded, CropFreeRounded, SwapHorizRounded, ToggleOnRounded, TravelExploreRounded,
+  CategoryRounded, CropFreeRounded, SwapHorizRounded, ToggleOnRounded, TravelExploreRounded, AutoAwesomeRounded,
 } from "@mui/icons-material";
 import type { ApiError } from "../../shared/api/httpClient";
 import {
@@ -293,6 +293,10 @@ export function LocationsPage({ view }: LocationsPageProps = {}) {
           <>
             <Button variant="outlined" startIcon={<TravelExploreRounded />} onClick={() => void startGeocodeMissing()}>
               {t("Geocodificar sin coordenadas")}
+            </Button>
+            <Button variant="outlined" startIcon={<AutoAwesomeRounded />} component={RouterLink}
+              to="/masters/smart-import?target=CUSTOMERS">
+              {t("Importación inteligente")}
             </Button>
             <Button variant="outlined" startIcon={<UploadRounded />} onClick={() => setShowImport(true)}>
               {t("Importar")}

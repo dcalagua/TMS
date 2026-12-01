@@ -124,6 +124,20 @@ describe("paleta de comandos", () => {
     expect(screen.queryByRole("option", { name: /Crear pedidos con IA/ })).not.toBeInTheDocument();
   });
 
+  it("importación inteligente: acción rápida solo con permiso de gestionar ubicaciones", () => {
+    renderPalette();
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "importa" } });
+    expect(screen.queryByRole("option", { name: /Importación inteligente/ })).not.toBeInTheDocument();
+  });
+
+  it("importación inteligente se ofrece con MASTER_DATA_VIEW y masterdata.location:manage", () => {
+    capabilities.push("MASTER_DATA_VIEW");
+    permissions.push("masterdata.location:manage");
+    renderPalette();
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "importa" } });
+    expect(screen.getAllByRole("option", { name: /Importación inteligente/ }).length).toBeGreaterThan(0);
+  });
+
   it("no tiene violaciones de accesibilidad detectables", async () => {
     renderPalette();
     expect(await axe(document.body)).toHaveNoViolations();
