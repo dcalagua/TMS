@@ -18,7 +18,7 @@ import { ResetPasswordPage } from "./pages/ResetPasswordPage";
 import { PortalLayout } from "./pages/portal/PortalLayout";
 import {
   AuditPage, CarriersPage, CompanySettingsPage, ControlTowerPage, DestinationsPage, DriversPage,
-  FrequenciesPage, IntegrationsPage, LocationsPage, MaterialProfilesPage, OrdersPage, OriginsPage, PlanningBoardPage,
+  FrequenciesPage, IntegrationsPage, LocationsPage, MaterialProfilesPage, OrdersPage, OriginsPage, PlanningBoardPage, FleetSimulatorPage,
   AppointmentsPage,
   SettlementPage, TolerancePoliciesPage, AccrualsPage, PayablesPage, CostToServePage,
   ClaimsPage, IncidentsPage,
@@ -131,6 +131,8 @@ export default function App() {
                     <Route path="scheduling" element={<SchedulingReleasePage />} />
 
                     <Route path="planning" element={<PlanningRunsPage />} />
+                    {/* ADR-040. Segmento fijo: gana a `planning/:runId` en el ranking de rutas. */}
+                    <Route path="planning/fleet-simulator" element={<FleetSimulatorPage />} />
                     <Route path="planning/:runId" element={<PlanningBoardPage />} />
 
                     <Route path="rates/rate-cards" element={<RateCardsPage />} />
