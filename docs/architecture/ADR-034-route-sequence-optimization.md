@@ -283,3 +283,20 @@ No migration, no new permission, no new metric name (new `outcome` tags on `tms.
 Road distances at this size still need a road provider (OSRM, ADR-010 addendum); the estimate is
 honest but straight-line. Driver breaks, split deliveries, pickup-and-delivery pairs and
 return-to-depot costing stay out, as in section "Consequences".
+
+## Addendum (2026-12-01): one site, one truck; co-located places; service time
+
+Found loading a 377-order simulation (two markets of fifteen stalls) into QAS:
+
+* **Co-located places.** `PlanningTravelResolver` asked routing about each point once but kept only the
+  first place on it; every other place on that point had no legs, which read as zero km from everywhere,
+  depot included, so the solver scattered a market's stalls across trucks for free. Every place on a point
+  now gets that point's legs, and places on one point are a zero leg to each other (a fact of the
+  coordinates, not an estimate).
+* **One site, one job** (`SiteGrouping`). The orders of one site - the same destination, or places within
+  100 m of the site's first place both ways - reach jsprit as **one job** (loads and service summed,
+  windows intersected, skills united), so a market or two orders of one customer go on one truck, one
+  stop after another. Only when it can be served whole: if no single vehicle takes the summed load or the
+  windows do not overlap, the site's orders stay separate jobs as before.
+* **Service time.** Automatic planning handed the engines an empty service-minutes map, so every stop cost
+  the shift nothing. The snapshot now reads each destination's `service_time_minutes` (`StopServicePort`).

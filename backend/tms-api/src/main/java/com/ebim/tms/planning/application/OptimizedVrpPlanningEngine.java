@@ -125,7 +125,7 @@ public class OptimizedVrpPlanningEngine implements PlanningEngine {
         Translation translation = translate(input, outstanding, ceiling);
         VrpSolution solution = optimizer.solve(translation.problem());
 
-        Map<String, PlannableOrder> orderByJob = translation.orderByJob();
+        Map<String, List<PlannableOrder>> orderByJob = translation.orderByJob();
         Map<String, VehicleCapacityReference> vehicleById = new HashMap<>();
         input.vehicles().forEach(vehicle -> vehicleById.put(vehicle.id().toString(), vehicle));
         Corridors corridors = Corridors.of(input.routes());
@@ -141,11 +141,11 @@ public class OptimizedVrpPlanningEngine implements PlanningEngine {
             CapacityLoad load = CapacityLoad.EMPTY;
             List<UUID> orderIds = new ArrayList<>();
             LinkedHashSet<UUID> stops = new LinkedHashSet<>();
+            List<PlannableOrder> routed = new ArrayList<>();
             for (String jobId : route.jobIds()) {
-                PlannableOrder order = orderByJob.get(jobId);
-                if (order == null) {
-                    continue;
-                }
+                routed.addAll(orderByJob.getOrDefault(jobId, List.of()));
+            }
+            for (PlannableOrder order : routed) {
                 CapacityLoad candidate = load.plus(input.loadOn(order, order.pending(), limits));
                 // The exact rule, per vehicle: the solver saw a conservative envelope, so this only
                 // ever refuses if that envelope and the rule disagree - and then honestly.
@@ -174,7 +174,7 @@ public class OptimizedVrpPlanningEngine implements PlanningEngine {
 
     // --- translation into the solver's vocabulary -----------------------------------------
 
-    private record Translation(VrpProblem problem, Map<String, PlannableOrder> orderByJob) {
+    private record Translation(VrpProblem problem, Map<String, List<PlannableOrder>> orderByJob) {
     }
 
     private Translation translate(PlanningInput input, List<PlannableOrder> orders, java.time.Duration ceiling) {
@@ -230,8 +230,8 @@ public class OptimizedVrpPlanningEngine implements PlanningEngine {
         Set<CapacityLimits> shapes = new LinkedHashSet<>();
         input.vehicles().forEach(vehicle -> shapes.add(CapacityLimits.of(vehicle)));
 
-        List<VrpProblem.Job> jobs = new ArrayList<>();
-        Map<String, PlannableOrder> orderByJob = new LinkedHashMap<>();
+        List<VrpProblem.Job> single = new ArrayList<>();
+        Map<String, PlannableOrder> orderOfJob = new LinkedHashMap<>();
         for (PlannableOrder order : orders) {
             int[] demand = new int[4];
             for (CapacityLimits shape : shapes) {
@@ -244,11 +244,26 @@ public class OptimizedVrpPlanningEngine implements PlanningEngine {
             String jobId = order.id().toString();
             double service = (double) input.serviceMinutesAt(order.destinationId())
                     / ordersAt.getOrDefault(order.destinationId(), 1);
-            jobs.add(new VrpProblem.Job(jobId, indexOf.get(order.destinationId()), demand, service,
+            single.add(new VrpProblem.Job(jobId, indexOf.get(order.destinationId()), demand, service,
                     order.requestedWindowStart() == null ? null : minuteOfDay(order.requestedWindowStart()),
                     order.requestedWindowEnd() == null ? null : minuteOfDay(order.requestedWindowEnd()),
                     heights.requiredFor(order.maxUnitHeightM())));
-            orderByJob.put(jobId, order);
+            orderOfJob.put(jobId, order);
+        }
+
+        List<VrpProblem.Job> jobs = new ArrayList<>();
+        Map<String, List<PlannableOrder>> orderByJob = new LinkedHashMap<>();
+        for (List<VrpProblem.Job> site : SiteGrouping.sites(single, locations, input.travel())) {
+            VrpProblem.Job merged = site.size() > 1 ? SiteGrouping.merge(site, vehicles) : null;
+            if (merged != null) {
+                jobs.add(merged);
+                orderByJob.put(merged.id(), site.stream().map(job -> orderOfJob.get(job.id())).toList());
+            } else {
+                for (VrpProblem.Job job : site) {
+                    jobs.add(job);
+                    orderByJob.put(job.id(), List.of(orderOfJob.get(job.id())));
+                }
+            }
         }
 
         VrpProblem.Settings settings = ceiling == null
