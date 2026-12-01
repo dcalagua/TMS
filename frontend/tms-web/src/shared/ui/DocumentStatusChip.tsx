@@ -1,7 +1,7 @@
 import type { ChipProps } from "@mui/material";
 import type { DocumentDeliveryStatus } from "../api/documentDeliveriesApi";
 import { enumLabel } from "../../lib/enums";
-import { StatusChip } from "./components";
+import { StatusChip } from "./components/StatusChip";
 import { DOCUMENT_DELIVERY_STATUS_TONE } from "./statusTones";
 
 /**

@@ -33,7 +33,9 @@ export function retryImport<T>(loader: () => Promise<T>, delayMs = 600): Promise
 }
 
 /** Una pantalla perezosa que además se puede pedir por adelantado (al pasar el ratón por el menú). */
-export type PreloadableComponent<P> = LazyExoticComponent<ComponentType<P>> & { preload: () => Promise<unknown> };
+// La misma restricción que `React.lazy`: cualquier componente, sean cuales sean sus props.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type PreloadableComponent<T extends ComponentType<any>> = LazyExoticComponent<T> & { preload: () => Promise<unknown> };
 
 /**
  * `React.lazy` con un reintento y con `preload()`.
@@ -43,8 +45,8 @@ export type PreloadableComponent<P> = LazyExoticComponent<ComponentType<P>> & { 
  * un segundo intento (Reintentar en el límite) vuelve a la red.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function lazyPage<P = any>(loader: () => Promise<{ default: ComponentType<P> }>): PreloadableComponent<P> {
-  let pending: Promise<{ default: ComponentType<P> }> | null = null;
+export function lazyPage<T extends ComponentType<any>>(loader: () => Promise<{ default: T }>): PreloadableComponent<T> {
+  let pending: Promise<{ default: T }> | null = null;
   const load = () => {
     pending ??= retryImport(loader).catch((failure: unknown) => {
       pending = null;
@@ -52,7 +54,7 @@ export function lazyPage<P = any>(loader: () => Promise<{ default: ComponentType
     });
     return pending;
   };
-  const component = lazy(load) as PreloadableComponent<P>;
+  const component = lazy(load) as PreloadableComponent<T>;
   component.preload = () => load().catch(() => undefined);
   return component;
 }

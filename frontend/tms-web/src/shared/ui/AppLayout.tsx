@@ -27,6 +27,7 @@ import { NotificationsMenu } from "./NotificationsMenu";
 import { TenantSuspendedBanner } from "./TenantSuspendedBanner";
 import { ConnectivityBanner } from "./ConnectivityBanner";
 import { RouteErrorBoundary } from "../errors/RouteErrorBoundary";
+import { prefetchRoute } from "../../app/routePrefetch";
 import {
   OVERVIEW_NAV, leafAllowed, leafOf, sectionOf, visibleSections, type NavBadgeKey, type NavLeaf, type NavSection,
 } from "./navConfig";
@@ -230,6 +231,9 @@ export function AppLayout() {
       <ListItemButton
         key={item.to}
         onClick={() => { navigate(item.to); if (isMobile) setDrawerOpen(false); }}
+        // Descarga el código de la pantalla al pasar el ratón o el foco: al hacer clic ya está.
+        onMouseEnter={() => prefetchRoute(item.to)}
+        onFocus={() => prefetchRoute(item.to)}
         selected={active}
         aria-current={active ? "page" : undefined}
         sx={{

@@ -4,7 +4,8 @@ import { aiHubKeys, fetchValueReport } from "../../shared/api/aiHubApi";
 import { CAPABILITY } from "../../shared/api/meApi";
 import { useCompany } from "../../shared/company/CompanyContext";
 import { lastDays } from "../../lib/dateRange";
-import { AiInsightsFeed, AiValueSummaryCard } from "../ai";
+import { AiInsightsFeed } from "../ai/AiInsightsFeed";
+import { AiValueSummaryCard } from "../ai/AiValueSummaryCard";
 import { WidgetBoundary } from "../../shared/errors/WidgetBoundary";
 
 /** El periodo de «Valor generado» en el inicio: el mismo que la tarjeta por defecto, misma caché. */

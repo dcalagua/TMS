@@ -7,6 +7,7 @@ import { ChevronRightRounded } from "@mui/icons-material";
 import { dataTableSx, TABLE_MAX_H } from "./tableStyles";
 import { EmptyState, ErrorState, SkeletonTable, StaleDataNotice } from "./states";
 import { t } from "../../../lib/i18n";
+import { useWindowedRows } from "../useWindowedRows";
 import { fmtQuantity } from "../../../lib/locale";
 import { R, T } from "../../../theme";
 
@@ -101,6 +102,8 @@ export function DataTable<T>({
   maxHeight = TABLE_MAX_H,
 }: DataTableProps<T>) {
   const theme = useTheme();
+  // Más de 200 filas (una lista sin paginar): solo se pintan las visibles. Ver `useWindowedRows`.
+  const windowed = useWindowedRows(rows.length, { estimate: 37 });
   // Con filas ya cargadas, un refresco fallido no borra la lista: se queda, con un aviso encima
   // (ver más abajo). La pantalla de error es para cuando no hay nada que enseñar.
   if (error && rows.length === 0) {
@@ -158,7 +161,7 @@ export function DataTable<T>({
 
       {/* `tabIndex` porque un contenedor con scroll que solo se mueve con el dedo deja fuera a
           quien navegue con teclado. */}
-      <TableContainer tabIndex={0} sx={{ maxHeight }}>
+      <TableContainer tabIndex={0} sx={{ maxHeight }} ref={windowed.containerRef}>
         <Table size="small" stickyHeader aria-label={caption} sx={dataTableSx}>
           <TableHead>
             <TableRow>
@@ -184,7 +187,13 @@ export function DataTable<T>({
                 </TableCell>
               </TableRow>
             ) : (
-              rows.map((row) => {
+              <>
+              {windowed.padTop > 0 && (
+                <TableRow aria-hidden style={{ height: windowed.padTop }}>
+                  <TableCell colSpan={columns.length + (onRowClick ? 1 : 0)} sx={{ p: 0, border: 0 }} />
+                </TableRow>
+              )}
+              {rows.slice(windowed.start, windowed.end).map((row, index) => {
                 const rawAccent = rowAccent?.(row) ?? null;
                 const accent = rawAccent ? resolveColor(theme, rawAccent) : null;
                 return (
@@ -194,6 +203,7 @@ export function DataTable<T>({
                      había forma. */
                   <TableRow
                     key={rowKey(row)}
+                    ref={index === 0 ? windowed.measureRef : undefined}
                     hover
                     onClick={onRowClick
                       ? (event) => { if (!fromRowControl(event)) onRowClick(row); }
@@ -234,7 +244,13 @@ export function DataTable<T>({
                     )}
                   </TableRow>
                 );
-              })
+              })}
+              {windowed.padBottom > 0 && (
+                <TableRow aria-hidden style={{ height: windowed.padBottom }}>
+                  <TableCell colSpan={columns.length + (onRowClick ? 1 : 0)} sx={{ p: 0, border: 0 }} />
+                </TableRow>
+              )}
+              </>
             )}
           </TableBody>
         </Table>

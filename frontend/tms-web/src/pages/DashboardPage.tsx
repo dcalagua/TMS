@@ -19,7 +19,8 @@ import { fetchSystemInfo } from "../shared/api/systemApi";
 import { CAPABILITY } from "../shared/api/meApi";
 import { useAuth } from "../shared/auth/AuthContext";
 import { useCompany } from "../shared/company/CompanyContext";
-import { CountUp, StatusChip } from "../shared/ui/components";
+import { CountUp } from "../shared/ui/components/CountUp";
+import { StatusChip } from "../shared/ui/components/StatusChip";
 import {
   AI_ACCENT, AI_BORDER, AI_GRADIENT, AI_GRADIENT_SOFT, AiBadge, AiDisclaimer, AiGlyph,
 } from "../shared/ui/AiInsightCard";

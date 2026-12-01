@@ -11,7 +11,7 @@ import type { ApiError } from "../../shared/api/httpClient";
 import { useCompany } from "../../shared/company/CompanyContext";
 import { AI_ACCENT } from "../../shared/ui/AiInsightCard";
 import { askAi } from "../../shared/ui/askAiBus";
-import { EmptyState, LoadingState } from "../../shared/ui/components";
+import { EmptyState, LoadingState } from "../../shared/ui/components/states";
 import { t } from "../../lib/i18n";
 import { fmtMoney } from "../../lib/locale";
 import { insightQuestion, insightText, insightTitle } from "./aiHubText";

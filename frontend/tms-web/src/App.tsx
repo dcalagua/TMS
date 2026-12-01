@@ -3,7 +3,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createQueryClient } from "./app/queryClient";
 import { UiHost } from "./lib/ui";
-import { LoadingState } from "./shared/ui/components";
+import { LoadingState } from "./shared/ui/components/states";
 import { AuthProvider } from "./shared/auth/AuthContext";
 import { ProtectedRoute } from "./shared/auth/ProtectedRoute";
 import { CompanyProvider } from "./shared/company/CompanyContext";

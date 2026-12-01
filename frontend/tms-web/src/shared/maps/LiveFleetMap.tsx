@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { Alert, Box, useTheme } from "@mui/material";
 import { DARK_TILE_FILTER, DEFAULT_CENTER, L, needsDarkTileFilter, stopIcon, tileLayer, ZOOM_COUNTRY } from "./leafletMap";
 import { t } from "../../lib/i18n";
@@ -83,6 +83,8 @@ function LiveFleetMapView({ vehicles, selectedId = null, onSelect, route = null,
   const vehicleLayerRef = useRef<L.LayerGroup | null>(null);
   const routeLayerRef = useRef<L.LayerGroup | null>(null);
   const fittedRef = useRef<string>("");
+  /** Un marcador por vehículo, con lo que dibuja su icono: ver la reconciliación más abajo. */
+  const markersRef = useRef(new Map<string, { marker: L.Marker; iconKey: string; title: string }>());
   const onSelectRef = useRef(onSelect);
   const [failed, setFailed] = useState(false);
   onSelectRef.current = onSelect;
@@ -107,33 +109,74 @@ function LiveFleetMapView({ vehicles, selectedId = null, onSelect, route = null,
       setFailed(true);
       return;
     }
+    const markers = markersRef.current;
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => map.invalidateSize());
     observer?.observe(container);
     return () => {
       observer?.disconnect();
       map.remove();
+      markers.clear();
       mapRef.current = null;
       vehicleLayerRef.current = null;
       routeLayerRef.current = null;
     };
   }, [compact]);
 
+  /**
+   * Los marcadores se reconcilian por vehículo en vez de rehacerse: el mapa se refresca cada 25 s
+   * con 100-300 camiones, y borrar y volver a crear cada marcador (su DOM, su icono SVG, su
+   * oyente) en cada refresco era una ráfaga de trabajo para mover, a lo sumo, unos pocos puntos.
+   * Ahora un camión que no se movió ni cambió de estado no se toca; uno que se movió solo cambia
+   * de posición; el icono se rehace solo si cambió lo que dibuja (color, rumbo, placa, selección).
+   */
   useEffect(() => {
     const map = mapRef.current;
     const layer = vehicleLayerRef.current;
     if (!map || !layer) return;
-    layer.clearLayers();
+    const markers = markersRef.current;
+    const present = new Set<string>();
     for (const vehicle of vehicles) {
+      present.add(vehicle.id);
       const selected = vehicle.id === selectedId;
-      const marker = L.marker([vehicle.latitude, vehicle.longitude], {
-        icon: truckIcon(vehicle.color, vehicle.heading, compact ? null : vehicle.label, selected),
-        title: vehicle.title,
-        keyboard: true,
-        zIndexOffset: selected ? 1000 : 0,
-        opacity: selectedId && !selected ? 0.55 : 1,
-      });
-      marker.on("click", () => onSelectRef.current?.(vehicle.id));
-      layer.addLayer(marker);
+      const label = compact ? null : vehicle.label;
+      const heading = vehicle.heading == null ? null : Math.round(vehicle.heading);
+      const iconKey = `${vehicle.color}|${heading ?? ""}|${label ?? ""}|${selected ? 1 : 0}`;
+      const opacity = selectedId && !selected ? 0.55 : 1;
+      const existing = markers.get(vehicle.id);
+      if (!existing) {
+        const marker = L.marker([vehicle.latitude, vehicle.longitude], {
+          icon: truckIcon(vehicle.color, heading, label, selected),
+          title: vehicle.title,
+          keyboard: true,
+          zIndexOffset: selected ? 1000 : 0,
+          opacity,
+        });
+        marker.on("click", () => onSelectRef.current?.(vehicle.id));
+        layer.addLayer(marker);
+        markers.set(vehicle.id, { marker, iconKey, title: vehicle.title });
+        continue;
+      }
+      const { marker } = existing;
+      const position = marker.getLatLng();
+      if (position.lat !== vehicle.latitude || position.lng !== vehicle.longitude) {
+        marker.setLatLng([vehicle.latitude, vehicle.longitude]);
+      }
+      if (existing.iconKey !== iconKey) {
+        marker.setIcon(truckIcon(vehicle.color, heading, label, selected));
+        existing.iconKey = iconKey;
+      }
+      if (existing.title !== vehicle.title) {
+        marker.getElement()?.setAttribute("title", vehicle.title);
+        existing.title = vehicle.title;
+      }
+      marker.setOpacity(opacity);
+      marker.setZIndexOffset(selected ? 1000 : 0);
+    }
+    for (const [id, { marker }] of markers) {
+      if (!present.has(id)) {
+        layer.removeLayer(marker);
+        markers.delete(id);
+      }
     }
   }, [vehicles, selectedId, compact]);
 
@@ -216,7 +259,10 @@ function LiveFleetMapView({ vehicles, selectedId = null, onSelect, route = null,
   );
 }
 
-/** Protegido por su propio límite: si falla, falla en su recuadro y no tumba la pantalla. */
-export function LiveFleetMap(props: ComponentProps<typeof LiveFleetMapView>) {
+/**
+ * Protegido por su propio límite: si falla, falla en su recuadro y no tumba la pantalla. Y `memo`:
+ * la pantalla del mapa en vivo se repinta cada segundo por su reloj, y el mapa no tiene por qué.
+ */
+export const LiveFleetMap = memo(function LiveFleetMap(props: ComponentProps<typeof LiveFleetMapView>) {
   return <WidgetBoundary label="el mapa"><LiveFleetMapView {...props} /></WidgetBoundary>;
-}
+});

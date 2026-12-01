@@ -10,7 +10,7 @@ import {
 import { CAPABILITY, isCarrierScoped } from "../../shared/api/meApi";
 import { useAuth } from "../../shared/auth/AuthContext";
 import { useCompany } from "../../shared/company/CompanyContext";
-import { EmptyState, ErrorState, LoadingState } from "../../shared/ui/components";
+import { EmptyState, ErrorState, LoadingState } from "../../shared/ui/components/states";
 import { TenantSuspendedBanner } from "../../shared/ui/TenantSuspendedBanner";
 import { RouteErrorBoundary } from "../../shared/errors/RouteErrorBoundary";
 import { useColorMode } from "../../lib/colorMode";
