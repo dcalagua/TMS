@@ -24,6 +24,13 @@ export const ENUM_LABELS = {
     CLAIM_REJECTED: "Reclamo rechazado",
     CLAIM_SUBMITTED: "Reclamo enviado a revisión",
     CLAIM_UPDATED: "Reclamo corregido",
+    COD_ADJUSTED: "Cobranza corregida",
+    COD_COLLECTED: "Cobro registrado",
+    COD_EXPECTATION_REMOVED: "Cobro contra entrega retirado",
+    COD_EXPECTATION_SET: "Cobro contra entrega fijado",
+    COD_HANDOVER_CONFIRMED: "Liquidación de caja confirmada",
+    COD_HANDOVER_RECORDED: "Liquidación de caja registrada",
+    COD_HANDOVER_REJECTED: "Liquidación de caja rechazada",
     CONFIRM: "Confirmación",
     COST_ACTUAL_RECORDED: "Costo real registrado",
     COST_CLOSED: "Costo cerrado",
@@ -60,6 +67,7 @@ export const ENUM_LABELS = {
   auditAggregateType: {
     APP_USER: "Usuario",
     CARRIER: "Transportista",
+    COD_HANDOVER: "Liquidación de caja",
     COMPANY: "Empresa",
     DRIVER: "Conductor",
     FREIGHT_CLAIM: "Reclamo de carga",
@@ -310,6 +318,19 @@ export const ENUM_LABELS = {
   paymentSource: {
     INTEGRATION: "Integración",
     OPERATOR: "Registro manual",
+  },
+  /** V93 (ADR-041): cómo pagó el cliente en la puerta. */
+  cashPaymentMethod: {
+    CASH: "Efectivo",
+    TRANSFER: "Transferencia",
+    YAPE_PLIN: "Yape/Plin",
+    CHECK: "Cheque",
+    CREDIT: "Crédito",
+  },
+  codHandoverStatus: {
+    PENDING: "Por confirmar",
+    CONFIRMED: "Confirmada",
+    REJECTED: "Rechazada",
   },
   paymentRequestStatus: {
     PENDING: "Por confirmar",

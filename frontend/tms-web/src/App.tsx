@@ -29,7 +29,7 @@ import {
   UsersPage, VehicleTypesPage, VehiclesPage, ZonesPage,
   DeliveryTrackingPage, ShipmentTrackingPage, LiveMapPage,
   DocumentDeliveriesPage, PortalTripPage, PortalTripsPage, PortalInvoicePage, PortalInvoicesPage,
-  TrackingPublicPage,
+  TrackingPublicPage, TrackingProofOfDeliveryPage, DriverScorecardPage, CashOnDeliveryPage,
   CustomerNotificationsPage, GpsProvidersPage,
   TrackingWidgetPage,
   TrackingWidgetSettingsPage,
@@ -62,6 +62,8 @@ export default function App() {
                 ProtectedRoute y de todo armazón: no hay sesión, no hay menú, y la página no pide
                 nada al backend más que su propio token. */}
             <Route path="/t/:token" element={<Suspense fallback={null}><TrackingPublicPage /></Suspense>} />
+            {/* ADR-041 §3: el enlace «constancia» del mensaje «Entregado» abre el PDF de ese mismo token. */}
+            <Route path="/t/:token/constancia" element={<Suspense fallback={null}><TrackingProofOfDeliveryPage /></Suspense>} />
             {/* V86: el widget que el embarcador pone en su web (un iframe de widget.js). Igual de público
                 que /t/:token; lo que protege un pedido son los 4 dígitos que el cliente escribe. */}
             <Route path="/w/:widgetKey" element={<Suspense fallback={null}><TrackingWidgetPage /></Suspense>} />
@@ -110,6 +112,8 @@ export default function App() {
                     <Route path="reporting" element={<ReportsPage />} />
                     {/* ITEM 3: el scorecard. Mismo permiso que los KPIs (`monitoring.transport:read`). */}
                     <Route path="reporting/carriers" element={<CarrierScorecardPage />} />
+                    {/* ADR-041 §2: el scorecard de conductores, mismo permiso que los KPIs. */}
+                    <Route path="reporting/driver-scorecard" element={<DriverScorecardPage />} />
                     {/* ADR-035, adenda «AI hub»: el Centro de IA y lo que ahorró. */}
                     <Route path="ai" element={<AiHubPage />} />
                     <Route path="value" element={<ValuePage />} />
@@ -158,6 +162,8 @@ export default function App() {
                     <Route path="settlement/payables" element={<PayablesPage />} />
                     <Route path="settlement/cost-to-serve" element={<CostToServePage />} />
                     <Route path="settlement/claims" element={<ClaimsPage />} />
+                    {/* V93, ADR-041: «Cobranza en ruta». */}
+                    <Route path="settlement/cash-on-delivery" element={<CashOnDeliveryPage />} />
                     <Route path="incidents" element={<IncidentsPage />} />
                     <Route path="work-assignments" element={<WorkAssignmentsPage />} />
                     {/* Una ruta completa y no un drawer sobre la lista: un despachador se queda

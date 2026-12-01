@@ -6,6 +6,7 @@ import type { DocumentKind, ReportedWithholding, WithholdingView } from './settl
 import type {
   DeliveryResult, StopExecutionStatus, TransportEventSource, TripExceptionType,
 } from './planningApi'
+import type { CashPaymentMethod } from './cashOnDeliveryApi'
 
 //
 // El portal de transportistas (ADR-018 §6). Lo usa un usuario con membresía de transportista y
@@ -127,6 +128,48 @@ export interface PortalStopOrder {
    * of the order travels on this trip (its refusal is in kilos); absent on an older cached trip.
    */
   lines?: PortalOrderLine[]
+  /**
+   * V93 (ADR-041): lo que el pedido pide cobrar en la puerta y lo ya registrado. `null` (o ausente en
+   * un viaje guardado antes) cuando no hay nada que cobrar.
+   */
+  cashOnDelivery?: PortalCashOnDelivery | null
+}
+
+/** Cobro contra entrega de un pedido, como lo ve el conductor (V93). */
+export interface PortalCashOnDelivery {
+  currency: string
+  amount: number
+  acceptedMethods: CashPaymentMethod[]
+  /** Dinero cobrado: todo menos crédito, neto de correcciones, en cualquier viaje. */
+  paid: number
+  onCredit: number
+  /** Lo que falta cobrar, nunca negativo. */
+  remaining: number
+  collections: PortalCollection[]
+}
+
+export interface PortalCollection {
+  id: string
+  kind: 'COLLECTION' | 'ADJUSTMENT'
+  method: CashPaymentMethod
+  amount: number
+  reference: string | null
+  collectedAt: string
+  hasVoucher: boolean
+  source: string
+}
+
+/** Un cobro en la puerta (V93): con la entrega, o solo (`COLLECT`). */
+export interface PortalCollectionInput {
+  method: CashPaymentMethod
+  amount: number
+  currency?: string | null
+  reference?: string | null
+  notes?: string | null
+  /** ISO-8601; cuando se cobró. */
+  collectedAt?: string | null
+  /** Foto del voucher, opcional. */
+  voucher?: Blob | null
 }
 
 /** One product of an order (V75): how many were ordered, in what unit, and what one weighs. */
@@ -238,6 +281,8 @@ export interface PortalDeliveryInput {
   signature?: Blob | null
   /** V88: one short clip (MP4, WebM or MOV - the server sniffs the bytes). */
   video?: Blob | null
+  /** V93: the payment taken at the door, in the same request (one offline entry). */
+  collection?: PortalCollectionInput | null
 }
 
 /**
@@ -256,6 +301,8 @@ export type PortalExecutionAction =
       notes?: string | null;
       /** V88: a video of the problem, sent in the same request (multipart). */
       video?: Blob | null }
+  /** V93: a payment for an order already delivered at this stop. */
+  | { type: 'COLLECT'; stopId: string; orderId: string; input: PortalCollectionInput }
 
 /** The video an action carries, if any (V88): the offline queue caps its size. */
 export function actionVideo(action: PortalExecutionAction): Blob | null {
@@ -263,6 +310,7 @@ export function actionVideo(action: PortalExecutionAction): Blob | null {
     case 'DELIVERY': return action.input.video ?? null
     case 'STOP': return action.transition === 'fail' ? action.video ?? null : null
     case 'INCIDENT': return action.video ?? null
+    case 'COLLECT': return null
   }
 }
 
@@ -349,6 +397,28 @@ export function buildDeliveryFormData(input: PortalDeliveryInput): FormData {
   })
   if (input.signature) formData.append('signature', input.signature, 'firma.png')
   if (input.video) formData.append('video', input.video, fileNameOf(input.video, videoFileName(input.video)))
+  // V93: the payment taken at the door travels with the delivery.
+  if (input.collection) {
+    const collection = input.collection
+    formData.append('collectionMethod', collection.method)
+    formData.append('collectionAmount', String(collection.amount))
+    if (collection.currency) formData.append('collectionCurrency', collection.currency)
+    if (collection.reference) formData.append('collectionReference', collection.reference)
+    if (collection.voucher) formData.append('voucher', collection.voucher, fileNameOf(collection.voucher, 'voucher.jpg'))
+  }
+  return formData
+}
+
+/** The multipart body of a standalone collection (V93). Exported for tests: the part names are the contract. */
+export function buildCollectionFormData(input: PortalCollectionInput): FormData {
+  const formData = new FormData()
+  formData.append('method', input.method)
+  formData.append('amount', String(input.amount))
+  if (input.currency) formData.append('currency', input.currency)
+  if (input.reference) formData.append('reference', input.reference)
+  if (input.notes) formData.append('notes', input.notes)
+  if (input.collectedAt) formData.append('collectedAt', input.collectedAt)
+  if (input.voucher) formData.append('voucher', input.voucher, fileNameOf(input.voucher, 'voucher.jpg'))
   return formData
 }
 
@@ -416,6 +486,11 @@ export function sendPortalExecution(
       return apiUpload<PortalTripDetail>(
         `/portal/trips/${tripId}/stops/${action.stopId}/orders/${action.orderId}/delivery`,
         { companyId, headers, formData: buildDeliveryFormData(action.input), onUploadProgress },
+      )
+    case 'COLLECT':
+      return apiUpload<PortalTripDetail>(
+        `/portal/trips/${tripId}/stops/${action.stopId}/orders/${action.orderId}/collections`,
+        { companyId, headers, formData: buildCollectionFormData(action.input) },
       )
     case 'INCIDENT':
       if (action.video) {

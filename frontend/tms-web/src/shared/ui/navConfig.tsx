@@ -20,6 +20,8 @@ import {
   PaymentsRounded,
   InsightsRounded,
   LeaderboardRounded,
+  PointOfSaleRounded,
+  EmojiEventsRounded,
   GavelRounded,
   ReportProblemRounded,
   VerifiedUserRounded,
@@ -105,6 +107,7 @@ export const ICON_TINTS: Record<string, string> = {
   "/live-map": "#00BFA5",
   "/reporting": "#26C6DA",
   "/reporting/carriers": "#26A69A",
+  "/reporting/driver-scorecard": "#26A69A",
   "/ai": "#7E4FB0",
   "/value": "#7E4FB0",
   "/orders": "#29B6F6",
@@ -122,6 +125,7 @@ export const ICON_TINTS: Record<string, string> = {
   "/settlement/payables": "#C49A6C",
   "/settlement/cost-to-serve": "#A1887F",
   "/settlement/claims": "#E57373",
+  "/settlement/cash-on-delivery": "#66BB6A",
   "/incidents": "#FF8A65",
   "/work-assignments": "#7E57C2",
   "/masters/locations": "#4FC3F7",
@@ -244,6 +248,9 @@ export const NAV_SECTIONS: NavSection[] = [
       // V65, ADR-023: la obligación entre el servicio y la factura.
       { to: "/settlement/accruals", label: "Provisiones", icon: <AccountBalanceWalletRounded />, capability: "ACCRUAL_VIEW" },
       { to: "/settlement/payables", label: "Cuentas por pagar", icon: <PaymentsRounded />, capability: "SETTLEMENT_VIEW" },
+      // V93, ADR-041: lo que los conductores cobran en la puerta y lo que rinden. TMS registra, no cobra.
+      { to: "/settlement/cash-on-delivery", label: "Cobranza en ruta", icon: <PointOfSaleRounded />,
+        capability: "CASH_ON_DELIVERY_VIEW", keywords: ["cobranza", "recaudo", "contra entrega", "liquidación", "caja"] },
       // ADR-026: el costo de los viajes repartido entre sus pedidos. Sin margen.
       { to: "/settlement/cost-to-serve", label: "Costo para servir", icon: <InsightsRounded />, capability: "COST_TO_SERVE_VIEW" },
       // Antes en «Comercial»: las tarifas siguen detrás de su propia capability.
@@ -266,6 +273,8 @@ export const NAV_SECTIONS: NavSection[] = [
         keywords: ["indicadores", "otif", "puntualidad"] },
       { to: "/reporting/carriers", label: "Scorecard de transportistas", icon: <LeaderboardRounded />,
         capability: "CARRIER_SCORECARD_VIEW", keywords: ["ranking", "desempeño"] },
+      { to: "/reporting/driver-scorecard", label: "Scorecard de conductores", icon: <EmojiEventsRounded />,
+        capability: "DRIVER_SCORECARD_VIEW", keywords: ["conductores", "choferes", "ranking", "desempeño"] },
     ],
   },
   {

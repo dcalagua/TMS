@@ -1,5 +1,6 @@
 import type {
-  PortalDocument, PortalIncident, PortalStop, PortalStopOrder, PortalTripDetail,
+  PortalCashOnDelivery, PortalCollectionInput, PortalDocument, PortalIncident, PortalStop, PortalStopOrder,
+  PortalTripDetail,
 } from "../../../shared/api/portalApi";
 import { STOP_TRANSITION_TARGET } from "../../../shared/api/portalApi";
 import type { StopExecutionStatus } from "../../../shared/api/planningApi";
@@ -130,6 +131,7 @@ export function applyOutboxOverlay(detail: PortalTripDetail, entries: OutboxEntr
           ...order,
           pendingSync: true,
           syncFailed: false,
+          cashOnDelivery: withQueuedCollection(order.cashOnDelivery, input.collection, entry.id, entry.reportedAt),
           delivery: {
             id: order.delivery?.id ?? `pending-${entry.id}`,
             result: input.result,
@@ -144,6 +146,16 @@ export function applyOutboxOverlay(detail: PortalTripDetail, entries: OutboxEntr
             refusedVolumeM3: input.refusedVolumeM3 ?? null,
             refusedPallets: input.refusedPallets ?? null,
           },
+        }),
+      });
+    } else if (action.type === "COLLECT") {
+      stops = stops.map((stop) => stop.stopId !== action.stopId ? stop : {
+        ...stop,
+        orders: stop.orders.map((order) => order.orderId !== action.orderId ? order : {
+          ...order,
+          pendingSync: true,
+          syncFailed: false,
+          cashOnDelivery: withQueuedCollection(order.cashOnDelivery, action.input, entry.id, entry.reportedAt),
         }),
       });
     } else {
@@ -184,6 +196,29 @@ export function applyOutboxOverlay(detail: PortalTripDetail, entries: OutboxEntr
     },
     stops,
     incidents,
+  };
+}
+
+/**
+ * V93: un cobro en cola ya se ve cobrado —el conductor no lo vuelve a cobrar—, marcado como pendiente
+ * por estar en la lista con un id `pending-`. Lo que diga el servidor al sincronizar manda.
+ */
+function withQueuedCollection(cod: PortalCashOnDelivery | null | undefined, input: PortalCollectionInput | null | undefined,
+  entryId: string, reportedAt: string): PortalCashOnDelivery | null | undefined {
+  if (!cod || !input) return cod;
+  const money = input.method !== "CREDIT";
+  const paid = cod.paid + (money ? input.amount : 0);
+  const onCredit = cod.onCredit + (money ? 0 : input.amount);
+  return {
+    ...cod,
+    paid,
+    onCredit,
+    remaining: Math.max(0, Math.round((cod.amount - paid - onCredit) * 100) / 100),
+    collections: [...cod.collections, {
+      id: `pending-${entryId}`, kind: "COLLECTION", method: input.method, amount: input.amount,
+      reference: input.reference ?? null, collectedAt: input.collectedAt ?? reportedAt,
+      hasVoucher: Boolean(input.voucher), source: "CARRIER_PORTAL",
+    }],
   };
 }
 

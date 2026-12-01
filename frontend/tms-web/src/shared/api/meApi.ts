@@ -96,6 +96,14 @@ export const CAPABILITY = {
   CARRIER_INVOICES: "CARRIER_INVOICES",
   /** ITEM 3: el scorecard de transportistas (`monitoring.transport:read`, como los KPIs). */
   CARRIER_SCORECARD_VIEW: "CARRIER_SCORECARD_VIEW",
+  /** V93 (ADR-041): «Scorecard de conductores» (`monitoring.transport:read`, como los KPIs). */
+  DRIVER_SCORECARD_VIEW: "DRIVER_SCORECARD_VIEW",
+  /** V93 (ADR-041): «Cobranza en ruta», esperado contra cobrado (`settlement.invoice:read`). */
+  CASH_ON_DELIVERY_VIEW: "CASH_ON_DELIVERY_VIEW",
+  /** Registrar un cobro de oficina, una corrección o el conteo de la caja (`settlement.payment:record`). */
+  CASH_ON_DELIVERY_RECORD: "CASH_ON_DELIVERY_RECORD",
+  /** Confirmar la liquidación de caja que contó **otra** persona (`settlement.payment:confirm`). */
+  CASH_ON_DELIVERY_CONFIRM: "CASH_ON_DELIVERY_CONFIRM",
   /** ADR-027: editar el régimen fiscal de la empresa (`settlement.tax:manage`). Leerlo es `SETTLEMENT_VIEW`. */
   TAX_REGIME_MANAGE: "TAX_REGIME_MANAGE",
   /** V71: ver los reclamos de carga y el centro de incidencias (`settlement.claim:read`). */
