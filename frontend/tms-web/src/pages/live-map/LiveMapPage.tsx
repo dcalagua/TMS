@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { memo, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   Box, Button, ButtonBase, Chip, MenuItem, Stack, TextField, Typography,
 } from "@mui/material";
@@ -50,7 +51,9 @@ export function LiveMapPage() {
   const companyId = selected?.id ?? "";
   const [paused, setPaused] = useState(false);
   const [filters, setFilters] = useState<LiveFilters>(EMPTY_LIVE_FILTERS);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // «Ver en el mapa» desde una incidencia llega con `?trip=<id>`: ese camión abre ya seleccionado.
+  const [searchParams] = useSearchParams();
+  const [selectedId, setSelectedId] = useState<string | null>(() => searchParams.get("trip"));
   const now = useNow();
 
   const fleetQuery = useQuery({
