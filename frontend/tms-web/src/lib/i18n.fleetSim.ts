@@ -95,4 +95,7 @@ export const EN_FLEET_SIM: Record<string, string> = {
   "La flota es muy chica para repartirla": "The fleet is too small to split",
   "Flota demasiado grande": "Fleet too large",
   "El optimizador falló": "The optimiser failed",
+  "Todos los escenarios atienden el día a tiempo": "Every scenario serves the day on time",
+  "Ninguna parada tarde ni sin asignar.": "No late or unassigned stops.",
+  "Hoy · {{n}} camiones": "Today · {{n}} trucks",
 };
