@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AskView } from "../api/intelligenceApi";
@@ -25,6 +25,7 @@ vi.mock("../../lib/ui", () => ({
 }));
 
 import { AskTmsButton } from "./AskTmsPanel";
+import { askTmsAvailable, openAskTms } from "./askTmsBus";
 
 const ANSWERED: AskView = {
   answer: "**2 viajes atrasados** hoy:\n\n- SH-001: salió 45 min tarde\n- SH-002: parada 3 fuera de ventana",
@@ -150,6 +151,21 @@ describe("Pregúntale al TMS", () => {
     await waitFor(() => expect(screen.queryByTestId("ask-answer")).not.toBeInTheDocument());
     expect(confirmMock).toHaveBeenCalledTimes(1);
     expect(screen.getByText("Pruebe con una de estas preguntas:")).toBeInTheDocument();
+  });
+
+  it("diseño v2: la paleta de comandos abre el panel con la pregunta ya enviada", async () => {
+    renderButton();
+    act(() => openAskTms("¿Qué viajes están atrasados?"));
+
+    await screen.findByTestId("ask-answer");
+    expect(sentBody(0)).toEqual({ question: "¿Qué viajes están atrasados?", history: [] });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("sin AI_COPILOT_VIEW la paleta no tiene panel al que mandar la pregunta", () => {
+    capabilities = [];
+    renderButton();
+    expect(askTmsAvailable()).toBe(false);
   });
 });
 

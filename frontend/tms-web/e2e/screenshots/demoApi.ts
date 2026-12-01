@@ -284,7 +284,10 @@ function answer(path: string, search: URLSearchParams, carrier: boolean): unknow
       currencies: [{ currency: "PEN", openCount: 18, openAmount: 84250, overdueCount: 2, overdueAmount: 6420, dueSoonCount: 5, dueSoonAmount: 21300 }],
     };
   }
-  if (/^\/planning\/trips$/.test(path) || /^\/trips$/.test(path)) return page(TRIPS);
+  if (path === "/planning/trips") {
+    const number = (search.get("shipmentNumber") ?? "").toLowerCase();
+    return page(number ? TRIPS.filter((item) => item.shipmentNumber.toLowerCase().includes(number)) : TRIPS);
+  }
   return null;
 }
 

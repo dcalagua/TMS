@@ -15,7 +15,8 @@ import { useCompany } from "../company/CompanyContext";
 import { confirmDialog } from "../../lib/ui";
 import { t, tp } from "../../lib/i18n";
 import { R } from "../../theme";
-import { AI_ACCENT } from "./AiInsightCard";
+import { AI_ACCENT, AI_BORDER, AI_GRADIENT, AI_GRADIENT_SOFT, AI_SOFT, AiBadge, AiGlyph } from "./AiInsightCard";
+import { registerAskTms } from "./askTmsBus";
 import { AiMarkdown } from "./AiMarkdown";
 
 /** Las preguntas de ejemplo: cada una cae en una herramienta del servidor. */
@@ -78,18 +79,48 @@ interface Exchange {
  * AI_COPILOT_VIEW; las herramientas que el modelo puede usar las decide el servidor según los
  * permisos de cada familia de datos.
  */
-export function AskTmsButton({ iconSx }: { iconSx?: object }) {
+export function AskTmsButton({ iconSx, variant = "icon" }: { iconSx?: object; variant?: "icon" | "pill" }) {
   const { hasCapability, selected } = useCompany();
   const [open, setOpen] = useState(false);
-  if (!selected || !hasCapability(CAPABILITY.AI_COPILOT_VIEW)) return null;
+  /** La pregunta que llegó desde fuera (paleta de comandos, inicio), pendiente de enviarse. */
+  const [autoAsk, setAutoAsk] = useState<string | null>(null);
+  const available = Boolean(selected) && hasCapability(CAPABILITY.AI_COPILOT_VIEW);
+
+  // Diseño v2: el botón se registra como el panel al que la paleta de comandos puede mandar una
+  // pregunta. Sin capability no se registra, y la paleta no ofrece «Preguntar a la IA».
+  useEffect(() => {
+    if (!available) return undefined;
+    registerAskTms((question) => {
+      setOpen(true);
+      if (question && question.trim()) setAutoAsk(question.trim());
+    });
+    return () => registerAskTms(null);
+  }, [available]);
+
+  if (!available) return null;
   return (
     <>
-      <Tooltip title={t("Pregúntale al TMS")}>
-        <IconButton onClick={() => setOpen(true)} sx={{ ...iconSx, color: AI_ACCENT }} aria-label={t("Pregúntale al TMS")}>
-          <AutoAwesomeRounded />
-        </IconButton>
-      </Tooltip>
-      <AskTmsPanel open={open} onClose={() => setOpen(false)} />
+      {variant === "pill" ? (
+        <Button
+          onClick={() => setOpen(true)} aria-label={t("Pregúntale al TMS")}
+          startIcon={<AutoAwesomeRounded />}
+          sx={{
+            height: 36, px: 1.5, borderRadius: 999, fontWeight: 700, fontSize: 13, whiteSpace: "nowrap",
+            color: AI_ACCENT, background: AI_GRADIENT_SOFT, border: "1px solid", borderColor: AI_BORDER,
+            "&:hover": { background: AI_SOFT, borderColor: AI_ACCENT },
+            "& .MuiButton-startIcon svg": { fontSize: 18 },
+          }}
+        >
+          {t("Preguntar a la IA")}
+        </Button>
+      ) : (
+        <Tooltip title={t("Pregúntale al TMS")}>
+          <IconButton onClick={() => setOpen(true)} sx={{ ...iconSx, color: AI_ACCENT }} aria-label={t("Pregúntale al TMS")}>
+            <AutoAwesomeRounded />
+          </IconButton>
+        </Tooltip>
+      )}
+      <AskTmsPanel open={open} onClose={() => setOpen(false)} autoAsk={autoAsk} onAutoAsked={() => setAutoAsk(null)} />
     </>
   );
 }
@@ -98,7 +129,11 @@ export function AskTmsButton({ iconSx }: { iconSx?: object }) {
  * La conversación vive solo en el estado de este componente: el servidor no guarda nada y recibe
  * el historial con cada pregunta. Cambiar de empresa la vacía, porque sus respuestas eran de otra.
  */
-export function AskTmsPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function AskTmsPanel({ open, onClose, autoAsk, onAutoAsked }: {
+  open: boolean; onClose: () => void;
+  /** Una pregunta que llegó escrita desde fuera: se envía una vez al abrirse el panel. */
+  autoAsk?: string | null; onAutoAsked?: () => void;
+}) {
   const { selected } = useCompany();
   const companyId = selected?.id ?? "";
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
@@ -135,6 +170,15 @@ export function AskTmsPanel({ open, onClose }: { open: boolean; onClose: () => v
     }
   };
 
+  // La pregunta escrita en la paleta de comandos: se envía en cuanto el panel está abierto.
+  useEffect(() => {
+    if (!open || !autoAsk || pending || !companyId) return;
+    onAutoAsked?.();
+    void send(autoAsk);
+    // `send` cambia en cada render; lo que dispara el envío es la pregunta pendiente.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, autoAsk, companyId]);
+
   const clear = async () => {
     if (exchanges.length === 0) return;
     const ok = await confirmDialog({
@@ -157,10 +201,14 @@ export function AskTmsPanel({ open, onClose }: { open: boolean; onClose: () => v
       anchor="right" open={open} onClose={onClose}
       slotProps={{ paper: { sx: { width: { xs: "100%", sm: 460 }, display: "flex", flexDirection: "column" } } }}
     >
-      <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 2, py: 1.25, borderBottom: "1px solid", borderColor: "divider", borderTop: "3px solid", borderTopColor: AI_ACCENT }}>
-        <AutoAwesomeRounded sx={{ color: AI_ACCENT }} aria-hidden />
-        <Typography component="h2" variant="subtitle1" sx={{ fontWeight: 700, flex: 1 }}>{t("Pregúntale al TMS")}</Typography>
-        <Chip size="small" label={t("IA")} sx={{ height: 20, fontWeight: 700, bgcolor: `${AI_ACCENT}1F`, color: AI_ACCENT }} />
+      <Box sx={{
+        position: "relative", display: "flex", alignItems: "center", gap: 1.25, px: 2, pt: 1.75, pb: 1.5,
+        borderBottom: "1px solid", borderColor: "divider", background: AI_GRADIENT_SOFT,
+        "&::before": { content: '""', position: "absolute", inset: "0 0 auto 0", height: 3, background: AI_GRADIENT },
+      }}>
+        <AiGlyph size={30} />
+        <Typography component="h2" variant="subtitle1" sx={{ fontWeight: 800, flex: 1, letterSpacing: "-0.01em" }}>{t("Pregúntale al TMS")}</Typography>
+        <AiBadge />
         <Tooltip title={t("Nueva conversación")}>
           <span>
             <IconButton size="small" onClick={() => void clear()} disabled={exchanges.length === 0 || pending} aria-label={t("Nueva conversación")}>
@@ -186,7 +234,11 @@ export function AskTmsPanel({ open, onClose }: { open: boolean; onClose: () => v
                 <Chip
                   key={question} label={t(question)} variant="outlined" size="small" clickable
                   onClick={() => void send(t(question))} disabled={pending}
-                  sx={{ height: "auto", py: 0.5, "& .MuiChip-label": { whiteSpace: "normal" } }}
+                  sx={{
+                    height: "auto", py: 0.6, fontWeight: 600, borderColor: AI_BORDER,
+                    "&:hover": { bgcolor: AI_SOFT },
+                    "& .MuiChip-label": { whiteSpace: "normal" },
+                  }}
                 />
               ))}
             </Box>
@@ -200,7 +252,7 @@ export function AskTmsPanel({ open, onClose }: { open: boolean; onClose: () => v
         {pending && (
           <Box>
             <Typography variant="caption" color="text.secondary">{t("Consultando los datos…")}</Typography>
-            <LinearProgress sx={{ mt: 0.5, "& .MuiLinearProgress-bar": { bgcolor: AI_ACCENT } }} />
+            <LinearProgress sx={{ mt: 0.5, bgcolor: AI_SOFT, "& .MuiLinearProgress-bar": { background: AI_GRADIENT } }} />
           </Box>
         )}
         <div ref={threadEnd} />
@@ -247,7 +299,7 @@ function ExchangeView({ exchange, onNavigate }: { exchange: Exchange; onNavigate
       {view?.answer && (
         <Box
           data-testid="ask-answer"
-          sx={{ border: "1px solid", borderColor: "divider", borderLeft: "3px solid", borderLeftColor: AI_ACCENT, borderRadius: `${R.md}px`, px: 1.5, py: 1.25, display: "grid", gap: 1 }}
+          sx={{ border: "1px solid", borderColor: AI_BORDER, background: AI_GRADIENT_SOFT, borderRadius: `${R.md}px`, px: 1.5, py: 1.25, display: "grid", gap: 1 }}
         >
           <AiMarkdown text={view.answer} />
           <Typography variant="caption" sx={{ display: "flex", alignItems: "center", gap: 0.5, color: AI_ACCENT }}>
