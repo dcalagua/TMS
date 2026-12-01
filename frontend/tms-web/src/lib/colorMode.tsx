@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useMemo, useEffect, type ReactNode } from "react";
 import { ThemeProvider, CssBaseline, GlobalStyles } from "@mui/material";
 import { appEnv, DEFAULT_TILE_URL } from "../shared/config/env";
-import { AI, getTheme, type ColorMode, type ThemeKey, type Density, THEMES, DENSITY } from "../theme";
+import { getTheme, type ColorMode, type ThemeKey, type Density, THEMES, DENSITY } from "../theme";
 
 const KEY = "ebim-color-mode";
 const THEME_KEY = "ebim-theme";
@@ -75,14 +75,15 @@ export function ColorModeProvider({ children }: { children: ReactNode }) {
       <ThemeProvider theme={theme}>
         <CssBaseline />
         <GlobalStyles styles={(th) => ({
-          // Diseño v2: el acento IA como variables, reescritas con el modo. `AI_ACCENT` y compañía
-          // apuntan aquí, así que una superficie de IA pasa AA en claro y en oscuro sin saberlo.
+          // El acento IA sigue el color principal de la plataforma (y el del cliente en marca blanca):
+          // la IA se reconoce por su glifo ✦ y la etiqueta «IA», no por un color propio. El degradado
+          // oscurece el principal para que el texto blanco encima pase AA en claro y en oscuro.
           ":root": {
-            "--tms-ai": th.palette.mode === "dark" ? AI.onDark : AI.main,
-            "--tms-ai-soft": th.palette.mode === "dark" ? "rgba(185,164,255,.14)" : "rgba(109,74,224,.08)",
-            "--tms-ai-border": th.palette.mode === "dark" ? "rgba(185,164,255,.38)" : "rgba(109,74,224,.30)",
-            "--tms-ai-gradient": AI.gradient,
-            "--tms-ai-gradient-soft": th.palette.mode === "dark" ? AI.gradientSoftDark : AI.gradientSoftLight,
+            "--tms-ai": th.palette.primary.main,
+            "--tms-ai-soft": `color-mix(in srgb, ${th.palette.primary.main} ${th.palette.mode === "dark" ? 14 : 8}%, transparent)`,
+            "--tms-ai-border": `color-mix(in srgb, ${th.palette.primary.main} ${th.palette.mode === "dark" ? 38 : 30}%, transparent)`,
+            "--tms-ai-gradient": `linear-gradient(135deg, color-mix(in srgb, ${th.palette.primary.main} 45%, #000) 0%, color-mix(in srgb, ${th.palette.primary.main} 68%, #000) 100%)`,
+            "--tms-ai-gradient-soft": `linear-gradient(135deg, color-mix(in srgb, ${th.palette.primary.main} ${th.palette.mode === "dark" ? 14 : 10}%, transparent) 0%, color-mix(in srgb, ${th.palette.primary.main} ${th.palette.mode === "dark" ? 6 : 4}%, transparent) 100%)`,
           },
           "html, body, #root": { maxWidth: "100%", overflowX: "hidden" },
           ".tnum": { fontFeatureSettings: '"tnum"' },

@@ -152,7 +152,6 @@ export function DashboardPage() {
         apiStatus={backend.isError ? "down" : backend.isSuccess ? "up" : "checking"}
         actions={(
           <QuickActions
-            canAiOrders={canSeeOrders && hasPermission("orders.order:manage") && hasPermission("intelligence.copilot:read")}
             canPlan={hasCapability("PLANNING_VIEW")}
             canMonitor={canMonitor}
           />
@@ -454,11 +453,12 @@ function HomeHero({ dateLabel, greeting, companyName, apiStatus, actions }: {
   );
 }
 
-function QuickActions({ canAiOrders, canPlan, canMonitor }: { canAiOrders: boolean; canPlan: boolean; canMonitor: boolean }) {
+function QuickActions({ canPlan, canMonitor }: { canPlan: boolean; canMonitor: boolean }) {
   const navigate = useNavigate();
-  const actions: Array<{ key: string; label: string; icon: ReactNode; to: string; ai?: boolean }> = [];
-  if (canAiOrders) actions.push({ key: "ai", label: t("Crear pedidos con IA"), icon: <AutoAwesomeRounded />, to: "/orders?intake=ai", ai: true });
-  if (canPlan) actions.push({ key: "plan", label: t("Optimizar plan"), icon: <ViewKanbanRounded />, to: "/planning" });
+  const actions: Array<{ key: string; label: string; icon: ReactNode; to: string; primary?: boolean }> = [];
+  // «Crear pedidos con IA» vive en Pedidos (para quien recibe pedidos por correo o WhatsApp); en el
+  // inicio la acción principal es planificar, porque los pedidos llegan del ERP.
+  if (canPlan) actions.push({ key: "plan", label: t("Optimizar plan"), icon: <ViewKanbanRounded />, to: "/planning", primary: true });
   if (canMonitor) actions.push({ key: "map", label: t("Mapa en vivo"), icon: <SatelliteAltRounded />, to: "/live-map" });
   if (actions.length === 0) return null;
   return (
@@ -469,13 +469,10 @@ function QuickActions({ canAiOrders, canPlan, canMonitor }: { canAiOrders: boole
         <Button
           key={action.key}
           onClick={() => navigate(action.to)}
-          variant={action.ai ? "contained" : "outlined"}
+          variant={action.primary ? "contained" : "outlined"}
+          color="primary"
           startIcon={action.icon}
-          sx={action.ai ? {
-            background: AI_GRADIENT, color: "#fff", whiteSpace: "nowrap",
-            boxShadow: "0 8px 20px -10px rgba(91,63,208,.7)",
-            "&:hover": { background: AI_GRADIENT, filter: "brightness(1.06)", boxShadow: "0 10px 24px -10px rgba(91,63,208,.8)" },
-          } : { whiteSpace: "nowrap" }}
+          sx={{ whiteSpace: "nowrap" }}
         >
           {action.label}
         </Button>
