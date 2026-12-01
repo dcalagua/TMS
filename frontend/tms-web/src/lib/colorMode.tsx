@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useMemo, useEffect, type ReactNode } from "react";
 import { ThemeProvider, CssBaseline, GlobalStyles } from "@mui/material";
+import { appEnv, DEFAULT_TILE_URL } from "../shared/config/env";
 import { AI, getTheme, type ColorMode, type ThemeKey, type Density, THEMES, DENSITY } from "../theme";
 
 const KEY = "ebim-color-mode";
@@ -86,6 +87,14 @@ export function ColorModeProvider({ children }: { children: ReactNode }) {
           "html, body, #root": { maxWidth: "100%", overflowX: "hidden" },
           ".tnum": { fontFeatureSettings: '"tnum"' },
           ":focus-visible": { outline: `2px solid ${th.palette.primary.dark}`, outlineOffset: "2px", borderRadius: "6px" },
+          // Diseño v2, estilo de mapa: en claro las teselas por defecto de OSM se apagan (casi en gris)
+          // para que manden los marcadores de estado y no los colores del callejero. Solo con las
+          // teselas por defecto; un despliegue con su propio estilo decide cómo se ve. El oscuro ya
+          // lleva su propio filtro en cada mapa (DARK_TILE_FILTER).
+          ...(th.palette.mode === "light" && appEnv.mapTileUrl === DEFAULT_TILE_URL
+            ? { ".leaflet-container .leaflet-tile-pane": { filter: "grayscale(.72) saturate(.9) brightness(1.03) contrast(.94)" } }
+            : {}),
+          ".leaflet-container": { fontFamily: "inherit" },
           ":focus:not(:focus-visible)": { outline: "none" },
         })} />
         {children}

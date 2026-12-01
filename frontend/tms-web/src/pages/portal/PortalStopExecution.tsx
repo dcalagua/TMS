@@ -72,9 +72,11 @@ export function StopExecution({ stop, canExecute, canReport, busy, onTransition,
         )}
       </Box>
 
+      {/* Diseño v2: una acción principal por parada, a todo el ancho y de 56 px (el pulgar la
+          encuentra sin mirar); «No se pudo» queda debajo, contorneada, para no competir con ella. */}
       {actions.length > 0 && (
-        <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 1 }}>
-          {actions.map((action) => (
+        <Box sx={{ display: "grid", gridTemplateColumns: "1fr", gap: 1 }}>
+          {[...actions].sort((a, b) => Number(a.transition === "fail") - Number(b.transition === "fail")).map((action, index) => (
             <Button
               key={action.transition}
               variant={action.transition === "fail" ? "outlined" : "contained"}
@@ -82,7 +84,11 @@ export function StopExecution({ stop, canExecute, canReport, busy, onTransition,
               startIcon={ACTION_ICON[action.transition]}
               disabled={busy}
               onClick={() => onTransition(action.transition)}
-              sx={{ minHeight: 52, fontSize: 16, fontWeight: 800, textTransform: "none" }}
+              sx={{
+                minHeight: index === 0 && action.transition !== "fail" ? 56 : 48,
+                fontSize: index === 0 && action.transition !== "fail" ? 17 : 15, fontWeight: 800, textTransform: "none",
+                borderRadius: `${R.lg}px`, "& .MuiButton-startIcon svg": { fontSize: 22 },
+              }}
             >
               {t(action.label)}
             </Button>
@@ -161,7 +167,7 @@ function OrderRow({ order, canReport, busy, onOpen }: { order: ShownOrder; canRe
         <Button
           variant={delivery ? "outlined" : "contained"} onClick={onOpen} disabled={busy}
           aria-label={`${delivery ? t("Corregir entrega") : t("Registrar entrega")} ${order.orderNumber}`}
-          sx={{ minHeight: 48, fontWeight: 800, textTransform: "none" }}
+          sx={{ minHeight: 48, fontWeight: 800, textTransform: "none", width: { xs: "100%", sm: "auto" } }}
         >
           {delivery ? t("Corregir") : t("Registrar entrega")}
         </Button>

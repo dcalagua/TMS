@@ -25,8 +25,8 @@ const FEATURES = [
 
 /* ── La ilustración: un plano de ciudad con dos rutas vivas ─────────────────────────────────── */
 
-const ROUTE_A = "M60 470 C 150 420, 170 330, 260 320 S 400 250, 430 170 S 520 90, 600 80";
-const ROUTE_B = "M60 470 C 120 520, 260 540, 330 470 S 470 420, 560 440 S 640 520, 700 500";
+const ROUTE_A = "M60 259 C 150 230, 170 177, 260 171 S 400 130, 430 83 S 520 36, 600 30";
+const ROUTE_B = "M60 259 C 120 288, 260 300, 330 259 S 470 230, 560 241 S 640 288, 700 276";
 
 const dash = keyframes`
   to { stroke-dashoffset: -64; }
@@ -46,7 +46,7 @@ const pulse = keyframes`
  * sistema reducir el movimiento. Decorativo: `aria-hidden`.
  */
 function RouteIllustration({ accent }: { accent: string }) {
-  const stops: Array<[number, number]> = [[260, 320], [430, 170], [600, 80], [330, 470], [560, 440], [700, 500]];
+  const stops: Array<[number, number]> = [[260, 171], [430, 83], [600, 30], [330, 259], [560, 241], [700, 276]];
   const moving = {
     animation: `${drive} 9s linear infinite`,
     "@media (prefers-reduced-motion: reduce)": { animation: "none", offsetDistance: "62%" },
@@ -55,9 +55,9 @@ function RouteIllustration({ accent }: { accent: string }) {
     <Box
       component="svg"
       aria-hidden
-      viewBox="0 0 760 600"
-      preserveAspectRatio="xMidYMid slice"
-      sx={{ position: "absolute", inset: "0 0 auto 0", width: "100%", height: "64%", pointerEvents: "none" }}
+      viewBox="0 0 760 320"
+      preserveAspectRatio="xMidYMin meet"
+      sx={{ position: "absolute", inset: "0 0 auto 0", width: "100%", height: "auto", mt: 9, pointerEvents: "none" }}
     >
       <defs>
         <pattern id="tms-grid" width="38" height="38" patternUnits="userSpaceOnUse">
@@ -68,13 +68,13 @@ function RouteIllustration({ accent }: { accent: string }) {
           <stop offset="100%" stopColor="transparent" />
         </radialGradient>
       </defs>
-      <rect width="760" height="600" fill="url(#tms-grid)" />
-      <rect width="760" height="600" fill="url(#tms-glow)" />
+      <rect width="760" height="320" fill="url(#tms-grid)" />
+      <rect width="760" height="320" fill="url(#tms-glow)" />
       {/* Calles: trazos largos y suaves, como un plano visto de lejos. */}
       <g stroke="rgba(255,255,255,.06)" strokeWidth="10" fill="none" strokeLinecap="round">
-        <path d="M-20 380 C 180 360, 360 420, 780 330" />
-        <path d="M200 -20 C 230 180, 160 380, 240 620" />
-        <path d="M520 -20 C 480 160, 560 360, 500 620" />
+        <path d="M-20 220 C 180 205, 360 240, 780 190" />
+        <path d="M200 -20 C 230 100, 160 220, 240 340" />
+        <path d="M520 -20 C 480 100, 560 220, 500 340" />
       </g>
       {/* Las dos rutas: base tenue y, encima, el trazo discontinuo que avanza. */}
       {[ROUTE_A, ROUTE_B].map((d, index) => (
@@ -94,10 +94,10 @@ function RouteIllustration({ accent }: { accent: string }) {
         </g>
       ))}
       {/* El almacén, con un pulso. */}
-      <Box component="circle" cx="60" cy="470" r="6" fill="none" stroke={accent} strokeWidth="2"
+      <Box component="circle" cx="60" cy="259" r="6" fill="none" stroke={accent} strokeWidth="2"
         sx={{ animation: `${pulse} 2.2s ease-out infinite`, "@media (prefers-reduced-motion: reduce)": { animation: "none", opacity: 0 } }} />
-      <rect x="46" y="456" width="28" height="28" rx="8" fill={accent} />
-      <path d="M53 474v-6l7-5 7 5v6h-4v-4h-6v4z" fill="#0B2B25" />
+      <rect x="46" y="245" width="28" height="28" rx="8" fill={accent} />
+      <path d="M53 263v-6l7-5 7 5v6h-4v-4h-6v4z" fill="#0B2B25" />
       {/* Los camiones: un punto con halo que recorre cada ruta (offset-path). */}
       {[ROUTE_A, ROUTE_B].map((d, index) => (
         <Box

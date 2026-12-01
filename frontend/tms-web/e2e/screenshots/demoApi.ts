@@ -203,7 +203,13 @@ function order(index: number) {
 }
 const ORDERS = Array.from({ length: 14 }, (_, i) => order(i));
 
-const PORTAL_TRIPS = TRIPS.slice(0, 3).map((item, index) => ({
+export const RUN = {
+  id: "r0000000-0000-4000-8000-000000000001", planNumber: "PL-2611", originId: "o1", originCode: "LUR", originName: "CD Lurín",
+  planningDate: today, mode: "AUTOMATIC", status: "DRAFT", notes: null, tripCount: 6, assignedOrderCount: 69,
+  confirmedAt: null, cancelledAt: null, cancelReason: null, version: 3, createdAt: iso(-200), updatedAt: iso(-15),
+};
+
+const PORTAL_TRIPS =TRIPS.slice(0, 3).map((item, index) => ({
   tripId: item.id, shipmentNumber: item.shipmentNumber, status: index === 0 ? "IN_TRANSIT" : "SCHEDULED", planningDate: today,
   dispatchedAt: index === 0 ? iso(-120) : null, originName: "CD Lurín", vehicleLicensePlate: item.vehicleLicensePlate,
   driverName: item.driverName, stopCount: item.stopCount, documentCount: item.stopCount * 2, pendingCount: index === 0 ? 7 : item.stopCount * 2,
@@ -272,6 +278,30 @@ function answer(path: string, search: URLSearchParams, carrier: boolean): unknow
   if (path === "/fleet/vehicles") return { content: [], page: 0, size: 1, totalElements: 124 };
   if (path === "/portal/trips") return PORTAL_TRIPS;
   if (path === "/portal/invoices") return [];
+  if (path.startsWith("/portal/trips/")) {
+    const summary = PORTAL_TRIPS[0];
+    const stop = (sequence: number, status: string, allowed: string[], name: string, delivered: boolean) => ({
+      stopId: `ps-${sequence}`, sequence, destinationName: name, address: `Av. ${name.split(" ")[1] ?? "Principal"} ${120 + sequence * 7}, Lima`,
+      contactName: "Recepción", contactPhone: "+51 999 000 000", deliveryInstructions: sequence === 3 ? "Entrar por el portón lateral" : null,
+      latitude: PLACES[sequence].lat, longitude: PLACES[sequence].lng, documents: [],
+      executionStatus: status, allowedExecutionTransitions: allowed,
+      actualArrivalAt: status !== "PENDING" ? iso(-90 + sequence * 20) : null, serviceStartedAt: null, actualDepartureAt: delivered ? iso(-70 + sequence * 20) : null,
+      orders: [{
+        orderId: `po-${sequence}`, orderNumber: `PED-${48300 + sequence}`, customerName: ["Bodegas Unidas", "Market Express", "Tambo+"][sequence % 3],
+        assignedWeightKg: 180, assignedVolumeM3: 1.2, assignedPallets: 2,
+        delivery: delivered ? { result: "DELIVERED", recordedAt: iso(-60), evidenceCount: 2, source: "CARRIER_PORTAL", refusedLines: [] } : null,
+      }],
+    });
+    return {
+      trip: summary, evidenceEnabled: true, incidents: [], routeChange: null,
+      stops: [
+        stop(1, "COMPLETED", [], "Bodega San Isidro", true),
+        stop(2, "COMPLETED", [], "Minimarket Miraflores", true),
+        stop(3, "ARRIVED", ["IN_SERVICE", "FAILED"], "Tienda Surco", false),
+        stop(4, "PENDING", ["ARRIVED"], "Autoservicio Los Olivos", false),
+      ],
+    };
+  }
   if (path === "/delivery-surveys/summary") {
     return {
       count: 412, averageRating: 4.6, distribution: { 1: 4, 2: 6, 3: 22, 4: 96, 5: 284 }, promoters: 284, passives: 96, detractors: 32,
@@ -283,6 +313,35 @@ function answer(path: string, search: URLSearchParams, carrier: boolean): unknow
       asOf: today, dueSoonDays: 7, pendingPaymentRequests: 1,
       currencies: [{ currency: "PEN", openCount: 18, openAmount: 84250, overdueCount: 2, overdueAmount: 6420, dueSoonCount: 5, dueSoonAmount: 21300 }],
     };
+  }
+  if (path === "/settlement/invoices") {
+    const rows = [
+      ["F001-00482", "Cargo Andino", 18450, 17170, "DISCREPANCY", "DISCREPANCY", 3],
+      ["F002-01977", "Transportes Rímac", 9620, 9620, "MATCHED", "MATCHED", 0],
+      ["E001-00311", "Logística Pacífico", 12880, 12940, "APPROVED", "MATCHED", 0],
+      ["F001-00479", "Cargo Andino", 7400, 7400, "EXPORTED", "MATCHED", 0],
+      ["F003-00088", "Transportes Rímac", 5310, 4980, "UNDER_REVIEW", "DISCREPANCY", 1],
+      ["F002-01971", "Transportes Rímac", 11240, 11240, "PAID", "MATCHED", 0],
+    ] as const;
+    return page(rows.map(([number, carrier, total, expected, status, match, open], index) => ({
+      id: `inv-${index}`, carrierId: `k${index}`, carrierName: carrier, invoiceNumber: number, invoiceDate: today, currency: "PEN",
+      totalAmount: total, status, matchStatus: match, expectedAmount: expected, differenceAmount: total - expected,
+      openDiscrepancyCount: open, documentKind: "INVOICE", fiscalDocumentCode: "01", dueDate: today, paidAmount: status === "PAID" ? total : 0,
+      onHoldReason: null,
+    })));
+  }
+  if (path === "/planning/runs") return page([RUN, { ...RUN, id: "r2", planNumber: "PL-2610", status: "CONFIRMED", tripCount: 9, assignedOrderCount: 131 }]);
+  if (path === `/planning/runs/${RUN.id}`) {
+    return { run: RUN, trips: TRIPS.slice(0, 6).map((item) => ({ ...item, status: item.status === "IN_TRANSIT" || item.status === "COMPLETED" ? "DRAFT" : item.status })) };
+  }
+  if (path === "/planning/eligible-orders") {
+    return { ...page(ORDERS.filter((o) => o.status === "READY_FOR_PLANNING").map((o) => ({
+      id: o.id, orderNumber: o.orderNumber, originId: o.originId, destinationId: o.destinationId, destinationCode: o.destinationCode,
+      destinationName: o.destinationName, customerName: o.customerName, customerReference: null, serviceDate: o.serviceDate,
+      priority: o.priority, requestedWindowStart: o.requestedWindowStart, requestedWindowEnd: o.requestedWindowEnd,
+      totalWeightKg: o.totalWeightKg, totalVolumeM3: o.totalVolumeM3, totalPallets: o.totalPallets,
+      pendingWeightKg: o.totalWeightKg, pendingVolumeM3: o.totalVolumeM3, pendingPallets: o.totalPallets, partiallyAllocated: false,
+    }))), totalElements: 142 };
   }
   if (path === "/planning/trips") {
     const number = (search.get("shipmentNumber") ?? "").toLowerCase();

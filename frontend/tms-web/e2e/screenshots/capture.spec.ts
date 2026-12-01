@@ -52,6 +52,7 @@ test.describe("capturas v2", () => {
     ["/live-map", "04-mapa-en-vivo"],
     ["/orders", "05-pedidos"],
     ["/planning", "06-planificacion"],
+    ["/planning/r0000000-0000-4000-8000-000000000001", "06b-tablero-de-planificacion"],
     ["/settlement", "07-liquidacion"],
     ["/reporting", "08-reportes"],
   ];
@@ -101,6 +102,10 @@ test.describe("capturas v2", () => {
     await page.goto("/portal");
     await settle(page, 1500);
     await shot(page, "11-portal-telefono");
+    await page.goto("/portal/trips/t0000000-0000-4000-8000-000000000000");
+    await settle(page, 1500);
+    await page.getByText("Tienda Surco").first().scrollIntoViewIfNeeded().catch(() => undefined);
+    await shot(page, "11b-portal-parada-telefono");
   });
 
   test("inicio en el teléfono", async ({ page }) => {
