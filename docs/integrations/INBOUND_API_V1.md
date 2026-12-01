@@ -591,6 +591,24 @@ and its status code. That is the point: the partner sees the answer they missed.
 with `409` naming the status. A sending system that changes an order a planner has already put on a
 trip is describing a real operational problem, and answering "accepted" would hide it.
 
+**Cash on delivery (contract v1.2, V93, ADR-041, additive).** An order the customer pays at the door may
+carry what the driver must collect:
+
+```json
+"cashOnDelivery": {
+  "currency": "PEN",
+  "amount": 150.00,
+  "acceptedMethods": ["CASH", "YAPE_PLIN", "CREDIT"],
+  "notes": "Cliente paga al contado"
+}
+```
+
+`currency` ISO 4217 (never converted), `amount` > 0 with at most two decimals, `acceptedMethods` one or more
+of `CASH`, `TRANSFER`, `YAPE_PLIN`, `CHECK`, `CREDIT` (goods left on the customer's account), `notes` ≤ 500.
+Absent leaves the order's terms as they are; present sets or replaces them (the same terms again change
+nothing). An invalid block is a `400` and nothing is written. TMS records what the driver collected and moves
+no money (D-01); the collections come back to the ERP through the «Cobranza en ruta» export.
+
 ### 6.2 `POST /integration/v1/orders/batch`
 
 Same contract as the location batch: independent items, `200` or `207`, per-item `index` and

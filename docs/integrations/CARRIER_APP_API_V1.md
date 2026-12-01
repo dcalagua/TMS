@@ -148,6 +148,21 @@ The answer is the portal trip; the order's `delivery` now has `result`, `receive
 recorded either), so the app can fix it and resend with the **same** key. Record at 720p or lower; a
 minute of 1080p does not fit in 30 MB.
 
+**Payment at the door (V93, ADR-041):** when the order has cash-on-delivery terms (§3.3), the same request
+may carry the payment, so "delivered and paid" is **one** offline entry:
+
+| Part | Type | Rule |
+|---|---|---|
+| `collectionMethod` | text | `CASH`, `TRANSFER`, `YAPE_PLIN`, `CHECK`, `CREDIT` - one of the order's `acceptedMethods`. |
+| `collectionAmount` | number | > 0, at most 2 decimals, and never more than `remaining`. |
+| `collectionCurrency` | text | Optional; must equal the order's `currency` (no conversion). |
+| `collectionReference` | text ≤100 | Operation number of a transfer / Yape-Plin, cheque number, receipt number. |
+| `voucher` | file, 0..1 | Photo of the voucher or the payment screen (an image of the evidence allow-list). |
+
+The payment is checked **after** the result is recorded and with the same rules as §3.3; a refused payment
+(`400`/`409`) rolls the whole request back - result included - so the app corrects one entry and resends
+it with the same key. Send the payment only with `DELIVERED` or `PARTIAL`.
+
 ### 3.2 Printable "Constancia de entrega"
 
 The printable proof of delivery is an **office** page (`/trips/{tripId}/stops/{stopId}/pod` in the web
@@ -156,6 +171,62 @@ distance to the destination, each order's result, receiver, notes, photos and si
 app does not need an endpoint for it; to show the driver what was recorded, read
 `GET /portal/trips/{tripId}` (the order's `delivery`) and the document evidence downloads:
 `GET /portal/trips/{tripId}/documents/{documentId}/evidence/{evidenceId}/content`.
+
+**For the customer (V93, ADR-041 §8):** the same receipt as a server-generated PDF is downloadable from the
+customer's tracking link (`/t/{token}` → «Descargar constancia», API
+`GET /api/v1/public/tracking/{token}/proof-of-delivery`), with photos, signature, receiver (first name and
+initial), times and the amount paid. The driver app does not call it.
+
+### 3.3 Cash on delivery («Cobro contra entrega», V93, ADR-041, new)
+
+TMS **records** what was collected; it moves no money (D-01). The office reconciles it in «Cobranza en
+ruta» and counts the cash the driver hands in.
+
+**Read what to collect.** In `GET /portal/trips/{tripId}`, each `stops[].orders[]` carries
+`cashOnDelivery` - `null` when the order has nothing to collect:
+
+```json
+"cashOnDelivery": {
+  "currency": "PEN", "amount": 150.00,
+  "acceptedMethods": ["CASH", "YAPE_PLIN", "CREDIT"],
+  "paid": 100.00, "onCredit": 0, "remaining": 50.00,
+  "collections": [
+    {"id": "…", "kind": "COLLECTION", "method": "CASH", "amount": 100.00, "reference": "REC-001",
+     "collectedAt": "2026-12-01T10:15:00-05:00", "hasVoucher": true, "source": "CARRIER_PORTAL"}
+  ]
+}
+```
+
+`paid` is money (every method but `CREDIT`), `onCredit` what was left on the customer's account,
+`remaining` = `amount - paid - onCredit` (never below 0; it counts payments of the order on any trip).
+`kind: ADJUSTMENT` rows are the office's corrections; show them, never create them.
+
+**Record a payment on its own** (a split payment, or money that arrives after the goods):
+
+`POST /portal/trips/{tripId}/stops/{stopId}/orders/{orderId}/collections` - `multipart/form-data`,
+permission `portal.delivery:report`, header `Idempotency-Key` (§1.3; action `COD_COLLECT`).
+
+| Part | Type | Rule |
+|---|---|---|
+| `method` | text | Required. One of the order's `acceptedMethods`. |
+| `amount` | number | Required. > 0, ≤ 2 decimals, ≤ `remaining`. |
+| `currency` | text | Optional; the order's currency. |
+| `reference` | text ≤100 | Optional. |
+| `notes` | text ≤500 | Optional. |
+| `collectedAt` | ISO-8601 | When the money changed hands (phone clock, offline-safe); defaults to now. |
+| `voucher` | file, 0..1 | Optional photo of the voucher. |
+
+Answer: the portal trip (`200`). Errors: `400` method not accepted / other currency / bad amount / voucher
+not an image; `409` the order has nothing to collect, the order was not handed over at this stop
+(`DELIVERED`/`PARTIAL`) yet, the amount exceeds `remaining`, or the trip is not on the road; `404` not
+your trip. A replay with the same key answers the current trip and records nothing; the same key on
+another action is `409`.
+
+**Offline.** Queue it in the same ordered outbox as the delivery so it replays **after** it; keep the key
+of the entry across retries. Show a queued payment as collected «pendiente de sincronizar».
+
+**What the office sees** (§8): expected vs collected per trip, driver and day, differences, the vouchers,
+and the cash hand-over («liquidación de caja»): one person records the count, another confirms it.
 
 ---
 
@@ -540,6 +611,10 @@ as before when there is no video.
 | `GET /masterdata/location-proposals?status=PENDING`, `POST .../{id}/approve|reject` `{"note"}` | `masterdata.location:read` / `:manage` |
 | `GET/PUT /admin/companies/current/driver-app` `{"loadCheckMode": "OFF|OPTIONAL|REQUIRED"}` | `iam.company:read` / `:manage` |
 | `GET /planning/trips/{tripId}/exceptions/{exceptionId}/evidence`, `GET .../evidence/{id}/content` (V88, incident videos) | `planning.trip:read` |
+| `GET /cash-on-delivery`, `/export`, `/trips/{tripId}`, `.../collections/{id}/voucher` (V93, «Cobranza en ruta») | `settlement.invoice:read` |
+| `POST /cash-on-delivery/trips/{tripId}/stops/{stopId}/orders/{orderId}/collections`, `.../orders/{orderId}/adjustments`, `.../trips/{tripId}/handovers` | `settlement.payment:record` |
+| `POST /cash-on-delivery/handovers/{id}/confirm|reject` (four eyes: never whoever recorded the count) | `settlement.payment:confirm` |
+| `GET/PUT/DELETE /orders/{orderId}/cash-on-delivery` (the order's terms) | `orders.order:read` / `:manage` |
 
 A carrier user calling these gets `403`.
 
@@ -553,6 +628,9 @@ A carrier user calling these gets `403`.
   `trip_load_check_line`, `location_position_proposal`, and V70's execution tables) has a RESTRICTIVE
   row-level policy keyed on `tms.current_carrier_id()`: even a missing predicate in code could not
   return another carrier's rows (proved by `DriverAppParityIntegrationTest`).
+* V93: `order_cash_on_delivery` (read only, the orders of your trips), `cod_collection` (read and insert
+  `COLLECTION` rows of your trips; never update, delete or correct) and `cod_handover` (read only) carry the
+  same RESTRICTIVE policy (proved by `CashOnDeliveryIntegrationTest`).
 * Tenant isolation (company) applies on top (ADR-005).
 
 ## 10. Change policy
