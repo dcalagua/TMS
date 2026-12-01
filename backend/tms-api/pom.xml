@@ -7,7 +7,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.0.7</version>
+        <version>4.0.10</version>
         <relativePath/>
     </parent>
 
@@ -98,6 +98,16 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+        <!--
+          Prometheus text format at /actuator/prometheus, read by a scraper holding
+          TMS_METRICS_SCRAPE_TOKEN (MetricsScrapeSecurityConfig). Without the token the endpoint
+          answers 404 to everyone. Version from the Spring Boot BOM.
+        -->
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-prometheus</artifactId>
+            <scope>runtime</scope>
         </dependency>
 
         <!-- API contract. -->

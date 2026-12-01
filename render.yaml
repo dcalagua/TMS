@@ -1,81 +1,194 @@
-# TMS by EBIM - Render blueprint.
+# TMS by EBIM - Render blueprint: the backend in QAS and in PRD.
 #
-# Two services from one repository. Every secret is declared with `sync: false`, which tells
-# Render to prompt for the value in the dashboard and keep it out of this file - nothing here
-# is a credential, and nothing here should become one.
+# Every secret is declared with `sync: false`: Render prompts for the value when the blueprint is
+# applied and keeps it out of this file. Nothing here is a credential, and nothing here should
+# become one. The inventory of every variable - owner, rotation, QAS vs PRD value - is
+# docs/environments/PRD.md section 5; the feature switches are docs/operations/FEATURE_FLAGS.md.
 #
-# The database is NOT declared here on purpose. TMS runs against Supabase PostgreSQL, and a
-# Render-managed database would be a second, competing home for the schema.
+# The database is NOT declared here on purpose. TMS runs against Supabase PostgreSQL (one project per
+# environment, never shared), and a Render-managed database would be a second, competing home for
+# the schema. Flyway migrates on startup (ADR-002), so there is no preDeployCommand either.
+#
+# The frontend is NOT declared here: it is published by AWS Amplify (amplify.yml). See the note at
+# the end of this file.
+#
+# APPLYING THIS FILE (a human, in the Render dashboard: New > Blueprint). Nothing in this repository
+# has applied it. Two facts decide how:
+#   * The QAS service `tms-api` already exists and was created BY HAND in the dashboard (audit of
+#     2026-11-16: it deploys `qas`). Render does not adopt a hand-made service into a blueprint: a sync
+#     that declares the same name fails or creates a duplicate. Either keep QAS hand-managed and sync
+#     only `tms-api-prd` (delete the QAS block from the blueprint you apply), or recreate QAS from the
+#     blueprint during a window and move its env vars across.
+#   * `tms-api-prd` does not exist yet. Applying this creates it, and Render will prompt for every
+#     `sync: false` value. Have docs/environments/PRD.md section 5 open, filled in.
+
+envVarGroups:
+  # Non-secret configuration both environments share. A value that differs per environment lives on
+  # the service, not here.
+  - name: tms-common
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      # Hikari against the Supabase pooler in SESSION mode (port 5432 of the pooler host - never 6543:
+      # TenantScopedDataSource sets SET ROLE tms_app and the company at session level, which transaction
+      # pooling would hand to another client; docs/environments/PRD.md section 3.4). 10 per instance x
+      # instances + 5 must stay within the pooler's "Pool size" for the project's compute.
+      - key: TMS_DB_POOL_MAX
+        value: "10"
+      - key: TMS_DB_POOL_MIN
+        value: "5"
+      # One JSON object per log line (ECS). Empty would keep the text pattern.
+      - key: TMS_LOG_FORMAT
+        value: ecs
+      - key: TMS_EVIDENCE_STORAGE_MODE
+        value: SUPABASE
+      - key: TMS_EVIDENCE_SUPABASE_BUCKET
+        value: tms-evidence
 
 services:
-  # ------------------------------------------------------------------------------------------
-  # Backend - Java 21 + Spring Boot. Owns every business rule; the browser never reaches the
-  # database directly.
-  # ------------------------------------------------------------------------------------------
+  # ============================================================================================
+  # QAS - deploys `qas`. Kept as it runs today (starter, oregon); see "APPLYING THIS FILE" above.
+  # ============================================================================================
   - type: web
     name: tms-api
     runtime: docker
     plan: starter
     region: oregon
+    branch: qas
     dockerfilePath: ./backend/tms-api/Dockerfile
     dockerContext: ./backend/tms-api
-    # This blueprint declares no `branch:`, so which branch this service deploys from lives only in
-    # the Render dashboard. OBSERVED (audit of 2026-11-16): the live tms-api runs 14e75bf, a merge
-    # into `qas`, so the service tracks `qas` - not `main`, which sits at an old, unrelated commit
-    # (the earlier "tracks main" hypothesis is withdrawn). Pushing `dev` deploys nothing.
-    #
-    # A `branch:` line is deliberately NOT added here on a guess. Render honours it only for a
-    # service it manages from this blueprint; for one created by hand in the dashboard the
-    # dashboard remains the truth, and adding the key would read as settled when it is not.
-    # Confirm in the console (tms-api -> Settings -> Branch), then declare it here.
-    # Render only routes traffic to an instance once this answers 200. Spring Boot's readiness
-    # probe reports UP after Flyway has finished, so a deploy cannot serve requests while the
-    # schema is still migrating.
+    # A push to `qas` deploys. (QAS is where promotions are observed; PRD below waits for CI.)
+    autoDeployTrigger: commit
+    # Zero-downtime deploys: Render starts the new instance, routes to it only once this answers 200
+    # - readiness is DOWN until Flyway has finished, tms_app is enterable and the database answers -
+    # and only then stops the old one. A deploy whose migration fails never takes traffic.
     healthCheckPath: /actuator/health/readiness
+    # SIGTERM -> server.shutdown: graceful drains in-flight requests (planning runs can take 30 s).
+    maxShutdownDelaySeconds: 60
+    previews:
+      generation: "off"
     envVars:
-      - key: SPRING_PROFILES_ACTIVE
-        value: prod
-
-      # Release identity needs nothing set here: Render injects RENDER_GIT_COMMIT into every
-      # service and GET /api/v1/system/info reads it, so `commit` answers "which build is live"
-      # without a dashboard. Set TMS_RELEASE_COMMIT by hand only if that field comes back null.
-
-      # Supabase PostgreSQL. Use the connection pooler URI (port 6543) rather than the direct
-      # one: Render restarts instances freely and the pooler is what keeps that from exhausting
-      # the database's connection slots.
+      - fromGroup: tms-common
+      - key: TMS_ENVIRONMENT
+        value: qas
       - key: TMS_DB_URL
         sync: false
       - key: TMS_DB_USERNAME
         sync: false
       - key: TMS_DB_PASSWORD
         sync: false
-
-      # Supabase Auth. Signatures are verified against the published JWKS, so there is no
-      # signing secret to set. The prod profile refuses a non-https or loopback issuer.
       - key: TMS_SUPABASE_JWT_ISSUER_URI
         sync: false
       - key: TMS_SUPABASE_JWKS_URI
         sync: false
-
-      # The browser origin allowed to call this API. Empty means no cross-origin call is
-      # permitted at all, so this has to be set to the frontend's URL for the app to work.
       - key: TMS_CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: TMS_PUBLIC_BASE_URL
+        sync: false
+      - key: TMS_WEBHOOK_SECRET_KEY
+        sync: false
+      - key: TMS_EVIDENCE_SUPABASE_URL
+        sync: false
+      - key: TMS_EVIDENCE_SUPABASE_SERVICE_KEY
+        sync: false
+      - key: TMS_METRICS_SCRAPE_TOKEN
+        sync: false
+
+  # ============================================================================================
+  # PRD - deploys `main`, and only after GitHub reports the commit's checks green.
+  # ============================================================================================
+  - type: web
+    name: tms-api-prd
+    runtime: docker
+    # standard = 2 GB / 1 CPU. starter (512 MB) is too small for the JVM plus the planning optimiser
+    # (jsprit) at production volume; docs/operations/PERFORMANCE_BASELINE.md.
+    plan: standard
+    # Same region as the PRD Supabase project, or every query pays a cross-region round trip. The
+    # recommendation in docs/environments/PRD.md is virginia + Supabase us-east-1 (closest pair to
+    # Lima and Quito); if the PRD project is created elsewhere, change this before applying.
+    region: virginia
+    branch: main
+    dockerfilePath: ./backend/tms-api/Dockerfile
+    dockerContext: ./backend/tms-api
+    # Deploy a commit on `main` only once its GitHub checks have passed (the `CI` job of
+    # .github/workflows/ci.yml). A red or pending commit on main deploys nothing.
+    autoDeployTrigger: checksPass
+    healthCheckPath: /actuator/health/readiness
+    maxShutdownDelaySeconds: 60
+    previews:
+      generation: "off"
+    # Scaling. One instance is the go-live configuration: the dispatchers (webhooks, notifications,
+    # push, GPS) claim with FOR UPDATE SKIP LOCKED and are safe on several instances, but three things
+    # are per instance and change meaning with N > 1 - the in-memory rate limits of the anonymous
+    # routes (tracking link, widget, survey, password reset) become N x the limit, the AI in-flight
+    # budget reservation is per instance, and the Hikari pools add up against the Supabase pooler.
+    # Autoscaling needs a Render Professional workspace; when it is turned on:
+    #   scaling:
+    #     minInstances: 2
+    #     maxInstances: 4
+    #     targetCPUPercent: 70
+    #     targetMemoryPercent: 80
+    # and re-check TMS_DB_POOL_MAX x maxInstances against the pooler.
+    numInstances: 1
+    envVars:
+      - fromGroup: tms-common
+      - key: TMS_ENVIRONMENT
+        value: prd
+      # --- database and auth: the PRD Supabase project, never QAS's ---------------------------
+      - key: TMS_DB_URL
+        sync: false
+      - key: TMS_DB_USERNAME
+        sync: false
+      - key: TMS_DB_PASSWORD
+        sync: false
+      - key: TMS_SUPABASE_JWT_ISSUER_URI
+        sync: false
+      - key: TMS_SUPABASE_JWKS_URI
+        sync: false
+      # --- browser origin, public links ------------------------------------------------------
+      - key: TMS_CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: TMS_PUBLIC_BASE_URL
+        sync: false
+      - key: TMS_PASSWORD_RESET_REDIRECT_URL
+        sync: false
+      - key: TMS_INVITATION_ACCESS_URL
+        sync: false
+      # --- secrets owned by TMS ----------------------------------------------------------------
+      # Encrypts stored webhook/GPS/connector secrets. Escrow it: losing it makes every stored
+      # partner secret unreadable (PRD.md section 5).
+      - key: TMS_WEBHOOK_SECRET_KEY
+        sync: false
+      - key: TMS_METRICS_SCRAPE_TOKEN
+        sync: false
+      # --- evidence (ADR-020) --------------------------------------------------------------------
+      - key: TMS_EVIDENCE_SUPABASE_URL
+        sync: false
+      - key: TMS_EVIDENCE_SUPABASE_SERVICE_KEY
+        sync: false
+      # --- optional providers: declared so the prompt lists them; leave empty to keep them off ----
+      # (docs/operations/FEATURE_FLAGS.md: each is off or LOG by default and the app works without)
+      - key: MAILHUB_TOKEN
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: WHATSAPP_CLOUD_TOKEN
+        sync: false
+      - key: WHATSAPP_CLOUD_PHONE_NUMBER_ID
+        sync: false
+      - key: TMS_PUSH_FCM_SERVICE_ACCOUNT_JSON
+        sync: false
+      - key: TMS_PLATFORM_M2M_PUBLIC_KEY
         sync: false
 
   # ------------------------------------------------------------------------------------------
   # El frontend NO se declara aquí.
   #
-  # Se publica con AWS Amplify (`amplify.yml`, `appRoot: frontend/tms-web`): `npm ci` y
-  # `npm run build`, y el contenido de `dist` servido como estático. No hay contenedor y no hay
-  # nginx que mantener.
+  # Se publica con AWS Amplify (`amplify.yml`, `appRoot: frontend/tms-web`): rama `qas` -> QAS,
+  # rama `main` -> PRD, cada una con sus propias variables VITE_* en la consola de Amplify
+  # (docs/environments/PRD.md §6). No hay contenedor y no hay nginx que mantener.
   #
-  # Este bloque declaraba un servicio `tms-web` que construía desde
-  # `./frontend/tms-web/Dockerfile`. Ese fichero se retiró en 00f9386, cuando la publicación pasó
-  # a Amplify, y el servicio quedó apuntando a una ruta inexistente: un blueprint que no puede
-  # construir, esperando a que alguien lo desplegara para descubrirlo. Se retira aquí en lugar de
-  # devolver el Dockerfile, porque dos canales de publicación para un mismo artefacto es una
-  # invitación a que se desincronicen.
-  #
-  # Si algún día el frontend vuelve a Render, esto necesita un Dockerfile nuevo *y* retirar
-  # Amplify - no las dos cosas a la vez.
+  # Este bloque declaraba un servicio `tms-web` que construía desde `./frontend/tms-web/Dockerfile`.
+  # Ese fichero se retiró en 00f9386, cuando la publicación pasó a Amplify. Si algún día el frontend
+  # vuelve a Render, esto necesita un Dockerfile nuevo *y* retirar Amplify - no las dos cosas a la vez.
   # ------------------------------------------------------------------------------------------

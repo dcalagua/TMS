@@ -1,0 +1,114 @@
+# promtool unit tests for alerts.yml: promtool test rules ops/monitoring/alerts.test.yml
+# Each case feeds synthetic series shaped exactly like /actuator/prometheus output and asserts the
+# alert fires (or does not). They pin the expressions, not the thresholds' wisdom.
+
+rule_files:
+  - alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  # The scrape fails: TmsApiDown after 2 minutes, not before.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="tms-api", environment="prd", instance="api:443"}'
+        values: "1 1 0 0 0 0"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: TmsApiDown
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: TmsApiDown
+        exp_alerts:
+          - exp_labels: { severity: page, job: tms-api, environment: prd, instance: "api:443" }
+            exp_annotations:
+              summary: "TMS API prd is not answering the scrape"
+              description: "Prometheus could not scrape api:443 for 2 minutes. Either the service is down (check Render: Events, Logs), or the scrape token/URL changed. A 404 on the scrape is a wrong or missing TMS_METRICS_SCRAPE_TOKEN, not an outage."
+              runbook: docs/operations/RUNBOOK_INCIDENTS.md
+
+  # 10% of requests fail with 5xx for long enough: TmsHigh5xxRate pages.
+  - interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{job="tms-api", environment="prd", status="200", uri="/api/v1/orders"}'
+        values: "0+54x30"
+      - series: 'http_server_requests_seconds_count{job="tms-api", environment="prd", status="500", uri="/api/v1/orders"}'
+        values: "0+6x30"
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: TmsHigh5xxRate
+        exp_alerts:
+          - exp_labels: { severity: page, environment: prd }
+            exp_annotations:
+              summary: "10% of TMS requests fail with 5xx on prd"
+              description: "More than 5% server errors for 10 minutes (with at least some traffic). Ask a user for the correlationId on the error screen and find it in the logs (OBSERVABILITY.md section 3)."
+
+  # The webhook outbox's oldest due row is 20 minutes late, for 10 minutes: TmsOutboxLagging (ticket),
+  # but not yet TmsOutboxStuck (page).
+  - interval: 1m
+    input_series:
+      - series: 'tms_outbox_lag{job="tms-api", environment="prd", application="tms-api", outbox="webhook"}'
+        values: "1200x20"
+      - series: 'tms_outbox_pending{job="tms-api", environment="prd", application="tms-api", outbox="webhook"}'
+        values: "40x20"
+      - series: 'up{job="tms-api", environment="prd"}'
+        values: "1x20"
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: TmsOutboxLagging
+        exp_alerts:
+          - exp_labels: { severity: ticket, environment: prd, outbox: webhook }
+            exp_annotations:
+              summary: "webhook outbox 20m 0s behind on prd"
+              description: "tms_outbox_due{outbox=\"webhook\"} rows are waiting past their attempt time. Check the dispatcher's log lines (\"... pass failed\") and the provider's status."
+      - eval_time: 15m
+        alertname: TmsOutboxStuck
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: TmsOutboxGaugesMissing
+        exp_alerts: []
+
+  # A company ran out of AI budget: one budget_exhausted call is enough.
+  - interval: 1m
+    input_series:
+      - series: 'tms_ai_calls_total{job="tms-api", environment="qas", feature="ASK_TMS", outcome="budget_exhausted"}'
+        values: "0 0 1 1 2"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: TmsAiBudgetExhausted
+        exp_alerts:
+          - exp_labels: { severity: ticket, environment: qas, feature: ASK_TMS }
+            exp_annotations:
+              summary: "AI budget exhausted for ASK_TMS on qas"
+              description: "At least one company spent its daily token budget (TMS_AI_DAILY_TOKEN_BUDGET, resets 00:00 UTC). Which company: SELECT company_id, sum(input_tokens + output_tokens) FROM tms.ai_usage WHERE created_at >= date_trunc('day', now() at time zone 'utc') GROUP BY 1."
+
+  # A GPS circuit open for over an hour.
+  - interval: 5m
+    input_series:
+      - series: 'tms_gps_circuits_open{job="tms-api", environment="prd"}'
+        values: "1x20"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: TmsGpsCircuitOpen
+        exp_alerts: []
+      - eval_time: 90m
+        alertname: TmsGpsCircuitOpen
+        exp_alerts:
+          - exp_labels: { severity: ticket, environment: prd }
+            exp_annotations:
+              summary: "1 GPS connection(s) with an open circuit for over an hour on prd"
+              description: "Tracking > GPS connections: the last error. AUTH_FAILED does not fix itself."
+
+  # Readiness DOWN through the blackbox probe.
+  - interval: 1m
+    input_series:
+      - series: 'probe_success{job="tms-readiness", environment="prd", instance="https://api/actuator/health/readiness"}'
+        values: "1 0 0 0 0 0"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: TmsReadinessDown
+        exp_alerts:
+          - exp_labels: { severity: page, job: tms-readiness, environment: prd, instance: "https://api/actuator/health/readiness" }
+            exp_annotations:
+              summary: "TMS readiness DOWN on prd"
+              description: "/actuator/health/readiness has failed for 3 minutes. Read the startup log for the TenantRuntimeRoleCheck line and the Flyway lines; check the database first."
+              runbook: "docs/operations/RUNBOOK_INCIDENTS.md"

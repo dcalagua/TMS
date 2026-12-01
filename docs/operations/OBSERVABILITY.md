@@ -6,26 +6,66 @@
 
 ## 1. Endpoints
 
-| Endpoint | Answers | Exposed |
+| Endpoint | Answers | Who may read it |
 |---|---|---|
-| `/actuator/health` | Is the process up and the database reachable | Yes, `show-details: never` |
-| `/actuator/health/liveness` | Should the orchestrator restart me | Yes |
-| `/actuator/health/readiness` | Should traffic be routed to me | Yes |
-| `/actuator/info` | Which build is this | Yes, `info.env.enabled: false` |
-| `/actuator/metrics` | The counters below | Yes, values only |
-| `/api/v1/system/info` | Build identification, authenticated | Yes |
+| `/actuator/health` | Is the process up | Anonymous, `show-details: never` |
+| `/actuator/health/liveness` | Should the platform **restart** me: `livenessState` only | Anonymous |
+| `/actuator/health/readiness` | Should traffic be **routed** to me: `readinessState` (Flyway done), `tenantRuntimeRole` (the connection can enter `tms_app`) and `db` | Anonymous |
+| `/actuator/info` | Which build: `build` (Maven build-info) and `release` (commit, version, environment, profiles) | A signed-in user (JWT) |
+| `/actuator/metrics` | The counters below, one by one | A signed-in user (JWT) |
+| `/actuator/prometheus` | Every metric in Prometheus text format | Only the bearer `TMS_METRICS_SCRAPE_TOKEN` (>= 32 chars). Unset - the default - means **404 for everybody** |
+| `/api/v1/system/info` | Build identification (commit, version, profiles) | Anonymous |
 
 **Nothing else is exposed, deliberately.** No `beans`, `env`, `configprops` or `mappings` — those
 list the running configuration, which is how a connection string ends up in a screenshot.
 `show-details: never` and `info.env.enabled: false` are the two settings that keep it that way; both
 have a comment in `application.yml` saying so, and neither should be relaxed to debug something.
 
-**`/actuator/metrics` is not an authorisation boundary.** Anything that can scrape it sees every
-value. That is why no metric below carries an amount, a company id, or a carrier's name.
+**The scrape token opens the scrape and nothing else** (`MetricsScrapeSecurityConfig`, its own
+security chain): it is not a user, has no company, and `/actuator/info`, `/actuator/metrics` and every
+`/api/v1` route answer 401 to it (`ActuatorOperationsIntegrationTest`). Every refusal on the scrape
+route is the same 404, so a scanner cannot tell whether metrics exist. **Anything that can scrape sees
+every value**, which is why no metric carries an amount, a company id, or a carrier's name, and why
+the common tags are only `application` and `environment` (`TMS_ENVIRONMENT`).
+
+### Liveness vs readiness — what each one is for
+
+| | Liveness | Readiness |
+|---|---|---|
+| Failing means the platform will | restart the instance | stop routing requests to it |
+| Contains | `livenessState` | `readinessState`, `tenantRuntimeRole`, `db` |
+| Database down | **UP** (a restart would not bring the database back) | **DOWN** |
+| Lost `tms_app` role after a restore | UP | **DOWN** |
+| Flyway still migrating | the port is not open yet | DOWN until it finishes |
+
+**`db` in readiness is new (E4, 2026-11-30)** and reverses an earlier decision. No route of this API
+can answer without PostgreSQL — every request resolves its App User and Membership server-side — so an
+instance that cannot reach it is serving 500s, and taking it out of rotation is the honest signal. The
+risk the earlier decision guarded against remains and is named here: **under heavy load a saturated
+Hikari pool can make the `db` check slow, and readiness can flap** while the database is fine. If that
+is ever observed (alert `TmsReadinessFlapping` / `TmsDbPoolSaturated` together), set
+`TMS_READINESS_GROUP=readinessState,tenantRuntimeRole` on the service — no build needed — and raise
+`TMS_DB_POOL_MAX` or the plan.
+
+Render uses `healthCheckPath` both to gate a deploy and to watch a running instance. With the
+database down every instance reads DOWN; Render keeps the previous deploy serving during a deploy, and
+for a running service the outcome is the same 5xx the instances would have returned themselves.
+
+### Structured logs
+
+`TMS_LOG_FORMAT=ecs` (or `logstash`) under the `prod` profile writes one JSON object per line
+(Spring Boot structured logging). Empty — the default — keeps the text pattern the Render console
+reads best. The correlation id is in the MDC, so it is a field in both JSON formats and in the
+`[...]` of the text pattern.
+
+### Where the monitoring lives
+
+`ops/monitoring/` holds the Prometheus scrape example, the alert rules (`alerts.yml`, checked with
+`promtool`) and the Grafana dashboard (`grafana-dashboard-tms.json`); the header of `prometheus.yml` says how to wire them. `scripts/ops/check-monitoring.sh` validates all three (CI job `ops`).
 
 ## 2. Business metrics
 
-**Seventeen signals.** Each was added because somebody would need it at 02:00, not to make a
+**The signals below.** Each was added because somebody would need it at 02:00, not to make a
 dashboard look full. `MetricCatalogueTest` fails the build if this table and the code disagree in
 either direction — it caught two wrong names in the first version of this document.
 
@@ -55,6 +95,12 @@ either direction — it caught two wrong names in the first version of this docu
 | `tms.driver_push.queued` / `tms.driver_push.queue_failed` | | **V88, ADR-039.** Pushes to drivers queued in the business transaction. `queue_failed` above zero means the outbox insert is failing (the business change still stood) |
 | `tms.driver_push.sent` / `tms.driver_push.failed` | | A push that reached at least one phone / ran out of attempts. `failed` climbing with `provider=FCM` = credentials or project wrong |
 | `tms.driver_push.device_revoked` | | Phones FCM said are gone (`UNREGISTERED`). A burst after an app release means the app stopped refreshing its token |
+| **`tms.customer_notification.queued`** / **`tms.customer_notification.queue_failed`** | | **V80, ADR-032.** Customer messages written to the outbox in the business transaction / inserts that failed (the business change still stood). `queue_failed` above zero is a defect, not a provider problem |
+| **`tms.customer_notification.attempts`** | `outcome` = `sent` / `retryable` / `permanent`, `provider` | **E4.** One per provider attempt. `permanent` climbing = a template, number or credential the provider refuses; `retryable` with no `sent` = the provider is down |
+| **`tms.webhook.attempts`** | `outcome` = `delivered` / `retry` / `exhausted` / `rejected` | **E4.** One per webhook delivery attempt (V35). `exhausted` = a delivery that ran out of attempts and is now FAILED; `rejected` = a 4xx or a target the SSRF policy refuses at send time |
+| **`tms.outbox.pending`** / **`tms.outbox.due`** / **`tms.outbox.lag`** | `outbox` = `webhook` / `customer_notification` / `driver_push` | **E4, gauges sampled every minute** (`OperationalGaugeSampler`, off with `TMS_OBSERVABILITY_GAUGES_ENABLED=false`). Rows waiting / rows whose attempt time has passed / seconds since the oldest due row became due. `lag` growing = the dispatcher is stopped, switched off (`*_DISPATCH_ENABLED=false`) or cannot keep up. A sample that fails reads `NaN`, never a stale value |
+| **`tms.gps.circuits.open`** | | **E4, gauge.** GPS vendor connections whose circuit is open now (five failures in a row, open for `open-for`). Not returning to zero = a credential or endpoint somebody must fix |
+| **`tms.ai.calls`** | `feature`, `outcome` = `ok` / `refused` / `cut_off` / `failed` / `budget_exhausted` | **E4.** One per metered AI call - the operational view of the `ai_usage` table, without a company. `budget_exhausted` climbing = a company at its daily budget (`TMS_AI_DAILY_TOKEN_BUDGET`); `refused`/`failed` = the provider declining or failing |
 
 ### Reading `tms.costing.own_fleet.quotes`
 
@@ -88,10 +134,11 @@ Stated because an observability document that lists only what exists is half a l
   orders planned per day, and no performance baseline anywhere — see JOB 25.
 - **There is no tracing.** One correlation id per request, no spans, no cross-service timing. The
   monolith makes that survivable; it also means a slow request tells you it was slow and not where.
-- **There are no alerts.** No thresholds, no routing, no on-call rotation. These metrics are emitted
-  and nothing watches them.
-- **No custom health indicator exists.** `/actuator/health` reports the process and the database.
-  It does **not** know whether integrations are stale, whether routing is degraded, or whether the
+- **Alerts are written, not running.** `ops/monitoring/alerts.yml` holds the rules and passes
+  `promtool check rules`, but no Prometheus/Grafana is provisioned for QAS or PRD yet, and there is no
+  on-call rotation. Until a scraper holds `TMS_METRICS_SCRAPE_TOKEN`, these metrics are emitted and
+  nothing watches them.
+- **Health knows the process, the database and the `tms_app` role, nothing else.** It does **not** know whether integrations are stale, whether routing is degraded, or whether the
   overnight import ran. `IntegrationHealthService` (JOB 13) answers the first of those and is **not**
   wired into the health endpoint, deliberately: a stale partner feed must not take the application
   out of a load balancer.

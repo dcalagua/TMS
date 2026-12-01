@@ -55,7 +55,7 @@ public final class EvalContext {
                 Duration.ofSeconds(90), true, null);
         this.assistant = new AiAssistant(port, alwaysOn(), discardingLedger(),
                 new AiResponseCache(properties, clock), properties, new AuditActorProvider(), clock,
-                AiFeatureSwitches.allOn());
+                AiFeatureSwitches.allOn(), new io.micrometer.core.instrument.simple.SimpleMeterRegistry());
     }
 
     public EvalMode mode() {

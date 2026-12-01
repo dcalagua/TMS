@@ -102,7 +102,14 @@ public class SystemInfoController {
 
     /** @return the deployed revision, shortened, or {@code null} if this build did not record one */
     private String resolveCommit() {
-        BuildProperties build = buildProperties.getIfAvailable();
+        return resolveCommit(environment, buildProperties.getIfAvailable());
+    }
+
+    /**
+     * The resolution order above, shared with {@link ReleaseInfoContributor} so {@code /actuator/info}
+     * and this endpoint can never name two different revisions.
+     */
+    static String resolveCommit(Environment environment, BuildProperties build) {
         return shorten(firstWithValue(
                 environment.getProperty(COMMIT_PROPERTY),
                 environment.getProperty(RENDER_COMMIT_VARIABLE),

@@ -88,7 +88,11 @@ management:
         # (integration success/failure, import outcomes - see IntegrationRequestExecutor and
         # AuditEventRecorder). Nothing that lists beans, configuration properties, environment
         # variables or the HTTP mappings - metrics values only, never the running config.
-        include: health,info,metrics
+        #
+        # `prometheus` is the same counters in the format a scraper reads. It has a security chain of
+        # its own (MetricsScrapeSecurityConfig): a static TMS_METRICS_SCRAPE_TOKEN, and 404 for
+        # everybody while that is unset - which is the default.
+        include: health,info,metrics,prometheus
   endpoint:
     health:
       # Component details (database URL, disk paths, vendor versions) are never rendered to
@@ -97,6 +101,10 @@ management:
       probes:
         enabled: true
       group:
+        liveness:
+          # Only "is this JVM wedged?". Nothing external belongs here: a liveness failure makes the
+          # platform RESTART the instance, and restarting creates no database, no role and no GRANT.
+          include: livenessState
         readiness:
           # Configuring the group REPLACES its default membership, so readinessState must stay
           # listed: it is what holds readiness DOWN until Flyway has finished.
@@ -107,13 +115,31 @@ management:
           # traffic to it after a restore that had lost the role. Never put it in liveness:
           # restarting creates no role and no GRANT.
           #
-          # `db` is deliberately NOT here. A database outage would take every instance out of
-          # rotation at the same moment, which turns a partial failure into a total one.
-          include: readinessState,tenantRuntimeRole
+          # `db` (E4, 2026-11-30): readiness now fails while the database cannot hand out a working
+          # connection. Until then it was deliberately left out, so that a database outage would not
+          # take every instance out of rotation at once. The trade was re-weighed: no request this API
+          # serves can succeed without PostgreSQL (every one resolves its App User and Membership
+          # server-side), so an instance that cannot reach it is not "partially" serving - it answers
+          # 500s, and routing traffic away from it is the honest signal. The risk that remains is
+          # pool saturation under load reading as an outage; operations/OBSERVABILITY.md section 1
+          # describes it, and TMS_READINESS_GROUP=readinessState,tenantRuntimeRole restores the old
+          # membership without a build.
+          include: ${TMS_READINESS_GROUP:readinessState,tenantRuntimeRole,db}
   info:
     env:
       # Would publish every `info.*` property, which is exactly how a secret escapes.
       enabled: false
+  metrics:
+    tags:
+      # Every series carries the environment, so one Prometheus/Grafana can hold QAS and PRD without
+      # confusing them. No other common tag: never a company, a user or a host name.
+      application: tms-api
+      environment: ${TMS_ENVIRONMENT:local}
+    distribution:
+      # A handful of fixed buckets on the request timer - enough for histogram_quantile() to answer
+      # "p95 latency" in ops/monitoring - instead of the ~70 of a full percentile histogram per route.
+      slo:
+        http.server.requests: 100ms,250ms,500ms,1s,2s,5s,10s
 
 springdoc:
   api-docs:
@@ -129,6 +155,17 @@ tms:
     application-name: TMS by EBIM
     # OpenAPI/Swagger UI without authentication. Overridden to false in prod.
     public-documentation: true
+  observability:
+    # The environment name published in /actuator/info and as the `environment` tag of every metric.
+    environment: ${TMS_ENVIRONMENT:local}
+    # The bearer token of /actuator/prometheus (MetricsScrapeSecurityConfig). Empty - the default -
+    # closes the endpoint for everybody; at least 32 characters when set. A secret: Render env var,
+    # never this file.
+    scrape-token: ${TMS_METRICS_SCRAPE_TOKEN:}
+    gauges:
+      # Outbox backlog and GPS circuit gauges (OperationalGaugeSampler): a few counts per minute.
+      enabled: ${TMS_OBSERVABILITY_GAUGES_ENABLED:true}
+      sample-interval: ${TMS_OBSERVABILITY_GAUGES_INTERVAL:60s}
   release:
     # The revision this build is running, published by GET /api/v1/system/info so an operator can
     # answer "which build is live" without a dashboard. Declared here to be discoverable, not

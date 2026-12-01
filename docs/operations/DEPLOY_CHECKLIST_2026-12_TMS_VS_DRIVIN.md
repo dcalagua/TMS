@@ -5,6 +5,44 @@
 > **obligatorio** para que la funcionalidad responda o **opcional** (todo lo nuevo viene apagado y la
 > aplicación funciona igual sin configurarlo).
 
+## 0 · Ingeniería de releases (E4, rama `ops/release-engineering`, 2026-11-30)
+
+Esta rama se integra **antes** o **junto con** `feature/tms-vs-drivin`: cambia el pipeline, la
+dependencia de Spring Boot y la configuración de actuator. Lo que trae y lo que exige:
+
+| # | Cambio | Qué hacer al desplegar | Quién | Oblig. |
+|---|---|---|---|---|
+| E1 | **Spring Boot 4.0.7 → 4.0.10** (Trivy: CVE críticas/altas corregibles en Tomcat, Spring MVC, Jackson y pgjdbc) | Nada: viaja en la imagen. Suite completa pasada sobre 4.0.10 (§0.1) | Dev | Sí |
+| E2 | **CI**: `ci.yml` con migraciones, ops, backend, frontend, e2e, seguridad y un check agregado `CI`; `codeql.yml` aparte | Activar *branch protection* en `dev`, `qas` y `main` con el check **`CI`** obligatorio | Ops (GitHub admin) | Sí |
+| E3 | **Readiness incluye la base** (`db`); liveness solo `livenessState` | Nada. Si readiness oscila con carga: `TMS_READINESS_GROUP=readinessState,tenantRuntimeRole` (`OBSERVABILITY.md` §1) | Ops | — |
+| E4 | `/actuator/prometheus` con token propio | `TMS_METRICS_SCRAPE_TOKEN` (≥ 32 caracteres, distinto por ambiente). Sin él el endpoint es 404 y nada más cambia | Ops | Para monitorear |
+| E5 | Etiqueta de ambiente y logs JSON | `TMS_ENVIRONMENT=qas` (o `prd`), `TMS_LOG_FORMAT=ecs` | Ops | Recomendado |
+| E6 | Flyway vuelve a escribir sus líneas en el log de `prod` (`org.flywaydb: INFO`) | Nada: ahora el log del despliegue dice qué migró | — | — |
+| E7 | **Hallazgo — conexión en modo sesión**: `TenantScopedDataSource` fija `SET ROLE tms_app` y la empresa a nivel de sesión; con el pooler de Supabase en modo transacción (**puerto 6543**) esa sesión se mezcla entre clientes | **Revisar el puerto de `TMS_DB_URL` en el servicio de QAS.** Si es 6543 → cambiar a **5432** del host del pooler (modo sesión). Detalle: `docs/environments/PRD.md` §3.4 | Ops | **Sí** |
+| E8 | PRD documentado como código: `render.yaml` (servicio `tms-api-prd`, `checksPass`), Amplify por rama con `TMS_EXPECTED_*`, `docs/environments/PRD.md` | Seguir `PRD.md` cuando se decida crear PRD (H0-7) | Ops + Dennis | Antes de PRD |
+| E9 | Respaldos: `scripts/ops/backup-db.sh`, `verify-restore.sh` (ahora verificado), `rehearse-restore.sh`; RPO/RTO propuestos | Aprobar RPO ≤ 5 min / RTO ≤ 2 h (`BACKUP_AND_RESTORE.md` §11); activar PITR en PRD | Dennis | Antes de PRD |
+| E10 | Rollback e interruptores: `ROLLBACK.md`, `scripts/ops/rollback-render.sh`, `new-migration.sh`, `FEATURE_FLAGS.md` | Ensayar un rollback en QAS (H0-9) | Ops | Antes de PRD |
+
+### 0.1 Lo que se ejecutó en local
+
+`scripts/ci/local-ci.sh --base dev` replica `ci.yml` paso a paso. Corrida completa del 2026-11-30 sobre
+el commit `8d217ee2` (Mac Apple Silicon, Docker Desktop), **todo verde**:
+
+| Etapa | Resultado | Tiempo |
+|---|---|---|
+| migrations (convenciones e inmutabilidad contra `dev`) | ok — V1..V90 contiguas, ninguna aplicada modificada | 1 s |
+| ops: shellcheck + promtool (27 reglas, 6 pruebas unitarias) + consultas del dashboard | ok | 5 s |
+| frontend: `npm ci`, typecheck, lint, vitest | ok — 139 ficheros, **874 pruebas** | ~3 min |
+| frontend: puerta `VITE_*` (rechaza vacío), build, `release.json`, aserción del bundle | ok | 10 s |
+| e2e Playwright sobre el bundle | ok — **38 pasan**, 27 omitidas (autenticadas y capturas, sin credenciales) | 40 s |
+| security: `npm audit --omit=dev` (high+), Trivy pom.xml y package-lock (high+, corregibles) | ok — 0 hallazgos (tras E1) | 2 s |
+| backend: `./mvnw -B -ntp verify` con Testcontainers PostGIS 17 | ok — **3433 pruebas, 0 fallos, 0 errores, 3 omitidas** | 18 min |
+| backend: las pruebas de integración llegaron a PostgreSQL | ok | — |
+
+`actionlint` sobre `ci.yml` y `codeql.yml`: sin observaciones. Ensayo de restauración:
+`BACKUP_AND_RESTORE.md` §12. Lo que **no** se ejecutó: el workflow en GitHub (no se hace push desde
+aquí), CodeQL, nada contra Render, Amplify ni un Supabase remoto.
+
 ## 1 · Git
 
 1. `feature/tms-vs-drivin` ya contiene `origin/dev` hasta `e4c3f2c` (trabajo de Daniel del 23-11).
@@ -24,7 +62,8 @@
 | D4 | Auth › URL Configuration: `<web-qas>/reset-password` en Redirect URLs (correo de recuperación, ADR-031). | Ops | Sí |
 | D5 | Storage › bucket `tms-evidence` (privado): tipos permitidos `image/*`, `application/pdf`, `video/mp4`, `video/webm`, `video/quicktime`; tamaño máximo ≥ **30 MB** (video, ADR-020). | Ops | Si hay video |
 | D6 | Mover PostGIS fuera de `public` (aviso 0014): decisión de operaciones, no se hizo. | Ops + Dev | No |
-| D7 | **Producción no existe**: crear proyecto Supabase de PRD, respaldos con RPO/RTO ensayados (roadmap H0-7, H0-13). | Ops + Dennis | Antes de PRD |
+| D7 | **Producción no existe**: crearla según `docs/environments/PRD.md` (proyecto y organización Supabase propios, PITR, restricciones de red, Auth, bucket, secretos, checklist de salida en vivo); RPO/RTO en `BACKUP_AND_RESTORE.md` §11 (roadmap H0-7, H0-13). | Ops + Dennis | Antes de PRD |
+| D8 | **Modo sesión** en `TMS_DB_URL` (puerto 5432 del pooler, nunca 6543) — ver §0 E7. | Ops | **Sí** |
 
 ## 3 · Backend (Render) — variables
 
@@ -35,6 +74,7 @@
 | `TMS_PUBLIC_BASE_URL=<web-qas>` | Enlaces de seguimiento en avisos, widget y Odoo | Por defecto apunta a `http://localhost:5173` → enlaces rotos |
 | `TMS_WEBHOOK_SECRET_KEY` (≥ 32 caracteres aleatorios) | Cifra secretos de webhooks, proveedores GPS y conectores | Sin ella, crear una conexión GPS o un conector responde 503 |
 | `TMS_CORS_ALLOWED_ORIGINS` | Ya existe; incluir `<web-qas>` | El widget agrega por sí mismo los orígenes de cada empresa |
+| `TMS_ENVIRONMENT=qas`, `TMS_LOG_FORMAT=ecs`, `TMS_METRICS_SCRAPE_TOKEN` | Etiqueta de métricas, logs JSON, raspado de Prometheus (§0 E4–E5) | Todos los interruptores y sus valores por ambiente: `docs/operations/FEATURE_FLAGS.md` |
 
 ### IA (ADR-030, ADR-035, ADR-036)
 | Variable | Valor sugerido |
@@ -97,10 +137,14 @@
 
 ## 6 · Verificación después del despliegue
 
-1. `/actuator/health` UP y `tms.flyway_schema_history` en **90** sin fallas; revisar `NOTICE` de V89.
+1. `/actuator/health/readiness` y `/actuator/health/liveness` UP; `tms.flyway_schema_history` en **90**
+   sin fallas (el log ahora muestra las líneas de Flyway); revisar `NOTICE` de V89.
 2. Login de oficina y de transportista; abrir Torre de control (copiloto), Mapa en vivo, Optimizar
    secuencia de un viaje en borrador.
 3. Subir una foto de POD y verificar que aparece un objeto en `tms-evidence`.
 4. Con IA encendida: «Pregúntale al TMS» responde y `tms.ai_usage` registra filas.
 5. Un aviso de prueba en «Avisos enviados» (modo LOG) con enlace que abre `<web-qas>/t/...`.
-6. `bash scripts/ops/verify-deployment.sh` si aplica al ambiente.
+6. `bash scripts/ops/verify-deployment.sh --api <api-qas> --web <web-qas> --commit <sha>`.
+7. Con `TMS_METRICS_SCRAPE_TOKEN` puesto: `curl -H "Authorization: Bearer $TOKEN" <api-qas>/actuator/prometheus | grep tms_outbox_pending`
+   responde; sin el encabezado, 404.
+8. Si algo sale mal: `docs/operations/ROLLBACK.md` (el servicio se revierte; el esquema no).

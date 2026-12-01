@@ -150,7 +150,8 @@ class AskTmsServiceTest {
         AiProperties properties = new AiProperties(true, "claude-opus-5-5", "low", 4000, dailyBudget, null, null, true,
                 null);
         AiAssistant assistant = new AiAssistant(port, companySwitch, ledger, new AiResponseCache(properties, CLOCK),
-                properties, new AuditActorProvider(), CLOCK, AiFeatureSwitches.allOn());
+                properties, new AuditActorProvider(), CLOCK, AiFeatureSwitches.allOn(),
+                new io.micrometer.core.instrument.simple.SimpleMeterRegistry());
         AskToolbox toolbox = new AskToolbox(List.of(tool), JsonMapper.builder().build());
         return new AskTmsService(assistant, toolbox, AskTmsProperties.defaults(), CLOCK);
     }

@@ -10,6 +10,20 @@
 # VITE_* values are compiled into the bundle at build time, not read at runtime, so changing one
 # in the console requires a new build ("Redeploy this version" is enough), never just a restart.
 #
+# BRANCHES AND ENVIRONMENTS. One Amplify app, two connected branches, one build spec (this file):
+#
+#   branch   environment   VITE_API_BASE_URL                   VITE_SUPABASE_URL / ANON_KEY
+#   qas      QAS           https://<qas-api-host>/api/v1       the QAS Supabase project
+#   main     PRD           https://<prd-api-host>/api/v1       the PRD Supabase project
+#
+# amplify.yml cannot hold per-branch values; the console can (App settings -> Environment variables
+# -> "Manage variables" -> branch overrides). Set every VITE_* per branch, never only at app level,
+# plus TMS_EXPECTED_API_BASE_URL and TMS_EXPECTED_SUPABASE_URL to the same values: check-frontend-env.sh
+# then refuses a build whose values belong to the other environment, and refuses ANY `main` build
+# that does not declare them. Turn on "Auto build" for both branches, and branch protection on `main`
+# requiring the CI check (docs/environments/PRD.md section 6). Custom domain per branch:
+# Hosting -> Custom domains. The SPA rewrite rule (PROMOTION.md section 4.1) is app-wide.
+#
 # This file cannot express a rewrite rule, and the frontend needs one: the SPA catch-all that makes
 # a deep link like /masters/locations serve index.html is a console setting (App settings ->
 # Rewrites and redirects). docs/operations/PROMOTION.md carries the exact rule. Without it,

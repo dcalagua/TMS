@@ -1,19 +1,23 @@
 # TMS by EBIM - continuous integration.
 #
-# Runs the same gates a developer runs locally (CLAUDE.md, scripts/README.md):
+# The same gates a developer runs locally with scripts/ci/local-ci.sh (which mirrors this file job by
+# job, and is how this workflow was proven before it ever ran on a runner):
 #
-#   backend   ./mvnw -B test        (Testcontainers starts a disposable postgis/postgis:17-3.5)
-#   frontend  npm ci && npm run typecheck && npm run lint && npm test && npm run build
-#   e2e-critical  (nightly and on demand only - never on a push or a pull request) the critical flows in a
-#             real browser against the real backend + a local Supabase seeded with «Grupo Valle Norte»
-#             (docs/testing/E2E_CRITICAL_FLOWS.md)
+#   migrations  naming, contiguity, and "no applied migration edited" against the base branch (seconds)
+#   backend     ./mvnw -B verify - the whole suite, Testcontainers starting postgis/postgis:17-3.5
+#   frontend    npm ci, typecheck, lint, vitest, the VITE_* gate, build, release stamp, bundle assertion
+#   e2e         Playwright against the built bundle under `vite preview` (unauthenticated specs)
+#   security    npm audit (production deps, high+) and Trivy over pom.xml + package-lock.json (high+,
+#               fixed upstream) - a known, fixable vulnerability fails the build
+#   ops         shellcheck of scripts/ci + scripts/ops, promtool over the alert rules and their unit
+#               tests, the Grafana dashboard's queries against the metric catalogue
+#   ci          the ONE status to require in branch protection on dev/qas/main
 #
-# It touches no shared environment: no secret is read, no Supabase project, no Render or Amplify.
-# Publishing a build is a separate concern (scripts/ci/check-frontend-env.sh and
-# assert-frontend-bundle.sh, run by the deployment pipeline with the real VITE_* values); the build
-# here only proves the code compiles and bundles, with env.ts's local defaults.
+# It touches no shared environment: no secret is read, no Supabase project, no Render or Amplify. The
+# VITE_* values below are placeholders under the reserved `.invalid` TLD - they make the build
+# publishable-shaped without pointing at anything real.
 
-name: ci
+name: CI
 
 on:
   push:
@@ -25,27 +29,68 @@ on:
         description: "Also run the critical E2E flows (real backend + local Supabase, ~20 min)"
         type: boolean
         default: false
-  # 15:00 UTC = 10:00 in Lima: the hour the Valle Norte day is written for (its windows are daytime).
+  # 15:00 UTC = 10:00 in Lima: nightly full CI plus the critical E2E flows (the Valle Norte day is daytime).
   schedule:
     - cron: "0 15 * * *"
 
 permissions:
   contents: read
 
+# A newer push to the same branch or PR cancels the run in progress - except on the deploy branches,
+# where every revision that is pushed is a revision that deploys and must keep its verdict.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/qas' && github.ref != 'refs/heads/main' }}
+
+env:
+  CI_VITE_API_BASE_URL: https://tms-api.ci.invalid/api/v1
+  CI_VITE_SUPABASE_URL: https://ci.supabase.invalid
+  CI_VITE_SUPABASE_ANON_KEY: ci-placeholder-anon-key-not-a-credential
+  # Pinned by digest, not by tag: a scanner is the last thing that should be swapped under us.
+  TRIVY_IMAGE: aquasec/trivy:0.74.0@sha256:62b1e65e8869bc4b4c6aa4fa2b21595256c7c2f6018a9d9ad61caf87187c1969
 
 jobs:
-  backend:
-    name: backend (Java 21, Testcontainers)
-    if: github.event_name != 'schedule'
+  # ============================================================================================
+  migrations:
+    name: Migrations (conventions, immutability)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+        with:
+          # The immutability check diffs against the base branch, so it needs history.
+          fetch-depth: 0
 
-      - uses: actions/setup-java@v4
+      - name: Migration conventions
+        env:
+          # On a push there is no base ref; compare with dev, the integration branch.
+          MIGRATION_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'origin/dev' }}
+        run: bash scripts/ci/check-migrations.sh --base "$MIGRATION_BASE"
+
+  # ============================================================================================
+  ops:
+    name: Ops (scripts, alert rules, dashboard)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      # shellcheck ships on ubuntu runners. Warnings fail; style notes do not.
+      - name: shellcheck
+        run: shellcheck -S warning scripts/ci/*.sh scripts/ops/*.sh scripts/promote.sh
+
+      - name: Alert rules, their unit tests, the dashboard
+        run: bash scripts/ops/check-monitoring.sh
+
+  # ============================================================================================
+  backend:
+    name: Backend (Java 21, Testcontainers)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
@@ -53,36 +98,57 @@ jobs:
           cache-dependency-path: backend/tms-api/pom.xml
 
       # ubuntu-latest ships a running Docker daemon, which is all Testcontainers needs - no service
-      # container. This step makes its absence fail the job: DockerAvailability would otherwise
-      # SKIP every database test and the build would go green having verified no migration.
+      # container. This step makes its absence fail the job: DockerAvailability would otherwise SKIP
+      # every database test and the build would go green having verified no migration.
       - name: Docker is available for Testcontainers
         run: |
+          if ! docker info >/dev/null 2>&1; then
+            echo "::error::No Docker daemon on this runner; the PostGIS tests must not be skipped into a green build."
+            exit 1
+          fi
           docker info --format 'Docker {{.ServerVersion}} on {{.OperatingSystem}}'
-          docker pull postgis/postgis:17-3.5
+          docker pull --quiet postgis/postgis:17-3.5
 
-      - name: Backend tests
-        run: scripts/backend-test.sh
+      - name: Backend build and full test suite
+        working-directory: backend/tms-api
+        run: ./mvnw -B -ntp verify
 
-      - name: Upload surefire reports
-        if: failure()
-        uses: actions/upload-artifact@v4
+      # A suite that silently skipped its database tests is the failure this guards against: every
+      # *IntegrationTest skipped means Docker was not reached, whatever the exit code says.
+      - name: Database tests actually ran
+        if: success()
+        run: |
+          skipped=$(grep -l 'skipped="[1-9]' backend/tms-api/target/surefire-reports/TEST-*IntegrationTest.xml 2>/dev/null | wc -l)
+          total=$(find backend/tms-api/target/surefire-reports -name 'TEST-*IntegrationTest.xml' | wc -l)
+          echo "integration test classes: $total, with skipped tests: $skipped"
+          if [ "$total" -eq 0 ] || [ "$skipped" -eq "$total" ]; then
+            echo "::error::No integration test ran against PostgreSQL."
+            exit 1
+          fi
+
+      - name: Publish test reports
+        if: always()
+        uses: actions/upload-artifact@v5
         with:
-          name: surefire-reports
-          path: backend/tms-api/target/surefire-reports/
-          retention-days: 7
+          name: backend-test-reports
+          path: |
+            backend/tms-api/target/surefire-reports/**
+            backend/tms-api/target/failsafe-reports/**
+          if-no-files-found: ignore
+          retention-days: 14
 
+  # ============================================================================================
   frontend:
-    name: frontend (typecheck, lint, test, build)
-    if: github.event_name != 'schedule'
+    name: Frontend (typecheck, lint, test, build)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: frontend/tms-web
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version-file: frontend/tms-web/.nvmrc
           cache: npm
@@ -98,11 +164,149 @@ jobs:
         run: npm run lint
 
       - name: Unit tests
-        run: npm test
+        run: npx vitest run --reporter=default --reporter=junit --outputFile.junit=test-results/vitest-junit.xml
 
-      - name: Build
-        run: npm run build
+      # The gate must be fail-closed: proven here by feeding it an empty configuration.
+      - name: Environment gate refuses an empty configuration
+        run: |
+          set +e
+          env -u VITE_API_BASE_URL -u VITE_SUPABASE_URL -u VITE_SUPABASE_ANON_KEY \
+            bash ../../scripts/ci/check-frontend-env.sh >/dev/null 2>&1
+          status=$?
+          set -e
+          if [ "$status" -eq 0 ]; then
+            echo "::error::check-frontend-env.sh accepted a configuration with no VITE_API_BASE_URL."
+            exit 1
+          fi
+          echo "The gate refused the empty configuration (exit $status), as it must."
 
+      - name: Environment gate, build, release stamp and bundle assertion
+        env:
+          VITE_API_BASE_URL: ${{ env.CI_VITE_API_BASE_URL }}
+          VITE_SUPABASE_URL: ${{ env.CI_VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ env.CI_VITE_SUPABASE_ANON_KEY }}
+        run: |
+          bash ../../scripts/ci/check-frontend-env.sh
+          npm run build
+          bash ../../scripts/ci/write-release-manifest.sh dist
+          bash ../../scripts/ci/assert-frontend-bundle.sh dist
+          cat dist/release.json
+
+      - name: Publish test reports
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: frontend-test-reports
+          path: frontend/tms-web/test-results/**
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # ============================================================================================
+  e2e:
+    name: E2E (built bundle, unauthenticated)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: frontend/tms-web
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: frontend/tms-web/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/tms-web/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      # The authenticated specs skip themselves without E2E_USER_EMAIL / E2E_USER_PASSWORD, which
+      # this workflow never has: CI has no environment to sign in to.
+      - name: Playwright
+        env:
+          VITE_API_BASE_URL: ${{ env.CI_VITE_API_BASE_URL }}
+          VITE_SUPABASE_URL: ${{ env.CI_VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ env.CI_VITE_SUPABASE_ANON_KEY }}
+        run: npm run e2e
+
+      - name: Publish the Playwright report
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: playwright-report
+          path: |
+            frontend/tms-web/playwright-report/**
+            frontend/tms-web/test-results/**
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # ============================================================================================
+  security:
+    name: Security (dependency vulnerabilities)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: frontend/tms-web/.nvmrc
+
+      # Production dependencies only: a dev-only advisory (a test runner, a linter) never reaches a
+      # browser. High and critical fail; moderate and low are printed and left to the weekly review.
+      - name: npm audit (production dependencies, high and above)
+        working-directory: frontend/tms-web
+        run: npm audit --omit=dev --audit-level=high
+
+      # Trivy resolves the Maven tree (pom.xml, including transitive dependencies) and the npm lock
+      # file. --ignore-unfixed: a finding with no fixed version is not actionable by this repository
+      # and would only teach people to ignore the job. The fix for a finding is almost always a Spring
+      # Boot patch bump (the BOM carries Tomcat, Spring, Jackson and pgjdbc), not a version override.
+      - name: Trivy (Maven + npm, high and above, fixable)
+        run: |
+          for target in backend/tms-api/pom.xml frontend/tms-web/package-lock.json; do
+            echo "::group::trivy $target"
+            docker run --rm -v "$PWD:/src:ro" -v "$HOME/.cache/trivy:/root/.cache/trivy" "$TRIVY_IMAGE" \
+              fs --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress \
+              "/src/$target"
+            echo "::endgroup::"
+          done
+
+  # ============================================================================================
+  # One status to require in branch protection, so adding a job later does not mean editing the
+  # protection rule and forgetting to. `if: always()` plus an explicit result check: a skipped or
+  # cancelled dependency must not read as a pass.
+  # ============================================================================================
+  ci:
+    name: CI
+    runs-on: ubuntu-latest
+    needs: [migrations, ops, backend, frontend, e2e, security]
+    if: always()
+    steps:
+      - name: Every gate must have passed
+        env:
+          RESULTS: >-
+            migrations=${{ needs.migrations.result }}
+            ops=${{ needs.ops.result }}
+            backend=${{ needs.backend.result }}
+            frontend=${{ needs.frontend.result }}
+            e2e=${{ needs.e2e.result }}
+            security=${{ needs.security.result }}
+        run: |
+          echo "$RESULTS"
+          case "$RESULTS" in
+            *failure*|*cancelled*|*skipped*)
+              echo "::error::At least one gate did not pass: $RESULTS"
+              exit 1
+              ;;
+          esac
+          echo "All gates passed."
+
+  # ============================================================================================
   # The critical flows end to end (docs/testing/E2E_CRITICAL_FLOWS.md). Docker-heavy and ~20 minutes, so it
   # never gates a push or a pull request: nightly, or by hand with the `e2e_critical` input. Everything runs
   # on the runner (a Supabase stack of its own, the backend with AI off and no external provider, the built

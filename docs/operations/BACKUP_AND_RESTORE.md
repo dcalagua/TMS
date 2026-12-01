@@ -470,3 +470,117 @@ not affected by `tms_app`'s grants at all.
 - **Version skew.** Every run used `pg_dump`/`pg_restore` 17.10 against server 17.10. A dump taken
   with an older `pg_dump` than the server, or restored into a different major version, was not tried.
 - **Restore duration at production volume.** The verified database was a few hundred kilobytes.
+
+## 11. RPO, RTO, and what covers them (added 2026-11-30, E4)
+
+Two mechanisms, with different jobs. Neither replaces the other.
+
+| | Supabase platform: daily backups + **PITR** | Logical: `scripts/ops/backup-db.sh` |
+|---|---|---|
+| What it holds | The whole Postgres instance: `tms`, `auth` (users and their credentials), `storage` metadata, roles including `tms_app` | Schema `tms` only, plus `roles.sql`, the source fingerprint and a manifest |
+| Granularity | Any second inside the retention window (PITR, WAL archiving); daily snapshots without it | One file per run (daily) |
+| Restores to | The **same** project (in place), or — PITR/backups — a new project via *Restore to new project* | Any PostgreSQL 17 + PostGIS: a disposable local cluster, a new Supabase project, another platform |
+| Survives | Mistakes inside the database | **Losing the project or the account**, a platform incident, a deleted organisation |
+| Does not hold | — | Auth users, Storage objects (bucket `tms-evidence`), extensions, cluster roles |
+| Verified | **Not verified** on any project (QAS's backups/PITR remain unconfirmed) | Rehearsed end to end on 2026-11-30 (§12) |
+
+### Targets (proposed for PRD; Dennis approves — roadmap H0-13)
+
+| Objective | Target | Met by |
+|---|---|---|
+| **RPO** | **≤ 5 min** | PITR, 7-day retention (Pro plan + PITR add-on, compute Small or above). If PITR were unavailable, the daily logical dump bounds the loss at **24 h** |
+| **RTO — bad code** | **≤ 15 min** | Render rollback to the previous image (`ROLLBACK.md` §1); readiness gates it |
+| **RTO — bad data / bad migration** | **≤ 2 h** | PITR restore to a point before the event (Supabase dashboard → *Database → Backups → Point in time*), then start the backend and run §8. The backend side was measured at **under a minute** on a restored database (§12); the platform restore time is Supabase's and was **not measured** |
+| **RTO — project lost** | **≤ 1 business day** | New Supabase project (`PRD.md` §3), `roles.sql`, `pg_restore` of the last logical dump, re-invite users (Auth is not in the dump), re-sync `tms-evidence` from its copy |
+
+### How PITR maps to this procedure
+
+- A PITR restore is a restore of the **whole instance**, so the cluster role `tms_app`, its membership
+  and every policy come back with it — the §6 failure mode does not apply. **Still run §8** after
+  it (`scripts/ops/verify-restore.sh`, with the fingerprint of the last logical backup as a sanity
+  baseline for migrations/history), and check the `TenantRuntimeRoleCheck` line on boot: "should" is
+  not "verified".
+- A restore **into a new project** (from a backup or PITR) is a new cluster: assume §5 applies until
+  §8 says otherwise.
+- PITR does **not** recover what was never in Postgres: Storage objects deleted from the bucket are
+  gone unless the bucket has its own copy (`PRD.md` §7: daily sync to an external bucket).
+- The restore overwrites everything written after the chosen point. Before restoring PRD in place,
+  take a logical dump of the current state (`backup-db.sh`) so the rows written after the incident
+  can be reconciled by hand if they matter.
+
+### Schedule
+
+| Task | Frequency | Evidence |
+|---|---|---|
+| Logical dump of PRD (`backup-db.sh`), to encrypted storage outside Supabase, 30-day retention | Daily | `manifest.txt` + sha256 per day |
+| Local restore rehearsal (`rehearse-restore.sh`) | Monthly, and after any migration that touches roles, grants or policies | Its timing table in the ops log |
+| Platform restore drill: restore PRD's backup/PITR into a disposable project, run `verify-restore.sh` against it, delete the project | Quarterly | Timings + verify output |
+
+## 12. The rehearsal script and its first results (2026-11-30, E4)
+
+    scripts/ops/rehearse-restore.sh [--orders N] [--results <file>]
+
+On two disposable `postgis/postgis:17-3.5` containers, with a non-superuser connection role shaped
+like Supabase's, it: migrates the source **with the backend jar itself** (profile `prod`), seeds it
+(`local_dev_seed.sql`, `demo_master_data.sql`, `demo_volume.sql` + N synthetic orders), backs it up
+with `backup-db.sh`, restores into a **new cluster without `roles.sql`** (negative control — must be
+refused), restores again **with `roles.sql` first** (§5) using `pg_restore -j 4`, runs
+`verify-restore.sh --baseline`, boots the backend on the restored database and checks the role line,
+Flyway (nothing to migrate), JSON logs, probes and the metrics scrape — then **stops the database**
+(readiness must go DOWN, liveness stay UP) and **starts it again** (readiness must recover with no
+backend restart). Containers are removed on exit.
+
+### Results of the run at commit `70419514`
+
+Apple Silicon host, PostGIS image emulated (amd64 on arm64 — slower than a native host), V90, 20 000
+synthetic orders, source 38 MB on disk, dump 1.79 MB (`-Fc`, 2215 TOC entries):
+
+| Step | Seconds |
+|---|---|
+| Flyway V1..V90 on an empty database (backend boot to readiness UP) | 16 |
+| Seed: demo seeds + 20 000 orders | 5 |
+| Backup: fingerprint + `pg_dump -Fc -n tms` + manifest (`pg_dump` alone < 1) | 10 |
+| Restore: `roles.sql` + `pg_restore -j 4` into a fresh cluster | 2 |
+| `verify-restore.sh --baseline` — identical to the source, 32 checks | 9 |
+| Backend boot on the restored database to readiness UP | 12 |
+| Database stopped → readiness DOWN (liveness stayed UP) | 30 |
+| Database started → readiness UP again, no backend restart | 3 |
+
+Source fingerprint (the comparison the restore passed): 91 history rows / V90, 132 tables,
+21 178 rows (`row_counts_md5` identical), 196 policies, 131 RLS tables, extensions `btree_gist,postgis`,
+1677 constraints of which 5 exclusion constraints, 543 indexes, 122 tables readable by `tms_app`.
+
+Negative control (no `roles.sql`): 347 restore errors, and `verify-restore.sh` refused it on 11
+checks — the role, its membership, the policies, the grants, the extensions and the exclusion
+constraints.
+
+**What these numbers are not:** a production estimate. The data set is small; a PRD restore time is
+dominated by the platform (PITR) or by `pg_restore` over the network, and both were not measured.
+Re-run with `--orders 500000` to size a logical restore before go-live.
+
+### Two defects the rehearsal found, both fixed in this branch
+
+1. **A dump of `tms` alone did not restore.** `-n tms` excludes extensions; `btree_gist` (V41, V48)
+   was missing on the target, so `pg_restore` failed on 8 statements and the **exclusion constraints
+   were not created** (`ex_appointment_no_double_booking`: a dock could be double-booked after a
+   restore). `backup-db.sh` now writes `CREATE EXTENSION IF NOT EXISTS` for every source extension into
+   `roles.sql`, and `verify-restore.sh` fingerprints `extensions`, `constraints`,
+   `exclusion_constraints` and `indexes`.
+2. **Flyway was silent in the `prod` log** (`root: WARN`), so the lines §8 tells an operator to find
+   never appeared. `application-prod.yml` now sets `org.flywaydb: INFO`.
+
+### Observed: readiness with the database down takes ~30 s to answer
+
+With the database stopped, `/actuator/health/readiness` answered `503` only after Hikari's
+`connection-timeout` (30 s). A probe with a shorter timeout sees a timeout, which a platform treats as
+a failure all the same; nothing to change, but do not read a slow readiness as "the app is hung".
+
+### §1's marks, updated
+
+| Claim | Status now |
+|---|---|
+| §5 (create the role **before** restoring) | **VERIFIED as a sequence** 2026-11-30, `rehearse-restore.sh`, PostgreSQL 17 + PostGIS 3.5 (emulated amd64) |
+| `scripts/ops/verify-restore.sh` | **VERIFIED** against a database, both directions (passes a good restore with the baseline; fails the restore without `tms_app`) |
+| Restore of a `-n tms` dump with `pg_restore -j 4` | **VERIFIED** (with `roles.sql` carrying the extensions) |
+| A backend booting on a restored database: validates, migrates nothing, `'tms_app' can be entered`, readiness UP | **VERIFIED** with the current build (readiness now includes `tenantRuntimeRole` and `db`) |
+| Any restore on QAS / Supabase; PITR | **Still NOT VERIFIED** |

@@ -84,7 +84,7 @@ class MeteredStopSequenceGuardrailTest {
         };
         AiProperties properties = AiProperties.defaults();
         AiAssistant assistant = new AiAssistant(port, on, ledger, new AiResponseCache(properties, CLOCK), properties,
-                new AuditActorProvider(), CLOCK, switches);
+                new AuditActorProvider(), CLOCK, switches, new io.micrometer.core.instrument.simple.SimpleMeterRegistry());
         StopSequenceAdvisorPort provider = new StopSequenceAdvisorPort() {
             @Override
             public void requireAvailable(CompanyScope scope) {

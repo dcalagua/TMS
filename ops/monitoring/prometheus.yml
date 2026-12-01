@@ -1,0 +1,72 @@
+# TMS by EBIM - example Prometheus configuration (scrape + rules). NOT deployed anywhere yet: this is
+# what a Prometheus (or Grafana Alloy / Grafana Cloud "Metrics endpoint" integration) needs to watch
+# QAS and PRD. Checked with: promtool check config ops/monitoring/prometheus.yml.
+#
+# Credentials are FILES, never values in this file:
+#   /etc/prometheus/secrets/tms-qas-scrape-token   = TMS_METRICS_SCRAPE_TOKEN of the QAS service
+#   /etc/prometheus/secrets/tms-prd-scrape-token   = TMS_METRICS_SCRAPE_TOKEN of the PRD service
+# Different tokens per environment (docs/environments/PRD.md, secrets inventory).
+#
+# Hosts are placeholders: replace <qas-api-host> / <prd-api-host> with the Render service hosts.
+
+global:
+  scrape_interval: 30s
+  evaluation_interval: 30s
+
+rule_files:
+  - alerts.yml
+
+# alerting:
+#   alertmanagers:
+#     - static_configs:
+#         - targets: ["alertmanager:9093"]
+
+scrape_configs:
+  # The metrics themselves. A 404 here is a missing/wrong token (the endpoint answers 404 to every
+  # refusal), not a missing route.
+  - job_name: tms-api
+    scheme: https
+    metrics_path: /actuator/prometheus
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/secrets/tms-qas-scrape-token
+    static_configs:
+      - targets: ["<qas-api-host>:443"]
+        labels:
+          environment: qas
+
+  - job_name: tms-api-prd
+    scheme: https
+    metrics_path: /actuator/prometheus
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/secrets/tms-prd-scrape-token
+    static_configs:
+      - targets: ["<prd-api-host>:443"]
+        labels:
+          environment: prd
+    # One job name for both environments in the rules: alerts.yml selects job="tms-api".
+    relabel_configs:
+      - target_label: job
+        replacement: tms-api
+
+  # Readiness, the same URL Render's health check reads, through a blackbox exporter (module http_2xx).
+  # Anonymous by design: the probe needs no credential.
+  - job_name: tms-readiness
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets: ["https://<qas-api-host>/actuator/health/readiness"]
+        labels:
+          environment: qas
+      - targets: ["https://<prd-api-host>/actuator/health/readiness"]
+        labels:
+          environment: prd
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox-exporter:9115

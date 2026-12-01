@@ -73,3 +73,16 @@ logging:
   level:
     root: WARN
     com.ebim.tms: INFO
+    # Flyway's "Successfully validated N migrations" / "Migrating schema to version ..." / "Schema is up
+    # to date" are the deploy log's record of what a boot did to the schema, and the lines
+    # BACKUP_AND_RESTORE.md section 8 tells an operator to find. Under root WARN they were silent.
+    # A handful of lines per boot.
+    org.flywaydb: INFO
+  structured:
+    format:
+      # One JSON object per line instead of the text pattern, for a log platform that indexes fields
+      # (Render log streams to Datadog, Grafana Loki, Better Stack...). TMS_LOG_FORMAT=ecs (Elastic
+      # Common Schema) or logstash; empty - the default - keeps the human-readable pattern, which is
+      # what the Render console shows best. The correlation id travels either way: it is in the MDC,
+      # and both JSON formats publish the MDC as fields.
+      console: ${TMS_LOG_FORMAT:}

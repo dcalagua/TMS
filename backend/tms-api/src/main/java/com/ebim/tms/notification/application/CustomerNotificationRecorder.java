@@ -36,6 +36,12 @@ public class CustomerNotificationRecorder implements CustomerNotificationPublish
 
     private static final Logger log = LoggerFactory.getLogger(CustomerNotificationRecorder.class);
 
+    /** Messages written to the outbox in the business transaction. */
+    static final String QUEUED_METRIC = "tms.customer_notification.queued";
+
+    /** Outbox inserts that failed; the business change still stood (ADR-032 decision 3). */
+    static final String QUEUE_FAILED_METRIC = "tms.customer_notification.queue_failed";
+
     private final CustomerNotificationOutbox outbox;
     private final MeterRegistry meterRegistry;
 
@@ -52,12 +58,12 @@ public class CustomerNotificationRecorder implements CustomerNotificationPublish
         try {
             int queued = outbox.inSavepoint(() -> queue(scope, notices));
             if (queued > 0) {
-                meterRegistry.counter("tms.customer_notification.queued").increment(queued);
+                meterRegistry.counter(QUEUED_METRIC).increment(queued);
             }
         } catch (RuntimeException failure) {
             // The by-product never takes the fact down with it (ADR-032 decision 3). The savepoint has
             // already undone whatever this got as far as writing.
-            meterRegistry.counter("tms.customer_notification.queue_failed").increment();
+            meterRegistry.counter(QUEUE_FAILED_METRIC).increment();
             log.warn("Customer notifications for company {} could not be queued; the business change stands",
                     scope.companyId(), failure);
         }

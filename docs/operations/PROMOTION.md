@@ -24,9 +24,11 @@
 | Frontend | AWS Amplify, `amplify.yml`, `appRoot: frontend/tms-web` | a push to the branch **connected in the Amplify console** |
 | Schema | Flyway, inside the backend process, at startup | the backend starting |
 
-**The deploy trigger is a push.** `render.yaml` declares no `branch:` and `amplify.yml` cannot
-declare one, so which branch deploys where is a dashboard setting in each console and is not
-knowable from this repository. If the two watch different branches, backend and frontend will drift
+**The deploy trigger is a push.** Since E4 `render.yaml` declares `branch: qas` for `tms-api` and
+`branch: main` (with `autoDeployTrigger: checksPass`) for `tms-api-prd` — but the QAS service was
+created by hand and Render honours a blueprint only for services it manages, so for QAS the dashboard
+is still the truth until the blueprint is applied. `amplify.yml` cannot declare a branch at all; which
+branch deploys where in Amplify is a console setting, not knowable from this repository. If the two watch different branches, backend and frontend will drift
 and §3.6's smoke is the only thing that would notice.
 
 ### This is not hypothetical: it is the open HIGH finding
@@ -55,9 +57,14 @@ deployed hosts, plus `tms.flyway_schema_history` for whoever has database access
 
 | Gate | Runs | Refuses | Blind to |
 |---|---|---|---|
-| `.github/workflows/ci.yml` → `backend` | GitHub runner | backend that does not compile, or any failing test — Testcontainers included, because the runner has Docker | anything about a deployed environment |
-| `ci.yml` → `frontend` | GitHub runner | type errors, lint, failing unit tests, and a build whose `VITE_*` configuration is not publishable | whether the **Amplify** panel has those variables |
-| `ci.yml` → `e2e` | GitHub runner | a broken route or console error in the built bundle under `vite preview` | the SPA rewrite — see §4.1 |
+| `.github/workflows/ci.yml` → `migrations` | GitHub runner | a migration renamed, edited or removed relative to the base branch; a gap or duplicate version; a new migration numbered at or below the base's highest | whether the SQL is *right* (that is `backend`) |
+| `ci.yml` → `ops` | GitHub runner | a shell script with shellcheck warnings; an alert rule that does not parse or whose unit test (`alerts.test.yml`) fails; a dashboard query naming an uncatalogued metric | whether anyone receives the alerts |
+| `ci.yml` → `backend` | GitHub runner | backend that does not compile, or any failing test — Testcontainers included, because the runner has Docker — **and a run in which no integration test reached PostgreSQL** | anything about a deployed environment |
+| `ci.yml` → `frontend` | GitHub runner | type errors, lint, failing unit tests, a `VITE_*` gate that is not fail-closed, a build whose configuration is not publishable, a bundle without its release stamp | whether the **Amplify** panel has those variables |
+| `ci.yml` → `e2e` | GitHub runner | a broken route or console error in the built bundle under `vite preview` | the SPA rewrite — see §4.1; the 7 authenticated specs (no credentials in CI) |
+| `ci.yml` → `security` | GitHub runner | a production npm dependency with a high/critical advisory; a Maven or npm dependency with a **fixable** high/critical CVE (Trivy) | unfixed CVEs (`--ignore-unfixed`); the container base image |
+| `ci.yml` → `CI` | GitHub runner | any of the six jobs above failing, skipped or cancelled — **the one check to require** in branch protection | — |
+| `codeql.yml` | GitHub runner | nothing yet: not required (private repos need GitHub Code Security). Results land in *Security → Code scanning* | — |
 | `scripts/ci/check-frontend-env.sh` | Amplify build, pre-build | a build with no/loopback/mis-suffixed `VITE_API_BASE_URL`, or a service-role key in `VITE_SUPABASE_ANON_KEY` | nothing about the backend |
 | `scripts/ci/assert-frontend-bundle.sh` | Amplify build, post-build | an artefact whose compiled JS does not contain the configured API URL, or that carries no `release.json` | whether the API URL is *correct*, only that it was compiled in |
 | Flyway, `validate-on-migrate: true` | backend startup | an edited applied migration, or a failed migration — the process does not start | nothing; this one is absolute |
@@ -82,11 +89,11 @@ Run in this order. Each step's failure mode is what makes the order the right on
 
 ### 3.1 Validate on `dev`
 
-    scripts/check-all.sh          # locally, where Docker and Node allow it
+    scripts/ci/local-ci.sh        # every job of ci.yml, same commands, locally (~20 min with the backend)
     # or: read the CI run for the dev commit
 
-**Fails closed:** the workflow's `ci` job requires `backend`, `frontend` and `e2e` all to have
-*passed* — a skipped or cancelled job reads as a failure, not a pass.
+**Fails closed:** the workflow's `CI` job requires `migrations`, `ops`, `backend`, `frontend`, `e2e`
+and `security` all to have *passed* — a skipped or cancelled job reads as a failure, not a pass.
 
 ### 3.2 Promote
 
@@ -143,12 +150,18 @@ serving the application document.
 
 Non-zero exit means **do not promote further and do not announce the release.**
 
-### 3.7 `main`
+### 3.7 `main` → PRD
 
-`main` is 102 commits behind `dev` and no environment is provisioned from it. `scripts/promote.sh
---to main` works and refuses the same things, but there is nothing at the other end yet. PROD will
-be a **different** Supabase project (`docs/environments/QAS.md`), and until it exists a promotion
-to `main` is a bookkeeping act, not a deployment.
+`main` is the PRD branch: Render `tms-api-prd` deploys it **only after the commit's GitHub checks
+pass** (`render.yaml`, `autoDeployTrigger: checksPass`), and Amplify builds it with PRD's `VITE_*`
+and the `TMS_EXPECTED_*` pins that refuse QAS values. PRD does not exist yet: creating it is
+`docs/environments/PRD.md`, with its secrets inventory and go-live checklist. Until it exists a
+promotion to `main` is a bookkeeping act, not a deployment.
+
+    scripts/promote.sh --from qas --to main          # inspect
+    scripts/promote.sh --from qas --to main --push   # only with the go-live checklist (PRD.md §9) signed
+
+Rolling back a bad PRD deploy: `docs/operations/ROLLBACK.md`.
 
 ## 4. The two things this repository cannot express, and the exact console actions
 
@@ -273,10 +286,12 @@ Recorded here rather than left to be discovered.
 2. **The 7 authenticated E2E specs have never executed against a real environment.** They skip
    themselves visibly without `E2E_USER_EMAIL` / `E2E_USER_PASSWORD`, which is the right default,
    but it means the smoke in §3.6 covers no logged-in screen.
-3. **No rollback has ever been performed**, and a build older than the current schema is only
-   *expected* to tolerate it.
-4. **Nothing watches `/actuator/metrics`.** The smoke is a moment, not monitoring.
-5. **The CI workflow has never run.** It was written against GitHub's documented runner images —
-   Docker present on `ubuntu-latest`, Node and Java from the setup actions — and could not be
-   executed from the machine it was written on, which has Node 18 and no Docker. Expect the first
-   run to find something.
+3. **No rollback has ever been performed on a platform.** `ROLLBACK.md` and
+   `scripts/ops/rollback-render.sh` describe and script it; `rehearse-restore.sh` showed a build boots
+   on a schema it did not migrate. A rollback in QAS, on purpose, is still owed (roadmap H0-9).
+4. **Alerts are written, not deployed.** `/actuator/prometheus` (token-protected), `ops/monitoring/`
+   alert rules with unit tests and a dashboard exist; no Prometheus scrapes QAS or PRD yet.
+5. **The CI workflow has not run on GitHub.** It was replicated step by step with
+   `scripts/ci/local-ci.sh` on 2026-11-30 (results in `DEPLOY_CHECKLIST_2026-12_TMS_VS_DRIVIN.md` §0) and
+   validated with `actionlint`. What a runner can still surface: action versions, runner image
+   differences, Trivy reaching Maven Central, and the CodeQL licence on a private repository.
