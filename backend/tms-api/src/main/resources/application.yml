@@ -144,6 +144,26 @@ tms:
         # Turn it on per deployment with TMS_TENDER_WATERFALL_AUTO_ADVANCE_ENABLED=true.
         enabled: ${TMS_TENDER_WATERFALL_AUTO_ADVANCE_ENABLED:false}
         interval: ${TMS_TENDER_WATERFALL_AUTO_ADVANCE_INTERVAL:1m}
+    optimization:
+      # Route optimisation (ADR-034 and its scale addendum). The search ceiling grows with the day:
+      # time-limit for up to 100 stops, plus time-limit-per-hundred-jobs per extra hundred, never
+      # above max-time-limit (100 stops 10 s, 800 stops 24 s). From partition-from-jobs stops a day is
+      # split into zones of about jobs-per-partition, solved side by side on `parallelism` threads
+      # (0 = min(4, processors)); every search stays single-threaded and seeded.
+      time-limit: ${TMS_PLANNING_OPTIMIZATION_TIME_LIMIT:10s}
+      time-limit-per-hundred-jobs: ${TMS_PLANNING_OPTIMIZATION_TIME_LIMIT_PER_HUNDRED_JOBS:2s}
+      max-time-limit: ${TMS_PLANNING_OPTIMIZATION_MAX_TIME_LIMIT:30s}
+      partition-from-jobs: ${TMS_PLANNING_OPTIMIZATION_PARTITION_FROM_JOBS:300}
+      jobs-per-partition: ${TMS_PLANNING_OPTIMIZATION_JOBS_PER_PARTITION:200}
+      parallelism: ${TMS_PLANNING_OPTIMIZATION_PARALLELISM:0}
+    fleet-simulation:
+      # The fleet simulator (ADR-040). Synchronous with a hard cap: the budget is shared across the
+      # scenarios as each search's ceiling, and a scenario still running past it is TIMED_OUT.
+      max-scenarios: ${TMS_FLEET_SIMULATION_MAX_SCENARIOS:8}
+      total-budget: ${TMS_FLEET_SIMULATION_TOTAL_BUDGET:60s}
+      parallelism: ${TMS_FLEET_SIMULATION_PARALLELISM:2}
+      min-scenario-time-limit: ${TMS_FLEET_SIMULATION_MIN_SCENARIO_TIME_LIMIT:3s}
+      max-fleet-size: ${TMS_FLEET_SIMULATION_MAX_FLEET_SIZE:200}
   settlement:
     # Payment terms of a carrier invoice (ADR-023 section 2, V67, D-06): what a carrier without its
     # own terms gets when its company has no default either. due_date = invoice_date + terms, frozen
@@ -510,6 +530,14 @@ tms:
     # OSRM server the deployment runs itself (no API key); whatever it cannot answer - down, slow,
     # no road - falls back to the estimate, and a planning run never fails for it.
     provider: ${TMS_ROUTING_PROVIDER:GEODESIC}
+    # ADR-034 scale addendum. matrix-limit: legs of one matrix that go through the cache and the
+    # provider (default 250 000 = a 500-place day, ceiling 1 000 000); beyond it, the local estimate
+    # (FALLBACK) - never "no distance". Above matrix-bulk-threshold legs the cache is read/written in
+    # blocks and the provider asked matrix-chunk-origins rows at a time; with no road provider a
+    # large matrix touches no table at all.
+    matrix-limit: ${TMS_ROUTING_MATRIX_LIMIT:250000}
+    matrix-bulk-threshold: ${TMS_ROUTING_MATRIX_BULK_THRESHOLD:2500}
+    matrix-chunk-origins: ${TMS_ROUTING_MATRIX_CHUNK_ORIGINS:100}
     osrm:
       # e.g. http://osrm:5000. Blank with provider=OSRM behaves as GEODESIC and logs a warning.
       base-url: ${TMS_ROUTING_OSRM_BASE_URL:}

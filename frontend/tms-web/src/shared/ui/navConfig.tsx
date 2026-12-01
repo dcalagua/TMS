@@ -25,6 +25,7 @@ import {
   VerifiedUserRounded,
   SatelliteAltRounded,
   AutoAwesomeRounded,
+  ScienceRounded,
 } from "@mui/icons-material";
 
 /** Una hoja del menú: una pantalla concreta. */
@@ -85,6 +86,7 @@ export const ICON_TINTS: Record<string, string> = {
   "/orders": "#29B6F6",
   "/scheduling": "#5C6BC0",
   "/planning": "#B085F5",
+  "/planning/fleet-simulator": "#9575CD",
   "/trips": "#66BB6A",
   "/delivery-tracking": "#FF7043",
   "/shipment-tracking": "#EC407A",
@@ -163,6 +165,9 @@ export const NAV_SECTIONS: NavSection[] = [
       // pueden pasar a planificar, cuáles no y por qué.
       { to: "/scheduling", label: "Programación y Liberación", icon: <EventRepeatRounded />, capability: "ORDERS_VIEW" },
       { to: "/planning", label: "Planificación", icon: <ViewKanbanRounded />, capability: "PLANNING_VIEW" },
+      // ADR-040: el día de un plan con otras flotas, lado a lado. Lee lo mismo que el auto-plan.
+      { to: "/planning/fleet-simulator", label: "Simulador de flota", icon: <ScienceRounded />,
+        capability: "PLANNING_VIEW", permission: "orders.order:read" },
       { to: "/trips", label: "Viajes", icon: <MapRounded />, capability: "TRIPS_VIEW" },
       // Justo detrás de Viajes: es el mismo día mirado mientras ocurre. Lee el tablero de la torre
       // de control, así que comparte su capability y no la de Viajes.

@@ -53,6 +53,11 @@ import org.springframework.stereotype.Component;
  * ceiling for a large production day and, when it is what stops the search, the answer may differ
  * between a fast and a slow machine. ADR-034 records that trade.
  *
+ * <p><b>Still one thread at scale.</b> jsprit's own {@code THREADS} option was measured for the
+ * ADR-034 scale addendum: with four threads the same seed and iteration bound gave three different
+ * plans in three runs. A large day is parallelised one level up instead, by
+ * {@code PartitionedRouteSequenceOptimizer}, whose zones are each solved here single-threaded.
+ *
  * <h2>Costs</h2>
  *
  * <p>The objective is kilometres: one unit per km, a hundredth of a unit per driving minute as a
@@ -65,6 +70,9 @@ public class JspritRouteSequenceOptimizer implements RouteSequenceOptimizer {
     public static final String ALGORITHM = "JSPRIT_VRPTW";
 
     private static final double COST_PER_MINUTE = 0.01;
+
+    /** From this many jobs, construction and insertion are tuned for size (ADR-034 scale addendum). */
+    static final int LARGE_PROBLEM_JOBS = 100;
 
     @Override
     public String algorithm() {
@@ -129,8 +137,12 @@ public class JspritRouteSequenceOptimizer implements RouteSequenceOptimizer {
                 .setFleetSize(VehicleRoutingProblem.FleetSize.FINITE)
                 .setRoutingCost(costs.build());
 
+        boolean large = jobs.size() >= LARGE_PROBLEM_JOBS;
         for (VrpProblem.Vehicle vehicle : problem.vehicles()) {
-            VehicleTypeImpl.Builder type = VehicleTypeImpl.Builder.newInstance("type-" + vehicle.id())
+            // On a large day, vehicles with the same capacity share one jsprit type, so a vehicle
+            // switch weighs one candidate per kind of truck instead of one per truck.
+            String typeId = large ? "type-" + java.util.Arrays.toString(vehicle.capacity()) : "type-" + vehicle.id();
+            VehicleTypeImpl.Builder type = VehicleTypeImpl.Builder.newInstance(typeId)
                     .setCostPerDistance(1.0)
                     .setCostPerTransportTime(COST_PER_MINUTE)
                     .setCostPerWaitingTime(0)
@@ -141,7 +153,7 @@ public class JspritRouteSequenceOptimizer implements RouteSequenceOptimizer {
             }
             builder.addVehicle(VehicleImpl.Builder.newInstance(vehicle.id())
                     .setType(type.build())
-                    .setStartLocation(locations[problem.depotIndex()])
+                    .setStartLocation(locations[vehicle.startIn(problem)])
                     .setReturnToDepot(false)
                     .setEarliestStart(vehicle.earliestStart())
                     .setLatestArrival(vehicle.latestEnd())
@@ -168,10 +180,20 @@ public class JspritRouteSequenceOptimizer implements RouteSequenceOptimizer {
         }
 
         VehicleRoutingProblem vrp = builder.build();
-        VehicleRoutingAlgorithm algorithm = Jsprit.Builder.newInstance(vrp)
+        Jsprit.Builder configured = Jsprit.Builder.newInstance(vrp)
                 .setRandom(new Random(settings.seed()))
-                .setProperty(Jsprit.Parameter.THREADS, "1")
-                .buildAlgorithm();
+                .setProperty(Jsprit.Parameter.THREADS, "1");
+        if (jobs.size() >= LARGE_PROBLEM_JOBS) {
+            // ADR-034 scale addendum: the default regret construction re-scores every unassigned
+            // job after each insertion - about 70 s for 800 stops before the first iteration, and
+            // the time limit does not bound construction. Fast regret updates the scores
+            // incrementally (the same insertions, ~12 s at 800 stops), and the spatial filter
+            // tries a job only against the routes near it. Small problems keep the defaults, so
+            // every answer proven on them is unchanged.
+            configured.setProperty(Jsprit.Parameter.FAST_REGRET, "true");
+            configured.setProperty(Jsprit.Parameter.SPATIAL_FILTER, "true");
+        }
+        VehicleRoutingAlgorithm algorithm = configured.buildAlgorithm();
         algorithm.setMaxIterations(settings.maxIterations());
         algorithm.addTerminationCriterion(
                 new IterationWithoutImprovementTermination(settings.maxIterationsWithoutImprovement()));

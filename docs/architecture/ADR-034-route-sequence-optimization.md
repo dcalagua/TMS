@@ -8,7 +8,8 @@
 than scheduling it - stays deferred"; `PlanningEngine`'s and `PlanningMode`'s "OR-Tools is deferred
 by decision" notes
 **Amended by:** ADR-037 (section 5: the pending stops of a trip on the road may be re-sequenced by a
-person; "live re-optimisation of trips in execution" leaves the not-done list)
+person; "live re-optimisation of trips in execution" leaves the not-done list); the scale and multi-depot
+addendum at the end (2026-11-30); ADR-040 (fleet simulator) builds on it
 **Constrained by:** ADR-010 (routing provider port), ADR-011 (stop ETA), ADR-014 (release and
 eligibility), ADR-022 (load geometry), ADR-005 (tenant RLS)
 
@@ -164,3 +165,121 @@ needs `planning.trip:manage` - the authority of the existing stop reorder.
   delivery pairs, return-to-depot costing, per-vehicle shift starts (the run's shift applies to every
   vehicle; `VrpProblem.Vehicle` already carries its own start for when fleet availability does), and
   live re-optimisation of trips in execution (stays out with automatic arrival detection, ADR-011).
+
+## Addendum (2026-11-30) - real scale and multi-depot
+
+**Requirement.** A prospect plans 200-500 stops a day (Grupo Valle Norte: two warehouses, Lurín and
+Callao). Two things broke at that size, and the second hid the first:
+
+1. **A large day was planned without distances.** `RoutingService.matrix` answered at most
+   `tms.routing.matrix-limit` legs (2500, about 50 places) and left the rest absent;
+   `AutoPlanningService` correctly refused to believe half a matrix (an absent leg reads as 0 km) and
+   planned the whole day on `TravelMatrix.EMPTY` - silently, for every engine. Raising the limit was
+   no answer either: the matrix path read and wrote the cache leg by leg through JPA, so a 500-place
+   matrix was half a million round trips and a quarter of a million managed entities.
+2. **jsprit did not finish.** Its default regret construction re-scores every unassigned job after
+   each insertion and is not bounded by the time limit: 800 stops took 81 s before answering.
+
+### Decisions
+
+* **Every leg has a distance.** `matrix-limit` defaults to 250 000 legs (a 500-place day; ceiling
+  1 000 000, `AutoPlanningService`'s own 1000-order cap). Legs beyond it are the local geodesic
+  estimate - never cached, never sent to a vendor, marked `FALLBACK` and counted
+  (`tms.routing.lookups{outcome=over-budget-estimated}`) - instead of absent. `PlanningTravelResolver`
+  (shared by auto-plan, the engine comparison and the fleet simulator, ADR-040) fills any leg routing
+  still left out with `quickEstimate`; only a leg nobody can even estimate drops the day to no
+  distances, as before. The proposal's `distanceEstimated` says what the figures are.
+* **A bulk matrix path** above `matrix-bulk-threshold` (2500 legs, so every matrix the product asked
+  before keeps its proven leg-by-leg path): with no road provider the matrix is computed in memory and
+  touches no table (a cached straight line costs more to read than to recompute); with a provider,
+  the cache is read per block of 100 origins in one statement each and written in one batched
+  `INSERT ... ON CONFLICT` on `uq_travel_estimate_leg`'s columns (`TravelEstimateBulkStore`, plain
+  JDBC, nothing left in the persistence context, a race refreshes instead of aborting the
+  transaction), and the provider is asked `matrix-chunk-origins` (100) whole rows at a time, so one
+  failing request degrades only its own rows to the estimate. Read-only transactions write nothing,
+  as before. Estimates in a bulk matrix share one timestamp and cached `Duration`s: a 640 800-leg
+  matrix holds in about 80 MB (153 MB before sharing them).
+* **jsprit tuned for size** from 100 jobs: fast regret (incremental insertion scores - the same
+  insertions, an order of magnitude faster), spatial filter (a job is tried against nearby routes
+  only), and vehicles of the same capacity share one jsprit type. Small problems keep the defaults, so
+  every answer proven on them is unchanged.
+* **No `THREADS > 1`.** Measured: 300 stops, the same seed and iteration bound, four threads - three
+  runs, three different plans (934, 882, 952 km); one thread - three identical plans. A planner who
+  presses "plan" twice must get the same answer.
+* **Zones instead** (`PartitionedRouteSequenceOptimizer`, the injected `RouteSequenceOptimizer`, a
+  decorator in front of jsprit). From `partition-from-jobs` (300) the day is split - by depot first
+  (each job to its nearest depot), then into balanced zones of about `jobs-per-partition` (200):
+  farthest-first seeds on the matrix, regret-ordered assignment with a 15 % balance cap, three
+  medoid refinements. The fleet is shared by need (the larger of a zone's share of stops and of
+  demand in the scarcest dimension; largest remainder; at least one truck each; handed out in fleet
+  order so every zone gets a mix of sizes). Zones are solved in parallel on a fixed pool
+  (`parallelism`, default min(4, processors)), each single-threaded and seeded - deterministic as a
+  whole - and whatever a zone could not place is retried on the trucks no zone used. The cost is
+  the zone boundary; the benchmark below shows it is smaller than what the extra search buys.
+* **The ceiling scales with the day:** `time-limit` (10 s) for up to 100 jobs, plus
+  `time-limit-per-hundred-jobs` (2 s) per extra hundred, at most `max-time-limit` (30 s). With zones
+  the ceiling applies to each zone, concurrently.
+* **Multi-depot.** `VrpProblem.Vehicle.startIndex` (null = the problem's depot) and
+  `PlanningInput.vehicleOrigins` (vehicle -> depot; empty for every real planning run, which has one
+  origin). `OPTIMIZED_VRP_V1` adds every depot to its locations and starts each truck at its own;
+  `ProposalMeter` and `ProposalPricer` drive and price each trip from its vehicle's depot
+  (`PlanningInput.originOf`). Planning runs stay one per origin - Lurín and Callao plan their own runs
+  and share the fleet through the "free vehicle" rule - and the fleet simulator's second-depot scenario
+  (ADR-040) is the first caller that plans one fleet out of two warehouses.
+
+### Benchmark
+
+`VrpScaleBenchmarkTest` (`SyntheticPlanningDay`: metropolitan Lima, depot Lurín, one order per stop,
+a third with a morning or afternoon window, 30-450 kg, 12 min service, trucks of 4/6/8 t, eight
+corridors fanning out of the depot for `HEURISTIC_V1`, seed 42), geodesic distances through the
+production chain (`RoutingService.matrix` -> `PlanningTravelResolver`), production defaults. A 100-stop
+iteration-bounded version runs in CI (`ciSizedDay`, ~2 s); the full run is manual:
+
+```bash
+cd backend/tms-api
+./mvnw test -Dtest=VrpScaleBenchmarkTest -Dtms.benchmark=full -Dtms.benchmark.mono=true
+# writes target/vrp-benchmark.md; -Dtms.benchmark.sizes=500,800 to run some sizes only
+```
+
+Measured 2026-11-30 on an 18-core Apple laptop, JDK 21:
+
+| Stops | Trucks | Matrix legs | Matrix ms | Matrix MB | `HEURISTIC_V1` km | V1 late | `OPTIMIZED_VRP_V1` km | Trips | Late | Unplanned | Solve s | Peak heap MB | km vs V1 | Whole-day km | Whole-day s |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 100 | 10 | 10 100 | 45 | 1 | 711 | 4 | 417 | 6 | 0 | 0 | 5.3 | 265 | -41 % | 417 | 5.0 |
+| 300 | 20 | 90 300 | 63 | 10 | 2 237 | 23 | 837 | 13 | 0 | 0 | 13.2 | 729 | -63 % | 871 | 14.5 |
+| 500 | 30 | 250 500 | 288 | 29 | 3 729 | 48 | 1 241 | 19 | 0 | 0 | 18.3 | 1 036 | -67 % | 1 324 | 19.8 |
+| 800 | 40 | 640 800 | 861 | 80 | 6 185 | 74 | 1 841 | 32 | 0 | 0 | 21.3 | 1 174 | -70 % | 1 895 | 25.4 |
+| 800 (`-Xmx768m`) | 40 | 640 800 | 644 | 74 | 6 185 | 74 | 1 842 | 32 | 0 | 0 | 15.7 | 473 | -70 % | - | - |
+
+Solve time varies a few seconds with machine load (the same 800-stop day measured 16.8 s on a quieter
+run): the time limit, not the iteration bound, ends a search this large - the trade section 3 states.
+
+"Whole day" is the same tuned jsprit without zones. Before this addendum, with the same matrix forced
+complete, `OPTIMIZED_VRP_V1` took 10.4 s / 13.2 s / 27.0 s / 81.5 s for 100 / 300 / 500 / 800 stops
+(417 / 965 / 1 601 / 2 579 km) - and in production every day above ~50 places had no distances at
+all. Peak heap is the JVM's high-water mark during the solve (garbage included, so it tracks the heap
+the JVM was given); the last row is the 800-stop day under `-DargLine=-Xmx768m`, which completes
+with the same plan.
+
+### Configuration
+
+| Property | Env | Default |
+|---|---|---|
+| `tms.routing.matrix-limit` | `TMS_ROUTING_MATRIX_LIMIT` | `250000` (max 1 000 000) |
+| `tms.routing.matrix-bulk-threshold` | `TMS_ROUTING_MATRIX_BULK_THRESHOLD` | `2500` |
+| `tms.routing.matrix-chunk-origins` | `TMS_ROUTING_MATRIX_CHUNK_ORIGINS` | `100` |
+| `tms.planning.optimization.time-limit` | `TMS_PLANNING_OPTIMIZATION_TIME_LIMIT` | `10s` |
+| `tms.planning.optimization.time-limit-per-hundred-jobs` | `..._TIME_LIMIT_PER_HUNDRED_JOBS` | `2s` |
+| `tms.planning.optimization.max-time-limit` | `TMS_PLANNING_OPTIMIZATION_MAX_TIME_LIMIT` | `30s` |
+| `tms.planning.optimization.partition-from-jobs` | `..._PARTITION_FROM_JOBS` | `300` |
+| `tms.planning.optimization.jobs-per-partition` | `..._JOBS_PER_PARTITION` | `200` |
+| `tms.planning.optimization.parallelism` | `TMS_PLANNING_OPTIMIZATION_PARALLELISM` | `0` = min(4, processors) |
+
+No migration, no new permission, no new metric name (new `outcome` tags on `tms.routing.lookups`:
+`over-budget-estimated`, `bulk-estimated`).
+
+### Still not done
+
+Road distances at this size still need a road provider (OSRM, ADR-010 addendum); the estimate is
+honest but straight-line. Driver breaks, split deliveries, pickup-and-delivery pairs and
+return-to-depot costing stay out, as in section "Consequences".

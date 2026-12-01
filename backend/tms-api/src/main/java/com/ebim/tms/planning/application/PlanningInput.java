@@ -57,7 +57,15 @@ public record PlanningInput(
          * so an engine re-stacks each order for the height of the vehicle it is trying - through
          * {@link #loadOn}, never by hand. Absent means "nothing to re-stack": the stored figures hold.
          */
-        Map<UUID, OrderGeometryProfile> geometry) {
+        Map<UUID, OrderGeometryProfile> geometry,
+        /**
+         * The depot a vehicle leaves from when it is not {@code originId}, by vehicle id (ADR-034
+         * scale addendum, multi-depot). Empty for every real planning run - a run has one origin -
+         * and filled by the fleet simulator's "second depot" scenario. Only {@code OPTIMIZED_VRP_V1}
+         * plans with it; every measurement ({@link ProposalMeter}, {@code ProposalPricer}) drives a
+         * trip from {@link #originOf} its vehicle.
+         */
+        Map<UUID, UUID> vehicleOrigins) {
 
     public PlanningInput {
         orders = List.copyOf(orders);
@@ -68,6 +76,21 @@ public record PlanningInput(
                 : Map.copyOf(serviceMinutesByLocation);
         shift = shift == null ? PlanningShift.DEFAULT : shift;
         geometry = geometry == null ? Map.of() : Map.copyOf(geometry);
+        vehicleOrigins = vehicleOrigins == null ? Map.of() : Map.copyOf(vehicleOrigins);
+    }
+
+    /** The single-depot shape every planning run has. */
+    public PlanningInput(UUID originId, LocalDate planningDate, List<PlannableOrder> orders,
+            List<VehicleCapacityReference> vehicles, List<RouteTemplate> routes, TravelMatrix travel,
+            Map<UUID, Integer> serviceMinutesByLocation, PlanningShift shift,
+            Map<UUID, OrderGeometryProfile> geometry) {
+        this(originId, planningDate, orders, vehicles, routes, travel, serviceMinutesByLocation, shift, geometry,
+                Map.of());
+    }
+
+    /** Where {@code vehicleId} leaves from: its own depot when it has one, else the run's origin. */
+    public UUID originOf(UUID vehicleId) {
+        return vehicleId == null ? originId : vehicleOrigins.getOrDefault(vehicleId, originId);
     }
 
     /** The JOB 05 shape: no geometry profiles, so every order counts its stored figures. */
@@ -93,7 +116,14 @@ public record PlanningInput(
     /** The same orders, vehicles and routes with geometry profiles - what a geometry test needs and nothing else. */
     public PlanningInput withGeometry(Map<UUID, OrderGeometryProfile> profiles) {
         return new PlanningInput(originId, planningDate, orders, vehicles, routes, travel, serviceMinutesByLocation,
-                shift, profiles);
+                shift, profiles, vehicleOrigins);
+    }
+
+    /** The same day with other orders, another fleet and other depots - one fleet-simulator scenario. */
+    public PlanningInput withScenario(List<PlannableOrder> someOrders, List<VehicleCapacityReference> someVehicles,
+            Map<UUID, UUID> someVehicleOrigins) {
+        return new PlanningInput(originId, planningDate, someOrders, someVehicles, routes, travel,
+                serviceMinutesByLocation, shift, geometry, someVehicleOrigins);
     }
 
     /**

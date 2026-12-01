@@ -130,6 +130,13 @@ on undercounted driving time. No distances is a supported, tested state (§7); a
 not. The run still plans, the log says why it lost its distances, and raising
 `tms.routing.matrix-limit` (hard ceiling 10 000, i.e. 100 places) is the deployment-side answer.
 
+**Superseded by the ADR-034 scale addendum (2026-11-30).** `matrix-limit` now defaults to 250 000
+legs (a 500-place day, ceiling 1 000 000), and the legs beyond it are no longer absent: they are the
+local geodesic estimate, uncached and marked `FALLBACK` (`outcome="over-budget-estimated"`).
+`PlanningTravelResolver` fills any leg still missing the same way, so a large day is planned on
+estimated distances - flagged `distanceEstimated` - instead of on none. Only a leg that cannot even be
+estimated still drops the day to `TravelMatrix.EMPTY`, for the reason above.
+
 ## 7. Degrading without distances
 
 A company whose locations are not geocoded must still be able to plan. With `TravelMatrix.EMPTY`:
