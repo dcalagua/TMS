@@ -50,6 +50,20 @@ public interface RoutingPort {
     Map<Leg, TravelEstimate> matrix(UUID companyId, List<GeoPoint> origins, List<GeoPoint> destinations);
 
     /**
+     * {@link #estimate} for a known list of legs - a trip's run, origin to last stop - answered in one
+     * cache read rather than one per leg (workstream E2: the trip workspace read the cache once per
+     * stop, ~30 statements per view). Each leg's answer is the one {@link #estimate} gives it; a leg
+     * this port cannot measure is absent. The default asks leg by leg.
+     */
+    default Map<Leg, TravelEstimate> legs(UUID companyId, List<Leg> legs) {
+        Map<Leg, TravelEstimate> answers = new java.util.LinkedHashMap<>();
+        for (Leg leg : legs) {
+            estimate(companyId, leg.origin(), leg.destination()).ifPresent(answer -> answers.put(leg, answer));
+        }
+        return answers;
+    }
+
+    /**
      * A local, uncached estimate from a point that moves (ADR-033): a vehicle's last reported
      * position to its next stop.
      *

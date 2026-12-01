@@ -43,6 +43,9 @@ class TripRoutingServiceTest {
     @BeforeEach
     void setUp() {
         routingPort = mock(RoutingPort.class);
+        // The batched form (workstream E2) answers leg by leg through estimate, as the port's default does.
+        org.mockito.Mockito.when(routingPort.legs(org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any())).thenCallRealMethod();
         service = new TripRoutingService(routingPort);
     }
 

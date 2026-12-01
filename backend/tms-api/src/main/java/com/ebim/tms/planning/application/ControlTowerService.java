@@ -289,14 +289,17 @@ public class ControlTowerService {
         // joined in SQL - the boundary ModuleBoundaryTest enforces. Asked at the shipment's own
         // planned departure and not at now(): a truck free this minute and in the workshop at 14:00
         // still cannot run a 14:00 shipment, and that is the one a dispatcher needs to hear about.
-        for (Trip trip : tripRepository.findAwaitingDepartureWithResourcesForDay(
-                scope.companyId(), date, BLOCKABLE_STATES)) {
-            if (trip.plannedDepartureAt() == null) {
-                continue;
+        // One read for every shipment of the day (workstream E2): asked one at a time this was one
+        // query per shipment awaiting departure - 300 on a full fleet, on the screen that refreshes
+        // every minute and feeds the navigation counters of every signed-in user.
+        List<Trip> awaiting = tripRepository.findAwaitingDepartureWithResourcesForDay(
+                scope.companyId(), date, BLOCKABLE_STATES);
+        Map<UUID, DispatchReadiness.Blocker> unavailable = readiness.resourcesAtPlannedDeparture(scope, awaiting);
+        for (Trip trip : awaiting) {
+            DispatchReadiness.Blocker blocker = unavailable.get(trip.id());
+            if (blocker != null) {
+                blockers.add(toBlockerView(trip, blocker));
             }
-            readiness.evaluate(scope, trip, trip.plannedDepartureAt(),
-                            EnumSet.of(DispatchReadiness.Check.RESOURCES_AVAILABLE))
-                    .forEach(blocker -> blockers.add(toBlockerView(trip, blocker)));
         }
 
         // Capped like every other panel, with the true total travelling in the summary - so a

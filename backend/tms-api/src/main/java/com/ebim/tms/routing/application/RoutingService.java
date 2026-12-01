@@ -119,6 +119,45 @@ public class RoutingService implements RoutingPort {
         return Optional.of(resolve(companyId, origin, destination));
     }
 
+    /**
+     * The legs of one run in one cache read (workstream E2). Hits are exactly what {@link #estimate}
+     * returns from the cache; a miss is computed and stored as {@link #estimate} would (the store is
+     * skipped in a read-only transaction, as it always was), without a second read per leg.
+     */
+    @Override
+    @Transactional
+    public Map<Leg, TravelEstimate> legs(UUID companyId, List<Leg> legs) {
+        Map<Leg, TravelEstimate> answers = new LinkedHashMap<>();
+        if (legs.isEmpty()) {
+            return answers;
+        }
+        RoutingProviderAdapter provider = firstAvailableAdapter();
+        String providerName = provider == null ? fallback.name() : provider.name();
+        OffsetDateTime now = now();
+        List<Leg> distinct = new ArrayList<>(new LinkedHashSet<>(legs));
+        Map<Leg, TravelEstimate> cached = bulkStore.findFresh(companyId, providerName,
+                distinct.stream().filter(leg -> !leg.origin().sameAs(leg.destination())).toList(), now);
+        for (Leg leg : distinct) {
+            if (leg.origin().sameAs(leg.destination())) {
+                count(LOOKUP_METRIC, "same-point");
+                answers.put(leg, TravelEstimate.computed(BigDecimal.ZERO.setScale(3), Duration.ZERO,
+                        fallback.name(), RoutingSource.FALLBACK, now));
+                continue;
+            }
+            TravelEstimate hit = cached.get(leg);
+            if (hit != null) {
+                count(LOOKUP_METRIC, "hit");
+                answers.put(leg, hit);
+                continue;
+            }
+            count(LOOKUP_METRIC, "miss");
+            TravelEstimate computed = atStoredPrecision(compute(provider, leg.origin(), leg.destination()));
+            store(companyId, leg.origin(), leg.destination(), computed, null, providerName, now);
+            answers.put(leg, computed);
+        }
+        return answers;
+    }
+
     /** The local geodesic estimate, never cached and never sent to a vendor (ADR-033). */
     @Override
     public Optional<TravelEstimate> quickEstimate(GeoPoint origin, GeoPoint destination) {

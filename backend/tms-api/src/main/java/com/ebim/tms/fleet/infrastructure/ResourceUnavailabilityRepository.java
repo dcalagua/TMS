@@ -2,6 +2,7 @@ package com.ebim.tms.fleet.infrastructure;
 
 import com.ebim.tms.fleet.domain.ResourceUnavailability;
 import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -50,5 +51,22 @@ public interface ResourceUnavailabilityRepository extends JpaRepository<Resource
             """)
     List<ResourceUnavailability> findOverlapping(@Param("companyId") UUID companyId,
             @Param("vehicleId") UUID vehicleId, @Param("driverId") UUID driverId,
+            @Param("from") OffsetDateTime from, @Param("until") OffsetDateTime until);
+
+    /**
+     * Every block of these vehicles or drivers that overlaps {@code [from, until]} - the batched
+     * form of {@link #findCovering} (workstream E2). The caller narrows each row to its own instant
+     * with {@link ResourceUnavailability#coversInstant}; the window only keeps the read small.
+     * Empty collections are passed as a single impossible id, never as an empty IN list.
+     */
+    @Query("""
+            select b from ResourceUnavailability b
+            where b.companyId = :companyId
+              and b.startsAt <= :until and b.endsAt > :from
+              and (b.vehicleId in :vehicleIds or b.driverId in :driverIds)
+            order by b.endsAt desc
+            """)
+    List<ResourceUnavailability> findOverlappingAny(@Param("companyId") UUID companyId,
+            @Param("vehicleIds") Collection<UUID> vehicleIds, @Param("driverIds") Collection<UUID> driverIds,
             @Param("from") OffsetDateTime from, @Param("until") OffsetDateTime until);
 }

@@ -8,12 +8,14 @@ import com.ebim.tms.shared.reference.DriverReference;
 import com.ebim.tms.shared.reference.FleetCompliancePort;
 import com.ebim.tms.shared.reference.OrderHoldPort;
 import com.ebim.tms.shared.reference.ResourceAvailabilityPort;
+import com.ebim.tms.shared.reference.ResourceBlock;
 import com.ebim.tms.shared.reference.VehicleLookupPort;
 import com.ebim.tms.shared.security.CompanyScope;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -239,13 +241,40 @@ public class DispatchReadiness {
         return committedOrderHolds.onTrips(scope.companyId(), tripIds);
     }
 
+    /**
+     * {@link Check#RESOURCES_AVAILABLE} for many shipments, each at its own planned departure, in one
+     * read (workstream E2). The answer per shipment is the one {@link #evaluate} gives for that check;
+     * a shipment without a planned departure is not asked, exactly as {@code evaluate} skips it.
+     *
+     * @return the blocker per trip id; a free shipment is absent
+     */
+    public Map<UUID, Blocker> resourcesAtPlannedDeparture(CompanyScope scope, Collection<Trip> trips) {
+        Map<UUID, Trip> byId = new LinkedHashMap<>();
+        List<ResourceAvailabilityPort.ResourceCheck> checks = new ArrayList<>();
+        for (Trip trip : trips) {
+            if (trip.plannedDepartureAt() != null) {
+                byId.put(trip.id(), trip);
+                checks.add(new ResourceAvailabilityPort.ResourceCheck(trip.id(), trip.vehicleId(), trip.driverId(),
+                        trip.plannedDepartureAt()));
+            }
+        }
+        Map<UUID, Blocker> blockers = new LinkedHashMap<>();
+        resourceAvailabilityPort.findBlocks(scope.companyId(), checks)
+                .forEach((tripId, block) -> blockers.put(tripId, toBlocker(byId.get(tripId), block)));
+        return blockers;
+    }
+
     /** Neither the vehicle nor the driver may be blocked at {@code at} (V42). */
     Optional<Blocker> resources(CompanyScope scope, Trip trip, OffsetDateTime at) {
         return resourceAvailabilityPort.findBlock(scope.companyId(), trip.vehicleId(), trip.driverId(), at)
-                .map(block -> new Blocker(
-                        "vehicle".equals(block.resource()) ? BlockerCode.VEHICLE_UNAVAILABLE : BlockerCode.DRIVER_UNAVAILABLE,
-                        "Trip " + trip.tripNumber() + " cannot depart: its " + block.resource() + " is unavailable ("
-                                + block.reason() + ") until " + block.endsAt() + ".",
-                        "Unavailable (" + block.reason() + ") until " + block.endsAt() + "."));
+                .map(block -> toBlocker(trip, block));
+    }
+
+    private static Blocker toBlocker(Trip trip, ResourceBlock block) {
+        return new Blocker(
+                "vehicle".equals(block.resource()) ? BlockerCode.VEHICLE_UNAVAILABLE : BlockerCode.DRIVER_UNAVAILABLE,
+                "Trip " + trip.tripNumber() + " cannot depart: its " + block.resource() + " is unavailable ("
+                        + block.reason() + ") until " + block.endsAt() + ".",
+                "Unavailable (" + block.reason() + ") until " + block.endsAt() + ".");
     }
 }

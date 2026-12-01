@@ -87,6 +87,8 @@ class ControlTowerBlockersTest {
         when(exceptionRepository.countByStatusForDay(any(), any(), any())).thenReturn(0L);
         when(exceptionRepository.findByStatusForDay(any(), any(), any(), any())).thenReturn(List.of());
         when(availabilityPort.findBlock(any(), any(), any(), any())).thenReturn(Optional.empty());
+        // The batched form (workstream E2) answers through findBlock, exactly as the port's default does.
+        when(availabilityPort.findBlocks(any(), any())).thenCallRealMethod();
 
         OrderPlanningPort orderPlanningPort = mock(OrderPlanningPort.class);
         when(orderPlanningPort.searchAssignable(any(), any()))
