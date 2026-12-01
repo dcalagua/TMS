@@ -23,6 +23,8 @@ import { t } from "../../lib/i18n";
 import { fmtDateTime, fmtQuantity } from "../../lib/locale";
 import { Money } from "../settlement/Money";
 import { CLAIM_STATUS_TONE, ageLabel, ageTone } from "./claimUi";
+import { IncidentDrawer } from "./IncidentDrawer";
+import { claimIsPrimary } from "./IncidentPlaybook";
 import type { ClaimStatus } from "../../shared/api/claimsApi";
 
 interface Filters {
@@ -68,6 +70,7 @@ export function IncidentsPage() {
   const [defaults] = useState(defaultFilters);
   const [filters, setFilters] = useState<Filters>(defaults);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [opened, setOpened] = useState<IncidentRow | null>(null);
 
   const query: IncidentQuery = {
     status: filters.status as IncidentStatusGroup,
@@ -106,6 +109,7 @@ export function IncidentsPage() {
     try {
       await resolveTripException(companyId, row.tripId, row.id, { notes });
       notifySuccess(t("Incidencia resuelta"), row.shipmentNumber ?? undefined);
+      setOpened((current) => (current?.id === row.id ? null : current));
       refresh();
     } catch (error) {
       notifyError(t("No se pudo completar la acción"), describePlanningError(error as ApiError));
@@ -197,7 +201,7 @@ export function IncidentsPage() {
               {t("Resolver")}
             </Button>
           )}
-          {row.kind === "EXCEPTION" && canOpenClaim && row.carrierId && (
+          {row.kind === "EXCEPTION" && canOpenClaim && row.carrierId && claimIsPrimary(row.type) && (
             <Button size="small" startIcon={<GavelRounded />}
               onClick={(e) => { e.stopPropagation(); navigate(`/settlement/claims?fromException=${row.id}`); }}>
               {t("Abrir reclamo")}
@@ -284,10 +288,24 @@ export function IncidentsPage() {
         isLoading={incidentsQuery.isPending && companyId !== ""}
         error={incidentsQuery.isError ? describeApiError(incidentsQuery.error as ApiError) : null}
         onRetry={() => void incidentsQuery.refetch()}
-        onRowClick={(row) => navigate(row.kind === "CLAIM" ? `/settlement/claims?claim=${row.id}` : `/trips/${row.tripId}`)}
+        onRowClick={(row) => (row.kind === "CLAIM" ? navigate(`/settlement/claims?claim=${row.id}`) : setOpened(row))}
         rowAccent={(row) => (row.open && row.ageDays > 30 ? "error.main" : null)}
         emptyTitle={t("Nada pendiente con estos filtros")}
         emptyMessage={t("Las incidencias se reportan desde el viaje; los reclamos, desde una entrega o una incidencia.")}
+      />
+
+      <IncidentDrawer
+        companyId={companyId}
+        row={opened}
+        canResolve={canResolve}
+        canClaim={canOpenClaim}
+        canChat={canResolve}
+        canReoptimize={hasPermission("planning.trip:read")}
+        canApplyReoptimization={hasPermission("planning.trip:manage")}
+        busy={opened !== null && busyId === opened.id}
+        onResolve={(row) => void resolve(row)}
+        onClose={() => setOpened(null)}
+        onChanged={refresh}
       />
     </>
   );
