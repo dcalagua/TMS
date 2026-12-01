@@ -102,6 +102,7 @@ class AutoPlanningServiceTest {
     /** Fields rather than locals, so a test can say what routing and master data answered. */
     private RoutingPort routingPort;
     private DestinationLookupPort destinationLookupPort;
+    private com.ebim.tms.shared.reference.StopServicePort stopServicePort;
     private OriginLookupPort originLookupPort;
 
     /** Orders the day starts with; the snapshot is built from this list. */
@@ -162,6 +163,8 @@ class AutoPlanningServiceTest {
         // assertion in this class goes on describing exactly the behaviour it always described.
         routingPort = mock(RoutingPort.class);
         when(routingPort.matrix(any(), any(), any())).thenReturn(java.util.Map.of());
+        stopServicePort = mock(com.ebim.tms.shared.reference.StopServicePort.class);
+        when(stopServicePort.findServiceMinutes(any(), any())).thenReturn(java.util.Map.of());
         destinationLookupPort = mock(DestinationLookupPort.class);
         when(destinationLookupPort.findAllInCompany(any(), any())).thenReturn(java.util.Map.of());
         originLookupPort = mock(OriginLookupPort.class);
@@ -181,7 +184,7 @@ class AutoPlanningServiceTest {
                 // back unpriced - which is the honest answer and is asserted in ProposalPricerTest
                 // rather than here.
                 serviceCalendarPort, new ProposalPricer(quotationPort, ownFleetCostingPort), actors, auditRecorder,
-                com.ebim.tms.shared.reference.FleetCompliancePort.NONE);
+                com.ebim.tms.shared.reference.FleetCompliancePort.NONE, stopServicePort);
     }
 
     // --- fixtures ---------------------------------------------------------------------------
@@ -664,6 +667,23 @@ class AutoPlanningServiceTest {
             assertThat(stop.latitude()).isEqualByComparingTo("-16.409047");
             assertThat(stop.longitude()).isEqualByComparingTo("-71.537451");
             assertThat(stop.orderNumbers()).containsExactlyInAnyOrder("TO-a", "TO-b");
+        }
+
+        @Test
+        @DisplayName("each stop's service time counts against the shift: a stop longer than the day is not planned")
+        void serviceTimeCountsAgainstTheShift() {
+            geocodedDay();
+            answerLegs(2);
+            order("a", 1_000);
+            vehicle("truck", 10_000);
+            when(stopServicePort.findServiceMinutes(any(), any()))
+                    .thenReturn(Map.of(id("destination"), 11 * 60));
+
+            AutoPlanView view = service.preview(SCOPE, RUN, "PLANNING_V2");
+
+            assertThat(view.proposed()).isEmpty();
+            assertThat(view.unplanned()).singleElement()
+                    .satisfies(order -> assertThat(order.reason()).isEqualTo("EXCEEDS_SHIFT"));
         }
 
         @Test
