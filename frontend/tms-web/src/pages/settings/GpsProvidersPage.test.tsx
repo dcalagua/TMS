@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GpsConnection, GpsDevices } from "../../shared/api/gpsProvidersApi";
 import { autoAssign, connectionState, duplicateVehicles, webhookUrl } from "./gpsProviders";
+import { searchVendors, vendorInitials, vendorOfConnection } from "./gpsVendorCatalogue";
 
 /**
  * «Proveedores GPS» (V85): la lista con el estado de cada conexión, el alta de Geotab con la prueba y el
@@ -127,6 +128,7 @@ describe("GpsProvidersPage", () => {
   it("connects a Geotab account, tests it and maps the suggested vehicle by plate", async () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Agregar proveedor" }));
+    fireEvent.click(screen.getByRole("button", { name: "Elegir Geotab" }));
 
     fireEvent.change(screen.getByLabelText(/^Nombre\s*\*?$/, { selector: "input" }), { target: { value: "Geotab Norte" } });
     fireEvent.change(screen.getByLabelText("Base de datos"), { target: { value: "acme" } });
@@ -156,8 +158,8 @@ describe("GpsProvidersPage", () => {
   it("creates a generic webhook and shows its signing secret once, with the URL", async () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Agregar proveedor" }));
-    fireEvent.mouseDown(screen.getByRole("combobox", { name: "Proveedor" }));
-    fireEvent.click(within(screen.getByRole("listbox")).getByRole("option", { name: "Webhook genérico" }));
+    fireEvent.click(screen.getByRole("button", { name: "Elegir Otro proveedor (webhook genérico)" }));
+    expect(screen.getByRole("combobox", { name: "Proveedor" })).toHaveTextContent("Webhook genérico");
     fireEvent.change(screen.getByLabelText(/^Nombre\s*\*?$/, { selector: "input" }), { target: { value: "Wisetrack" } });
     fireEvent.change(screen.getByLabelText("Nombre del GPS en el mapa"), { target: { value: "wisetrack" } });
     fireEvent.click(screen.getByRole("button", { name: "Conectar" }));
@@ -184,6 +186,55 @@ describe("GpsProvidersPage", () => {
     renderPage();
     expect(screen.getByText("Sin acceso a los proveedores GPS")).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("catálogo de proveedores (Perú primero)", () => {
+  it("lists the Peruvian providers first, each with its honest connection kind and no logo", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Agregar proveedor" }));
+    expect(screen.getByText("Elija su proveedor")).toBeInTheDocument();
+    const peru = screen.getByRole("region", { name: "Proveedores en Perú" });
+    for (const name of ["Hunter Perú", "Comsatel", "Wisetrack Perú", "Protemax", "Zonar", "Smart-GPS"]) {
+      expect(within(peru).getByText(name)).toBeInTheDocument();
+    }
+    expect(within(peru).getAllByText("Webhook firmado (el proveedor envía las posiciones)")).toHaveLength(6);
+    expect(within(peru).queryByText(/certificad|oficial/i)).toBeNull();
+    expect(document.querySelectorAll("img")).toHaveLength(0);
+    expect(screen.getByText(/SUTRAN/)).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Plataformas globales" })).toHaveTextContent("Geotab");
+  });
+
+  it("searches without accents and offers the generic webhook when nothing matches", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Agregar proveedor" }));
+    fireEvent.change(screen.getByLabelText("Buscar proveedor"), { target: { value: "hunter peru" } });
+    expect(screen.getByRole("button", { name: "Elegir Hunter Perú" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Elegir Comsatel" })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Buscar proveedor"), { target: { value: "zzz" } });
+    expect(screen.getByText(/Ningún proveedor coincide/)).toBeInTheDocument();
+  });
+
+  it("choosing a Peruvian provider pre-fills the webhook, its name and source, and says what to ask for", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Agregar proveedor" }));
+    fireEvent.click(screen.getByRole("button", { name: "Elegir Comsatel" }));
+    expect(screen.getByRole("combobox", { name: "Proveedor" })).toHaveTextContent("Webhook genérico");
+    expect(screen.getByLabelText(/^Nombre\s*\*?$/, { selector: "input" })).toHaveValue("Comsatel");
+    expect(screen.getByLabelText("Nombre del GPS en el mapa")).toHaveValue("comsatel");
+    expect(screen.getByText("Qué pedirle a Comsatel")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Conectar" }));
+    await waitFor(() => expect(callsTo("/gps-connections", "POST")).toHaveLength(1));
+    expect(bodyOf(callsTo("/gps-connections", "POST")[0]))
+      .toMatchObject({ provider: "GENERIC_WEBHOOK", displayName: "Comsatel", sourceSlug: "comsatel" });
+  });
+
+  it("the helpers fold accents, build initials and recognise a vendor by the connection name", () => {
+    expect(searchVendors("protémax").map((vendor) => vendor.id)).toEqual(["protemax"]);
+    expect(vendorInitials("Hunter Perú")).toBe("HP");
+    expect(vendorInitials("Wialon (Gurtam)")).toBe("W");
+    expect(vendorOfConnection("Hunter Perú · flota Lima")?.id).toBe("hunter");
+    expect(vendorOfConnection("Mi GPS")).toBeNull();
   });
 });
 
