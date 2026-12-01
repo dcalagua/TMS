@@ -484,15 +484,29 @@ class Today:
     def runs_today(self):
         return {row[0]: row for row in query(self.stack, f"""
             SELECT notes, id, status FROM tms.planning_run
-            WHERE company_id = '{self.company}' AND planning_date = '{self.anchor}' AND notes LIKE '{MARK}%'""")}
+            WHERE company_id = '{self.company}' AND planning_date = '{self.anchor}' AND notes LIKE '{MARK}%'
+              AND status <> 'CANCELLED'""")}
 
     def run(self, label, origin):
         notes = f"{MARK} {label}"
         existing = self.runs_today().get(notes)
         if existing:
             return existing[1], existing[2], False
-        view = self.planner("POST", "/planning/runs", {"originId": self.ids[("loc", origin)],
-                                                       "planningDate": self.anchor.isoformat(), "notes": notes})
+        try:
+            view = self.planner("POST", "/planning/runs", {"originId": self.ids[("loc", origin)],
+                                                           "planningDate": self.anchor.isoformat(), "notes": notes})
+        except ApiError:
+            # Somebody (a rehearsal) left an empty DRAFT run open for this origin and day: only one may be open,
+            # so the scene adopts it instead of failing.
+            adopted = query(self.stack, f"""
+                SELECT r.id, r.status FROM tms.planning_run r
+                WHERE r.company_id = '{self.company}' AND r.planning_date = '{self.anchor}'
+                  AND r.origin_id = '{self.ids[("loc", origin)]}' AND r.status = 'DRAFT'
+                  AND NOT EXISTS (SELECT 1 FROM tms.trip t WHERE t.planning_run_id = r.id)""")
+            if not adopted:
+                raise
+            say(f"  plan abierto vacío de {origin} reutilizado para «{label}»")
+            return adopted[0][0], adopted[0][1], False
         return view["run"]["id"], view["run"]["status"], True
 
     def trip_of(self, order_code):
