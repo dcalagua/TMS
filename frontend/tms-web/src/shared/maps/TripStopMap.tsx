@@ -3,6 +3,7 @@ import { Alert, Box, Typography, useTheme } from "@mui/material";
 import {
   DARK_TILE_FILTER, DEFAULT_CENTER, L, needsDarkTileFilter, stopIcon, tileLayer, vehicleIcon, ZOOM_COUNTRY,
 } from "./leafletMap";
+import { groupByPosition, sequenceLabel } from "./colocated";
 import { t } from "../../lib/i18n";
 import { WidgetBoundary } from "../errors/WidgetBoundary";
 import type { ComponentProps } from "react";
@@ -147,18 +148,26 @@ function TripStopMapView({
     }
 
     stops.forEach((stop) => {
-      if (stop.latitude === null || stop.longitude === null) return;
-      const position: L.LatLngTuple = [stop.latitude, stop.longitude];
-      path.push(position);
-      const selected = stop.id === selectedStopId;
-      const marker = L.marker(position, {
-        icon: stopIcon(String(stop.sequence), selected, ink),
-        title: stop.label,
-        zIndexOffset: selected ? 400 : 100 + stop.sequence,
-      });
-      marker.on("click", () => onSelectRef.current?.(stop.id));
-      add(marker);
+      if (stop.latitude !== null && stop.longitude !== null) path.push([stop.latitude, stop.longitude]);
     });
+    // Paradas en el mismo punto (los puestos de un mercado): un marcador «3–17» en lugar de quince
+    // apilados. Un clic elige la seleccionada si está en el grupo, si no la primera del grupo.
+    groupByPosition(stops, (stop) => (stop.latitude === null || stop.longitude === null ? null : [stop.latitude, stop.longitude]))
+      .forEach(({ position, items }) => {
+        const selectedStop = items.find((stop) => stop.id === selectedStopId);
+        const first = items[0];
+        const marker = L.marker(position, {
+          icon: stopIcon(sequenceLabel(items.map((stop) => stop.sequence)), !!selectedStop, ink),
+          title: items.length === 1 ? first.label : items.map((stop) => `${stop.sequence}. ${stop.label}`).join("\n"),
+          zIndexOffset: selectedStop ? 400 : 100 + first.sequence,
+        });
+        marker.on("click", () => {
+          // Con el grupo ya elegido, cada clic pasa a la siguiente parada del mismo punto.
+          const at = selectedStop ? items.indexOf(selectedStop) : -1;
+          onSelectRef.current?.(items[(at + 1) % items.length].id);
+        });
+        add(marker);
+      });
 
     // La polilínea va DEBAJO de los marcadores, y nunca incluye al vehículo: une las paradas
     // planificadas en su orden, en líneas rectas, porque una ruta calculada afirmaría un camino

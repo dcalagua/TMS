@@ -24,6 +24,7 @@ import com.ebim.tms.shared.reference.OrderPlanningPort;
 import com.ebim.tms.shared.reference.OriginLookupPort;
 import com.ebim.tms.shared.reference.OrderGeometryProfile;
 import com.ebim.tms.shared.reference.PlannableOrder;
+import com.ebim.tms.shared.reference.StopServicePort;
 import com.ebim.tms.shared.reference.PlannableOrderQuery;
 import com.ebim.tms.shared.reference.RouteTemplate;
 import com.ebim.tms.shared.reference.RouteTemplateLookupPort;
@@ -95,6 +96,8 @@ public class AutoPlanningService {
 
     private final ProposalPricer proposalPricer;
     private final FleetCompliancePort fleetCompliancePort;
+    /** Each destination's service time: what a stop costs the shift besides the drive to it. */
+    private final StopServicePort stopServicePort;
 
     public AutoPlanningService(PlanningRunRepository planningRunRepository, TripRepository tripRepository,
             TripService tripService, PlanningEngines engines, RoutingPort routingPort,
@@ -103,8 +106,9 @@ public class AutoPlanningService {
             VehicleLookupPort vehicleLookupPort, RouteTemplateLookupPort routeTemplateLookupPort,
             ServiceCalendarPort serviceCalendarPort, ProposalPricer proposalPricer,
             AuditActorProvider auditActorProvider,
-            AuditRecorder auditRecorder, FleetCompliancePort fleetCompliancePort) {
+            AuditRecorder auditRecorder, FleetCompliancePort fleetCompliancePort, StopServicePort stopServicePort) {
         this.fleetCompliancePort = fleetCompliancePort;
+        this.stopServicePort = stopServicePort;
         this.proposalPricer = proposalPricer;
         this.planningRunRepository = planningRunRepository;
         this.tripRepository = tripRepository;
@@ -314,7 +318,12 @@ public class AutoPlanningService {
         // TravelMatrix. An engine that ignores them, like HEURISTIC_V1, simply does not look.
         Map<UUID, MasterReference> places = resolvePlaces(scope, run, plannable, extraDepots);
         TravelMatrix travel = resolveTravel(scope, run, plannable, places, extraDepots);
-        Map<UUID, Integer> serviceMinutes = new LinkedHashMap<>();
+        // Each stop's own service time (the location's `service_time_minutes`). Left empty, every stop
+        // cost the shift nothing: a market of fifteen stalls "fit" anywhere and a truck took sixty
+        // stops in a day no driver could serve.
+        Set<UUID> stopIds = plannable.stream().map(PlannableOrder::destinationId).collect(Collectors.toSet());
+        Map<UUID, Integer> serviceMinutes = stopIds.isEmpty() ? Map.of()
+                : stopServicePort.findServiceMinutes(stopIds, scope.companyId());
 
         // ADR-022 section 5: the orders with a measured line, in one query, so the engine re-stacks
         // each for the height of the vehicle it tries instead of judging it on the reference height.

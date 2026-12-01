@@ -3,6 +3,7 @@ import { Alert, Box, useTheme } from "@mui/material";
 import { DARK_TILE_FILTER, DEFAULT_CENTER, L, needsDarkTileFilter, stopIcon, tileLayer, ZOOM_COUNTRY } from "./leafletMap";
 import { t } from "../../lib/i18n";
 import { WidgetBoundary } from "../errors/WidgetBoundary";
+import { escapeHtml, groupByPosition, namesList, sequenceLabel } from "./colocated";
 import type { ComponentProps } from "react";
 
 /** Una ruta: el depósito primero y luego sus paradas en secuencia, como [lat, lon]. */
@@ -68,10 +69,20 @@ function MultiRouteMapView({ routes, depot, height = 380, ariaLabel }: MultiRout
     routes.forEach((route) => {
       const points = route.path.filter((p) => p.length === 2) as L.LatLngTuple[];
       if (points.length >= 2) add(L.polyline(points, { color: route.color, weight: 3, opacity: 0.85 }));
-      points.slice(1).forEach((point, index) => {
-        const name = route.stopNames?.[index] ?? "";
-        add(L.circleMarker(point, { radius: 5, color: "#ffffff", weight: 1.5, fillColor: route.color, fillOpacity: 1 })
-          .bindTooltip(`${route.label} · ${index + 1}. ${name}`));
+      // Varias paradas en el mismo punto (los puestos de un mercado) son UN marcador con su número
+      // de paradas, no quince círculos apilados que parecen uno.
+      const stops = points.slice(1).map((point, index) => ({ point, index, name: route.stopNames?.[index] ?? "" }));
+      groupByPosition(stops, (stop) => [stop.point[0], stop.point[1]]).forEach(({ position, items }) => {
+        if (items.length === 1) {
+          const [stop] = items;
+          add(L.circleMarker(position, { radius: 5, color: "#ffffff", weight: 1.5, fillColor: route.color, fillOpacity: 1 })
+            .bindTooltip(escapeHtml(`${route.label} · ${stop.index + 1}. ${stop.name}`)));
+          return;
+        }
+        const label = sequenceLabel(items.map((stop) => stop.index + 1));
+        add(L.marker(position, { icon: stopIcon(String(items.length), true, route.color), keyboard: false, zIndexOffset: 300 })
+          .bindTooltip(`<b>${escapeHtml(route.label)} · ${t("{{n}} paradas en este punto", { n: items.length })} (${label})</b><br>`
+            + namesList(items.map((stop) => `${stop.index + 1}. ${stop.name}`))));
       });
       everything.push(...points);
     });
