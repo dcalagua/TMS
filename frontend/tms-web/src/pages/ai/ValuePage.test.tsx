@@ -29,6 +29,7 @@ vi.mock("../../shared/api/httpClient", async (importOriginal) => {
 });
 
 import { ValuePage } from "./ValuePage";
+import { axe } from "../../a11y/axe";
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -112,5 +113,15 @@ describe("ValuePage", () => {
 
     expect(await screen.findByText("Solo un administrador de IA puede cambiar los supuestos.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Guardar" })).not.toBeInTheDocument();
+  });
+});
+
+// E3: barrida de accesibilidad de las pantallas nuevas. axe cubre una parte de la WCAG (nombres,
+// etiquetas, roles, ARIA); el contraste y el orden de foco se miran en el navegador.
+describe("accesibilidad (axe)", () => {
+  it("no tiene violaciones detectables con los datos cargados", async () => {
+    const { container } = renderPage();
+    await screen.findByTestId("value-total");
+    expect(await axe(container)).toHaveNoViolations();
   });
 });

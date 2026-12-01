@@ -84,6 +84,7 @@ vi.mock("../../shared/api/delayRiskApi", async (importOriginal) => ({
 }));
 
 import { LiveMapPage } from "./LiveMapPage";
+import { axe } from "../../a11y/axe";
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -151,5 +152,15 @@ describe("LiveMapPage", () => {
     expect(screen.getByText("Actualización en pausa")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Reanudar" }));
     expect(screen.queryByText("Actualización en pausa")).not.toBeInTheDocument();
+  });
+});
+
+// E3: barrida de accesibilidad de las pantallas nuevas. axe cubre una parte de la WCAG (nombres,
+// etiquetas, roles, ARIA); el contraste y el orden de foco se miran en el navegador.
+describe("accesibilidad (axe)", () => {
+  it("no tiene violaciones detectables con los datos cargados", async () => {
+    const { container } = renderPage();
+    await screen.findByText("XYZ-987");
+    expect(await axe(container)).toHaveNoViolations();
   });
 });

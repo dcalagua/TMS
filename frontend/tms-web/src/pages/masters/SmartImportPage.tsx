@@ -75,7 +75,7 @@ export function SmartImportPage() {
         </Box>
       </Paper>
 
-      <Typography variant="subtitle2" sx={{ mb: 1.25 }}>
+      <Typography variant="subtitle2" component="h2" sx={{ mb: 1.25 }}>
         {t("¿Qué quiere importar? Orden sugerido: clientes y ubicaciones, flota, conductores y, al final, pedidos.")}
       </Typography>
       <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", lg: "repeat(3, 1fr)" } }}>

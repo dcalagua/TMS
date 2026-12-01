@@ -22,6 +22,7 @@ vi.mock("../../shared/company/CompanyContext", () => ({
 }));
 
 import { AiHubPage } from "./AiHubPage";
+import { axe } from "../../a11y/axe";
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -106,5 +107,15 @@ describe("AiHubPage", () => {
     expect(await screen.findByText(/2 viajes con riesgo alto y 1 con hallazgos críticos/)).toBeInTheDocument();
     expect(fetchMock.mock.calls.some(([url, init]) => String(url).includes("/proactive/scan")
       && (init as RequestInit | undefined)?.method === "POST")).toBe(true);
+  });
+});
+
+// E3: barrida de accesibilidad de las pantallas nuevas. axe cubre una parte de la WCAG (nombres,
+// etiquetas, roles, ARIA); el contraste y el orden de foco se miran en el navegador.
+describe("accesibilidad (axe)", () => {
+  it("no tiene violaciones detectables con los datos cargados", async () => {
+    const { container } = renderPage();
+    await screen.findByText("IA que lee, explica, predice y propone — usted decide");
+    expect(await axe(container)).toHaveNoViolations();
   });
 });

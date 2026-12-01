@@ -82,6 +82,12 @@ interface DataTableProps<T> {
   maxHeight?: number | string;
 }
 
+/** Texto solo para lectores de pantalla (el `visuallyHidden` de MUI, sin depender de @mui/utils). */
+const visuallyHidden = {
+  border: 0, clip: "rect(0 0 0 0)", height: "1px", margin: "-1px", overflow: "hidden", padding: 0,
+  position: "absolute", whiteSpace: "nowrap", width: "1px",
+} as const;
+
 function cellClass<T>(column: DataTableColumn<T>): string | undefined {
   const classes = [column.numeric ? "numeric-col" : null, column.actions ? "actions-col" : null]
     .filter(Boolean).join(" ");
@@ -104,6 +110,7 @@ export function DataTable<T>({
   const theme = useTheme();
   // Más de 200 filas (una lista sin paginar): solo se pintan las visibles. Ver `useWindowedRows`.
   const windowed = useWindowedRows(rows.length, { estimate: 37 });
+  const rowHasControls = columns.some((column) => column.actions);
   // Con filas ya cargadas, un refresco fallido no borra la lista: se queda, con un aviso encima
   // (ver más abajo). La pantalla de error es para cuando no hay nada que enseñar.
   if (error && rows.length === 0) {
@@ -167,12 +174,18 @@ export function DataTable<T>({
             <TableRow>
               {columns.map((column) => (
                 <TableCell key={column.key} className={cellClass(column)} sx={{ width: column.width, minWidth: column.minWidth }}>
-                  {column.header}
+                  {/* Una columna de acciones sin título sigue necesitando nombre: un <th> vacío deja
+                      al lector de pantalla anunciando celdas de una columna sin cabecera. */}
+                  {column.actions && (column.header === "" || column.header == null)
+                    ? <Box component="span" sx={visuallyHidden}>{t("Acciones")}</Box>
+                    : column.header}
                 </TableCell>
               ))}
               {/* La columna del chevron. Sin título y angosta: es una señal, no un dato. Va solo
                   cuando la fila abre algo — una tabla que no navega no puede insinuar que sí. */}
-              {onRowClick && <TableCell aria-hidden className="open-col" />}
+              {onRowClick && (
+                <TableCell className="open-col"><Box component="span" sx={visuallyHidden}>{t("Abrir")}</Box></TableCell>
+              )}
             </TableRow>
           </TableHead>
           <TableBody>
@@ -209,7 +222,10 @@ export function DataTable<T>({
                       ? (event) => { if (!fromRowControl(event)) onRowClick(row); }
                       : undefined}
                     tabIndex={onRowClick ? 0 : undefined}
-                    role={onRowClick ? "button" : undefined}
+                    // Botón solo si la fila no lleva controles dentro (una columna de acciones, un
+                    // interruptor): un botón con botones dentro es un control anidado que el lector
+                    // de pantalla no sabe anunciar. La fila sigue abriéndose con Intro y clic.
+                    role={onRowClick && !rowHasControls ? "button" : undefined}
                     onKeyDown={onRowClick
                       ? (event) => {
                         if (event.key !== "Enter" && event.key !== " ") return;

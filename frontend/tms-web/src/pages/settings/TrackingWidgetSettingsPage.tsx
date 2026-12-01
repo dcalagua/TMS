@@ -157,10 +157,13 @@ function WidgetForm({ companyId, widget, canManage, onSaved }: {
           <Typography variant="caption" color="text.secondary" component="p" sx={{ mb: 1 }}>
             {t("La dirección de tu web, p. ej. https://www.mitienda.pe. Sin ruta. Si no agregas ninguna, el widget solo funciona como página propia.")}
           </Typography>
-          <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75, mb: 1 }} aria-label={t("Sitios permitidos")} role="list">
-            {origins.length === 0 && (
-              <Typography variant="body2" color="text.secondary">{t("Ningún sitio todavía.")}</Typography>
-            )}
+          {/* Una lista solo cuando hay sitios: un role="list" sin elementos (con un texto dentro)
+              es una lista rota para un lector de pantalla. */}
+          {origins.length === 0 && (
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>{t("Ningún sitio todavía.")}</Typography>
+          )}
+          <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75, mb: origins.length ? 1 : 0 }}
+            aria-label={origins.length ? t("Sitios permitidos") : undefined} role={origins.length ? "list" : undefined}>
             {origins.map((origin) => (
               <Chip
                 key={origin} label={origin} role="listitem" size="small"

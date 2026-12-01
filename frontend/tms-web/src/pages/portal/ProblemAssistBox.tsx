@@ -9,7 +9,7 @@ import {
 } from "../../shared/api/intelligenceApi";
 import { AI_ACCENT } from "../../shared/ui/AiInsightCard";
 import { enumLabel } from "../../lib/enums";
-import { t } from "../../lib/i18n";
+import { getLang, t } from "../../lib/i18n";
 import { R } from "../../theme";
 import { usePortalOffline } from "./offline/offlineContext";
 import { haptic } from "./offline/network";
@@ -75,7 +75,8 @@ function ProblemAssistBoxView({ companyId, tripId, stopId, context, options, onA
     if (!Speech) return;
     if (listening) { recognition.current?.stop(); return; }
     const recognizer = new Speech();
-    recognizer.lang = "es-PE";
+    // El dictado en el idioma de la app, no siempre en español.
+    recognizer.lang = getLang() === "en" ? "en-US" : "es-PE";
     recognizer.interimResults = false;
     recognizer.continuous = false;
     const before = text.trim();

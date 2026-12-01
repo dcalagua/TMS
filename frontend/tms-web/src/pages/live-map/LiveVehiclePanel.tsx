@@ -69,7 +69,7 @@ export function LiveVehiclePanel({ vehicle, detail, loading, companyId, now, onB
           <IconButton onClick={onBack} aria-label={t("Volver a la lista")} size="small"><ArrowBackRounded /></IconButton>
         </Tooltip>
         <Box sx={{ minWidth: 0, flex: 1 }}>
-          <Typography variant="subtitle1" noWrap sx={{ fontWeight: 800 }}>
+          <Typography variant="subtitle1" component="h2" noWrap sx={{ fontWeight: 800 }}>
             {vehicle.vehiclePlate ?? vehicle.shipmentNumber}
           </Typography>
           <Typography variant="caption" color="text.secondary" noWrap component="div">

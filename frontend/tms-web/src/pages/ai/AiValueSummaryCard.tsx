@@ -67,7 +67,7 @@ function Figure({ label, value }: { label: string; value: string | null }) {
   return (
     <Box sx={{ minWidth: 0 }}>
       <Typography variant="caption" color="text.secondary" noWrap sx={{ display: "block" }}>{label}</Typography>
-      <Typography variant="subtitle1" sx={{ fontWeight: 700, fontVariantNumeric: "tabular-nums" }} noWrap>
+      <Typography variant="subtitle1" component="p" sx={{ fontWeight: 700, fontVariantNumeric: "tabular-nums" }} noWrap>
         {value ?? <Skeleton width={60} />}
       </Typography>
     </Box>

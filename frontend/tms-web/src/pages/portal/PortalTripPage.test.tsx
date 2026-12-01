@@ -27,6 +27,7 @@ vi.mock("../../shared/company/CompanyContext", () => ({
 }));
 
 import { PortalTripPage } from "./PortalTripPage";
+import { axe } from "../../a11y/axe";
 
 const DETAIL: PortalTripDetail = {
   trip: {
@@ -331,3 +332,13 @@ async function waitForPost(calls: [string, RequestInit][]): Promise<[string, Req
   }
   throw new Error("no POST was sent");
 }
+
+// E3: barrida de accesibilidad de las pantallas nuevas. axe cubre una parte de la WCAG (nombres,
+// etiquetas, roles, ARIA); el contraste y el orden de foco se miran en el navegador.
+describe("accesibilidad (axe)", () => {
+  it("no tiene violaciones detectables con los datos cargados", async () => {
+    const { container } = renderTrip();
+    await screen.findByRole("button", { name: "Factura F001-1" });
+    expect(await axe(container)).toHaveNoViolations();
+  });
+});

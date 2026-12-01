@@ -14,7 +14,8 @@ import { describeApiError, errorTitle, isRetryable } from "../../api/problemMess
 export function LoadingState({ label, minHeight = 220 }: { label?: string; minHeight?: number | string }) {
   return (
     <Box sx={{ display: "grid", placeItems: "center", minHeight, gap: 1.5, py: 4 }} role="status">
-      <CircularProgress size={30} />
+      {/* El nombre lo da el texto de al lado (`role="status"`); el disco es decorativo. */}
+      <CircularProgress size={30} aria-hidden />
       <Typography variant="body2" color="text.secondary">{label ?? t("Cargando...")}</Typography>
     </Box>
   );
@@ -36,7 +37,9 @@ export function ErrorState({ message, onRetry, title, correlationId }: {
       }}>
         <ErrorOutlineRounded />
       </Box>
-      <Typography variant="subtitle1">{title ?? t("Algo salió mal")}</Typography>
+      {/* `p` y no el `h6` por defecto de subtitle1: un estado no es un apartado, y un h6 tras el h1
+          de la página es un salto de nivel para quien navega por encabezados. */}
+      <Typography variant="subtitle1" component="p">{title ?? t("Algo salió mal")}</Typography>
       <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 460 }}>{message}</Typography>
       {correlationId && (
         <Typography variant="caption" color="text.secondary">
@@ -108,7 +111,7 @@ export function EmptyState({
       })}>
         {icon ?? <InboxRounded />}
       </Box>
-      <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>{title ?? t("Sin resultados")}</Typography>
+      <Typography variant="subtitle1" component="p" sx={{ fontWeight: 800 }}>{title ?? t("Sin resultados")}</Typography>
       {message && (
         <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 460 }}>{message}</Typography>
       )}
