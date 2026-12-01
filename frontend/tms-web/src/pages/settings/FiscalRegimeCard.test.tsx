@@ -83,7 +83,9 @@ describe("el régimen fiscal de la empresa", () => {
   it("cambiar de país se confirma y no manda las retenciones del país anterior", async () => {
     const user = userEvent.setup();
     renderCard(true);
-    await user.type(await screen.findByLabelText(/país fiscal/i), "pe");
+    // Un selector de país con bandera: se busca y se elige de la lista; se guarda el código ISO.
+    await user.type(await screen.findByLabelText(/país fiscal/i), "perú");
+    await user.click(screen.getByRole("option", { name: /Perú/ }));
     expect(screen.getByText("Las retenciones del nuevo país se configuran después de guardar.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /guardar régimen fiscal/i }));
 

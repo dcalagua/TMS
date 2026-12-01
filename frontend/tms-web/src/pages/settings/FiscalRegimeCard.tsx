@@ -12,6 +12,7 @@ import { AppCard, DetailGrid, DetailItem, ErrorState, LoadingState } from "../..
 import { confirmDialog, notifyError, notifySuccess } from "../../lib/ui";
 import { enumLabel } from "../../lib/enums";
 import { t } from "../../lib/i18n";
+import { CountrySelect } from "../../shared/ui/country/CountrySelect";
 import { fmtDecimal } from "../../lib/locale";
 
 type Tristate = "" | "true" | "false";
@@ -209,15 +210,14 @@ function FiscalRegimeEditor({ companyId, canManage, regime }: {
       <Box component="form" aria-label={t("Régimen fiscal")} onSubmit={(event) => { event.preventDefault(); void save(); }}
         noValidate sx={{ display: "grid", gap: 2, mt: 2 }}>
         <Box sx={grid}>
-          <TextField
-            label={t("País fiscal")} size="small" fullWidth disabled={!canManage} value={draft.fiscalCountry}
-            placeholder={regime.defaultCountry ?? undefined}
+          <CountrySelect
+            label={t("País fiscal")} disabled={!canManage} value={draft.fiscalCountry}
+            placeholder={regime.defaultCountry ? `${t("Por defecto")}: ${regime.defaultCountry}` : undefined}
             error={countryInvalid}
             helperText={countryInvalid
               ? t("Dos letras, ISO 3166 (EC, PE, CO).")
               : t("Vacío: el país por defecto de la empresa ({{country}}).", { country: regime.defaultCountry ?? "—" })}
-            onChange={(event) => change({ fiscalCountry: event.target.value })}
-            slotProps={{ htmlInput: { maxLength: 2 } }}
+            onChange={(code) => change({ fiscalCountry: code })}
           />
           <TextField
             label={t("Tasa general de {{vat}} (%)", { vat: regime.vatLabel })} size="small" fullWidth type="number"
