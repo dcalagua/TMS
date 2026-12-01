@@ -141,12 +141,6 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     // Acciones rápidas: cada una solo si la pantalla que la ejecuta se ofrece a la cuenta.
     const actions: Array<{ id: string; label: string; hint: string; icon: ReactNode; to: string; allowed: boolean; keywords: string[] }> = [
       {
-        id: "action-ai-orders", label: t("Crear pedidos con IA"), hint: t("Pegue un correo o un WhatsApp"),
-        icon: <AutoAwesomeRounded />, to: "/orders?intake=ai",
-        allowed: ready && hasCapability("ORDERS_VIEW") && hasPermission("orders.order:manage") && hasPermission("intelligence.copilot:read"),
-        keywords: ["nuevo pedido", "correo", "whatsapp", "ia"],
-      },
-      {
         id: "action-smart-import", label: t("Importación inteligente"), hint: t("Traer clientes, flota o conductores desde otro sistema"),
         icon: <UploadFileRounded />, to: "/masters/smart-import",
         allowed: ready && hasCapability("MASTER_DATA_VIEW") && hasPermission("masterdata.location:manage"),

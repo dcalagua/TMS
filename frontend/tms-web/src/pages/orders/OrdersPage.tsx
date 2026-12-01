@@ -5,7 +5,7 @@ import { Box, Button, Chip, Tooltip, Typography } from "@mui/material";
 import { fetchOrderTypes } from "../../shared/api/numberingApi";
 import {
   AddRounded, UploadRounded, AssignmentTurnedInRounded, EditRounded, VisibilityRounded,
-  CheckCircleRounded, CancelRounded, ReplayRounded, AutoAwesomeRounded, BoltRounded,
+  CheckCircleRounded, CancelRounded, ReplayRounded, BoltRounded,
 } from "@mui/icons-material";
 import { fetchDestinations } from "../../shared/api/destinationsApi";
 import type { ApiError } from "../../shared/api/httpClient";
@@ -32,7 +32,6 @@ import { OrderFormDrawer } from "./OrderFormDrawer";
 import { isPartlyPlanned } from "../../shared/api/ordersApi";
 import { OrderImportDrawer } from "./OrderImportDrawer";
 import { AiOrderIntakeDrawer } from "./AiOrderIntakeDrawer";
-import { AI_ACCENT } from "../../shared/ui/AiInsightCard";
 import { releaseWithOverride } from "../scheduling/releaseFlow";
 import { OrderFilterBar, OrderStatusTabs } from "./OrderFilters";
 import { DEFAULT_ORDER_FILTERS, type OrderFilters } from "./orderFilterModel";
@@ -493,14 +492,6 @@ export function OrdersPage() {
         refreshing={ordersQuery.isFetching}
         actions={canManage && (
           <>
-            {canUseAiIntake && (
-              <Button
-                variant="outlined" startIcon={<AutoAwesomeRounded />} onClick={() => setModal({ mode: "ai" })}
-                sx={{ color: AI_ACCENT, borderColor: AI_ACCENT, "&:hover": { borderColor: AI_ACCENT } }}
-              >
-                {t("Crear pedidos con IA")}
-              </Button>
-            )}
             <Button variant="outlined" startIcon={<UploadRounded />} onClick={() => setModal({ mode: "import" })}>
               {t("Importar")}
             </Button>
