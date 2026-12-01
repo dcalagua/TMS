@@ -35,4 +35,16 @@ public record OrderConnectorRequest(
         @Size(max = 500) String secret,
         Boolean enabled,
         Long version) {
+
+    /**
+     * Never prints {@code secret} (security review 2026-11-30): Spring MVC logs the bound body at DEBUG, and a
+     * record's own {@code toString} would put the API key in that line.
+     */
+    @Override
+    public String toString() {
+        return "OrderConnectorRequest[type=" + type + ", name=" + name + ", originId=" + originId
+                + ", odooBaseUrl=" + odooBaseUrl + ", odooDatabase=" + odooDatabase + ", enabled=" + enabled
+                + ", version=" + version + ", secret=" + (secret == null || secret.isBlank() ? "<unset>" : "<set>")
+                + "]";
+    }
 }
