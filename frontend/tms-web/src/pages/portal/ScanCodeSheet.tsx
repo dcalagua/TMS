@@ -109,7 +109,7 @@ export function ScanCodeSheet({ onClose, onCode }: { onClose: () => void; onCode
       subtitle={t("Apunta la cámara al QR o al código de barras de la etiqueta.")}
       onClose={onClose}
     >
-      <Box sx={{ display: "grid", gap: 2 }}>
+      <Box sx={{ display: "grid", gap: 2, p: 2, overflowY: "auto" }}>
         {cameraError ? (
           <Alert severity="info" icon={<QrCodeScannerRounded />} sx={{ fontSize: 15 }}>{cameraError}</Alert>
         ) : (

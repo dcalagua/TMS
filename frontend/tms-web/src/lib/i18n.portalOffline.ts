@@ -57,4 +57,25 @@ export const EN_PORTAL_OFFLINE: Record<string, string> = {
     "Could not save on the phone. Free up space or try again with signal.",
   "Añadir firma del cliente (opcional)": "Add customer signature (optional)", "Quitar firma": "Remove signature",
   "{{n}}/{{max}} fotos": "{{n}}/{{max}} photos",
+  // Buscador y escáner de paradas
+  "Buscar cliente, pedido o guía": "Search customer, order or guide", "Limpiar búsqueda": "Clear search",
+  "Escanear": "Scan", "Escanear pedido o guía": "Scan order or guide",
+  "Apunta la cámara al QR o al código de barras de la etiqueta.": "Point the camera at the label's QR or barcode.",
+  "Abriendo la cámara...": "Opening the camera...", "O escribe el código": "Or type the code",
+  "Pedido, guía o referencia": "Order, guide or reference", "Buscar este código": "Search this code",
+  "Este navegador no da acceso a la cámara. Escribe el código abajo.": "This browser does not give access to the camera. Type the code below.",
+  "No se dio permiso para usar la cámara. Actívalo en el navegador o escribe el código abajo.":
+    "Camera permission was not granted. Allow it in the browser or type the code below.",
+  "No se pudo abrir la cámara. Escribe el código abajo.": "The camera could not be opened. Type the code below.",
+  "{{shown}} de {{total}} paradas coinciden con «{{query}}»": "{{shown}} of {{total}} stops match “{{query}}”",
+  "Ver todas": "Show all", "Ninguna parada coincide": "No stop matches",
+  "Prueba con otra parte del nombre del cliente, el número de pedido o el de la guía.":
+    "Try another part of the customer's name, the order number or the guide number.",
+  "Este viaje no lleva ese código": "This trip does not carry that code",
+  "Ninguno de tus viajes lleva ese código": "None of your trips carries that code",
+  "Pedido {{code}}": "Order {{code}}", "Guía {{code}}": "Guide {{code}}",
+  "Buscando en tus viajes...": "Searching your trips...", "Sin resultados para «{{query}}»": "No results for “{{query}}”",
+  "Busca por el nombre del cliente, el número de pedido, la guía, la placa o el número de envío.":
+    "Search by customer name, order number, guide, plate or shipment number.",
+  "Resultados de la búsqueda": "Search results", "Ir a la parada {{n}} de {{trip}}": "Go to stop {{n}} of {{trip}}",
 };
