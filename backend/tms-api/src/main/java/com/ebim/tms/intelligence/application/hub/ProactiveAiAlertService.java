@@ -33,7 +33,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Proactive AI alerts (ADR-035 addendum "AI hub", V92): the two judgements the AI already makes on
+ * Proactive AI alerts (ADR-035 addendum "AI hub", V90): the two judgements the AI already makes on
  * every read, turned into a bell entry so nobody has to be looking at the right screen.
  *
  * <ul>

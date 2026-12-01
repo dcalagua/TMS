@@ -6,7 +6,7 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
- * The company's assumptions behind «Valor generado» (V92, ADR-035 addendum "AI hub"). Stored as JSON
+ * The company's assumptions behind «Valor generado» (V90, ADR-035 addendum "AI hub"). Stored as JSON
  * on {@code company_settings.ai_value_assumptions}; a missing object or field means the default
  * below. Every figure derived from one of these is shown on screen as an assumption, beside the
  * measured figure it multiplies.

@@ -349,7 +349,7 @@ before; a carrier transaction sees only its own carrier's rows and may insert on
 `DRIVER_INCIDENT_ASSIST` rows. Consequence: for a carrier caller the daily budget check counts that
 carrier's spend against the company ceiling, while the office's total includes every carrier.
 
-## Addendum - AI hub: «Centro de IA», «Valor generado» and proactive AI alerts (V92, 2026-11-30)
+## Addendum - AI hub: «Centro de IA», «Valor generado» and proactive AI alerts (V90, 2026-11-30)
 
 **Status:** Accepted and implemented. **Migration:** `V92__ai_hub_value_and_proactive_alerts.sql`
 (numbered after the versions reserved by parallel branches; the integrator renumbers it to the next free
@@ -422,7 +422,7 @@ silently: a metric that uses an assumption carries `assumption: true` and the ti
 
 ### 3. The assumptions - `GET|PUT /intelligence/hub/settings`
 
-`tms.company_settings.ai_value_assumptions` (jsonb, V92): `costPerKm`, `currency`,
+`tms.company_settings.ai_value_assumptions` (jsonb, V90): `costPerKm`, `currency`,
 `planningMinutesPerOptimizedTrip`, `minutesPerDocumentRead`, `minutesPerOrderIntake`, `hourlyLaborCost`,
 `fallbackEmissionFactorKgPerKm`, `aiCostPerMillionTokens`, `aiCostCurrency`; NULL or a missing field is
 its documented default. Read and written only by `JdbcAiHubSettingsStore`, apart from the company
@@ -431,7 +431,7 @@ profile form (like V77's `ai_enabled`). Changing them needs `intelligence.settin
 as a company `UPDATE`. Why JSON and not a table: one small object per company that no business rule
 reads back, versioned by the code that writes it.
 
-### 4. Proactive AI alerts - V92 types, `POST /intelligence/hub/proactive/scan`
+### 4. Proactive AI alerts - V90 types, `POST /intelligence/hub/proactive/scan`
 
 - **Two notification types** (`tms.notification`, V32), appended to `ck_notification_type` from its
   current definition as V82 did: `AI_DELAY_RISK_HIGH` (WARNING) - the delay model rates a trip **on the
@@ -448,7 +448,7 @@ reads back, versioned by the code that writes it.
   company now from the hub («Revisar ahora»). The sweep reads with a scope holding exactly
   `monitoring.transport:read` - alerts are addressed to the company and disclosed per type when read,
   so the reader's own permissions must not decide which trips ring - and returns only counts.
-- **Per company:** `company_settings.ai_proactive_alerts` (V92, default on), switched in the hub.
+- **Per company:** `company_settings.ai_proactive_alerts` (V90, default on), switched in the hub.
 - **No model call, never a customer.** Both judgements are deterministic, so the company's generative
   AI switch is not consulted and no token is spent. The only write is the office bell; nothing reaches
   `CustomerNotificationPublisher` (ADR-032), and a prediction still moves no lifecycle.

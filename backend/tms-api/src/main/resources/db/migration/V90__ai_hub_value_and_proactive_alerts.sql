@@ -1,7 +1,7 @@
 -- ============================================================================
--- V92 - AI hub: value assumptions and proactive AI alerts (ADR-035 addendum "AI hub")
+-- V90 - AI hub: value assumptions and proactive AI alerts (ADR-035 addendum "AI hub")
 -- ============================================================================
--- Numbered V92 because V90 and V91 are reserved by parallel branches; the integrator renumbers
+-- Numbered V90 because V90 and V91 are reserved by parallel branches; the integrator renumbers
 -- to the next free version when the branches meet (Flyway accepts the gap; only the textual
 -- contiguity guard in MigrationConventionTest notices it on this branch alone).
 --
@@ -39,14 +39,14 @@ ALTER TABLE tms.company_settings ADD CONSTRAINT ck_company_settings_ai_value_ass
         OR (jsonb_typeof(ai_value_assumptions) = 'object' AND length(ai_value_assumptions::text) <= 4000));
 
 COMMENT ON COLUMN tms.company_settings.ai_value_assumptions IS
-    'The assumptions behind the «Valor generado» page (V92, ADR-035 addendum): costPerKm, currency, '
+    'The assumptions behind the «Valor generado» page (V90, ADR-035 addendum): costPerKm, currency, '
     'planningMinutesPerOptimizedTrip, minutesPerDocumentRead, minutesPerOrderIntake, hourlyLaborCost, '
     'fallbackEmissionFactorKgPerKm, aiCostPerMillionTokens, aiCostCurrency. NULL = documented defaults. '
     'Shown on screen as assumptions; changed with intelligence.settings:manage.';
 
 COMMENT ON COLUMN tms.company_settings.ai_proactive_alerts IS
     'Whether proactive AI alerts (AI_DELAY_RISK_HIGH, AI_CRITICAL_FINDING) ring this company''s bell '
-    '(V92). In-app only; never a customer message.';
+    '(V90). In-app only; never a customer message.';
 
 -- ---------------------------------------------------------------------------
 -- 3. Notification types, appended to the current definition

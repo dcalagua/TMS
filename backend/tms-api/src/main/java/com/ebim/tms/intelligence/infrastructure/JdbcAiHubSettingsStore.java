@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * {@code tms.company_settings.ai_value_assumptions} / {@code ai_proactive_alerts} (V92). Every
+ * {@code tms.company_settings.ai_value_assumptions} / {@code ai_proactive_alerts} (V90). Every
  * statement names the company; RLS (ADR-005) is the second line. Insert-or-update, because the
  * settings row may not exist yet (V34 section 4).
  */

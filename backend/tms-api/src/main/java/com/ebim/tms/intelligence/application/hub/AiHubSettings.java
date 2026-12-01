@@ -1,7 +1,7 @@
 package com.ebim.tms.intelligence.application.hub;
 
 /**
- * The AI hub's per-company settings (V92): whether proactive AI alerts ring the bell, and the
+ * The AI hub's per-company settings (V90): whether proactive AI alerts ring the bell, and the
  * assumptions behind «Valor generado». Both sit on {@code tms.company_settings}, apart from the
  * company profile form, and change only with {@code intelligence.settings:manage}.
  */

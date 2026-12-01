@@ -47,7 +47,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 /**
- * The AI hub end to end on PostgreSQL (ADR-035 addendum "AI hub", V92): «Valor generado» computed from
+ * The AI hub end to end on PostgreSQL (ADR-035 addendum "AI hub", V90): «Valor generado» computed from
  * V78's optimised trips, V73's emission factors and the V77 ledger; the assumptions stored per company
  * and invisible to another; the hub's capability usage; and the proactive sweep, which rings the bell
  * once per trip, type and day however often it runs - and never writes a customer message.

@@ -36,7 +36,7 @@ import org.springframework.stereotype.Service;
  * The «Centro de IA» (ADR-035 addendum "AI hub"): one place that lists every AI capability TMS has,
  * where it lives, whether it works for this company and why, and what it cost. Reads the AI switches,
  * the usage ledger (V77), the delay-risk model (V84), the optimised trips (V78) and the hub settings
- * (V92). Calls no model; writes nothing.
+ * (V90). Calls no model; writes nothing.
  */
 @Service
 public class AiHubService {

@@ -112,7 +112,7 @@ public enum NotificationType {
             Permission.MONITORING_TRANSPORT_READ),
 
     /**
-     * Proactive AI (migration V92, ADR-035 addendum "AI hub"): the delay-risk model (ADR-036) predicts
+     * Proactive AI (migration V90, ADR-035 addendum "AI hub"): the delay-risk model (ADR-036) predicts
      * HIGH for a trip already on the road. A prediction, not a fact - the panel says so - and one per
      * trip and day. In-app only: a prediction never reaches a customer (ADR-032).
      *
@@ -123,7 +123,7 @@ public enum NotificationType {
             Permission.MONITORING_TRANSPORT_READ, Permission.INTELLIGENCE_COPILOT_READ),
 
     /**
-     * Proactive AI (migration V92): the control-tower copilot's rules (ADR-035) rate a finding on this
+     * Proactive AI (migration V90): the control-tower copilot's rules (ADR-035) rate a finding on this
      * trip CRITICAL - a stop an hour or more past its window, a vehicle breakdown. One per trip and
      * day, whatever the finding.
      */
@@ -173,7 +173,7 @@ public enum NotificationType {
 
     /**
      * Every permission {@link #visibleTo} requires for this type: {@link #requiredPermission()} and,
-     * for the proactive AI types (V92), the copilot's read as well.
+     * for the proactive AI types (V90), the copilot's read as well.
      */
     public Set<Permission> requiredPermissions() {
         return requiredPermissions;

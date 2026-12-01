@@ -133,7 +133,7 @@ settings card shows the last 30 days.
 ### 8. Predictions inform; they never act
 
 A prediction moves no lifecycle, stamps no ETA, raises no alert (*amended: a HIGH prediction for a trip
-already on the road may ring the office bell - ADR-035 addendum "AI hub", V92*) and **never triggers a
+already on the road may ring the office bell - ADR-035 addendum "AI hub", V90*) and **never triggers a
 customer notification** (ADR-032's events are facts, not predictions). ADR-007's rule - a position informs a
 person and never moves a lifecycle - applies to a probability with more reason. A person reads it and
 decides.

@@ -654,7 +654,7 @@ tms:
       max-tokens-per-question: ${TMS_AI_ASK_MAX_TOKENS_PER_QUESTION:80000}
       max-output-tokens: ${TMS_AI_ASK_MAX_OUTPUT_TOKENS:3000}
       effort: ${TMS_AI_ASK_EFFORT:low}
-    # Proactive AI alerts (V92, ADR-035 addendum "AI hub"): a sweep that rings the office bell when the
+    # Proactive AI alerts (V90, ADR-035 addendum "AI hub"): a sweep that rings the office bell when the
     # delay-risk model rates a trip on the road HIGH or the copilot's rules find something CRITICAL on a
     # trip. No model call, no token spent, never a customer message; one alert per trip, type and day.
     # OFF by default: POST /intelligence/hub/proactive/scan sweeps one company on request either way.

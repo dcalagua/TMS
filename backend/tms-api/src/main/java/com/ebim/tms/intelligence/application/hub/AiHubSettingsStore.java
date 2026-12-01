@@ -3,7 +3,7 @@ package com.ebim.tms.intelligence.application.hub;
 import java.util.UUID;
 
 /**
- * {@code tms.company_settings.ai_value_assumptions} and {@code ai_proactive_alerts} (V92), read and
+ * {@code tms.company_settings.ai_value_assumptions} and {@code ai_proactive_alerts} (V90), read and
  * written on their own so the company profile form - whose upsert names its columns - and the hub
  * cannot overwrite each other. Same shape as {@code AiCompanySwitch}.
  */

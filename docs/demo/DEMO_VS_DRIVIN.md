@@ -1,7 +1,7 @@
 # Demo · TMS by EBIM frente a Drivin (2026-12-01)
 
 > En castellano porque lo usa el equipo comercial. Escrito el 2026-11-30 sobre la rama
-> `feature/tms-vs-drivin` (V77–V89 + lo de `origin/dev` del 23-11). Lo que dice **VIVO** existe y se
+> `feature/tms-vs-drivin` (V77–V90 + lo de `origin/dev` del 23-11). Lo que dice **VIVO** existe y se
 > muestra; lo que dice **CONFIG** necesita una variable de entorno en QAS; lo que dice **NO PROMETER**
 > no existe todavía.
 
@@ -99,7 +99,7 @@ Nada de esto está encendido por defecto. Variables del backend en Render:
 | Geocodificación (opcional) | `TMS_GEOCODING_PROVIDER=NOMINATIM`, `TMS_GEOCODING_NOMINATIM_COUNTRY_CODES=pe,ec` |
 | Fotos del chat y de la carga | `tms.storage.evidence.mode` en `LOCAL` o `SUPABASE` (ADR-020) |
 
-Flyway debe llegar a **V89** en QAS. Checklist completo: `docs/operations/DEPLOY_CHECKLIST_2026-12_TMS_VS_DRIVIN.md`.
+Flyway debe llegar a **V90** en QAS. Checklist completo: `docs/operations/DEPLOY_CHECKLIST_2026-12_TMS_VS_DRIVIN.md`.
 
 ## 4 · Qué NO decir
 

@@ -95,7 +95,7 @@ public record AiHubView(
     }
 
     /**
-     * @param enabled the company's switch (V92)
+     * @param enabled the company's switch (V90)
      * @param scheduled whether the installation runs the sweep ({@code tms.ai.proactive.enabled})
      * @param intervalMinutes between sweeps when scheduled
      */
