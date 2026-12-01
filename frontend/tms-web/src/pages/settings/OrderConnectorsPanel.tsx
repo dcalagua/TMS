@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Alert, Box, Button, MenuItem, TextField, Typography } from "@mui/material";
+import { Box, Button, MenuItem, TextField, Tooltip, Typography } from "@mui/material";
 import {
   AddRounded, EditRounded, HubRounded, ListAltRounded, PauseCircleRounded, PlayCircleRounded, ReplayRounded,
   SyncRounded, WifiTetheringRounded,
@@ -19,6 +19,7 @@ import { confirmDialog, notifyError, notifySuccess } from "../../lib/ui";
 import { t } from "../../lib/i18n";
 import { fmtDateTime } from "../../lib/locale";
 import { OrderConnectorDrawer } from "./OrderConnectorDrawer";
+import { IntegrationIntro } from "./IntegrationIntro";
 import { EVENT_LABEL, EVENT_TONE, PLATFORM_LABEL } from "./orderConnectors";
 
 const PAGE_SIZE = 25;
@@ -112,27 +113,35 @@ export function OrderConnectorsPanel({ companyId, canManage }: Props) {
         </Box>
       ),
     },
-    { key: "origin", header: t("Origen"), render: (connector) => connector.originCode ?? "-" },
+    { key: "origin", header: t("Almacén de salida"), render: (connector) => connector.originCode ?? "-" },
     {
       key: "status",
       header: t("Estado"),
       render: (connector) => (
         <Box sx={{ display: "flex", gap: 0.5, flexWrap: "wrap" }}>
           <StatusChip label={connector.enabled ? t("Activo") : t("Inactivo")} tone={connector.enabled ? "done" : "cancelled"} />
-          {!connector.keyConfigured && <StatusChip label={t("Sin clave")} tone="overdue" />}
-          {connector.lastPollError && <StatusChip label={t("Error de lectura")} tone="overdue" />}
+          {!connector.keyConfigured && (
+            <Tooltip title={t("Falta la clave de la tienda o del ERP: abre «Configurar» y pégala para que los pedidos empiecen a llegar.")}>
+              <span><StatusChip label={t("Falta la clave")} tone="overdue" /></span>
+            </Tooltip>
+          )}
+          {connector.lastPollError && (
+            <Tooltip title={t("La última lectura falló: {{error}}", { error: connector.lastPollError })}>
+              <span><StatusChip label={t("No se pudo leer")} tone="overdue" /></span>
+            </Tooltip>
+          )}
         </Box>
       ),
     },
     {
       key: "last",
-      header: t("Último evento"),
+      header: t("Último pedido recibido"),
       render: (connector) => (
         <Box>
           <Typography variant="body2">{connector.lastEventAt ? fmtDateTime(connector.lastEventAt) : t("Nunca")}</Typography>
           {isPulled(connector.type) && connector.lastPolledAt && (
             <Typography variant="caption" color="text.secondary">
-              {t("Leído {{when}}", { when: fmtDateTime(connector.lastPolledAt) })}
+              {t("Última revisión {{when}}", { when: fmtDateTime(connector.lastPolledAt) })}
             </Typography>
           )}
         </Box>
@@ -172,6 +181,13 @@ export function OrderConnectorsPanel({ companyId, canManage }: Props) {
 
   return (
     <>
+      <IntegrationIntro
+        icon={<HubRounded />}
+        title={t("Conectores: tus pedidos de la tienda online o del ERP entran solos")}
+        when={t("Úsalo si vendes por Shopify, WooCommerce, Jumpseller o Tiendanube, o si tu ERP es Odoo o SAP Business One. No hace falta programar: eliges la plataforma, pegas su clave y TMS empieza a recibir los pedidos.")}
+      >
+        {t("Los pedidos entran con las mismas reglas que un pedido cargado a mano. Si el cliente cancela en la tienda o en el ERP, TMS no lo anula: lo retiene para que un planificador decida.")}
+      </IntegrationIntro>
       <SectionHeader
         title={t("Conectores de pedidos")}
         level={2}
@@ -181,9 +197,6 @@ export function OrderConnectorsPanel({ companyId, canManage }: Props) {
           </Button>
         )}
       />
-      <Alert severity="info" icon={<HubRounded />} sx={{ mb: 2 }}>
-        {t("Los pedidos de Shopify, WooCommerce, Jumpseller, Tiendanube, Odoo o SAP Business One entran solos, con las mismas reglas que un pedido cargado a mano. Una cancelación en la tienda o el ERP nunca anula: retiene el pedido para que un planificador decida.")}
-      </Alert>
       <DataTable
         columns={columns}
         rows={connectorsQuery.data ?? []}

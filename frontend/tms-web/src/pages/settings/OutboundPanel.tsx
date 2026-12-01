@@ -1,9 +1,11 @@
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Box, Button, Chip, MenuItem, TextField, Typography } from "@mui/material";
+import { Box, Button, Chip, MenuItem, TextField, Tooltip, Typography } from "@mui/material";
 import {
-  AddRounded, EditRounded, AutorenewRounded, BlockRounded, CheckCircleRounded, MenuBookRounded, ReplayRounded,
+  AddRounded, EditRounded, AutorenewRounded, BlockRounded, CheckCircleRounded, MenuBookRounded, ReplayRounded, SendRounded,
 } from "@mui/icons-material";
+import { IntegrationIntro } from "./IntegrationIntro";
+import { DELIVERY_HINT, webhookEventLabel } from "./integrationLabels";
 import type { ApiError } from "../../shared/api/httpClient";
 import {
   fetchIntegrationHealth, fetchWebhookDeliveries, fetchWebhookSubscriptions, retryWebhookDelivery,
@@ -151,7 +153,7 @@ export function OutboundPanel({ companyId, canManage }: OutboundPanelProps) {
   const subColumns: DataTableColumn<WebhookSubscriptionView>[] = [
     {
       key: "name",
-      header: t("Suscripción"),
+      header: t("Destino"),
       render: (sub) => (
         <Box sx={{ minWidth: 0 }}>
           <Typography variant="body2" sx={{ fontWeight: 700, lineHeight: 1.3 }}>{sub.name}</Typography>
@@ -163,37 +165,39 @@ export function OutboundPanel({ companyId, canManage }: OutboundPanelProps) {
     },
     {
       key: "events",
-      header: t("Eventos"),
+      header: t("Qué se le avisa"),
       render: (sub) => (
         <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5, maxWidth: 320 }}>
           {sub.eventTypes.map((eventType) => (
-            <Chip key={eventType} size="small" variant="outlined" label={eventType} sx={{ fontSize: 10.5, height: 20 }} />
+            <Tooltip key={eventType} title={t("Código del evento: {{code}}", { code: eventType })}>
+              <Chip size="small" variant="outlined" label={webhookEventLabel(eventType)} sx={{ fontSize: 11, height: 22 }} />
+            </Tooltip>
           ))}
         </Box>
       ),
     },
     {
       key: "health",
-      header: t("Salud"),
+      header: t("Funcionamiento"),
       // La racha, no el histórico: se pone a cero en cuanto algo se entrega.
       render: (sub) => (
         <Box>
           {sub.consecutiveFailures > 0 ? (
             <Typography variant="body2" sx={{ fontWeight: 800, color: "error.main" }}>
-              {t("{{count}} fallos seguidos", { count: sub.consecutiveFailures })}
+              {t("{{count}} avisos seguidos sin llegar", { count: sub.consecutiveFailures })}
             </Typography>
           ) : (
-            <Typography variant="body2" color="success.main" sx={{ fontWeight: 700 }}>{t("Sana")}</Typography>
+            <Typography variant="body2" color="success.main" sx={{ fontWeight: 700 }}>{t("Funciona bien")}</Typography>
           )}
           <Typography variant="caption" color="text.secondary">
-            {sub.lastSuccessAt ? `${t("Último éxito")}: ${fmtDateTime(sub.lastSuccessAt)}` : t("Nunca entregó")}
+            {sub.lastSuccessAt ? `${t("Último aviso recibido")}: ${fmtDateTime(sub.lastSuccessAt)}` : t("Todavía no recibió ningún aviso")}
           </Typography>
         </Box>
       ),
     },
     {
       key: "secret",
-      header: t("Secreto"),
+      header: t("Clave de firma"),
       // Los últimos cuatro caracteres: bastante para reconocerlo, no para firmar con él.
       render: (sub) => (
         <Typography variant="body2" sx={{ fontFamily: "monospace" }}>···{sub.secretHint}</Typography>
@@ -206,7 +210,11 @@ export function OutboundPanel({ companyId, canManage }: OutboundPanelProps) {
         <Box sx={{ display: "flex", gap: 0.5, flexWrap: "wrap" }}>
           <StatusChip label={sub.active ? t("Activa") : t("Inactiva")} tone={sub.active ? "done" : "cancelled"} />
           {/* Solo cuando fue eTMS quien la apagó tras fallar repetidamente. */}
-          {sub.suspendedReason && <StatusChip label={t("Suspendida")} tone="overdue" />}
+          {sub.suspendedReason && (
+            <Tooltip title={t("TMS la pausó porque el otro sistema no respondía: {{reason}}. Revisa el destino y vuelve a activarla.", { reason: sub.suspendedReason })}>
+              <span><StatusChip label={t("Pausada por fallos")} tone="overdue" /></span>
+            </Tooltip>
+          )}
         </Box>
       ),
     },
@@ -241,29 +249,40 @@ export function OutboundPanel({ companyId, canManage }: OutboundPanelProps) {
   });
 
   const deliveryColumns: DataTableColumn<WebhookDeliveryView>[] = [
-    { key: "event", header: t("Evento"), render: (row) => <Typography variant="body2" sx={{ fontWeight: 600 }}>{row.eventType}</Typography> },
-    { key: "subscription", header: t("Suscripción"), render: (row) => row.subscriptionName },
+    {
+      key: "event", header: t("Aviso"), render: (row) => (
+        <Box>
+          <Typography variant="body2" sx={{ fontWeight: 600 }}>{webhookEventLabel(row.eventType)}</Typography>
+          <Typography variant="caption" color="text.secondary" sx={{ fontFamily: "monospace" }}>{row.eventType}</Typography>
+        </Box>
+      ),
+    },
+    { key: "subscription", header: t("Destino"), render: (row) => row.subscriptionName },
     {
       key: "status",
       header: t("Estado"),
       render: (row) => (
         <Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
-          <StatusChip label={t(DELIVERY_LABEL[row.status] ?? row.status)} tone={DELIVERY_TONE[row.status]} />
+          <Tooltip title={DELIVERY_HINT[row.status] ? t(DELIVERY_HINT[row.status]) : ""}>
+            <span><StatusChip label={t(DELIVERY_LABEL[row.status] ?? row.status)} tone={DELIVERY_TONE[row.status]} /></span>
+          </Tooltip>
           {row.lastStatusCode !== null && (
-            <Typography variant="caption" color="text.secondary">{row.lastStatusCode}</Typography>
+            <Tooltip title={t("Código técnico de respuesta (HTTP), para soporte")}>
+              <Typography variant="caption" color="text.secondary">{row.lastStatusCode}</Typography>
+            </Tooltip>
           )}
         </Box>
       ),
     },
     { key: "attempts", header: t("Intentos"), numeric: true, render: (row) => fmtQuantity(row.attemptCount) },
-    { key: "occurred", header: t("Ocurrió"), render: (row) => fmtDateTime(row.occurredAt) },
+    { key: "occurred", header: t("Cuándo pasó"), render: (row) => fmtDateTime(row.occurredAt) },
     {
       key: "next",
       header: t("Próximo intento"),
       // Solo significa algo mientras está pendiente: en las demás es ruido.
       render: (row) => row.status === "PENDING" ? fmtDateTime(row.nextAttemptAt) : "-",
     },
-    { key: "error", header: t("Error"), render: (row) => row.lastError ?? "-" },
+    { key: "error", header: t("Detalle del error"), render: (row) => row.lastError ?? "-" },
   ];
 
   if (canManage) {
@@ -290,9 +309,16 @@ export function OutboundPanel({ companyId, canManage }: OutboundPanelProps) {
 
   return (
     <>
+      <IntegrationIntro
+        icon={<SendRounded />}
+        title={t("Salida: TMS avisa a tus otros sistemas cuando algo pasa")}
+        when={t("Úsalo cuando tu ERP, WMS o portal de clientes necesite enterarse al instante de que un envío se despachó, se entregó o se canceló, o de que se aprobó una factura, sin consultar a TMS a cada rato.")}
+      >
+        {t("Cada destino es una dirección web del otro sistema (webhook) y elige de qué eventos quiere enterarse. TMS reintenta solo si el otro lado no responde; abajo ves cada aviso y si llegó.")}
+      </IntegrationIntro>
       {health && (
         <>
-          <SectionHeader title={t("Estado de las integraciones")} level={2} />
+          <SectionHeader title={t("Resumen de avisos y datos recibidos")} level={2} />
           <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mb: 4 }}>
             {/* Pendientes no es un problema por sí solo; la EDAD sí. Mil que avanzan es sano, tres
                 que esperan desde el martes no, y un contador solo no distingue una cosa de otra. */}
@@ -301,16 +327,16 @@ export function OutboundPanel({ companyId, canManage }: OutboundPanelProps) {
               variant="outlined"
               color={health.oldestPendingAt ? "warning" : "default"}
               label={health.oldestPendingAt
-                ? t("{{n}} pendientes · la más vieja del {{when}}", {
+                ? t("{{n}} avisos en espera · el más antiguo del {{when}}", {
                     n: health.deliveriesPending, when: fmtDateTime(health.oldestPendingAt),
                   })
-                : t("{{n}} pendientes", { n: health.deliveriesPending })}
+                : t("{{n}} avisos en espera", { n: health.deliveriesPending })}
             />
             <Chip
               size="small"
               variant="outlined"
               color={health.deliveriesFailed > 0 ? "error" : "default"}
-              label={t("{{n}} agotaron reintentos", { n: health.deliveriesFailed })}
+              label={t("{{n}} avisos no llegaron (sin más reintentos)", { n: health.deliveriesFailed })}
             />
             {/* El fallo que parece silencio. Sólo se muestra cuando existe: un cero aquí sería ruido
                 permanente en una pantalla que ya tiene bastante. */}
@@ -318,7 +344,7 @@ export function OutboundPanel({ companyId, canManage }: OutboundPanelProps) {
               <Chip
                 size="small"
                 color="warning"
-                label={t("{{n}} suscripciones apagadas acumulando cola", {
+                label={t("{{n}} destinos apagados con avisos acumulándose", {
                   n: health.inactiveSubscriptionsWithBacklog,
                 })}
               />
@@ -327,7 +353,7 @@ export function OutboundPanel({ companyId, canManage }: OutboundPanelProps) {
               size="small"
               variant="outlined"
               color={health.requestsFailed > 0 ? "error" : "default"}
-              label={t("Entrada 24h: {{ok}} ok · {{rejected}} rechazadas · {{failed}} con error nuestro", {
+              label={t("Recibido en 24 h: {{ok}} bien · {{rejected}} rechazados · {{failed}} con error de TMS", {
                 ok: health.requestsSucceeded,
                 rejected: health.requestsRejected,
                 failed: health.requestsFailed,
@@ -338,11 +364,11 @@ export function OutboundPanel({ companyId, canManage }: OutboundPanelProps) {
       )}
 
       <SectionHeader
-        title={t("Suscripciones")}
+        title={t("Destinos de los avisos (suscripciones)")}
         level={2}
         actions={canManage && (
           <Button size="small" variant="contained" startIcon={<AddRounded />} onClick={() => setCreating(true)}>
-            {t("Nueva suscripción")}
+            {t("Nuevo destino")}
           </Button>
         )}
       />
@@ -355,19 +381,19 @@ export function OutboundPanel({ companyId, canManage }: OutboundPanelProps) {
           isLoading={subsQuery.isPending}
           error={subsQuery.isError ? describeApiError(subsQuery.error as ApiError) : null}
           onRetry={() => void subsQuery.refetch()}
-          emptyTitle={t("Sin suscripciones")}
-          emptyMessage={t("Crea una suscripción para que un sistema reciba los eventos de esta empresa.")}
+          emptyTitle={t("Sin destinos")}
+          emptyMessage={t("Agrega un destino para que tu ERP u otro sistema reciba avisos automáticos de TMS.")}
           footer={subsQuery.data ? <Pagination page={subsQuery.data} onPageChange={setSubsPage} /> : undefined}
         />
       </Box>
 
       <SectionHeader
-        title={t("Entregas")}
+        title={t("Avisos enviados")}
         level={2}
         actions={
           <Box sx={{ display: "flex", gap: 1 }}>
             <TextField
-              select size="small" label={t("Suscripción")} value={subFilter}
+              select size="small" label={t("Destino")} value={subFilter}
               onChange={(e) => { setSubFilter(e.target.value); setDeliveriesPage(0); }}
               sx={{ minWidth: 200 }}
             >
@@ -382,9 +408,9 @@ export function OutboundPanel({ companyId, canManage }: OutboundPanelProps) {
               sx={{ minWidth: 160 }}
             >
               <MenuItem value="">{t("Todos")}</MenuItem>
-              <MenuItem value="PENDING">PENDING</MenuItem>
-              <MenuItem value="PROCESSED">PROCESSED</MenuItem>
-              <MenuItem value="FAILED">FAILED</MenuItem>
+              <MenuItem value="PENDING">{t("Pendiente")}</MenuItem>
+              <MenuItem value="PROCESSED">{t("Entregado")}</MenuItem>
+              <MenuItem value="FAILED">{t("Fallido")}</MenuItem>
             </TextField>
           </Box>
         }
@@ -397,8 +423,8 @@ export function OutboundPanel({ companyId, canManage }: OutboundPanelProps) {
         isLoading={deliveriesQuery.isPending}
         error={deliveriesQuery.isError ? describeApiError(deliveriesQuery.error as ApiError) : null}
         onRetry={() => void deliveriesQuery.refetch()}
-        emptyTitle={t("Sin entregas")}
-        emptyMessage={t("Todavía no se ha empujado ningún evento.")}
+        emptyTitle={t("Todavía no se envió ningún aviso")}
+        emptyMessage={t("Cuando ocurra un evento al que un destino esté suscrito, el aviso aparecerá aquí con su resultado.")}
         onRowClick={(row) => setOpenDeliveryId(row.id)}
         footer={deliveriesQuery.data ? <Pagination page={deliveriesQuery.data} onPageChange={setDeliveriesPage} /> : undefined}
       />
@@ -426,9 +452,9 @@ export function OutboundPanel({ companyId, canManage }: OutboundPanelProps) {
           title={t("Secreto de {{name}}", { name: secret.subscription.name })}
           notice={secret.notice}
           fields={[
-            { label: t("Secreto de firma"), value: secret.secret, primary: true },
-            { label: t("Cabecera de firma"), value: secret.signatureHeader },
-            { label: t("Formato firmado"), value: secret.signedPayloadFormat },
+            { label: t("Clave de firma (secreto)"), value: secret.secret, primary: true },
+            { label: t("Cabecera de firma (header)"), value: secret.signatureHeader },
+            { label: t("Formato firmado (payload)"), value: secret.signedPayloadFormat },
           ]}
           onClose={() => setSecret(null)}
         />
