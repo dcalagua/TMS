@@ -83,6 +83,19 @@ vi.mock("../../shared/api/delayRiskApi", async (importOriginal) => ({
   fetchDelayRiskTrips: () => fetchDelayRiskTrips(),
 }));
 
+// «Pedir ubicación al conductor»: el mensaje sale por el chat del viaje, tras confirmar.
+const sendTripMessage = vi.fn(async () => ({ messages: [] }));
+vi.mock("../../shared/api/driverAppApi", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../shared/api/driverAppApi")>()),
+  sendTripMessage: (...args: unknown[]) => (sendTripMessage as unknown as (...a: unknown[]) => unknown)(...args),
+}));
+const confirmDialog = vi.fn(async () => true);
+vi.mock("../../lib/ui", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../lib/ui")>()),
+  confirmDialog: (...args: unknown[]) => (confirmDialog as unknown as (...a: unknown[]) => unknown)(...args),
+  toast: vi.fn(),
+}));
+
 import { LiveMapPage } from "./LiveMapPage";
 import { axe } from "../../a11y/axe";
 
@@ -142,6 +155,41 @@ describe("LiveMapPage", () => {
       "Riesgo de retraso 72 % · factores: Transportes Andinos llega tarde a Zona Norte el 40 % de las veces; "
         + "tramo 25 % más lento que lo planificado");
     expect(screen.getByText(/Aprendido de 240 paradas/)).toBeInTheDocument();
+  });
+
+  it("dice de dónde viene la posición: el celular del conductor", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const list = await screen.findByRole("list", { name: "Vehículos en ruta" });
+    await user.click(await within(list).findByRole("button", { name: /ABC-123/ }));
+    expect(await screen.findByText("Celular del conductor")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Pedir ubicación al conductor" })).not.toBeInTheDocument();
+  });
+
+  it("un camión sin GPS y sin señal: se pide la ubicación al conductor por el chat, con confirmación", async () => {
+    const silent: LiveVehicle = {
+      ...ON_TIME, tripId: "trip-3", shipmentNumber: "SH-00000003", vehiclePlate: "NOG-001", state: "NO_SIGNAL",
+      signal: "NONE", position: null, vehicleHasGps: false,
+    };
+    fetchLiveFleet.mockImplementation(async () => ({ ...FLEET, vehicles: [silent] }));
+    fetchLiveFleetTrip.mockImplementation(async () => ({ ...DETAIL, vehicle: silent }));
+    try {
+      const user = userEvent.setup();
+      renderPage();
+      const list = await screen.findByRole("list", { name: "Vehículos en ruta" });
+      await user.click(await within(list).findByRole("button", { name: /NOG-001/ }));
+      expect(await screen.findByText("Camión sin GPS: depende del celular")).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Pedir ubicación al conductor" }));
+      await waitFor(() => expect(sendTripMessage).toHaveBeenCalledTimes(1));
+      expect(confirmDialog).toHaveBeenCalled();
+      const [companyId, tripId, input] = sendTripMessage.mock.calls[0] as unknown as [string, string, { body: string }];
+      expect(companyId).toBe("company-1");
+      expect(tripId).toBe("trip-3");
+      expect(input.body).toBe("Por favor, comparte tu ubicación desde la app: el camión no está enviando posición.");
+    } finally {
+      fetchLiveFleet.mockImplementation(async () => FLEET);
+      fetchLiveFleetTrip.mockImplementation(async () => DETAIL);
+    }
   });
 
   it("pausa y reanuda la actualización automática", async () => {

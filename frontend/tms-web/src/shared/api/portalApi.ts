@@ -41,6 +41,19 @@ export interface PortalTripSummary {
    */
   orderCount?: number
   recordedOrderCount?: number
+  /**
+   * Solo con el viaje en ruta (ADR-033): si la torre ya ve el camión sin ayuda del conductor. `gpsReporting`
+   * es «el GPS del camión mandó posición en los últimos 30 min»; el portal no ve las cuentas de GPS del
+   * embarcador (V85), así que dice si un GPS está reportando, no si hay uno instalado.
+   */
+  locationFeed?: PortalLocationFeed | null
+}
+
+export interface PortalLocationFeed {
+  gpsReporting: boolean
+  lastPositionAt: string | null
+  /** `DEVICE`: este teléfono o la app del conductor. `GPS`: el equipo del camión. */
+  lastPositionSource: 'DEVICE' | 'GPS' | null
 }
 
 export interface EvidenceRef {

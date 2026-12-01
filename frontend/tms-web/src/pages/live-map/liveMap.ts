@@ -106,6 +106,11 @@ const GPS_VENDOR_NAMES: Record<string, string> = {
 };
 
 /** Quién dijo dónde está: el celular del portal, la app del conductor, la simulación de demo o un GPS. */
+/** La posición la mandó el teléfono del conductor (portal web o app), no un GPS del camión. */
+export function isDeviceSource(source: string | null | undefined): boolean {
+  return source === "carrier-portal" || source === "carrier-app";
+}
+
 export function sourceLabel(source: string | null | undefined): { text: string; provider?: string } {
   if (source === "carrier-portal") return { text: "Celular del conductor" };
   if (source === "carrier-app") return { text: "App del conductor" };
