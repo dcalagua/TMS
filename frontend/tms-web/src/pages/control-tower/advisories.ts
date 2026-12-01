@@ -14,6 +14,29 @@ export function advisoryLabel(type: string): string {
   return known === undefined ? t("Aviso de la operación") : t(known);
 }
 
+/**
+ * La explicación del aviso en castellano. El `detail` del servidor está redactado en inglés para los
+ * registros; la pantalla dice lo mismo en el idioma de quien la usa. Un tipo que esta versión no
+ * conoce sigue mostrando el `detail` tal cual.
+ */
+export function advisoryExplanation(advisory: Pick<ControlTowerAdvisoryView, "type" | "detail">): string {
+  const detail = advisory.detail ?? "";
+  switch (advisory.type) {
+    case "STOP_ETA_MISSES_WINDOW": {
+      const where = /^The estimated arrival at (.+?) falls outside/.exec(detail)?.[1];
+      return where && where !== "a stop"
+        ? t("La llegada estimada a {{where}} queda fuera de su ventana horaria. Nadie va tarde todavía: es una estimación y aún hay tiempo para actuar.", { where })
+        : t("La llegada estimada a una parada queda fuera de su ventana horaria. Nadie va tarde todavía: es una estimación y aún hay tiempo para actuar.");
+    }
+    case "ORDER_HOLD_ON_COMMITTED_TRIP": {
+      const order = /^Order (\S+) is on hold/.exec(detail)?.[1];
+      return t("El pedido {{order}} quedó retenido después de planificarse. La retención no lo saca del envío: libere la retención o cancele y vuelva a planificar el envío.", { order: order ?? "" });
+    }
+    default:
+      return detail;
+  }
+}
+
 export function isKnownAdvisory(type: string): boolean {
   return type in ENUM_LABELS.advisoryType;
 }

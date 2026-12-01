@@ -106,8 +106,8 @@ export const EN_AI: Record<string, string> = {
   "Usar asistencia IA en esta empresa": "Use AI assistance in this company",
   "Activa para esta empresa.": "On for this company.",
   "Desactivada para esta empresa.": "Off for this company.",
-  "La instalación no tiene la IA activada (tms.ai.enabled). Puede dejarla preparada para esta empresa.":
-    "AI is not enabled on this installation (tms.ai.enabled). You can leave it ready for this company.",
+  "La IA está apagada en este servidor. Puede dejarla preparada para esta empresa: se usará cuando se active.":
+    "AI is switched off on this server. You can leave it ready for this company: it will be used once switched on.",
   "La instalación tiene la IA activada pero falta la clave del proveedor.":
     "AI is enabled on this installation but the provider key is missing.",
   "¿Activar la asistencia IA?": "Turn on AI assistance?",

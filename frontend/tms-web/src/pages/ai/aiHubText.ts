@@ -144,7 +144,9 @@ export function insightText(insight: AiInsight): string {
         ref, name: String(insight.args.name ?? "—"),
       });
     case "DRIVER_MESSAGE_UNREAD":
-      return t("Viaje {{ref}}: {{n}} mensajes del conductor sin leer.", { ref, n: insight.metric ?? 0 });
+      return (insight.metric ?? 0) === 1
+        ? t("Viaje {{ref}}: 1 mensaje del conductor sin leer.", { ref })
+        : t("Viaje {{ref}}: {{n}} mensajes del conductor sin leer.", { ref, n: insight.metric ?? 0 });
     default:
       return ref;
   }

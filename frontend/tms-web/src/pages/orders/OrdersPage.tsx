@@ -487,7 +487,7 @@ export function OrdersPage() {
         icon={<AssignmentTurnedInRounded />}
         tint={ICON_TINTS["/orders"]}
         title={t("Pedidos")}
-        subtitle={t("Pedidos de transporte por fecha de servicio. Los totales los calcula el backend.")}
+        subtitle={t("Pedidos de transporte por fecha de servicio, con su origen, destino, ruta y carga.")}
         onRefresh={refresh}
         refreshing={ordersQuery.isFetching}
         actions={canManage && (

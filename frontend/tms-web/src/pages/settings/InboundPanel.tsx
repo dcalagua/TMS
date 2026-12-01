@@ -30,6 +30,31 @@ const REQUEST_TONE: Record<IntegrationRequestView["status"], StatusTone> = {
   FAILED: "overdue",
 };
 
+/** La operación de la bandeja en palabras; el código técnico queda debajo, en gris, para soporte. */
+const OPERATION_LABEL: Record<string, string> = {
+  "order.upsert": "Pedido",
+  "order.batch": "Pedidos (lote)",
+  "location.upsert": "Ubicación",
+  "location.batch": "Ubicaciones (lote)",
+  "material-profile.upsert": "Perfil de material",
+  "material-profile.batch": "Perfiles de material (lote)",
+  "logistics-document.upsert": "Documento logístico",
+  "dispatch.confirmation": "Confirmación de despacho del almacén",
+  "warehouse-milestone.batch": "Hitos del almacén",
+  "warehouse-order-event.batch": "Eventos de pedido del almacén",
+  "tracking.batch": "Posiciones GPS",
+  "tender.response": "Respuesta a oferta de carga",
+  "payable-payment.record": "Pago registrado",
+};
+
+/** El resultado de una petición en palabras: el código queda en la API, no en la pantalla. */
+const REQUEST_LABEL: Record<IntegrationRequestView["status"], string> = {
+  SUCCEEDED: "Correcta",
+  PARTIAL: "Parcial",
+  REJECTED: "Rechazada",
+  FAILED: "Fallida",
+};
+
 interface InboundPanelProps {
   companyId: string;
   canManage: boolean;
@@ -193,13 +218,20 @@ export function InboundPanel({ companyId, canManage }: InboundPanelProps) {
   });
 
   const requestColumns: DataTableColumn<IntegrationRequestView>[] = [
-    { key: "operation", header: t("Operación"), render: (row) => <Typography variant="body2" sx={{ fontWeight: 600 }}>{row.operation}</Typography> },
+    {
+      key: "operation", header: t("Operación"), render: (row) => OPERATION_LABEL[row.operation] ? (
+        <Box>
+          <Typography variant="body2" sx={{ fontWeight: 600 }}>{t(OPERATION_LABEL[row.operation])}</Typography>
+          <Typography variant="caption" color="text.secondary" sx={{ fontFamily: "monospace" }}>{row.operation}</Typography>
+        </Box>
+      ) : <Typography variant="body2" sx={{ fontWeight: 600 }}>{row.operation}</Typography>,
+    },
     {
       key: "status",
       header: t("Resultado"),
       render: (row) => (
         <Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
-          <StatusChip label={row.status} tone={REQUEST_TONE[row.status]} />
+          <StatusChip label={t(REQUEST_LABEL[row.status] ?? row.status)} tone={REQUEST_TONE[row.status]} />
           <Typography variant="caption" color="text.secondary">{row.httpStatus}</Typography>
         </Box>
       ),
