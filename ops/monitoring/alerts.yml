@@ -1,0 +1,309 @@
+# TMS by EBIM - Prometheus alert rules.
+#
+# Every expression here reads a metric that exists in the code and is catalogued in
+# docs/operations/OBSERVABILITY.md section 2 (MetricCatalogueTest keeps that catalogue honest), as
+# Micrometer publishes it at /actuator/prometheus: dots become underscores, counters gain `_total`,
+# timers are in seconds. Every series carries `environment` (TMS_ENVIRONMENT: qas | prd) and
+# `application="tms-api"`; `job="tms-api"` comes from the scrape config in prometheus.yml.
+#
+# Checked with: promtool check rules ops/monitoring/alerts.yml (scripts/ops/check-monitoring.sh).
+#
+# Severity:
+#   page    - somebody acts now, day or night (production only: the routing tree in Alertmanager
+#             sends environment="qas" pages to the chat channel, never to a phone)
+#   ticket  - someone looks during business hours
+#
+# Thresholds are first guesses written before any production traffic existed. Each rule says what
+# it is protecting so the threshold can be argued with; revisit them after two weeks of real data
+# (docs/operations/PERFORMANCE_BASELINE.md has the only load figures there are).
+
+groups:
+  # ==============================================================================================
+  - name: tms-availability
+    rules:
+      - alert: TmsApiDown
+        expr: up{job="tms-api"} == 0
+        for: 2m
+        labels:
+          severity: page
+        annotations:
+          summary: "TMS API {{ $labels.environment }} is not answering the scrape"
+          description: >-
+            Prometheus could not scrape {{ $labels.instance }} for 2 minutes. Either the service is
+            down (check Render: Events, Logs), or the scrape token/URL changed. A 404 on the scrape is
+            a wrong or missing TMS_METRICS_SCRAPE_TOKEN, not an outage.
+          runbook: docs/operations/RUNBOOK_INCIDENTS.md
+
+      - alert: TmsReadinessDown
+        # From the blackbox exporter (prometheus.yml, job tms-readiness): the same URL Render uses as
+        # its health check. DOWN = Flyway not finished, database unreachable, or tms_app not
+        # enterable after a restore (BACKUP_AND_RESTORE.md section 6).
+        expr: probe_success{job="tms-readiness"} == 0
+        for: 3m
+        labels:
+          severity: page
+        annotations:
+          summary: "TMS readiness DOWN on {{ $labels.environment }}"
+          description: >-
+            /actuator/health/readiness has failed for 3 minutes. Read the startup log for the
+            TenantRuntimeRoleCheck line and the Flyway lines; check the database first.
+          runbook: docs/operations/RUNBOOK_INCIDENTS.md
+
+      - alert: TmsReadinessFlapping
+        # Readiness includes `db` since E4. Under load a saturated pool can make it flap while the
+        # database is fine - OBSERVABILITY.md section 1 says what to do (TMS_READINESS_GROUP).
+        expr: changes(probe_success{job="tms-readiness"}[30m]) > 4
+        labels:
+          severity: ticket
+        annotations:
+          summary: "TMS readiness flapping on {{ $labels.environment }}"
+          description: >-
+            Readiness changed state {{ $value }} times in 30 minutes. If TmsDbPoolSaturated fired too,
+            this is pool pressure rather than an outage: raise TMS_DB_POOL_MAX or the plan, or remove
+            db from readiness with TMS_READINESS_GROUP=readinessState,tenantRuntimeRole.
+
+      - alert: TmsRestarted
+        expr: resets(process_uptime_seconds{job="tms-api"}[15m]) > 1
+        labels:
+          severity: ticket
+        annotations:
+          summary: "TMS API restarted more than once in 15 minutes on {{ $labels.environment }}"
+          description: "Crash loop or an OOM kill. Render: Events shows the exit reason."
+
+  # ==============================================================================================
+  - name: tms-http
+    rules:
+      - record: tms:http_requests:rate5m
+        expr: sum by (environment) (rate(http_server_requests_seconds_count{job="tms-api"}[5m]))
+
+      - record: tms:http_5xx:ratio5m
+        expr: >-
+          sum by (environment) (rate(http_server_requests_seconds_count{job="tms-api", status=~"5.."}[5m]))
+          /
+          clamp_min(sum by (environment) (rate(http_server_requests_seconds_count{job="tms-api"}[5m])), 0.001)
+
+      - record: tms:http_latency_p95:5m
+        # Buckets come from management.metrics.distribution.slo (100ms..10s). The probes and the
+        # scrape are excluded: they are fast and frequent and would drag the percentile down.
+        expr: >-
+          histogram_quantile(0.95, sum by (environment, le) (rate(
+            http_server_requests_seconds_bucket{job="tms-api", uri!~"/actuator.*"}[5m])))
+
+      - alert: TmsHigh5xxRate
+        expr: tms:http_5xx:ratio5m > 0.05 and tms:http_requests:rate5m > 0.2
+        for: 10m
+        labels:
+          severity: page
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of TMS requests fail with 5xx on {{ $labels.environment }}"
+          description: >-
+            More than 5% server errors for 10 minutes (with at least some traffic). Ask a user for the
+            correlationId on the error screen and find it in the logs (OBSERVABILITY.md section 3).
+
+      - alert: TmsSome5xx
+        expr: tms:http_5xx:ratio5m > 0.01 and tms:http_requests:rate5m > 0.2
+        for: 30m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "Persistent 5xx on {{ $labels.environment }} ({{ $value | humanizePercentage }})"
+
+      - alert: TmsSlowRequests
+        # Planning and optimisation are allowed up to 30 s by design (tms.planning.optimization),
+        # so p95 across all routes above 2.5 s for 15 minutes means ordinary screens are slow.
+        expr: tms:http_latency_p95:5m > 2.5
+        for: 15m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "TMS p95 latency {{ $value | humanizeDuration }} on {{ $labels.environment }}"
+          description: "Check TmsDbPoolSaturated and the routing provider latency first."
+
+  # ==============================================================================================
+  - name: tms-database
+    rules:
+      - alert: TmsDbPoolSaturated
+        # Requests are waiting for a connection: every one of them is a request that is slow for a
+        # reason that is not its own work. TMS_DB_POOL_MAX (default 20) against the Supabase pooler.
+        expr: max by (environment) (hikaricp_connections_pending{job="tms-api"}) > 0
+        for: 5m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "DB pool saturated on {{ $labels.environment }}: {{ $value }} requests waiting for a connection"
+          description: >-
+            Compare hikaricp_connections_active with hikaricp_connections_max on the dashboard. Long
+            transactions (planning, imports) or too small a pool (TMS_DB_POOL_MAX).
+
+      - alert: TmsDbConnectionTimeouts
+        expr: sum by (environment) (increase(hikaricp_connections_timeout_total{job="tms-api"}[10m])) > 0
+        labels:
+          severity: page
+        annotations:
+          summary: "Requests failed waiting for a DB connection on {{ $labels.environment }}"
+          description: "Hikari gave up after connectionTimeout: users saw errors. Pool exhausted or database unreachable."
+
+  # ==============================================================================================
+  - name: tms-outboxes
+    rules:
+      - alert: TmsOutboxLagging
+        # The dispatchers poll every 5-15 s, so a due row older than 10 minutes means the dispatcher
+        # is stopped, switched off (TMS_*_DISPATCH_ENABLED=false) or cannot keep up.
+        expr: max by (environment, outbox) (tms_outbox_lag{job="tms-api"}) > 600
+        for: 10m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "{{ $labels.outbox }} outbox {{ $value | humanizeDuration }} behind on {{ $labels.environment }}"
+          description: >-
+            tms_outbox_due{outbox="{{ $labels.outbox }}"} rows are waiting past their attempt time.
+            Check the dispatcher's log lines ("... pass failed") and the provider's status.
+
+      - alert: TmsOutboxStuck
+        expr: max by (environment, outbox) (tms_outbox_lag{job="tms-api"}) > 3600
+        for: 15m
+        labels:
+          severity: page
+        annotations:
+          summary: "{{ $labels.outbox }} outbox stuck for over an hour on {{ $labels.environment }}"
+          description: "Customers/drivers/partners are not being told what happened. See TmsOutboxLagging."
+
+      - alert: TmsOutboxGaugesMissing
+        # NaN means the sampler could not read the database; absent means it is switched off
+        # (TMS_OBSERVABILITY_GAUGES_ENABLED=false) - either way the two rules above are blind.
+        expr: >-
+          (count by (environment) (tms_outbox_pending{job="tms-api"} != tms_outbox_pending{job="tms-api"}) > 0)
+          or (absent(tms_outbox_pending{job="tms-api"}) and on() up{job="tms-api"} == 1)
+        for: 15m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "Outbox gauges are not being sampled"
+
+      - alert: TmsWebhookDeliveriesExhausted
+        # A delivery that ran out of attempts is a partner (warehouse, ERP) that missed an event.
+        expr: sum by (environment) (increase(tms_webhook_attempts_total{job="tms-api", outcome=~"exhausted|rejected"}[1h])) > 0
+        labels:
+          severity: ticket
+        annotations:
+          summary: "{{ $value }} webhook deliveries failed for good in the last hour on {{ $labels.environment }}"
+          description: "Integrations screen: the subscription's last error. A 4xx (rejected) is the partner's endpoint; exhausted is a partner down for hours."
+
+      - alert: TmsWebhookFailureRate
+        expr: >-
+          sum by (environment) (rate(tms_webhook_attempts_total{job="tms-api", outcome!="delivered"}[15m]))
+          / clamp_min(sum by (environment) (rate(tms_webhook_attempts_total{job="tms-api"}[15m])), 0.001) > 0.5
+          and sum by (environment) (increase(tms_webhook_attempts_total{job="tms-api"}[15m])) > 10
+        for: 15m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "Most webhook attempts are failing on {{ $labels.environment }}"
+
+      - alert: TmsCustomerNotificationsFailing
+        # permanent = a template, a number or a credential the provider refuses (WhatsApp template not
+        # approved, Twilio sender wrong). Customers are not receiving their notices.
+        expr: >-
+          sum by (environment, provider) (increase(tms_customer_notification_attempts_total{job="tms-api", outcome="permanent"}[30m])) > 5
+          or (sum by (environment, provider) (increase(tms_customer_notification_attempts_total{job="tms-api", outcome="retryable"}[30m])) > 10
+              and sum by (environment, provider) (increase(tms_customer_notification_attempts_total{job="tms-api", outcome="sent"}[30m])) == 0)
+        labels:
+          severity: ticket
+        annotations:
+          summary: "Customer notifications via {{ $labels.provider }} failing on {{ $labels.environment }}"
+
+      - alert: TmsCustomerNotificationQueueFailed
+        expr: sum by (environment) (increase(tms_customer_notification_queue_failed_total{job="tms-api"}[1h])) > 0
+        labels:
+          severity: ticket
+        annotations:
+          summary: "Customer notifications could not be queued (a defect: the business change stood, the notice was lost)"
+
+      - alert: TmsDriverPushFailing
+        expr: >-
+          sum by (environment) (increase(tms_driver_push_failed_total{job="tms-api"}[1h])) > 5
+          or sum by (environment) (increase(tms_driver_push_queue_failed_total{job="tms-api"}[1h])) > 0
+        labels:
+          severity: ticket
+        annotations:
+          summary: "Driver pushes failing on {{ $labels.environment }}"
+          description: "FCM credentials (TMS_PUSH_FCM_*) or the Firebase project. queue_failed is a defect."
+
+  # ==============================================================================================
+  - name: tms-providers
+    rules:
+      - alert: TmsGpsCircuitOpen
+        # Five failures in a row open a connection's circuit for TMS_GPS_POLLING_OPEN_FOR (15 m). It
+        # retries by itself; one that stays open for an hour is a customer's changed vendor password.
+        expr: max by (environment) (tms_gps_circuits_open{job="tms-api"}) > 0
+        for: 1h
+        labels:
+          severity: ticket
+        annotations:
+          summary: "{{ $value }} GPS connection(s) with an open circuit for over an hour on {{ $labels.environment }}"
+          description: "Tracking > GPS connections: the last error. AUTH_FAILED does not fix itself."
+
+      - alert: TmsGpsAuthFailures
+        expr: sum by (environment, provider) (increase(tms_gps_polls_total{job="tms-api", outcome="AUTH_FAILED"}[1h])) > 3
+        labels:
+          severity: ticket
+        annotations:
+          summary: "{{ $labels.provider }} rejects TMS's credentials on {{ $labels.environment }}"
+
+      - alert: TmsRoutingProviderFailing
+        # Routing never fails a decision (ADR-010): errors fall back to the geodesic estimate, so this
+        # is a quality alert - distances and ETAs are estimates while it fires.
+        expr: >-
+          sum by (environment, provider) (rate(tms_routing_provider_calls_total{job="tms-api", outcome="error"}[15m]))
+          / clamp_min(sum by (environment, provider) (rate(tms_routing_provider_calls_total{job="tms-api"}[15m])), 0.001) > 0.2
+          and sum by (environment, provider) (increase(tms_routing_provider_calls_total{job="tms-api"}[15m])) > 20
+        for: 15m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "{{ $labels.provider }} routing failing ({{ $value | humanizePercentage }}) on {{ $labels.environment }}"
+          description: "Planning falls back to geodesic estimates. Check the OSRM host (scripts/ops/osrm/smoke-test.sh)."
+
+      - alert: TmsAiBudgetExhausted
+        expr: sum by (environment, feature) (increase(tms_ai_calls_total{job="tms-api", outcome="budget_exhausted"}[1h])) > 0
+        labels:
+          severity: ticket
+        annotations:
+          summary: "AI budget exhausted for {{ $labels.feature }} on {{ $labels.environment }}"
+          description: >-
+            At least one company spent its daily token budget (TMS_AI_DAILY_TOKEN_BUDGET, resets 00:00
+            UTC). Which company: SELECT company_id, sum(input_tokens + output_tokens) FROM tms.ai_usage
+            WHERE created_at >= date_trunc('day', now() at time zone 'utc') GROUP BY 1.
+
+      - alert: TmsAiProviderFailing
+        expr: >-
+          sum by (environment) (increase(tms_ai_calls_total{job="tms-api", outcome=~"failed|refused"}[30m])) > 5
+          and sum by (environment) (increase(tms_ai_calls_total{job="tms-api", outcome="ok"}[30m])) == 0
+        labels:
+          severity: ticket
+        annotations:
+          summary: "AI calls failing or refused with no successes on {{ $labels.environment }}"
+          description: "ANTHROPIC_API_KEY, the model name (TMS_AI_MODEL) or the provider's status."
+
+  # ==============================================================================================
+  - name: tms-security
+    rules:
+      - alert: TmsAuditTrailSilent
+        # OBSERVABILITY.md: a drop to zero while traffic continues means the audit trail stopped,
+        # which is a security incident, not a metrics problem.
+        expr: >-
+          sum by (environment) (increase(tms_audit_events_total{job="tms-api"}[1h])) == 0
+          and sum by (environment) (increase(http_server_requests_seconds_count{job="tms-api", method=~"POST|PUT|PATCH|DELETE", status=~"2.."}[1h])) > 20
+        labels:
+          severity: page
+        annotations:
+          summary: "No audit events in an hour of successful writes on {{ $labels.environment }}"
+          runbook: docs/operations/RUNBOOK_INCIDENTS.md
+
+      - alert: TmsGpsWebhookProbing
+        expr: sum by (environment) (increase(tms_gps_webhook_requests_total{job="tms-api", outcome="UNAUTHENTICATED"}[15m])) > 50
+        labels:
+          severity: ticket
+        annotations:
+          summary: "Many unauthenticated GPS webhook pushes on {{ $labels.environment }}"
+          description: "A vendor with a rotated secret, or somebody probing connection ids."
