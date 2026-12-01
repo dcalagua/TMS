@@ -1,7 +1,7 @@
 package com.ebim.tms.integration.connector.api;
 
 import com.ebim.tms.integration.connector.application.ConnectionTestView;
-import com.ebim.tms.integration.connector.application.OdooPollService;
+import com.ebim.tms.integration.connector.application.ConnectorPollResult;
 import com.ebim.tms.integration.connector.application.OrderConnectorEventView;
 import com.ebim.tms.integration.connector.application.OrderConnectorRequest;
 import com.ebim.tms.integration.connector.application.OrderConnectorService;
@@ -118,9 +118,9 @@ public class OrderConnectorController {
 
     @PostMapping("/{id}/sync")
     @PreAuthorize("hasAuthority('integration.client:manage')")
-    @Operation(summary = "Poll an Odoo connector now", description = "One page of deliveries, by the poller's rules.")
+    @Operation(summary = "Poll an Odoo or SAP Business One connector now", description = "One poll, by the poller's rules.")
     @Parameter(name = "X-Company-Id", in = ParameterIn.HEADER, required = true, description = COMPANY)
-    public OdooPollService.PollResult sync(CompanyScope scope, @PathVariable UUID id) {
+    public ConnectorPollResult sync(CompanyScope scope, @PathVariable UUID id) {
         return service.syncNow(scope, id);
     }
 

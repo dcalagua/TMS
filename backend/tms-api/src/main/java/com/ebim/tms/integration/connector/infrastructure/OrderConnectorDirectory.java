@@ -54,22 +54,26 @@ public class OrderConnectorDirectory {
     }
 
     /**
-     * Leases up to {@code limit} enabled Odoo connectors whose poll is due. The lease is the new
-     * {@code next_poll_at}: a poll that finishes writes the real next time over it, and one that dies
-     * mid-way is simply due again when the lease runs out.
+     * Leases up to {@code limit} enabled pulled connectors of {@code type} (Odoo, SAP Business One) whose
+     * poll is due. The lease is the new {@code next_poll_at}: a poll that finishes writes the real next time
+     * over it, and one that dies mid-way is simply due again when the lease runs out.
      */
-    public List<DuePoll> claimDuePolls(int limit, Duration lease) {
+    public List<DuePoll> claimDuePolls(OrderConnectorType type, int limit, Duration lease) {
+        if (type.isWebhook()) {
+            throw new IllegalArgumentException(type + " is not pulled");
+        }
         return jdbc.sql("""
                         UPDATE tms.order_connector c
                            SET next_poll_at = now() + make_interval(secs => :leaseSeconds)
                          WHERE c.id IN (SELECT id FROM tms.order_connector
-                                         WHERE connector_type = 'ODOO' AND enabled
+                                         WHERE connector_type = :type AND enabled
                                            AND (next_poll_at IS NULL OR next_poll_at <= now())
                                          ORDER BY next_poll_at NULLS FIRST
                                          LIMIT :limit
                                          FOR UPDATE SKIP LOCKED)
                         RETURNING c.id, c.company_id
                         """)
+                .param("type", type.name())
                 .param("leaseSeconds", (double) lease.toSeconds())
                 .param("limit", limit)
                 .query((rs, n) -> new DuePoll(rs.getObject("id", UUID.class), rs.getObject("company_id", UUID.class)))

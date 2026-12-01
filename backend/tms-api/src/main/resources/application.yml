@@ -322,6 +322,29 @@ tms:
       claim-size: 10
       page-size: ${TMS_CONNECTORS_ODOO_PAGE_SIZE:50}
       request-timeout: ${TMS_CONNECTORS_ODOO_REQUEST_TIMEOUT:20s}
+    tiendanube:
+      # V92. Tiendanube webhooks carry only ids; TMS reads the order from this API with the store's token.
+      # Nuvemshop (Brazil) is the same API at https://api.nuvemshop.com.br/v1.
+      api-base-url: ${TMS_CONNECTORS_TIENDANUBE_API_BASE_URL:https://api.tiendanube.com/v1}
+      # Tiendanube requires a User-Agent naming the app and a contact, e.g. "TMS by EBIM (soporte@example.com)".
+      user-agent: ${TMS_CONNECTORS_TIENDANUBE_USER_AGENT:TMS by EBIM order-connector}
+      request-timeout: ${TMS_CONNECTORS_TIENDANUBE_REQUEST_TIMEOUT:8s}
+    sapb1:
+      # V92. SAP Business One Service Layer, pulled like Odoo. Off by default, like Odoo's.
+      polling:
+        enabled: ${TMS_CONNECTORS_SAPB1_POLLING_ENABLED:false}
+      poll-interval: ${TMS_CONNECTORS_SAPB1_POLL_INTERVAL:5m}
+      tick: ${TMS_CONNECTORS_SAPB1_TICK:30s}
+      lease: ${TMS_CONNECTORS_SAPB1_LEASE:10m}
+      claim-size: 10
+      page-size: ${TMS_CONNECTORS_SAPB1_PAGE_SIZE:50}
+      # Pages read per poll; the cursor carries on from where the last page stopped.
+      max-pages: ${TMS_CONNECTORS_SAPB1_MAX_PAGES:10}
+      request-timeout: ${TMS_CONNECTORS_SAPB1_REQUEST_TIMEOUT:30s}
+      # B1 Service Layer usually lives on the customer's private network. Off: only public https addresses.
+      # On (per environment, when TMS reaches it over a VPN): RFC 1918 / IPv6 ULA / CGNAT addresses are admitted
+      # for SAP B1 connectors only; loopback and link-local (cloud metadata) stay refused.
+      allow-private-network: ${TMS_CONNECTORS_SAPB1_ALLOW_PRIVATE_NETWORK:false}
   storage:
     evidence:
       # Where proof-of-delivery artefacts (signatures, photos, delivery notes) are stored.

@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Where Shopify and WooCommerce deliver their order webhooks (ADR-038).
+ * Where Shopify, WooCommerce, Jumpseller and Tiendanube deliver their order webhooks (ADR-038, V87/V92).
  *
  * <p>On {@code OrderConnectorWebhookSecurityConfig}'s chain, which reads no credential: a shop cannot
  * send a bearer token, it signs the body. The body is therefore taken as {@code byte[]} - the exact bytes
@@ -26,7 +26,8 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 @RequestMapping("/integration/v1/connectors/{connectorId}")
-@Tag(name = "Order connector webhooks", description = "Signed order webhooks from Shopify and WooCommerce (ADR-038)")
+@Tag(name = "Order connector webhooks",
+        description = "Signed order webhooks from Shopify, WooCommerce, Jumpseller and Tiendanube (ADR-038)")
 public class CommerceWebhookController {
 
     private final CommerceWebhookService service;
@@ -53,6 +54,28 @@ public class CommerceWebhookController {
             @RequestHeader(name = "X-WC-Webhook-Signature", required = false) String signature,
             @RequestBody(required = false) byte[] body) {
         return answer(service.receive(connectorId, OrderConnectorType.WOOCOMMERCE, topic, signature, body));
+    }
+
+    @PostMapping(value = "/jumpseller", produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Jumpseller order webhook",
+            description = "Events order_created, order_updated, order_paid, order_canceled. Verified with "
+                    + "Jumpseller-Hmac-Sha256 (base64 HMAC-SHA256 of the body under the store's hooks token).")
+    public ResponseEntity<Map<String, Object>> jumpseller(@PathVariable UUID connectorId,
+            @RequestHeader(name = "Jumpseller-Event", required = false) String topic,
+            @RequestHeader(name = "Jumpseller-Hmac-Sha256", required = false) String signature,
+            @RequestBody(required = false) byte[] body) {
+        return answer(service.receive(connectorId, OrderConnectorType.JUMPSELLER, topic, signature, body));
+    }
+
+    @PostMapping(value = "/tiendanube", produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Tiendanube / Nuvemshop order webhook",
+            description = "Events order/created, order/updated, order/paid, order/cancelled (in the body). Verified "
+                    + "with x-linkedstore-hmac-sha256 (HMAC-SHA256 of the body under the app secret); the order is "
+                    + "then read from the Tiendanube API.")
+    public ResponseEntity<Map<String, Object>> tiendanube(@PathVariable UUID connectorId,
+            @RequestHeader(name = "x-linkedstore-hmac-sha256", required = false) String signature,
+            @RequestBody(required = false) byte[] body) {
+        return answer(service.receive(connectorId, OrderConnectorType.TIENDANUBE, null, signature, body));
     }
 
     private static ResponseEntity<Map<String, Object>> answer(CommerceWebhookService.Receipt receipt) {

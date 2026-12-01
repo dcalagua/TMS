@@ -237,11 +237,7 @@ public class OrderConnectorIntakeService {
 
     /** ADR-025 D-03: a cancellation on the platform is a hold in TMS, which a person decides on. */
     private Decision hold(OrderConnector connector, ConnectorOrder order, CompanyScope scope, UUID integrationClientId) {
-        String platform = switch (connector.type()) {
-            case SHOPIFY -> "Shopify";
-            case WOOCOMMERCE -> "WooCommerce";
-            case ODOO -> "Odoo";
-        };
+        String platform = connector.type().label();
         String reason = "Cancelado en " + platform + " (" + connector.name() + ", pedido "
                 + (order.externalNumber() == null ? order.externalId() : order.externalNumber())
                 + "). Revisa si debe anularse o seguir.";

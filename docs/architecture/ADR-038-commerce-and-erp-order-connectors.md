@@ -1,6 +1,6 @@
 # ADR-038 - Order connectors: Shopify, WooCommerce and Odoo as order intake
 
-- **Status:** Accepted and implemented (V87, 2026-11-30)
+- **Status:** Accepted and implemented (V87, 2026-11-30); addendum V92 (Jumpseller, Tiendanube, SAP Business One)
 - **Date:** 2026-11-30
 - **Relates to:** ADR-001 (React -> Spring Boot -> PostgreSQL), ADR-003 / ADR-005 (company tenancy, RLS),
   ADR-012 / ADR-017 / ADR-021 (tenant gates), ADR-022 (material profile copied onto a line), ADR-025 D-03
@@ -146,7 +146,96 @@ status (`ck_order_connector_event_payload`). The event view never carries it.
 
 ## Not in this decision
 
-Jumpseller, Tiendanube, SAP Business One and Dynamics (one more mapper and, for push platforms, one more
-signature header each); master-data sync from an ERP (customers, products, prices); writing fulfilment
+Dynamics (Jumpseller, Tiendanube and SAP Business One were listed here and are now the V92 addendum below);
+master-data sync from an ERP (customers, products, prices); writing fulfilment
 or tracking numbers back into Shopify/WooCommerce; an OAuth app listing in the Shopify App Store (a
 custom app or the admin webhook key is enough for one shop).
+
+---
+
+## Addendum - Jumpseller, Tiendanube and SAP Business One (V92, 2026-11-30)
+
+- **Status:** Accepted and implemented (`V92__order_connectors_jumpseller_tiendanube_sapb1.sql`; numbered V92
+  because V91 is reserved by a parallel branch).
+- **Why:** the three remaining platforms Drivin advertises for Chile, Argentina/Brazil and the SAP mid-market.
+  Same requirement as the decision above (prospects migrating from Drivin), same doors, same event log.
+
+### A1. Jumpseller - one more signed webhook
+
+`POST /integration/v1/connectors/{id}/jumpseller`, events `order_created`, `order_updated`, `order_paid`,
+`order_canceled` (header `Jumpseller-Event`; a delivery without it is read as `order_updated` and the order's
+status decides). Signature: `Jumpseller-Hmac-Sha256` = base64 HMAC-SHA256 of the raw body under the store's
+**Hooks Token** - the connector secret. Status is the order `status` normalised (`Pending Payment` ->
+`pending_payment`); defaults: `paid` creates, `canceled` holds. The comuna (`municipality`) is the
+destination's city; an `additional_fields` entry labelled like a delivery date is the service date.
+
+### A2. Tiendanube / Nuvemshop - a signed webhook that carries ids, then a read
+
+`POST /integration/v1/connectors/{id}/tiendanube`, events `order/created`, `order/updated`, `order/paid`,
+`order/cancelled` (in the body). Signature: `x-linkedstore-hmac-sha256` = HMAC-SHA256 of the raw body under
+the **app secret**, hex-encoded as Tiendanube's PHP example does (`hash_hmac`); a base64 value is accepted too
+- same MAC, constant-time comparison.
+
+Two consequences of the platform's shape, both decided here:
+
+1. **The store must match.** An app secret signs the webhooks of *every* store that installed the app, so a
+   valid signature does not say which store. The connector stores its `tiendanube_store_id`; a webhook whose
+   `store_id` differs is answered `200 IGNORED` and nothing is read or stored.
+2. **The order is read, and the read is the payload.** The webhook body is `{store_id, event, id}`; TMS reads
+   `GET {api}/{store_id}/orders/{id}` with `Authentication: bearer <access token>` and a `User-Agent` naming
+   the app (Tiendanube requires both), through `BoundedHttp` (2 MB, 10 s). The **answer** is the event payload,
+   so a retry maps what was read and the idempotency key changes exactly when the order does (a Tiendanube
+   retry of an unchanged order is `DUPLICATE`). An API that cannot be reached answers the webhook `503` with
+   nothing stored - Tiendanube retries. A `404` on a cancellation maps the webhook body itself (a hold); on
+   anything else it is `IGNORED`.
+
+The access token is a second sealed secret (`api_token_ciphertext|algorithm|hint`, V35 vault, never returned,
+view `apiTokenConfigured` + `apiTokenHint`); an enabled Tiendanube connector must hold one
+(`ck_order_connector_enabled_api_token`). The API base is **deployment** configuration
+(`tms.connectors.tiendanube.api-base-url`, Nuvemshop's host for Brazil); a tenant supplies only digits (store
+and order ids, checked before they enter the path), so no tenant input chooses the host. Webhooks are
+registered by the integrator through the API; «Probar conexión» reads `GET /{store}/webhooks` with the token
+and reports which of the three order events point at this connector.
+
+### A3. SAP Business One - pulled through Service Layer, like Odoo
+
+Same shape as section 5 (claim with `FOR UPDATE SKIP LOCKED`, per company, suspension first, scheduled polling
+**off by default** - `tms.connectors.sapb1.polling.enabled` - and «Sincronizar ahora»):
+
+- `POST /b1s/v1/Login` with `CompanyDB`, `UserName` and `Password` (the connector secret); the session is the
+  `B1SESSION` cookie plus `ROUTEID` behind Service Layer's load balancer, sent on every call. A `401`
+  (Service Layer's idle timeout) logs in once more and repeats the call. `POST Logout` always closes the poll,
+  after a failure too.
+- `GET Orders` (or `DeliveryNotes`, per connector) with `$select` of the header, `AddressExtension` and
+  `DocumentLines`, `$filter=(DocumentStatus eq 'bost_Open' or Cancelled eq 'tYES') and (UpdateDate, UpdateTime)
+  >= cursor`, `$orderby=UpdateDate,UpdateTime,DocEntry`, pages of `Prefer: odata.maxpagesize` following
+  `odata.nextLink` (kept only as a path under `/b1s/v1/`), at most `max-pages` per poll. The cursor is
+  `YYYY-MM-DD|HH:mm:ss`; equal timestamps are re-read and recognised as duplicates. B1 stores those in server
+  local time; they are only compared with each other.
+- The business partners of a page (`Cellular`/`Phone1`, `EmailAddress`) in one call. The stored payload is
+  `{kind, document, partner}`.
+- Mapping: `DocEntry` is the external id (the document's stable key); `DocNum` - with the customer's
+  `NumAtCard` - is the number people use and the customer reference; `DocDueDate` the service date; the ship-to
+  address of the document (`ShipToCode`, `AddressExtension`); lines by `ItemCode` (the warehouse material
+  profile supplies weight and volume, ADR-022), and on an open sales order a closed line (already delivered)
+  does not travel. Status: `cancelled` (`Cancelled = tYES`) holds as `SAP_B1_CANCELLED`, `open` creates.
+- **Write-back (opt-in) writes a field**, which section 5 refuses for Odoo. It is narrower than it sounds: only
+  the customer tracking link (ADR-029), only into a user-defined field the customer created for TMS
+  (`U_...`), or appended to `Comments` - never overwriting what a person wrote, and not written at all when it
+  would not fit B1's 254 characters. `Comments` is not read back into the payload, so TMS's own write-back
+  does not look like a new version of the document.
+- **TLS.** Service Layer ships with a self-signed certificate. Verification is never switched off: a connector
+  may pin the SHA-256 of its server's certificate, and that certificate - only it, within its validity dates -
+  is trusted for that connector (`PinnedCertificateTrustManager`); the JDK trust store and every other call are
+  untouched. Changing the URL **or** the pin requires the password again (NS-07).
+- **Network.** The URL is held to the outbound SSRF rule (https, no credentials, re-checked on every call). B1
+  usually lives on the customer's private network: a deployment that reaches it over a VPN sets
+  `TMS_CONNECTORS_SAPB1_ALLOW_PRIVATE_NETWORK=true`, which admits RFC 1918 / IPv6 ULA / CGNAT addresses **for
+  SAP B1 connectors only**; loopback, link-local (cloud metadata), the wildcard and multicast stay refused.
+
+### A4. What did not change
+
+No new permission (`integration.client:read|manage`, `orders.order:read` for the order's source). The two new
+webhook routes are on `OrderConnectorWebhookSecurityConfig`'s chain under the same rules (NS-01 body bound,
+signature before anything else, suspension and commercial access in the service - `TenantSuspensionCoverageTest`
+and `EndpointContractTest` list them). A cancellation is a hold. Dynamics stays out of scope.

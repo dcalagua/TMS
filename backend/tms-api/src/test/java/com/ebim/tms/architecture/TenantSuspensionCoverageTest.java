@@ -85,7 +85,9 @@ class TenantSuspensionCoverageTest {
      */
     private static final Set<String> CONNECTOR_WEBHOOK_WRITES = Set.of(
             "/integration/v1/connectors/{connectorId}/shopify",
-            "/integration/v1/connectors/{connectorId}/woocommerce");
+            "/integration/v1/connectors/{connectorId}/woocommerce",
+            "/integration/v1/connectors/{connectorId}/jumpseller",
+            "/integration/v1/connectors/{connectorId}/tiendanube");
 
     record Route(String controller, String method, String path, boolean companyScoped) {}
 
@@ -130,6 +132,8 @@ class TenantSuspensionCoverageTest {
         assertThat(source(main, com.ebim.tms.integration.connector.application.CommerceWebhookService.class))
                 .contains("runtime.requireOperational(");
         assertThat(source(main, com.ebim.tms.integration.connector.application.OdooPollService.class))
+                .contains("runtime.requireOperational(");
+        assertThat(source(main, com.ebim.tms.integration.connector.application.SapB1PollService.class))
                 .contains("runtime.requireOperational(");
         assertThat(source(main, com.ebim.tms.integration.connector.application.OrderConnectorService.class))
                 .contains("runtime.requireOperational(");

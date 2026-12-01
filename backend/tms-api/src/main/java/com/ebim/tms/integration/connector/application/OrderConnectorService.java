@@ -76,16 +76,21 @@ public class OrderConnectorService {
     private final OrderConnectorIntakeService intake;
     private final OdooPollService polls;
     private final OdooGateway odoo;
+    private final SapB1PollService sapb1Polls;
+    private final TiendanubeGateway tiendanube;
     private final AuditActorProvider actors;
     private final AuditRecorder audit;
     private final ObjectMapper json;
     private final String publicApiBaseUrl;
+    private final boolean sapb1AllowPrivateNetwork;
 
     public OrderConnectorService(OrderConnectorRepository connectors, OrderConnectorEventRepository events,
             IntegrationClientService clientService, OriginLookupPort origins, WebhookSecretVault vault,
             WebhookTargetPolicy targetPolicy, OrderConnectorRuntime runtime, OrderConnectorIntakeService intake,
-            OdooPollService polls, OdooGateway odoo, AuditActorProvider actors, AuditRecorder audit, ObjectMapper json,
-            @Value("${tms.connectors.public-api-base-url:}") String publicApiBaseUrl) {
+            OdooPollService polls, OdooGateway odoo, SapB1PollService sapb1Polls, TiendanubeGateway tiendanube,
+            AuditActorProvider actors, AuditRecorder audit, ObjectMapper json,
+            @Value("${tms.connectors.public-api-base-url:}") String publicApiBaseUrl,
+            @Value("${tms.connectors.sapb1.allow-private-network:false}") boolean sapb1AllowPrivateNetwork) {
         this.connectors = connectors;
         this.events = events;
         this.clientService = clientService;
@@ -96,10 +101,13 @@ public class OrderConnectorService {
         this.intake = intake;
         this.polls = polls;
         this.odoo = odoo;
+        this.sapb1Polls = sapb1Polls;
+        this.tiendanube = tiendanube;
         this.actors = actors;
         this.audit = audit;
         this.json = json;
         this.publicApiBaseUrl = publicApiBaseUrl;
+        this.sapb1AllowPrivateNetwork = sapb1AllowPrivateNetwork;
     }
 
     @Transactional(readOnly = true)
@@ -128,7 +136,7 @@ public class OrderConnectorService {
         IntegrationClientSecretView credential = clientService.create(scope, new IntegrationClientRequest(
                 credentialName(type, name),
                 "Credencial interna del conector de pedidos «" + name + "» (ADR-038). Su secreto no se usa: el "
-                        + "conector se autentica con la firma de la tienda o la clave de Odoo. Revocarla detiene el conector.",
+                        + "conector se autentica con la firma de la tienda o la clave del ERP. Revocarla detiene el conector.",
                 CONNECTOR_SCOPES, null));
 
         String externalSource = type.sourcePrefix() + "-"
@@ -137,6 +145,7 @@ public class OrderConnectorService {
                 credential.client().id(), originId, actor);
         apply(connector, request, type, name, originId, actor);
         replaceSecretIfGiven(connector, request.secret(), actor);
+        replaceApiTokenIfGiven(connector, request.apiToken(), actor);
         if (Boolean.TRUE.equals(request.enabled())) {
             enable(connector, actor);
         }
@@ -157,16 +166,27 @@ public class OrderConnectorService {
         UUID actor = actors.requireAppUserId();
         UUID originId = requireOrigin(scope, request.originId());
         String previousOdooUrl = connector.odooBaseUrl();
+        String previousSapB1Url = connector.sapb1BaseUrl();
+        String previousSapB1Pin = connector.sapb1TlsSha256();
         boolean hadSecret = connector.hasSecret();
         apply(connector, request, connector.type(), name, originId, actor);
+        boolean newSecret = request.secret() != null && !request.secret().isBlank();
         // Security review 2026-11-30, NS-07: the API key is write-only, but the next test or poll sends it to
         // whatever URL the connector names; pointing it at another server therefore takes the key again.
         if (connector.type() == OrderConnectorType.ODOO && hadSecret
-                && !Objects.equals(previousOdooUrl, connector.odooBaseUrl())
-                && (request.secret() == null || request.secret().isBlank())) {
+                && !Objects.equals(previousOdooUrl, connector.odooBaseUrl()) && !newSecret) {
             throw new InvalidRequestException("Cambiar la URL de Odoo exige volver a ingresar la clave de API.");
         }
+        // The same for SAP B1 (V92), and for its pinned certificate: trusting another certificate is trusting
+        // another server with the password.
+        if (connector.type() == OrderConnectorType.SAP_B1 && hadSecret && !newSecret
+                && (!Objects.equals(previousSapB1Url, connector.sapb1BaseUrl())
+                        || !Objects.equals(previousSapB1Pin, connector.sapb1TlsSha256()))) {
+            throw new InvalidRequestException(
+                    "Cambiar la URL o el certificado de SAP Business One exige volver a ingresar la contraseña.");
+        }
         replaceSecretIfGiven(connector, request.secret(), actor);
+        replaceApiTokenIfGiven(connector, request.apiToken(), actor);
         if (request.enabled() != null && request.enabled() != connector.enabled()) {
             if (request.enabled()) {
                 enable(connector, actor);
@@ -196,13 +216,22 @@ public class OrderConnectorService {
         return view(scope, saved);
     }
 
-    /** "Probar conexión": logs in to Odoo and counts what would be read; for a shop, reports the last delivery. */
+    /**
+     * "Probar conexión": logs in to Odoo or SAP B1 and counts what would be read; checks a Tiendanube token and
+     * the webhooks registered on the store; for the other shops, reports the last delivery.
+     */
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ConnectionTestView test(CompanyScope scope, UUID id) {
         OrderConnector connector = connectors.findByIdAndCompanyId(id, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Order connector not found."));
         if (!connector.hasSecret()) {
             return new ConnectionTestView(false, "Falta la clave del conector.", null);
+        }
+        if (connector.type() == OrderConnectorType.SAP_B1) {
+            return sapb1Polls.test(connector);
+        }
+        if (connector.type() == OrderConnectorType.TIENDANUBE) {
+            return testTiendanube(connector);
         }
         if (connector.type().isWebhook()) {
             return connector.lastEventAt() == null
@@ -226,17 +255,51 @@ public class OrderConnectorService {
         }
     }
 
-    /** "Sincronizar ahora" (Odoo): one poll, now, as the connector's credential. */
+    /**
+     * Tiendanube: the token reads the store's webhooks (so it is valid and has access), and the answer says which
+     * of the order events point at this connector.
+     */
+    private ConnectionTestView testTiendanube(OrderConnector connector) {
+        if (!connector.hasApiToken()) {
+            return new ConnectionTestView(false, "Falta el token de acceso de Tiendanube.", null);
+        }
+        try {
+            List<tools.jackson.databind.JsonNode> hooks = tiendanube.webhooks(connector.tiendanubeStoreId(),
+                    vault.open(connector.apiTokenCiphertext()));
+            String path = "/integration/v1/connectors/" + connector.id() + "/tiendanube";
+            Set<String> registered = new java.util.TreeSet<>();
+            for (tools.jackson.databind.JsonNode hook : hooks) {
+                String url = ConnectorJson.text(hook, "url");
+                String event = ConnectorJson.text(hook, "event");
+                if (url != null && event != null && url.endsWith(path)) {
+                    registered.add(event);
+                }
+            }
+            Set<String> missing = new java.util.TreeSet<>(Set.of(TiendanubeOrderMapper.TOPIC_CREATED,
+                    TiendanubeOrderMapper.TOPIC_UPDATED, TiendanubeOrderMapper.TOPIC_CANCELLED));
+            missing.removeAll(registered);
+            return missing.isEmpty()
+                    ? new ConnectionTestView(true, "Token válido; webhooks registrados: " + String.join(", ", registered)
+                            + ".", null)
+                    : new ConnectionTestView(false, "Token válido, pero faltan webhooks hacia este conector: "
+                            + String.join(", ", missing) + ".", null);
+        } catch (TiendanubeGateway.TiendanubeException failed) {
+            return new ConnectionTestView(false, failed.getMessage(), null);
+        }
+    }
+
+    /** "Sincronizar ahora" (Odoo, SAP Business One): one poll, now, as the connector's credential. */
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public OdooPollService.PollResult syncNow(CompanyScope scope, UUID id) {
+    public ConnectorPollResult syncNow(CompanyScope scope, UUID id) {
         OrderConnectorRuntime.Bound bound = bind(scope, id);
-        if (bound.connector().type() != OrderConnectorType.ODOO) {
-            throw new InvalidRequestException("Solo un conector de Odoo se sincroniza desde TMS; las tiendas envían webhooks.");
+        if (bound.connector().type().isWebhook()) {
+            throw new InvalidRequestException(
+                    "Solo un conector de Odoo o SAP Business One se sincroniza desde TMS; las tiendas envían webhooks.");
         }
         if (!bound.connector().enabled()) {
             throw new ConflictException("Activa el conector antes de sincronizarlo.");
         }
-        return polls.pollNow(bound);
+        return bound.connector().type() == OrderConnectorType.SAP_B1 ? sapb1Polls.pollNow(bound) : polls.pollNow(bound);
     }
 
     @Transactional(readOnly = true)
@@ -270,9 +333,10 @@ public class OrderConnectorService {
         ConnectorOrder order;
         try {
             order = switch (bound.connector().type()) {
-                case SHOPIFY, WOOCOMMERCE -> CommerceWebhookService.map(bound.connector().type(), event.topic(),
-                        json.readTree(event.payload()));
+                case SHOPIFY, WOOCOMMERCE, JUMPSELLER, TIENDANUBE -> CommerceWebhookService.map(
+                        bound.connector().type(), event.topic(), json.readTree(event.payload()));
                 case ODOO -> OdooPickingMapper.map(json.readTree(event.payload()), bound.scope().zoneId());
+                case SAP_B1 -> SapB1DocumentMapper.map(json.readTree(event.payload()), bound.scope().zoneId());
             };
         } catch (JacksonException | InvalidRequestException unreadable) {
             OrderConnectorEvent failed = runtime.runAs(bound, () -> intake.fail(bound.scope(), eventId,
@@ -332,6 +396,66 @@ public class OrderConnectorService {
             connector.configureOdoo(url, required(request.odooDatabase(), "odooDatabase"),
                     required(request.odooUsername(), "odooUsername"), Boolean.TRUE.equals(request.odooWriteBack()), actor);
         }
+        if (type == OrderConnectorType.TIENDANUBE) {
+            String storeId = required(request.storeId(), "storeId");
+            if (!storeId.matches("[0-9]{1,20}")) {
+                throw new InvalidRequestException("storeId es el número de la tienda en Tiendanube (solo dígitos).");
+            }
+            connector.configureTiendanube(storeId, actor);
+        }
+        if (type == OrderConnectorType.SAP_B1) {
+            String url = required(request.sapb1BaseUrl(), "sapb1BaseUrl");
+            try {
+                url = targetPolicy.requireAllowed(url, sapb1AllowPrivateNetwork);
+            } catch (InvalidRequestException refused) {
+                throw new InvalidRequestException(refused.getMessage().replace("targetUrl", "sapb1BaseUrl")
+                        + (sapb1AllowPrivateNetwork ? "" : " Si SAP B1 está en una red privada, el equipo de despliegue "
+                                + "debe habilitar TMS_CONNECTORS_SAPB1_ALLOW_PRIVATE_NETWORK y una VPN."));
+            }
+            String document = request.sapb1Document() == null || request.sapb1Document().isBlank()
+                    ? SapB1DocumentMapper.DOCUMENT_ORDERS : request.sapb1Document().strip().toUpperCase(Locale.ROOT);
+            if (!document.equals(SapB1DocumentMapper.DOCUMENT_ORDERS)
+                    && !document.equals(SapB1DocumentMapper.DOCUMENT_DELIVERY_NOTES)) {
+                throw new InvalidRequestException("sapb1Document debe ser ORDERS o DELIVERY_NOTES.");
+            }
+            String field = request.sapb1WriteBackField() == null || request.sapb1WriteBackField().isBlank() ? null
+                    : request.sapb1WriteBackField().strip();
+            if (field != null && !field.matches("U_[A-Za-z0-9_]{1,50}")) {
+                throw new InvalidRequestException(
+                        "sapb1WriteBackField es un campo de usuario de SAP B1 (U_...); vacío escribe en Comentarios.");
+            }
+            connector.configureSapB1(url, required(request.sapb1CompanyDb(), "sapb1CompanyDb"),
+                    required(request.sapb1Username(), "sapb1Username"), document,
+                    Boolean.TRUE.equals(request.sapb1WriteBack()), field, fingerprint(request.sapb1TlsSha256()), actor);
+        }
+    }
+
+    /** "AB:CD:..." or "abcd..." -> 64 lower-case hex characters; blank -> null (the JDK trust store). */
+    static String fingerprint(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        String hex = value.replaceAll("[\\s:]", "").toLowerCase(Locale.ROOT);
+        if (!hex.matches("[0-9a-f]{64}")) {
+            throw new InvalidRequestException(
+                    "sapb1TlsSha256 es la huella SHA-256 del certificado: 64 caracteres hexadecimales (con o sin ':').");
+        }
+        return hex;
+    }
+
+    private void replaceApiTokenIfGiven(OrderConnector connector, String token, UUID actor) {
+        if (token == null || token.isBlank()) {
+            return;
+        }
+        if (connector.type() != OrderConnectorType.TIENDANUBE) {
+            throw new InvalidRequestException("apiToken solo aplica a un conector de Tiendanube.");
+        }
+        String value = token.strip();
+        if (value.length() < MIN_SECRET_LENGTH) {
+            throw new InvalidRequestException("El token debe tener al menos " + MIN_SECRET_LENGTH + " caracteres.");
+        }
+        WebhookSecretVault.SealedSecret sealed = vault.sealWithHint(value);
+        connector.replaceApiToken(sealed.ciphertext(), sealed.algorithm(), sealed.hint(), actor);
     }
 
     private void replaceSecretIfGiven(OrderConnector connector, String secret, UUID actor) {
@@ -349,6 +473,9 @@ public class OrderConnectorService {
     private static void enable(OrderConnector connector, UUID actor) {
         if (!connector.hasSecret()) {
             throw new ConflictException("Guarda la clave del conector antes de activarlo.");
+        }
+        if (!connector.hasCredentials()) {
+            throw new ConflictException("Guarda el token de acceso de Tiendanube antes de activar el conector.");
         }
         connector.setEnabled(true, actor);
     }
@@ -403,12 +530,7 @@ public class OrderConnectorService {
     }
 
     static String credentialName(OrderConnectorType type, String name) {
-        String label = switch (type) {
-            case SHOPIFY -> "Shopify";
-            case WOOCOMMERCE -> "WooCommerce";
-            case ODOO -> "Odoo";
-        };
-        String full = "Conector " + label + ": " + name;
+        String full = "Conector " + type.label() + ": " + name;
         return full.length() <= 120 ? full : full.substring(0, 120);
     }
 
@@ -426,7 +548,8 @@ public class OrderConnectorService {
         try {
             return OrderConnectorType.valueOf(required(type, "type").toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException unknown) {
-            throw new InvalidRequestException("type debe ser SHOPIFY, WOOCOMMERCE u ODOO.");
+            throw new InvalidRequestException(
+                    "type debe ser SHOPIFY, WOOCOMMERCE, JUMPSELLER, TIENDANUBE, ODOO o SAP_B1.");
         }
     }
 

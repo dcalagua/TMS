@@ -4,6 +4,7 @@ import com.ebim.tms.integration.application.WebhookSecretVault;
 import com.ebim.tms.integration.connector.domain.ConnectorEventStatus;
 import com.ebim.tms.integration.connector.domain.OrderConnector;
 import com.ebim.tms.integration.connector.domain.OrderConnectorEvent;
+import com.ebim.tms.integration.connector.domain.OrderConnectorType;
 import com.ebim.tms.integration.connector.infrastructure.OrderConnectorDirectory;
 import com.ebim.tms.integration.connector.infrastructure.OrderConnectorEventRepository;
 import com.ebim.tms.integration.connector.infrastructure.OrderConnectorRepository;
@@ -130,19 +131,10 @@ public class OdooPollService {
         this.publicBaseUrl = publicBaseUrl == null ? "" : publicBaseUrl.replaceAll("/+$", "");
     }
 
-    /** What one poll of one connector did. */
-    public record PollResult(int read, int created, int updated, int held, int skipped, int failed, int duplicates,
-            int writtenBack, String cursor, String error) {
-
-        static PollResult failed(String error) {
-            return new PollResult(0, 0, 0, 0, 0, 0, 0, 0, null, error);
-        }
-    }
-
     /** The scheduler's pass: every due connector of every company, each in its own company. */
     public int pollDue() {
         int polled = 0;
-        for (OrderConnectorDirectory.DuePoll due : directory.claimDuePolls(claimSize, lease)) {
+        for (OrderConnectorDirectory.DuePoll due : directory.claimDuePolls(OrderConnectorType.ODOO, claimSize, lease)) {
             try {
                 Optional<OrderConnectorRuntime.Bound> bound = runtime.bind(due.id(), due.companyId());
                 if (bound.isEmpty()) {
@@ -158,11 +150,11 @@ public class OdooPollService {
     }
 
     /** "Sincronizar ahora": one connector, on a person's request, by the same rules as the schedule. */
-    public PollResult pollNow(OrderConnectorRuntime.Bound bound) {
+    public ConnectorPollResult pollNow(OrderConnectorRuntime.Bound bound) {
         return pollBound(bound);
     }
 
-    private PollResult pollBound(OrderConnectorRuntime.Bound bound) {
+    private ConnectorPollResult pollBound(OrderConnectorRuntime.Bound bound) {
         CompanyScope scope = bound.scope();
         OrderConnector connector = bound.connector();
         try {
@@ -170,21 +162,21 @@ public class OdooPollService {
         } catch (TenantSuspendedException | CommercialAccessSuspendedException suspended) {
             // Not polled, cursor untouched: what Odoo has will still be there when the tenant is lifted.
             recordPoll(scope, connector, null, "Empresa suspendida: no se sincroniza mientras dure la suspensión.");
-            return PollResult.failed("TENANT_SUSPENDED");
+            return ConnectorPollResult.failed("TENANT_SUSPENDED");
         }
         return runtime.runAs(bound, () -> {
             try {
-                PollResult result = poll(bound);
+                ConnectorPollResult result = poll(bound);
                 recordPoll(scope, connector, result.cursor(), null);
                 return result;
             } catch (OdooGateway.OdooException unreachable) {
                 recordPoll(scope, connector, null, unreachable.getMessage());
-                return PollResult.failed(unreachable.getMessage());
+                return ConnectorPollResult.failed(unreachable.getMessage());
             }
         });
     }
 
-    private PollResult poll(OrderConnectorRuntime.Bound bound) {
+    private ConnectorPollResult poll(OrderConnectorRuntime.Bound bound) {
         OrderConnector connector = bound.connector();
         CompanyScope scope = bound.scope();
         OdooGateway.Session session = odoo.authenticate(connector.odooBaseUrl(), connector.odooDatabase(),
@@ -250,7 +242,7 @@ public class OdooPollService {
         }
 
         int writtenBack = connector.odooWriteBack() ? writeBack(connector, scope, session) : 0;
-        return new PollResult(pickings.size(), created, updated, held, skipped, failed, duplicates, writtenBack, cursor,
+        return new ConnectorPollResult(pickings.size(), created, updated, held, skipped, failed, duplicates, writtenBack, cursor,
                 null);
     }
 

@@ -20,6 +20,8 @@ function connector(overrides: Partial<OrderConnectorView> = {}): OrderConnectorV
     webhookPath: "/integration/v1/connectors/c-1/shopify", webhookUrl: null, pollCursor: null, lastPolledAt: null,
     lastPollError: null, lastEventAt: "2026-11-30T15:00:00Z", createdAt: "2026-11-30T14:00:00Z",
     updatedAt: "2026-11-30T14:00:00Z", version: 0,
+    storeId: null, apiTokenConfigured: false, apiTokenHint: null, sapb1BaseUrl: null, sapb1CompanyDb: null,
+    sapb1Username: null, sapb1Document: null, sapb1WriteBack: false, sapb1WriteBackField: null, sapb1TlsSha256: null,
     ...overrides,
   };
 }
@@ -157,5 +159,109 @@ describe("OrderConnectorsPanel", () => {
     expect(within(drawer).getByLabelText(/Clave API de Odoo/)).toBeInTheDocument();
     expect(within(drawer).queryByText("La URL del webhook aparece al crear el conector.")).not.toBeInTheDocument();
     expect((within(drawer).getByLabelText(/Estados que crean pedidos/) as HTMLInputElement).value).toBe("assigned,confirmed");
+  });
+
+  async function openWizard(platform: RegExp) {
+    renderPanel();
+    await screen.findByText("Tienda Lima");
+    fireEvent.click(screen.getByRole("button", { name: "Nuevo conector" }));
+    const drawer = await screen.findByRole("dialog");
+    fireEvent.click(within(drawer).getByRole("radio", { name: platform }));
+    return drawer;
+  }
+
+  async function chooseOrigin(drawer: HTMLElement) {
+    fireEvent.mouseDown(within(drawer).getByRole("combobox", { name: /Origen/ }));
+    fireEvent.click(await screen.findByRole("option", { name: /CD-LIMA/ }));
+  }
+
+  function createdBody() {
+    return JSON.parse(String((calls("POST", "/order-connectors")[0][1] as RequestInit).body));
+  }
+
+  it("V92: the wizard offers all six platforms", async () => {
+    renderPanel();
+    await screen.findByText("Tienda Lima");
+    fireEvent.click(screen.getByRole("button", { name: "Nuevo conector" }));
+    const drawer = await screen.findByRole("dialog");
+    for (const platform of ["Shopify", "WooCommerce", "Jumpseller", "Tiendanube", "Odoo", "SAP Business One"]) {
+      expect(within(drawer).getByRole("radio", { name: new RegExp(platform) })).toBeInTheDocument();
+    }
+  });
+
+  it("Jumpseller: shows its steps and creates with the hooks token and its default statuses", async () => {
+    const drawer = await openWizard(/Jumpseller/);
+    expect(within(drawer).getByText(/Hooks Token/, { selector: "li" })).toBeInTheDocument();
+    expect(within(drawer).getByText("La URL del webhook aparece al crear el conector.")).toBeInTheDocument();
+
+    fireEvent.change(within(drawer).getByLabelText(/Nombre del conector/), { target: { value: "Té Santiago" } });
+    fireEvent.change(within(drawer).getByLabelText(/Hooks Token de Jumpseller/), { target: { value: "hooks-token-0123456789" } });
+    await chooseOrigin(drawer);
+    fireEvent.click(within(drawer).getByRole("button", { name: "Crear conector" }));
+
+    await waitFor(() => expect(calls("POST", "/order-connectors")).toHaveLength(1));
+    expect(createdBody()).toMatchObject({
+      type: "JUMPSELLER", name: "Té Santiago", secret: "hooks-token-0123456789",
+      acceptStatuses: "paid", cancelStatuses: "canceled",
+    });
+    expect(createdBody().storeId).toBeUndefined();
+  });
+
+  it("Tiendanube: asks for the store number and the access token, and sends both", async () => {
+    const drawer = await openWizard(/Tiendanube/);
+    expect(within(drawer).getByText(/read_orders/)).toBeInTheDocument();
+
+    fireEvent.change(within(drawer).getByLabelText(/Nombre del conector/), { target: { value: "Yerba BA" } });
+    fireEvent.change(within(drawer).getByLabelText(/Client secret de la app/), { target: { value: "app-secret-abcdefgh" } });
+    await chooseOrigin(drawer);
+    fireEvent.change(within(drawer).getByLabelText(/Número de tienda/), { target: { value: "45a" } });
+    fireEvent.click(within(drawer).getByRole("button", { name: "Crear conector" }));
+    expect(await within(drawer).findByText("El número de tienda de Tiendanube son solo dígitos.")).toBeInTheDocument();
+    expect(calls("POST", "/order-connectors")).toHaveLength(0);
+
+    fireEvent.change(within(drawer).getByLabelText(/Número de tienda/), { target: { value: "4567890" } });
+    fireEvent.change(within(drawer).getByLabelText(/Token de acceso de Tiendanube/), { target: { value: "tn-token-0123456789" } });
+    fireEvent.click(within(drawer).getByRole("button", { name: "Crear conector" }));
+
+    await waitFor(() => expect(calls("POST", "/order-connectors")).toHaveLength(1));
+    expect(createdBody()).toMatchObject({
+      type: "TIENDANUBE", storeId: "4567890", apiToken: "tn-token-0123456789", secret: "app-secret-abcdefgh",
+      acceptStatuses: "paid,authorized",
+    });
+  });
+
+  it("SAP Business One: Service Layer, company, user, documents, pinned fingerprint and write-back field", async () => {
+    const drawer = await openWizard(/SAP Business One/);
+    expect(within(drawer).queryByText("La URL del webhook aparece al crear el conector.")).not.toBeInTheDocument();
+    expect(within(drawer).getByText(/TMS_CONNECTORS_SAPB1_ALLOW_PRIVATE_NETWORK/)).toBeInTheDocument();
+
+    fireEvent.change(within(drawer).getByLabelText(/Nombre del conector/), { target: { value: "B1 Andina" } });
+    fireEvent.change(within(drawer).getByLabelText(/URL del Service Layer/), { target: { value: "https://b1.andina.pe:50000" } });
+    fireEvent.change(within(drawer).getByLabelText(/CompanyDB/), { target: { value: "SBO_ANDINA" } });
+    fireEvent.change(within(drawer).getByLabelText(/Usuario de SAP B1/), { target: { value: "manager" } });
+    fireEvent.change(within(drawer).getByLabelText(/Contraseña de SAP Business One/), { target: { value: "b1-password-0123" } });
+    fireEvent.change(within(drawer).getByLabelText(/Huella SHA-256/), { target: { value: `${"AB:".repeat(31)}AB` } });
+    fireEvent.click(within(drawer).getByLabelText(/enlace de seguimiento del cliente/));
+    fireEvent.change(within(drawer).getByLabelText(/Campo de usuario/), { target: { value: "U_TMS_TRACKING" } });
+    await chooseOrigin(drawer);
+    expect((within(drawer).getByLabelText(/Estados que crean pedidos/) as HTMLInputElement).value).toBe("open");
+    fireEvent.click(within(drawer).getByRole("button", { name: "Crear conector" }));
+
+    await waitFor(() => expect(calls("POST", "/order-connectors")).toHaveLength(1));
+    expect(createdBody()).toMatchObject({
+      type: "SAP_B1", sapb1BaseUrl: "https://b1.andina.pe:50000", sapb1CompanyDb: "SBO_ANDINA", sapb1Username: "manager",
+      sapb1Document: "ORDERS", sapb1WriteBack: true, sapb1WriteBackField: "U_TMS_TRACKING",
+      sapb1TlsSha256: "ab".repeat(32), secret: "b1-password-0123", acceptStatuses: "open", cancelStatuses: "cancelled",
+    });
+  });
+
+  it("a SAP Business One connector offers «Sincronizar ahora» like Odoo; a shop does not", async () => {
+    connectors = [connector({ id: "c-9", type: "SAP_B1", name: "B1 Andina", webhookPath: null,
+      sapb1BaseUrl: "https://b1.andina.pe:50000", sapb1CompanyDb: "SBO_ANDINA", sapb1Username: "manager",
+      sapb1Document: "ORDERS" })];
+    renderPanel();
+    expect(await screen.findByText("B1 Andina")).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole("button", { name: "Abrir menú de acciones" })[0]);
+    expect(await screen.findByText("Sincronizar ahora")).toBeInTheDocument();
   });
 });

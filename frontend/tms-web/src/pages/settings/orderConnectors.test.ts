@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { ORDER_CONNECTOR_TYPES } from "../../shared/api/orderConnectorsApi";
+import { isPulled, ORDER_CONNECTOR_TYPES } from "../../shared/api/orderConnectorsApi";
 import {
-  DEFAULT_STATUSES, EVENT_LABEL, EVENT_TONE, generateSecret, normaliseStatuses, PLATFORM_LABEL, SETUP_STEPS,
-  webhookUrlOf,
+  DEFAULT_STATUSES, EVENT_LABEL, EVENT_TONE, generateSecret, normaliseFingerprint, normaliseStatuses, PLATFORM_LABEL,
+  SETUP_STEPS, webhookUrlOf,
 } from "./orderConnectors";
 
 describe("orderConnectors", () => {
@@ -35,5 +35,17 @@ describe("orderConnectors", () => {
     // A cancellation status holds; it never sits among the ones that create.
     expect(DEFAULT_STATUSES.WOOCOMMERCE.accept.split(",")).not.toContain("cancelled");
     expect(Object.keys(EVENT_TONE).sort()).toEqual(Object.keys(EVENT_LABEL).sort());
+    expect(ORDER_CONNECTOR_TYPES).toEqual(["SHOPIFY", "WOOCOMMERCE", "JUMPSELLER", "TIENDANUBE", "ODOO", "SAP_B1"]);
+  });
+
+  it("only Odoo and SAP Business One are pulled", () => {
+    expect(ORDER_CONNECTOR_TYPES.filter(isPulled)).toEqual(["ODOO", "SAP_B1"]);
+  });
+
+  it("normalises a pinned certificate fingerprint as people copy it", () => {
+    expect(normaliseFingerprint(`${"AB:".repeat(31)}AB`)).toBe("ab".repeat(32));
+    expect(normaliseFingerprint(` ${"0f".repeat(32)} `)).toBe("0f".repeat(32));
+    expect(normaliseFingerprint("")).toBe("");
+    expect(normaliseFingerprint("not-a-fingerprint")).toBeNull();
   });
 });

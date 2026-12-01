@@ -2,16 +2,26 @@ import { apiRequest } from './httpClient'
 import type { PageResponse } from './pageResponse'
 
 /**
- * Conectores de pedidos (ADR-038, V87): Shopify y WooCommerce empujan webhooks firmados, Odoo se lee
- * desde TMS. Todo pasa por el backend - la pantalla nunca llama a la tienda ni a Odoo - y el secreto
- * (clave de la app, del webhook o la clave API de Odoo) sólo viaja en la petición que lo guarda:
- * de vuelta llega una pista de cuatro caracteres.
+ * Conectores de pedidos (ADR-038, V87/V92): Shopify, WooCommerce, Jumpseller y Tiendanube empujan
+ * webhooks firmados; Odoo y SAP Business One se leen desde TMS. Todo pasa por el backend - la pantalla
+ * nunca llama a la tienda ni al ERP - y los secretos (clave de firma, clave API, contraseña de SAP B1,
+ * token de Tiendanube) sólo viajan en la petición que los guarda: de vuelta llega una pista de cuatro
+ * caracteres.
  */
 
 const BASE = '/order-connectors'
 
-export type OrderConnectorType = 'SHOPIFY' | 'WOOCOMMERCE' | 'ODOO'
-export const ORDER_CONNECTOR_TYPES: readonly OrderConnectorType[] = ['SHOPIFY', 'WOOCOMMERCE', 'ODOO']
+export type OrderConnectorType = 'SHOPIFY' | 'WOOCOMMERCE' | 'JUMPSELLER' | 'TIENDANUBE' | 'ODOO' | 'SAP_B1'
+export const ORDER_CONNECTOR_TYPES: readonly OrderConnectorType[] = [
+  'SHOPIFY', 'WOOCOMMERCE', 'JUMPSELLER', 'TIENDANUBE', 'ODOO', 'SAP_B1',
+]
+
+/** Los que TMS lee (sin webhook): tienen «Sincronizar ahora». */
+export function isPulled(type: OrderConnectorType): boolean {
+  return type === 'ODOO' || type === 'SAP_B1'
+}
+
+export type SapB1Document = 'ORDERS' | 'DELIVERY_NOTES'
 
 export type ConnectorEventStatus = 'RECEIVED' | 'CREATED' | 'UPDATED' | 'UNCHANGED' | 'HELD' | 'SKIPPED' | 'FAILED'
 export const CONNECTOR_EVENT_STATUSES: readonly ConnectorEventStatus[] = [
@@ -54,6 +64,20 @@ export interface OrderConnectorView {
   createdAt: string
   updatedAt: string
   version: number
+  /** Tiendanube: el número de la tienda; sus webhooks deben nombrarla. */
+  storeId: string | null
+  /** Tiendanube: hay un token de acceso guardado (nunca vuelve). */
+  apiTokenConfigured: boolean
+  apiTokenHint: string | null
+  sapb1BaseUrl: string | null
+  sapb1CompanyDb: string | null
+  sapb1Username: string | null
+  sapb1Document: SapB1Document | null
+  sapb1WriteBack: boolean
+  /** Campo de usuario U_... para el enlace; null = Comentarios. */
+  sapb1WriteBackField: string | null
+  /** Huella SHA-256 del certificado fijado; null = almacén de confianza del servidor. */
+  sapb1TlsSha256: string | null
 }
 
 export interface OrderConnectorRequest {
@@ -75,6 +99,16 @@ export interface OrderConnectorRequest {
   secret?: string | null
   enabled?: boolean
   version?: number | null
+  storeId?: string | null
+  /** Tiendanube, sólo de escritura como `secret`. */
+  apiToken?: string | null
+  sapb1BaseUrl?: string | null
+  sapb1CompanyDb?: string | null
+  sapb1Username?: string | null
+  sapb1Document?: SapB1Document | null
+  sapb1WriteBack?: boolean
+  sapb1WriteBackField?: string | null
+  sapb1TlsSha256?: string | null
 }
 
 export interface OrderConnectorEventView {
