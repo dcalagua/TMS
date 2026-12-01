@@ -30,6 +30,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -148,6 +149,15 @@ public class GpsConnectionService {
         }
         UUID actorId = auditActorProvider.requireAppUserId();
         String endpoint = provider.polled() ? endpointPolicy.require(request.endpointUrl(), provider) : null;
+        // Security review 2026-11-30, NS-07: the stored credential is write-only, but the next test or poll
+        // sends it to whatever server the connection names. Pointing a connection somewhere else therefore
+        // takes the secret again - otherwise anyone who may edit it could have a colleague's token delivered
+        // to a host of their choosing.
+        boolean endpointChanged = provider.polled() && !Objects.equals(endpoint, connection.endpointUrl());
+        if (endpointChanged && connection.hasCredential() && !reentersSecret(provider, request.credentials())) {
+            throw new InvalidRequestException("Changing the server of a connection requires entering its "
+                    + (provider == GpsProvider.GEOTAB ? "password" : "token") + " again.");
+        }
 
         boolean credentialChanged = false;
         Map<String, String> secrets = null;
@@ -179,12 +189,22 @@ public class GpsConnectionService {
         GpsProviderConnection saved = connections.saveAndFlush(connection);
         auditRecorder.record(scope, AuditAggregateType.GPS_PROVIDER_CONNECTION, saved.id(), AuditAction.UPDATE,
                 Map.of("name", saved.displayName(), "enabled", String.valueOf(saved.enabled()),
-                        "credentialChanged", String.valueOf(credentialChanged)));
+                        "credentialChanged", String.valueOf(credentialChanged),
+                        "endpointChanged", String.valueOf(endpointChanged)));
         if (credentialChanged) {
             auditRecorder.record(scope, AuditAggregateType.GPS_PROVIDER_CONNECTION, saved.id(),
                     AuditAction.CREDENTIAL_ROTATE, Map.of("name", saved.displayName()));
         }
         return view(scope, saved);
+    }
+
+    /** Whether the request carries the secret part of the vendor credential (NS-07). */
+    static boolean reentersSecret(GpsProvider provider, Map<String, String> given) {
+        if (given == null) {
+            return false;
+        }
+        String secret = given.get(provider == GpsProvider.GEOTAB ? "password" : "token");
+        return secret != null && !secret.isBlank();
     }
 
     /** A generic webhook's new signing secret, shown once. The old one stops working at once. */

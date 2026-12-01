@@ -412,6 +412,25 @@ class OrderConnectorIntegrationTest {
     void odooPull() throws Exception {
         Connector erp = connector(COMPANY_A, "ODOO", odoo.baseUrl());
 
+        // Security review NS-07: pointing the connector at another server takes the API key again; the sealed
+        // one would otherwise be delivered there by the next test or poll.
+        String current = mockMvc.perform(asAdmin(get("/api/v1/order-connectors/" + erp.id), ADMIN_A, COMPANY_A))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String storedUrl = value("SELECT odoo_base_url FROM tms.order_connector WHERE id = '" + erp.id + "'");
+        java.net.URI base = java.net.URI.create(odoo.baseUrl());
+        ObjectNode moved = JSON.createObjectNode();
+        moved.put("name", erp.name);
+        moved.put("originId", originA);
+        moved.put("version", ((Number) JsonPath.read(current, "$.version")).longValue());
+        moved.put("odooBaseUrl", base.getScheme() + "://" + base.getHost() + ":" + (base.getPort() + 1));
+        moved.put("odooDatabase", StubOdooServer.DATABASE);
+        moved.put("odooUsername", StubOdooServer.USER);
+        mockMvc.perform(asAdmin(put("/api/v1/order-connectors/" + erp.id), ADMIN_A, COMPANY_A)
+                        .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(moved)))
+                .andExpect(status().isBadRequest());
+        assertThat(value("SELECT odoo_base_url FROM tms.order_connector WHERE id = '" + erp.id + "'"))
+                .isEqualTo(storedUrl);
+
         mockMvc.perform(asAdmin(post("/api/v1/order-connectors/" + erp.id + "/test"), ADMIN_A, COMPANY_A))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.ok").value(true))
