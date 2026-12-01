@@ -235,6 +235,14 @@ vehicles, multiple companies.
 
 Measured detail: [`../performance/PERFORMANCE_BASELINE.md`](../performance/PERFORMANCE_BASELINE.md).
 
+**Measured at the scale target (workstream E2, 2026-12):**
+[`../performance/SCALE_10K_2026-12.md`](../performance/SCALE_10K_2026-12.md) - 465,000 orders over 30 days
+in two companies, 300 vehicles each, 20 concurrent users. The ceilings that remain after its fixes
+are listed in its section 7; the largest is the per-row cost of the tenant RLS functions (a
+proposal, not yet a migration, in its section 4.2), which still dominates every read that scans a
+month of orders or stops - the unfiltered order list's total, the order-number search and the
+first, uncached KPI report.
+
 ---
 
 ## 8. Documentation that has drifted
