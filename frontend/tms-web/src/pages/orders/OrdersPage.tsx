@@ -1,7 +1,8 @@
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Box, Button, Tooltip, Typography } from "@mui/material";
+import { Box, Button, Chip, Tooltip, Typography } from "@mui/material";
+import { fetchOrderTypes } from "../../shared/api/numberingApi";
 import {
   AddRounded, UploadRounded, AssignmentTurnedInRounded, EditRounded, VisibilityRounded,
   CheckCircleRounded, CancelRounded, ReplayRounded, AutoAwesomeRounded, BoltRounded,
@@ -147,6 +148,14 @@ const FULFILLMENT_COLOR: Partial<Record<OrderFulfillmentStatus, string>> = {
 export function OrdersPage() {
   const { selected, hasPermission } = useCompany();
   const companyId = selected?.id ?? "";
+  // V94 (ADR-042): el tipo de pedido se muestra como chip junto al número.
+  const orderTypesQuery = useQuery({
+    queryKey: ["order-types", companyId],
+    queryFn: ({ signal }) => fetchOrderTypes(companyId, signal),
+    enabled: Boolean(companyId),
+    staleTime: 60_000,
+  });
+  const orderTypeCodes = new Map((orderTypesQuery.data ?? []).map((type) => [type.id, type.code]));
   const canManage = hasPermission("orders.order:manage");
   // IA-4: leer pedidos de un correo o un WhatsApp. Solo quien puede crearlos, y con el copiloto.
   const canUseAiIntake = canManage && hasPermission("intelligence.copilot:read");
@@ -287,9 +296,16 @@ export function OrdersPage() {
       key: "orderNumber",
       header: t("Pedido"),
       width: 190,
-      render: (order) => (
-        <TwoLine mono primary={order.orderNumber} secondary={order.customerName ?? t("Sin cliente")} />
-      ),
+      render: (order) => {
+        const typeCode = order.orderTypeId ? orderTypeCodes.get(order.orderTypeId) : undefined;
+        return (
+          <Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
+            <TwoLine mono primary={order.orderNumber} secondary={order.customerName ?? t("Sin cliente")} />
+            {typeCode && <Chip size="small" variant="outlined" color="primary" label={typeCode}
+              aria-label={t("Tipo de pedido {{code}}", { code: typeCode })} sx={{ height: 20, fontWeight: 700 }} />}
+          </Box>
+        );
+      },
     },
     {
       key: "origin",

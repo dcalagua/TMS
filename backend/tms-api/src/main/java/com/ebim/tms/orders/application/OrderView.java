@@ -86,7 +86,9 @@ public record OrderView(
         String routeName,
         /** The resolved route's zone; null when the route did not resolve or has no zone. */
         String zoneCode,
-        String zoneName) {
+        String zoneName,
+        // V94 (ADR-042): the order document type, null when the order named none.
+        UUID orderTypeId) {
 
     /** What the list shows of an order's geometry. {@code stacks} is null when no line was measured. */
     public record OrderGeometrySummary(
@@ -133,6 +135,7 @@ public record OrderView(
                 route == null ? null : route.routeId(), route == null ? null : route.code(),
                 route == null ? null : route.name(),
                 route == null || zone == null ? null : zone.zoneCode(),
-                route == null || zone == null ? null : zone.zoneName());
+                route == null || zone == null ? null : zone.zoneName(),
+                order.orderTypeId());
     }
 }

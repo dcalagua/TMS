@@ -136,6 +136,8 @@ class SchemaExposureIntegrationTest {
             // V93: cash on delivery (ADR-041) - an order's terms, the append-only collections and the
             // driver's cash hand-over.
             "order_cash_on_delivery", "cod_collection", "cod_handover",
+            // V94: order types and per-origin shipment numbering (ADR-042).
+            "order_type", "origin_shipment_numbering",
             // V56: MasterAdmin commercial entitlements. Same posture as V51 - owner only, tms_app holds
             // no grant and a deny-all policy; the scoped read goes through a SECURITY DEFINER function.
             "platform_entitlement_applied", "platform_entitlement_audit", "platform_entitlement_jti",
@@ -233,7 +235,9 @@ class SchemaExposureIntegrationTest {
             // V86: the tracking widget and its lockout.
             "tracking_widget", "tracking_widget_lockout",
             // V93: cash on delivery (ADR-041).
-            "order_cash_on_delivery", "cod_collection", "cod_handover");
+            "order_cash_on_delivery", "cod_collection", "cod_handover",
+            // V94: order types and per-origin shipment numbering (ADR-042).
+            "order_type", "origin_shipment_numbering");
 
     /**
      * The only tables allowed to carry a {@code company_id} and <em>not</em> the tenant policy.
@@ -584,6 +588,8 @@ class SchemaExposureIntegrationTest {
         // deleted. An order's COD terms are replaced or removed with the order's own keying: full grant.
         withheld.put("cod_collection", List.of("UPDATE", "DELETE"));
         withheld.put("cod_handover", List.of("DELETE"));
+        withheld.put("order_type", List.of("DELETE"));
+        withheld.put("origin_shipment_numbering", List.of("DELETE"));
         // Canonical location replaced these; they are read-only projections now (V23).
         withheld.put("origin", List.of("INSERT", "UPDATE", "DELETE"));
         withheld.put("destination", List.of("INSERT", "UPDATE", "DELETE"));

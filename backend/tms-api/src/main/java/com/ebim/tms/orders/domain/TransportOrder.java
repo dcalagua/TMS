@@ -64,6 +64,10 @@ public class TransportOrder {
     @Column(name = "external_reference")
     private String externalReference;
 
+    /** V94 (ADR-042): the order document type the order was numbered with; null when it named none. */
+    @Column(name = "order_type_id")
+    private UUID orderTypeId;
+
     @Column(name = "origin_id", nullable = false)
     private UUID originId;
 
@@ -215,6 +219,15 @@ public class TransportOrder {
 
     public String externalSource() {
         return externalSource;
+    }
+
+    public UUID orderTypeId() {
+        return orderTypeId;
+    }
+
+    /** The order's document type (V94). Changing it later never renumbers the order. */
+    public void assignOrderType(UUID orderTypeId) {
+        this.orderTypeId = orderTypeId;
     }
 
     public String externalReference() {

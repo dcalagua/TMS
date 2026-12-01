@@ -609,6 +609,18 @@ Absent leaves the order's terms as they are; present sets or replaces them (the 
 nothing). An invalid block is a `400` and nothing is written. TMS records what the driver collected and moves
 no money (D-01); the collections come back to the ERP through the «Cobranza en ruta» export.
 
+**Order type (contract v1.3, V94, ADR-042, additive).** An order may name its document type as the ERP
+knows it:
+
+```json
+"orderType": "PV"
+```
+
+The code must be configured and active in the company («Maestros › Tipos de pedido»); its prefix formats
+the TMS order number (`PV-00001234`). An unknown or inactive code is refused with `400 malformed-request`
+naming the code. Omitted, the order keeps the company's order prefix, exactly as before. The ERP's own
+document number stays in `externalReference`; changing the type later never renumbers the order.
+
 ### 6.2 `POST /integration/v1/orders/batch`
 
 Same contract as the location batch: independent items, `200` or `207`, per-item `index` and

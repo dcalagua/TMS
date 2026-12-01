@@ -1,7 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { Alert, Autocomplete, Box, Button, MenuItem, TextField, Typography } from "@mui/material";
+import { Alert, Autocomplete, Box, Button, Link, MenuItem, TextField, Typography } from "@mui/material";
+import { Link as RouterLink } from "react-router-dom";
 import { ApartmentRounded, AddBusinessRounded, SaveRounded } from "@mui/icons-material";
 import { applyApiFieldErrors } from "../../shared/api/formErrors";
 import type { ApiError } from "../../shared/api/httpClient";
@@ -28,6 +29,7 @@ import { DelayRiskCard } from "./DelayRiskCard";
 import { canReadDelayRisk } from "../../shared/ui/useDelayRisk";
 import { DriverAppSettingsCard } from "./DriverAppSettingsCard";
 import { CAPABILITY } from "../../shared/api/meApi";
+import { CountrySelect } from "../../shared/ui/country/CountrySelect";
 
 const FORM_ID = "company-profile-form";
 
@@ -265,30 +267,48 @@ export function CompanySettingsPage() {
 
           <AppCard title={t("Numeración y defectos")}>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-              {t("Los prefijos van delante del correlativo: «TO-» produce TO-00000001. El país por defecto se aplica a una fila de importación que deje el país en blanco.")}
+              {t("Los prefijos por defecto van delante del correlativo: «TO-» produce TO-00000001.")}
             </Typography>
             <Box sx={{ display: "grid", gap: 2 }}>
               <Box sx={grid2}>
                 <TextField
-                  label={t("Prefijo de pedidos")} required size="small" fullWidth
-                  error={Boolean(errors.orderNumberPrefix)} helperText={errors.orderNumberPrefix?.message}
+                  label={t("Prefijo por defecto de pedidos")} required size="small" fullWidth
+                  error={Boolean(errors.orderNumberPrefix)}
+                  helperText={errors.orderNumberPrefix?.message
+                    ?? t("Se usa cuando el pedido no trae tipo. Los pedidos del ERP llevan el prefijo de su tipo (Maestros › Tipos de pedido) y conservan su número de ERP como referencia.")}
                   {...register("orderNumberPrefix", { required: t("Este campo es obligatorio") })}
                 />
                 <TextField
-                  label={t("Prefijo de envíos")} required size="small" fullWidth
-                  error={Boolean(errors.shipmentNumberPrefix)} helperText={errors.shipmentNumberPrefix?.message}
+                  label={t("Prefijo por defecto de envíos")} required size="small" fullWidth
+                  error={Boolean(errors.shipmentNumberPrefix)}
+                  helperText={errors.shipmentNumberPrefix?.message ?? (
+                    <>
+                      {t("Se usa para orígenes sin prefijo propio. Cada almacén u origen puede tener su prefijo y su numeración en")}{" "}
+                      <Link component={RouterLink} to="/masters/origins">{t("Maestros › Orígenes")}</Link>.
+                    </>
+                  )}
                   {...register("shipmentNumberPrefix", { required: t("Este campo es obligatorio") })}
                 />
               </Box>
-              <TextField
-                label={t("País por defecto")} required size="small" sx={{ maxWidth: 200 }}
-                placeholder="PE"
-                error={Boolean(errors.defaultCountry)} helperText={errors.defaultCountry?.message}
-                {...register("defaultCountry", {
-                  required: t("Este campo es obligatorio"),
-                  maxLength: { value: 2, message: t("No puede superar los {{count}} caracteres", { count: 2 }) },
-                })}
-              />
+              <Box sx={grid2}>
+                <Controller
+                  name="defaultCountry"
+                  control={control}
+                  rules={{
+                    required: t("Este campo es obligatorio"),
+                    pattern: { value: /^[A-Z]{2}$/, message: t("Elige un país de la lista") },
+                  }}
+                  render={({ field }) => (
+                    <CountrySelect
+                      label={t("País por defecto")} required
+                      value={field.value} onChange={field.onChange} onBlur={field.onBlur}
+                      error={Boolean(errors.defaultCountry)}
+                      helperText={errors.defaultCountry?.message
+                        ?? t("Se aplica a una fila de importación que deje el país en blanco y, si no hay país fiscal, al régimen de impuestos.")}
+                    />
+                  )}
+                />
+              </Box>
             </Box>
           </AppCard>
 

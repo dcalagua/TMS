@@ -557,8 +557,8 @@ class PlanningConstraintIntegrationTest {
     }
 
     @Test
-    @DisplayName("two trips cannot share a shipment number, whatever company they belong to")
-    void shipmentNumberIsUniqueInstallationWide() throws SQLException {
+    @DisplayName("a shipment number is unique inside its company, and another company may reuse it (V94)")
+    void shipmentNumberIsUniquePerCompany() throws SQLException {
         Fixture companyA = fixture("SHIPUQ-A");
         Fixture companyB = fixture("SHIPUQ-B");
         UUID first = insertTrip(companyA, 1);
@@ -566,8 +566,12 @@ class PlanningConstraintIntegrationTest {
 
         assertViolates(UNIQUE_VIOLATION, () -> execute(
                 "INSERT INTO tms.trip (company_id, planning_run_id, planning_date, trip_number, shipment_number)"
-                        + " VALUES ('" + companyB.companyId + "', '" + companyB.runId + "', '2026-04-01', 1, '"
+                        + " VALUES ('" + companyA.companyId + "', '" + companyA.runId + "', '2026-04-01', 2, '"
                         + taken + "')"));
+        // V94 (ADR-042): per-origin counters start at 1 in every company, so CAL-00000001 may exist twice.
+        execute("INSERT INTO tms.trip (company_id, planning_run_id, planning_date, trip_number, shipment_number)"
+                + " VALUES ('" + companyB.companyId + "', '" + companyB.runId + "', '2026-04-01', 1, '"
+                + taken + "')");
     }
 
     @Test

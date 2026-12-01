@@ -42,7 +42,8 @@ public record OrderIntakeCommand(
         BigDecimal declaredPallets,
         List<Line> lines,
         boolean markReadyForPlanning,
-        CashOnDelivery cashOnDelivery) {
+        CashOnDelivery cashOnDelivery,
+        String orderType) {
 
     public OrderIntakeCommand {
         lines = lines == null ? List.of() : List.copyOf(lines);
@@ -56,7 +57,18 @@ public record OrderIntakeCommand(
             boolean markReadyForPlanning) {
         this(externalSource, externalReference, originCode, destinationCode, customerName, customerReference,
                 serviceDate, priority, requestedWindowStart, requestedWindowEnd, declaredWeightKg, declaredVolumeM3,
-                declaredPallets, lines, markReadyForPlanning, null);
+                declaredPallets, lines, markReadyForPlanning, null, null);
+    }
+
+    /** An order that names no order type (V94): the shape every caller before ADR-042 sends. */
+    public OrderIntakeCommand(String externalSource, String externalReference, String originCode,
+            String destinationCode, String customerName, String customerReference, LocalDate serviceDate,
+            String priority, LocalTime requestedWindowStart, LocalTime requestedWindowEnd,
+            BigDecimal declaredWeightKg, BigDecimal declaredVolumeM3, BigDecimal declaredPallets, List<Line> lines,
+            boolean markReadyForPlanning, CashOnDelivery cashOnDelivery) {
+        this(externalSource, externalReference, originCode, destinationCode, customerName, customerReference,
+                serviceDate, priority, requestedWindowStart, requestedWindowEnd, declaredWeightKg, declaredVolumeM3,
+                declaredPallets, lines, markReadyForPlanning, cashOnDelivery, null);
     }
 
     /**

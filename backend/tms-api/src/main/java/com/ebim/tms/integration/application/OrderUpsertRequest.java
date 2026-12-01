@@ -43,7 +43,8 @@ public record OrderUpsertRequest(
         BigDecimal declaredPallets,
         List<@Valid @NotNull LineRequest> lines,
         Boolean markReadyForPlanning,
-        @Valid CashOnDeliveryRequest cashOnDelivery) {
+        @Valid CashOnDeliveryRequest cashOnDelivery,
+        @Size(max = 20) String orderType) {
 
     public OrderUpsertRequest {
         lines = lines == null ? List.of() : List.copyOf(lines);
@@ -99,6 +100,7 @@ public record OrderUpsertRequest(
                 declaredVolumeM3, declaredPallets, lines.stream().map(LineRequest::toCommandLine).toList(),
                 markReadyForPlanning != null && markReadyForPlanning,
                 cashOnDelivery == null ? null : new OrderIntakeCommand.CashOnDelivery(cashOnDelivery.currency(),
-                        cashOnDelivery.amount(), cashOnDelivery.acceptedMethods(), cashOnDelivery.notes()));
+                        cashOnDelivery.amount(), cashOnDelivery.acceptedMethods(), cashOnDelivery.notes()),
+                orderType);
     }
 }
