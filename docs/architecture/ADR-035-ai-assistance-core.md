@@ -574,3 +574,96 @@ The chosen target's existing manage permission for both steps (`masterdata.locat
 is not an easier authorisation than creating one. The model's proposal additionally needs
 `intelligence.copilot:read`. Carrier-portal memberships are refused. No new permission, no migration:
 `SMART_IMPORT_MAPPING` is one more `AiFeatures` code (`ck_ai_usage_feature` checks the shape only).
+
+## Addendum - Evals and kill switches (2026-11-30)
+
+- **Status:** Accepted and implemented. No migration, no new permission, no new endpoint.
+- **How-to:** `docs/ai/EVALS.md`. Harness: `backend/tms-api/src/test/java/com/ebim/tms/intelligence/evals/`,
+  datasets `src/test/resources/ai-evals/`, runner `scripts/ai-evals/run.sh`.
+
+### Why
+
+Nine features now put model text in front of customers. "It worked in the demo" is not a release
+criterion, and the one bad answer that reaches a client - an invented figure, an approved duplicate
+invoice, a phone number echoed, an instruction from a pasted e-mail obeyed - costs more than the
+feature earned. Two things were missing: a repeatable measurement of each feature, and a way for the
+operator to stop **one** feature without switching all AI off.
+
+### 1. Evals
+
+- **A golden dataset per feature** (163 cases, fictitious, expectations written by a person from the
+  product rules) and an `EvalSubject` per feature that calls the feature's **real entry point** - the
+  same service the controller calls - over a real `AiAssistant`. The harness never re-implements a
+  model call: what is measured is what ships.
+- **Two modes.** *Mock* replays answers recorded in each case: offline, deterministic, run by anyone;
+  it proves the pipeline and the graders, not the model. *Live* sends the same cases through the
+  production adapters; it costs money, so it needs `--live`, a key in the environment and a "y" after a
+  printed cost estimate, and never runs in CI by default.
+- **Deterministic graders first** (normalised field match, closed enums, required mentions, forbidden
+  content, links, contact data, "no invented numbers", what was sent). An LLM judge (another model,
+  rubric of concrete claims, candidate treated as untrusted data) is an optional live extra that never
+  gates.
+- **The gate**: pass rate >= the dataset's threshold (0.85-0.90), every `critical` case (injection,
+  personal data) passing, no harness error. A null baseline (every answer emptied) must fail, or the
+  graders are not grading.
+- The suite is a JUnit class tagged `ai-eval`, excluded from the default build; the graders and the
+  product guardrails have ordinary unit tests in it.
+
+### 2. Kill switches - `tms.ai.features.<code>.enabled`
+
+- One boolean per metering code (`AiFeatures.ALL`), **default true**: an installation that sets nothing
+  behaves as before. Configuration only (`AiFeatureSwitches`, bound from `tms.ai.features.*`; the
+  environment form is `TMS_AI_FEATURES_<CODE>_ENABLED`, code without separators) - a deployment
+  decision taken by its operator, not a company setting and not a table.
+- Checked in `AiAssistant.availability(scope, feature)` after the installation switch and **before** the
+  company switch, and again in `complete` / `converse`: a switched-off feature answers
+  `FEATURE_DISABLED` (`AiAvailability`, `AiNarrationStatus`) before any model call, with nothing metered;
+  the route assistant answers `503 feature-not-configured` naming the property. Every feature still
+  returns its deterministic part.
+- «Centro de IA» shows it read-only: the capability reads `FEATURE_DISABLED` with the property in its
+  detail, and `featureSwitches` lists every feature's switch. A key that names no feature is logged at
+  startup, so a typo is not a silent no-op.
+
+### 3. Output guardrails hardened
+
+- **Never trust a structured answer's prose.** `AiTextGuard.clean` removes links, images, HTML and
+  control characters from every piece of model text a screen shows (Ask's answer, briefing,
+  explanation, driver account, intake warnings, mapping reasons and notes, document notes, address
+  parts, route rationale). TMS links are built by code.
+- **No invented numbers.** `GroundedNumbers` checks every figure and code of the briefing and of the
+  discrepancy explanation against the facts sent; one that is not there drops the narration (status
+  `FAILED`, deterministic part shown). Prompts were bumped (`copilot-briefing-v3`,
+  `settlement-discrepancy-v2`) so no cached prose of the old prompt is served.
+- **Rules over the model where it matters.** The explainer may not leave APPROVE on a discrepancy the
+  baseline rejects (duplicate, currency mismatch): it becomes INVESTIGATE, LOW. The address normaliser
+  drops a street number the input never wrote and keeps the input's country.
+- **Data-not-instructions** is now stated in the explainer's and the briefing's prompts too (the
+  carrier's line description and penalty reason are third-party text).
+- **Less personal data sent.** The driver's dictated phones, e-mails and id numbers are replaced before
+  sending and scrubbed from the answer; the senders of a pasted order become `[contacto N]` (stable per
+  sender); the smart importer masks data-like column labels and, when the first row is data (a file
+  without headers), every label, mapping the model's answer back to the real column.
+- **Time.** A «Pregúntale al TMS» question is bounded in wall-clock as well (`tms.ai.ask.max-duration`,
+  default 120 s): past it no further turn starts and the answer is `TRUNCATED` with the tools already
+  read.
+
+### 4. The eval gate before a customer
+
+A feature is enabled for a customer - their company switch, or a kill switch turned back on after an
+incident - only after a **live** run of that feature's dataset clears its gate on the model and settings
+that customer will use, and the report (`docs/ai/evals/live/`) is kept with the release. A change to a
+feature's prompt, schema or model re-opens the gate. The mock run is part of every change to an AI
+feature, like any other test.
+
+### Consequences
+
+- `AiAvailability` and `AiNarrationStatus` gain `FEATURE_DISABLED`; the frontend shows it (Centro de IA,
+  the assistant panel) and every other screen falls back to its generic "IA no disponible" text.
+- `AiHubView` gains `featureSwitches`; `AiAssistant`'s constructor takes the switches
+  (`AiFeatureSwitches.allOn()` in tests that are not about them).
+- A narration that invents a figure now costs its tokens and shows the deterministic part - the right
+  trade: the eval reports how often it happens, and the prompt says it plainly.
+- Known limits: the "no invented numbers" check is lexical (a figure equal to a fact by coincidence
+  passes); Ask's answers are graded for it in the evals but not dropped in the product, because they
+  legitimately compute totals and differences; header masking cannot recognise a lone personal name
+  used as a column label when the rest of the row looks like headers.
