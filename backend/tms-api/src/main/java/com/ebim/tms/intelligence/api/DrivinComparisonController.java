@@ -47,7 +47,9 @@ public class DrivinComparisonController {
             description = "Reads the .xlsx/.csv export (one row per stop) with the DRIVIN_ROUTES preset or the "
                     + "given mapping ({\"ROUTE\":\"Ruta\",...}), measures Drivin's routes exactly as given and plans the "
                     + "same stops with the same vehicles through OPTIMIZED_VRP_V1, both on the same routing ruler. At most "
-                    + "2,000 stops; the search is capped at 60 s.")
+                    + "2,000 stops; the search is capped at 60 s. useAi is accepted for symmetry with the smart "
+                    + "importer; in v1 the DRIVIN_ROUTES preset is deterministic and the person corrects it with "
+                    + "mapping.")
     @Parameter(name = "X-Company-Id", in = ParameterIn.HEADER, required = true,
             description = "Id of a company the caller is a member of")
     public DrivinComparisonView compare(CompanyScope scope, @RequestParam("file") MultipartFile file,
