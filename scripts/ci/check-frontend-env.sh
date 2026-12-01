@@ -128,6 +128,31 @@ else
   esac
 fi
 
+# Branch pinning (E4, PRD). With two Amplify branches (`qas` -> QAS, `main` -> PRD) the dangerous
+# mistake is not a missing variable but the OTHER environment's value - a PRD bundle calling the QAS
+# API, or signing in against the QAS Supabase project - and every check above passes it. So each
+# branch may declare, in the Amplify console, what its values must be:
+#   TMS_EXPECTED_API_BASE_URL       exact VITE_API_BASE_URL this branch must build with
+#   TMS_EXPECTED_SUPABASE_URL       exact VITE_SUPABASE_URL
+# On `main` (AWS_BRANCH, set by Amplify) both are REQUIRED: a production build that cannot say which
+# backend it was meant for does not ship.
+BRANCH="${AWS_BRANCH:-}"
+check_pinned() { # <label> <actual> <expected variable name> <expected value>
+  if [ -n "$4" ]; then
+    if [ "${2%/}" = "${4%/}" ]; then
+      ok_check "$1 matches $3 for branch '${BRANCH:-?}'"
+    else
+      fail_check "$1 is '$2' but $3 for branch '${BRANCH:-?}' says '$4'. Another environment's value
+       was set for this branch (Amplify console -> Environment variables -> branch overrides)."
+    fi
+  elif [ "$BRANCH" = "main" ]; then
+    fail_check "branch main (PRD) builds without $3. Set it per branch in the Amplify console so a PRD
+       bundle cannot be built against QAS (docs/environments/PRD.md section 6)."
+  fi
+}
+check_pinned VITE_API_BASE_URL "$API_BASE_URL" TMS_EXPECTED_API_BASE_URL "${TMS_EXPECTED_API_BASE_URL:-}"
+check_pinned VITE_SUPABASE_URL "$SUPABASE_URL" TMS_EXPECTED_SUPABASE_URL "${TMS_EXPECTED_SUPABASE_URL:-}"
+
 if [ "$FAILURES" -gt 0 ]; then
   printf '\n\033[1;31m[fail]\033[0m %s frontend environment check(s) failed. Not building.\n' "$FAILURES" >&2
   exit 1
