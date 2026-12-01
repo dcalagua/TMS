@@ -928,7 +928,9 @@ public class SettlementService {
     @Transactional(readOnly = true)
     public PageResponse<CarrierInvoiceSummaryView> list(CompanyScope scope, UUID carrierId,
             List<InvoiceStatus> statuses, PageQuery pageQuery) {
-        PageRequest pageRequest = PageRequest.of(pageQuery.page(), pageQuery.size());
+        // pageNumber()/pageSize(), never page()/size(): both are optional query parameters (null when absent)
+        // and the size is capped at PageQuery.MAX_SIZE like every other list.
+        PageRequest pageRequest = PageRequest.of(pageQuery.pageNumber(), pageQuery.pageSize());
         Page<CarrierInvoice> page;
         if (carrierId != null) {
             page = invoiceRepository.findByCompanyIdAndCarrierId(scope.companyId(), carrierId, pageRequest);
@@ -950,7 +952,7 @@ public class SettlementService {
                 .map(invoice -> CarrierInvoiceSummaryView.of(invoice, matches.get(invoice.id()),
                         carriers.get(invoice.carrierId())))
                 .toList();
-        return new PageResponse<>(content, pageQuery.page(), pageQuery.size(), page.getTotalElements());
+        return new PageResponse<>(content, pageQuery.pageNumber(), pageQuery.pageSize(), page.getTotalElements());
     }
 
     @Transactional(readOnly = true)
