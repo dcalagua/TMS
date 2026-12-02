@@ -259,5 +259,17 @@ public enum AuditAction {
     /** Somebody other than whoever counted it confirmed the hand-over (second pair of eyes). */
     COD_HANDOVER_CONFIRMED,
     /** The hand-over count was rejected with a reason, leaving room for a recount. */
-    COD_HANDOVER_REJECTED
+    COD_HANDOVER_REJECTED,
+
+    // V95 (ADR-043), against TRANSPORT_ORDER.
+    /** An order got a new service date with a reason, and came off its undispatched trip if it was on one. */
+    ORDER_RESCHEDULED,
+    /** A redelivery order was created for a failed or partial delivery; recorded on both orders. */
+    ORDER_REDELIVERY_CREATED,
+
+    // V98 (ADR-046), against COLLECTION_TASK (created, edited and cancelled are CREATE, UPDATE, CANCEL).
+    /** A collection task was put on a trip - automatically or by the office. */
+    COLLECTION_TASK_ASSIGNED,
+    /** A collection task was taken off its trip by the office. */
+    COLLECTION_TASK_UNASSIGNED
 }

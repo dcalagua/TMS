@@ -20,4 +20,15 @@ public interface OrderNotificationContactPort {
      * @return true when a row was written, false when one already existed or the phone is unusable
      */
     boolean recordConsigneePhoneIfAbsent(CompanyScope scope, UUID orderId, String phone);
+
+    /**
+     * Copies the notice contact of {@code fromOrderId} - phone, e-mail and opt-out - to {@code toOrderId}
+     * when the source has one and the target has none, in the caller's transaction. «Reeditar» (V95,
+     * ADR-043) uses it so the redelivery order reaches the same person, and keeps an opt-out.
+     *
+     * @return true when a row was written
+     */
+    default boolean copyContact(CompanyScope scope, UUID fromOrderId, UUID toOrderId, UUID actorId) {
+        return false;
+    }
 }

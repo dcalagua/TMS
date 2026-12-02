@@ -66,14 +66,21 @@ public enum WebhookEventType {
      */
     INVOICE_APPROVED,
     PAYABLE_EXPORTED,
-    PAYABLE_PAID;
+    PAYABLE_PAID,
+
+    /**
+     * A redelivery order was created in TMS for a failed or partial delivery (migration V95, ADR-043), from
+     * the business outbox with {@code resource.type = "order"} and the NEW order's number as reference.
+     * Its audience is the ERP or warehouse that has to prepare the goods again.
+     */
+    ORDER_REDELIVERY_CREATED;
 
     /**
      * The values published from {@code tms.business_outbox_event} rather than the shipment outbox -
      * what {@code WebhookEventTypeTest} leaves out of the parity check with {@code ShipmentEventType}.
      */
     public static final Set<WebhookEventType> BUSINESS_EVENTS =
-            Set.of(ORDER_CANCELLED, INVOICE_APPROVED, PAYABLE_EXPORTED, PAYABLE_PAID);
+            Set.of(ORDER_CANCELLED, INVOICE_APPROVED, PAYABLE_EXPORTED, PAYABLE_PAID, ORDER_REDELIVERY_CREATED);
 
     /**
      * The event type behind a published fact's {@code eventType} string, or empty when TMS

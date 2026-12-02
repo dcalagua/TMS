@@ -115,7 +115,7 @@ class TripExecutionServiceTest {
                 new DispatchReadiness(vehicleLookupPort, driverLookupPort, availabilityPort,
                         mock(CommittedOrderHolds.class), com.ebim.tms.shared.reference.FleetCompliancePort.NONE), companySettings,
                 auditRecorder, events,
-                mock(TripTenderService.class), alerts, assembler, orderExecution, actors);
+                mock(TripTenderService.class), alerts, assembler, orderExecution, actors, null);
         when(tripRepository.saveAndFlush(any(Trip.class))).thenAnswer(call -> call.getArgument(0));
         when(assembler.toDetail(any(Trip.class), eq(COMPANY)))
                 .thenAnswer(call -> new TripDetailView(null, List.of(), List.of(), List.of(), List.of(), TripRouteMetrics.NONE));

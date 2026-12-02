@@ -2,6 +2,7 @@ package com.ebim.tms.routing.infrastructure;
 
 import com.ebim.tms.routing.domain.RoutingProviderAdapter;
 import com.ebim.tms.shared.reference.GeoPoint;
+import com.ebim.tms.shared.reference.RouteGeometryPort.RouteGeometry;
 import com.ebim.tms.shared.reference.RoutingPort;
 import com.ebim.tms.shared.reference.TravelEstimate;
 import java.time.Clock;
@@ -90,6 +91,33 @@ public abstract class RemoteRoutingProviderSupport implements RoutingProviderAda
         } catch (Exception failed) {
             failed(failed);
             return Map.of();
+        }
+    }
+
+    /**
+     * The road line through the waypoints (ADR-045). Empty for "no road"; throws for a failure of the
+     * service. Optional for a subclass: the default draws nothing.
+     */
+    protected Optional<RouteGeometry> fetchGeometry(List<GeoPoint> waypoints) throws Exception {
+        return Optional.empty();
+    }
+
+    /** {@link #fetchGeometry} under the same never-throw contract and the same circuit breaker. */
+    @Override
+    public final Optional<RouteGeometry> geometry(List<GeoPoint> waypoints) {
+        if (waypoints == null || waypoints.size() < 2) {
+            return Optional.empty();
+        }
+        try {
+            Optional<RouteGeometry> answer = fetchGeometry(waypoints);
+            succeeded();
+            return answer == null ? Optional.empty() : answer;
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            return Optional.empty();
+        } catch (Exception failed) {
+            failed(failed);
+            return Optional.empty();
         }
     }
 

@@ -14,6 +14,7 @@ import { fmtDateTime, fmtMoney, fmtQuantity, fmtTime } from "../../lib/locale";
 import { R } from "../../theme";
 import type { ShownIncident, ShownOrder, ShownStop } from "./offline/overlay";
 import { PORTAL_STOP_ACTIONS } from "./portalExecution";
+import { takesCollection } from "./portalCollection";
 
 /**
  * Lo que el transportista hace en una parada desde el portal (V70): dónde está —sin iniciar, en
@@ -133,7 +134,8 @@ function OrderRow({ order, canReport, busy, onOpen, onCollect }: {
   const delivery = order.delivery;
   // V93: lo que el pedido pide cobrar en la puerta, y lo ya cobrado.
   const cod = order.cashOnDelivery ?? null;
-  const handedOver = delivery !== null && (delivery.result === "DELIVERED" || delivery.result === "PARTIAL");
+  // V98: tras una entrega fallida también, si la empresa lo permite.
+  const handedOver = delivery !== null && takesCollection(delivery.result, cod);
   return (
     <Paper component="li" variant="outlined" sx={{
       borderRadius: `${R.md}px`, px: 1.5, py: 1, display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap",

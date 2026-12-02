@@ -2,6 +2,10 @@
 
 **Status:** Accepted (product owner, 2026-10-12). Implemented with V57.
 **Date:** 2026-10-12
+**Amended by ADR-044 (V96, 2026-12-02):** section 3's visibility no longer needs a warehouse dispatch (a trip
+is visible from `CONFIRMED`); a second carrier role, `CARRIER_DRIVER` (role level `DRIVER`), sees only the
+trips assigned to its fleet driver (`membership.driver_id`, `tms.current_driver_id()`);
+`POST /portal/trips/{id}/start` lets the driver dispatch.
 **Supersedes in part:** ADR-016 (its proposal is approved in the carrier-scoped variant below),
 ADR-015 section 5 (document delivery tracking, previously proposed and not implemented).
 **Constrained by:** ADR-001, ADR-003, ADR-005 (tenant RLS), ADR-006 (evidence store), ADR-009 (order

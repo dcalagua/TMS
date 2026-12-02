@@ -96,9 +96,11 @@ public class OrderIntakeService implements OrderIntakePort {
             // A pure redelivery. Returning UNCHANGED rather than rewriting keeps the version and
             // updated_at stable, which matters when a partner replays a week of traffic after an
             // outage: an "update" that changes nothing should not look like one to anybody
-            // watching the order.
-            applyCashOnDelivery(scope, current.id(), command);
-            return finish(scope, current, IntakeOutcome.UNCHANGED, command.markReadyForPlanning());
+            // watching the order. V98 (E16): unless the cash-on-delivery block changed - then the order's
+            // terms are what was updated, and the sender is told so.
+            boolean termsChanged = applyCashOnDelivery(scope, current.id(), command);
+            return finish(scope, current, termsChanged ? IntakeOutcome.UPDATED : IntakeOutcome.UNCHANGED,
+                    command.markReadyForPlanning());
         }
 
         OrderDetailView updated = orderService.update(scope, order.id(), request);
@@ -111,13 +113,14 @@ public class OrderIntakeService implements OrderIntakePort {
      * as they are; the same terms again change nothing (no version, no audit event), so a redelivered
      * order stays UNCHANGED in every respect.
      */
-    private void applyCashOnDelivery(CompanyScope scope, UUID orderId, OrderIntakeCommand command) {
+    private boolean applyCashOnDelivery(CompanyScope scope, UUID orderId, OrderIntakeCommand command) {
         OrderIntakeCommand.CashOnDelivery terms = command.cashOnDelivery();
         if (terms == null) {
-            return;
+            return false;
         }
-        cashOnDelivery.set(scope, orderId, new CashOnDeliveryService.CashOnDeliveryRequest(terms.currency(),
-                terms.amount(), terms.acceptedMethods(), terms.notes()), CashOnDeliveryService.Source.INTEGRATION);
+        return cashOnDelivery.apply(scope, orderId, new CashOnDeliveryService.CashOnDeliveryRequest(terms.currency(),
+                terms.amount(), terms.acceptedMethods(), terms.notes()), CashOnDeliveryService.Source.INTEGRATION)
+                .changed();
     }
 
     /**

@@ -11,14 +11,14 @@ import {
   LocalShippingRounded, ReportProblemRounded, PhoneRounded, SpeakerNotesRounded,
 } from "@mui/icons-material";
 import type { PortalStopTransition } from "../../shared/api/portalApi";
-import { fetchPortalTrip } from "../../shared/api/portalApi";
+import { fetchPortalTrip, portalTripPhase } from "../../shared/api/portalApi";
 import { useCompany } from "../../shared/company/CompanyContext";
 import { DocumentStatusChip } from "../../shared/ui/DocumentStatusChip";
 import { EmptyState, ErrorState, StatusChip } from "../../shared/ui/components";
 import { enumLabel } from "../../lib/enums";
 import { t } from "../../lib/i18n";
 import { fmtDateTime } from "../../lib/locale";
-import { confirmDialog, notifyError, notifySuccess, notifyWithAction, toast } from "../../lib/ui";
+import { confirmDialog, notifyError, notifySuccess, notifyWithAction, promptDialog, toast } from "../../lib/ui";
 import { authorizationLabel, logisticsDocumentLabel } from "../../shared/ui/logisticsDocumentLabel";
 import { R } from "../../theme";
 import { DocumentReportDrawer, type SaveOutcome } from "./DocumentReportDrawer";
@@ -31,6 +31,7 @@ import {
 } from "./offline/overlay";
 import { PortalDeliveryDrawer } from "./PortalDeliveryDrawer";
 import { PortalCollectionDrawer } from "./PortalCollectionDrawer";
+import { PortalCollectionTasks } from "./PortalCollectionTasks";
 import { PortalProblemDrawer } from "./PortalProblemDrawer";
 import { StopExecution, TripIncidents } from "./PortalStopExecution";
 import {
@@ -48,6 +49,9 @@ import { PortalFinderBar } from "./PortalFinderBar";
 import { ScanCodeSheet } from "./ScanCodeSheet";
 import { filterStops, findStopByCode } from "./stopFinder";
 import { nextStep } from "./nextStep";
+import { PortalTripStartCard, StartPendingChip, parseOdometer } from "./PortalTripStart";
+import { PortalRouteTab } from "./PortalRouteTab";
+import { StopWhatsAppButton } from "./StopWhatsAppButton";
 
 type ShownStop = ShownTripDetail["stops"][number];
 
@@ -93,7 +97,7 @@ export function PortalTripPage() {
   const [problem, setProblem] = useState<{ mode: "incident" | "fail"; stop: { id: string; label: string } | null } | null>(null);
   const [busy, setBusy] = useState(false);
   // V82: la ruta o el chat con la oficina; y la hoja de la confirmación de carga.
-  const [tab, setTab] = useState<"route" | "chat">("route");
+  const [tab, setTab] = useState<"route" | "map" | "chat">("route");
   const [loadCheckOpen, setLoadCheckOpen] = useState(false);
   const unreadMessages = usePortalUnread(companyId, tripId);
   const loadCheck = usePortalLoadCheck(companyId, tripId);
@@ -150,7 +154,11 @@ export function PortalTripPage() {
 
   const trip = detail?.trip;
   const onTheRoad = trip?.status === "IN_TRANSIT";
+  // ADR-044: un viaje «Próximo» (confirmado, aún sin salir) se lee entero; se puede revisar la carga,
+  // escribir a la oficina e iniciarlo, pero las paradas esperan a que esté en ruta.
+  const upcoming = trip ? portalTripPhase(trip) === "UPCOMING" : false;
   const canExecute = onTheRoad && hasPermission(PORTAL_STOP_EXECUTE);
+  const canCheckLoad = (onTheRoad || upcoming) && hasPermission(PORTAL_STOP_EXECUTE);
   const canReport = onTheRoad && hasPermission(PORTAL_DELIVERY_REPORT);
   // «Siguiente parada»: la primera sin terminar (o el siguiente documento si ya no quedan paradas).
   const next = detail ? nextStep(detail.stops, { onTheRoad, canReport, nextDocument: nextPending }) : null;
@@ -192,6 +200,43 @@ export function PortalTripPage() {
         ...(position ? { latitude: position.latitude, longitude: position.longitude } : {}) },
         `${t(action?.label ?? move)} · ${label}`, crypto.randomUUID(), at);
       executed(outcome, t("Parada actualizada"));
+    } catch (error) {
+      notifyError(error instanceof ExecutionRejectedError ? error.message : t("No se pudo guardar."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /**
+   * «Iniciar viaje» (ADR-044): la confirmación lleva el kilometraje opcional. La hora es la del toque;
+   * la posición, la del teléfono si la da. Va por la misma cola que las paradas, delante de ellas.
+   */
+  async function startTrip() {
+    if (!trip) return;
+    const answer = await promptDialog({
+      title: t("¿Iniciar el viaje {{n}}?", { n: trip.shipmentNumber }),
+      text: t("La oficina verá el viaje en ruta y se avisará a los clientes. Si quieres, anota el kilometraje del camión."),
+      inputLabel: t("Kilometraje al salir (opcional)"),
+      inputPlaceholder: t("Ej.: 125430"),
+      maxLength: 12,
+      confirmLabel: t("Iniciar viaje"),
+      cancelLabel: t("Volver"),
+    });
+    if (answer === null) return;
+    const odometerKm = parseOdometer(answer);
+    if (odometerKm === undefined) {
+      notifyError(t("El kilometraje no es válido"), t("Escribe solo números, sin letras ni negativos."));
+      return;
+    }
+    const at = new Date().toISOString();
+    setBusy(true);
+    try {
+      const position = await arrivalPosition();
+      const outcome = await run({ type: "START", startedAt: at,
+        ...(position ? { latitude: position.latitude, longitude: position.longitude } : {}),
+        ...(odometerKm !== null ? { odometerKm } : {}) },
+        t("Inicio del viaje"), crypto.randomUUID(), at);
+      executed(outcome, t("Viaje iniciado"));
     } catch (error) {
       notifyError(error instanceof ExecutionRejectedError ? error.message : t("No se pudo guardar."));
     } finally {
@@ -262,19 +307,28 @@ export function PortalTripPage() {
 
           <Paper variant="outlined" sx={{ p: 1.5, borderRadius: `${R.lg}px`, display: "grid", gap: 0.5 }}>
             <InfoLine icon={<ScheduleRounded />}>
-              {trip.dispatchedAt ? t("Despachado {{when}}", { when: fmtDateTime(trip.dispatchedAt) }) : t("Despacho sin hora")}
+              {trip.dispatchedAt
+                ? t("Despachado {{when}}", { when: fmtDateTime(trip.dispatchedAt) })
+                : upcoming
+                  ? (trip.plannedDepartureAt
+                    ? t("Salida planificada {{when}}", { when: fmtDateTime(trip.plannedDepartureAt) })
+                    : t("Aún no despacha"))
+                  : t("Despacho sin hora")}
             </InfoLine>
+            {detail.startPendingSync && <Box><StartPendingChip /></Box>}
             <InfoLine icon={<LocalShippingRounded />}>{trip.vehicleLicensePlate ?? t("Sin placa")}</InfoLine>
             <InfoLine icon={<PersonRounded />}>{trip.driverName ?? t("Sin conductor")}</InfoLine>
             {trip.originName && <InfoLine icon={<TripOriginRounded />}>{trip.originName}</InfoLine>}
           </Paper>
 
           <Tabs
-            value={tab} onChange={(_, value: "route" | "chat") => setTab(value)} variant="fullWidth"
+            value={tab} onChange={(_, value: "route" | "map" | "chat") => setTab(value)} variant="fullWidth"
             aria-label={t("Secciones del viaje")}
             sx={{ minHeight: 48, borderBottom: "1px solid", borderColor: "divider" }}
           >
             <Tab value="route" label={t("Ruta")} sx={{ minHeight: 48, fontWeight: 800, fontSize: 16, textTransform: "none" }} />
+            {/* ADR-045: el mapa del viaje y el orden de las paradas pendientes. */}
+            <Tab value="map" label={t("Mapa y orden")} sx={{ minHeight: 48, fontWeight: 800, fontSize: 16, textTransform: "none" }} />
             <Tab
               value="chat"
               label={(
@@ -289,10 +343,20 @@ export function PortalTripPage() {
           {tab === "chat" ? (
             <PortalTripChat companyId={companyId} tripId={tripId} shipmentNumber={trip.shipmentNumber}
               canWrite={hasPermission(PORTAL_STOP_EXECUTE)} />
+          ) : tab === "map" ? (
+            <PortalRouteTab companyId={companyId} tripId={tripId} canReorder={hasPermission(PORTAL_STOP_EXECUTE)} />
           ) : (
           <>
-          {onTheRoad && (
-            <PortalLoadCheckCard state={loadCheck} canExecute={canExecute} onOpen={() => setLoadCheckOpen(true)} />
+          {(onTheRoad || upcoming) && (
+            <PortalLoadCheckCard state={loadCheck} canExecute={canCheckLoad} onOpen={() => setLoadCheckOpen(true)} />
+          )}
+
+          {upcoming && (
+            <PortalTripStartCard
+              start={detail.start} plannedDepartureAt={trip.plannedDepartureAt}
+              loadCheckDone={loadCheck.done} permitted={hasPermission(PORTAL_STOP_EXECUTE)} busy={busy}
+              onStart={() => void startTrip()}
+            />
           )}
 
           {!detail.evidenceEnabled && (
@@ -349,6 +413,13 @@ export function PortalTripPage() {
                         onDelivery={(order) => stop.stopId && setDeliveryFor({ stopId: stop.stopId, stopLabel: stopLabelOf(stop), order })}
                         onCollect={(order) => stop.stopId && setCollectFor({ stopId: stop.stopId, stopLabel: stopLabelOf(stop), order })}
                         onIncident={() => stop.stopId && setProblem({ mode: "incident", stop: { id: stop.stopId, label: stopLabelOf(stop) } })}
+                      />
+                      {/* V98: deudas que se cobran en esta parada sin entrega. */}
+                      <PortalCollectionTasks
+                        companyId={companyId} tripId={tripId} shipmentNumber={trip.shipmentNumber}
+                        stop={stop} stopLabel={stopLabelOf(stop)} canCollect={canReport}
+                        evidenceEnabled={detail.evidenceEnabled}
+                        onSaved={(outcome) => executed(outcome, t("Cobro registrado"))}
                       />
                       <StopLocationProposal
                         companyId={companyId} tripId={tripId} shipmentNumber={trip.shipmentNumber}
@@ -582,6 +653,9 @@ function DeliveryContact({ stop }: { stop: ShownStop }) {
             >
               {contactPhone}
             </Button>
+          )}
+          {contactPhone && (
+            <StopWhatsAppButton phone={contactPhone} />
           )}
         </InfoLine>
       )}

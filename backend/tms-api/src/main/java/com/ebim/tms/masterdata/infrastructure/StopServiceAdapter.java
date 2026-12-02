@@ -34,4 +34,17 @@ class StopServiceAdapter implements StopServicePort {
         return locationRepository.findByIdInAndCompanyId(locationIds, companyId).stream()
                 .collect(Collectors.toMap(Location::id, Location::serviceTimeMinutes));
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<UUID, Integer> findGeofenceRadii(Collection<UUID> locationIds, UUID companyId) {
+        if (locationIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, Integer> radii = new java.util.HashMap<>();
+        locationRepository.findByIdInAndCompanyId(locationIds, companyId).stream()
+                .filter(location -> location.geofenceRadiusM() != null)
+                .forEach(location -> radii.put(location.id(), location.geofenceRadiusM()));
+        return radii;
+    }
 }

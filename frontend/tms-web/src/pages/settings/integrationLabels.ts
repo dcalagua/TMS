@@ -21,6 +21,7 @@ export const WEBHOOK_EVENT_LABEL: Record<string, string> = {
   TENDER_EXPIRED: "Oferta de carga vencida",
   TENDER_CANCELLED: "Oferta de carga anulada",
   ORDER_CANCELLED: "Pedido cancelado",
+  ORDER_REDELIVERY_CREATED: "Reedición de pedido creada",
   INVOICE_APPROVED: "Factura de transportista aprobada",
   PAYABLE_EXPORTED: "Cuenta por pagar exportada",
   PAYABLE_PAID: "Cuenta por pagar pagada",
@@ -43,6 +44,7 @@ const SCOPE_RESOURCE: Record<string, string> = {
   shipment: "Envíos",
   tender: "Ofertas de carga",
   "payable-payment": "Pagos",
+  "collection-task": "Tareas de cobro",
 };
 
 const SCOPE_ACTION: Record<string, string> = {

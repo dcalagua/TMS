@@ -58,7 +58,14 @@ public class IntegrationOrderReadService {
     }
 
     private static OrderStatusV1 toV1(PublishedOrder order) {
+        PublishedOrder.Redelivery redelivery = order.redelivery();
         return new OrderStatusV1(order.orderNumber(), order.externalSource(), order.externalReference(), order.status(),
-                order.cancelledAt(), order.cancelReason(), order.updatedAt());
+                order.cancelledAt(), order.cancelReason(), order.updatedAt(), redelivery == null ? null
+                        : new OrderStatusV1.RedeliveryV1(redelivery.originalOrderNumber(),
+                                redelivery.originalExternalSource(), redelivery.originalExternalReference(),
+                                redelivery.rootOrderNumber(), redelivery.attempt(), redelivery.reasonCode(),
+                                redelivery.lines().stream().map(line -> new OrderStatusV1.LineV1(line.lineNumber(),
+                                        line.materialCode(), line.materialDescription(), line.quantity(), line.uom()))
+                                        .toList()));
     }
 }

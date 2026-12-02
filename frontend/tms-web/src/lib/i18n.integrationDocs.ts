@@ -182,6 +182,21 @@ export const EN_INTEGRATION_DOCS: Record<string, string> = {
   "422 payment-exceeds-balance si el monto supera el saldo; 409 si la factura aún no se exportó.":
     "422 payment-exceeds-balance when the amount exceeds the balance; 409 when the invoice has not been exported yet.",
 
+  // ── integration.collection-task:write (V98) ──
+  "El ERP envía una deuda que el conductor cobra en una parada sin entrega (una factura anterior). TMS registra lo cobrado y no mueve dinero.":
+    "The ERP sends a debt the driver collects at a stop without a delivery (an earlier invoice). TMS records what was collected and moves no money.",
+  "Enviar una tarea de cobro": "Send a collection task",
+  "Tarea creada (200 UPDATED o UNCHANGED si ya existía)": "Task created (200 UPDATED or UNCHANGED when it already existed)",
+  "Idempotente por externalSource + externalReference: reenviar la misma tarea la actualiza o responde UNCHANGED.":
+    "Idempotent on externalSource + externalReference: resending the same task updates it or answers UNCHANGED.",
+  "cancelled: true anula la tarea; lo ya cobrado se conserva.": "cancelled: true cancels the task; what was already collected is kept.",
+  "documentType: INVOICE, RECEIPT, DEBIT_NOTE u OTHER. acceptedMethods: CASH, TRANSFER, YAPE_PLIN o CHECK.":
+    "documentType: INVOICE, RECEIPT, DEBIT_NOTE or OTHER. acceptedMethods: CASH, TRANSFER, YAPE_PLIN or CHECK.",
+  "tripId es el viaje pendiente al que se asignó sola (con una parada en ese destino), o null.":
+    "tripId is the pending trip it assigned itself to (with a stop at that destination), or null.",
+  "409 cod-feature-disabled si la empresa tiene apagadas las tareas de cobro sin entrega.":
+    "409 cod-feature-disabled when the company has collection tasks without delivery switched off.",
+
   // ── Eventos ──
   "El plan se confirmó: el viaje pasa a ser un embarque comprometido.": "The plan was confirmed: the trip becomes a committed shipment.",
   "El viaje quedó cargado y listo para salir.": "The trip is loaded and ready to leave.",

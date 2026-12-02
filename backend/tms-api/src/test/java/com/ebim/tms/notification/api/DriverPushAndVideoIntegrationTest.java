@@ -303,9 +303,17 @@ class DriverPushAndVideoIntegrationTest {
                 + "'")).isEqualTo("SKIPPED:NO_DEVICE");
         assertThat(push.tokens).isEmpty();
 
-        // A carrier session can neither read nor queue pushes.
+        // ADR-044 (V96): a carrier session may read and queue the pushes of its own visible trips - a driver
+        // who starts a trip publishes the office's facts - and nothing of another carrier's.
         assertThat(asRuntimeRole(carrierA, "SELECT count(*) FROM tms.driver_push WHERE trip_id = " + trip))
+                .isEqualTo("2");
+        assertThat(asRuntimeRole(carrierB, "SELECT count(*) FROM tms.driver_push WHERE trip_id = " + trip))
                 .isEqualTo("0");
+        assertThat(rowsWrittenAsRuntimeRole(carrierB, "INSERT INTO tms.driver_push (company_id, carrier_id, trip_id,"
+                + " event_type, title, body, dedupe_key, occurred_at) VALUES ('" + COMPANY + "', '" + carrierA + "', "
+                + trip + ", 'CHAT_MESSAGE', 't', 'b', 'forged-" + UUID.randomUUID() + "', now())")).isEqualTo(-1);
+        assertThat(rowsWrittenAsRuntimeRole(carrierA, "UPDATE tms.driver_push SET status = 'QUEUED' WHERE trip_id = "
+                + trip)).isZero();
     }
 
     @Test

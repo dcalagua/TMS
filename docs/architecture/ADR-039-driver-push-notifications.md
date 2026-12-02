@@ -2,6 +2,10 @@
 
 **Status:** Accepted. Implemented with migration V88 (renumbered by the integrator if needed).
 **Date:** 2026-11-30
+**Amended by ADR-044 (V96, 2026-12-02):** «Nuevo viaje» (`TRIP_DISPATCHED`) rings when a trip becomes visible
+(confirmed, driver assigned, dispatched by any source), deduped per trip, carrier and driver; recipients are
+the carrier's operators and the assigned driver's login only (section 9 superseded); a carrier session may
+insert a push for its own visible trip.
 **Constrained by:** ADR-001 (React/app -> Spring Boot -> PostgreSQL), ADR-005 (tenant RLS), ADR-018
 (carrier portal, carrier-scope RLS, visibility after the warehouse dispatch), ADR-021 (tenant
 suspension), ADR-032 (the customer notification outbox this copies), ADR-007/010 (ports, no vendor

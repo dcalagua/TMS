@@ -1,6 +1,7 @@
 package com.ebim.tms.routing.domain;
 
 import com.ebim.tms.shared.reference.GeoPoint;
+import com.ebim.tms.shared.reference.RouteGeometryPort.RouteGeometry;
 import com.ebim.tms.shared.reference.RoutingPort;
 import com.ebim.tms.shared.reference.TravelEstimate;
 import java.util.LinkedHashMap;
@@ -77,5 +78,14 @@ public interface RoutingProviderAdapter {
             }
         }
         return answers;
+    }
+
+    /**
+     * The road line through {@code waypoints}, for a map (ADR-045). Empty by default: a provider that
+     * does not draw roads - the local estimator - has nothing to draw, and that is an answer, not a
+     * failure. Same contract as {@link #estimate}: never throws.
+     */
+    default Optional<RouteGeometry> geometry(List<GeoPoint> waypoints) {
+        return Optional.empty();
     }
 }

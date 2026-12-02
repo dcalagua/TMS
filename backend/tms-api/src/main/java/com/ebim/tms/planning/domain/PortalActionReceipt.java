@@ -43,6 +43,10 @@ public class PortalActionReceipt {
     @Column(name = "order_id", updatable = false)
     private UUID orderId;
 
+    /** The collection task a {@link PortalAction#COD_TASK_COLLECT} paid (V98); null for every other action. */
+    @Column(name = "collection_task_id", updatable = false)
+    private UUID collectionTaskId;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "action", updatable = false, nullable = false)
     private PortalAction action;
@@ -72,11 +76,31 @@ public class PortalActionReceipt {
         this.createdAt = OffsetDateTime.now();
     }
 
+    /** A collection task's payment at a stop (V98, ADR-046). */
+    public static PortalActionReceipt forTask(UUID companyId, UUID tripId, UUID tripStopId, UUID collectionTaskId,
+            UUID appUserId, String idempotencyKey) {
+        PortalActionReceipt receipt = new PortalActionReceipt(companyId, tripId, Objects.requireNonNull(tripStopId),
+                null, PortalAction.COD_TASK_COLLECT, appUserId, idempotencyKey);
+        receipt.collectionTaskId = Objects.requireNonNull(collectionTaskId, "collectionTaskId");
+        return receipt;
+    }
+
     /** Whether this receipt answers for exactly this action on exactly this target. */
     public boolean answersFor(PortalAction candidateAction, UUID candidateTripId, UUID candidateStopId,
             UUID candidateOrderId) {
+        return answersFor(candidateAction, candidateTripId, candidateStopId, candidateOrderId, null);
+    }
+
+    /** {@link #answersFor(PortalAction, UUID, UUID, UUID)} with the collection task (V98). */
+    public boolean answersFor(PortalAction candidateAction, UUID candidateTripId, UUID candidateStopId,
+            UUID candidateOrderId, UUID candidateTaskId) {
         return action == candidateAction && tripId.equals(candidateTripId)
-                && Objects.equals(tripStopId, candidateStopId) && Objects.equals(orderId, candidateOrderId);
+                && Objects.equals(tripStopId, candidateStopId) && Objects.equals(orderId, candidateOrderId)
+                && Objects.equals(collectionTaskId, candidateTaskId);
+    }
+
+    public UUID collectionTaskId() {
+        return collectionTaskId;
     }
 
     public UUID id() {

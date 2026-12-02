@@ -28,6 +28,8 @@ import { AiSettingsCard } from "./AiSettingsCard";
 import { DelayRiskCard } from "./DelayRiskCard";
 import { canReadDelayRisk } from "../../shared/ui/useDelayRisk";
 import { DriverAppSettingsCard } from "./DriverAppSettingsCard";
+import { OrderRedeliverySettingsCard } from "./OrderRedeliverySettingsCard";
+import { CashOnDeliverySettingsCard } from "./CashOnDeliverySettingsCard";
 import { CAPABILITY } from "../../shared/api/meApi";
 import { CountrySelect } from "../../shared/ui/country/CountrySelect";
 
@@ -402,6 +404,12 @@ export function CompanySettingsPage() {
 
           {/* V82: la confirmación de carga del portal del conductor. Se guarda aparte. */}
           <DriverAppSettingsCard companyId={companyId} canManage={hasPermission("iam.company:manage")} />
+
+          {/* Reabrir el pedido que volvió corto o crear una reedición (-R1). Se guarda aparte. */}
+          <OrderRedeliverySettingsCard companyId={companyId} canManage={hasPermission("iam.company:manage")} />
+
+          {/* V98: cobrar tras una entrega fallida y tareas de cobro sin entrega. Se guarda aparte. */}
+          <CashOnDeliverySettingsCard companyId={companyId} canManage={hasPermission("iam.company:manage")} />
         </Box>
       </Box>
 

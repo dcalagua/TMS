@@ -1,5 +1,5 @@
 import { isPartlyPlanned } from "../../shared/api/ordersApi";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import {
@@ -7,7 +7,7 @@ import {
 } from "@mui/material";
 import {
   AssignmentTurnedInRounded, AddRounded, ArrowForwardRounded, CheckRounded, DeleteOutlineRounded,
-  EditNoteRounded, FunctionsRounded, KeyboardArrowRightRounded,
+  EditNoteRounded, FunctionsRounded, KeyboardArrowRightRounded, EventRepeatRounded, CallSplitRounded,
 } from "@mui/icons-material";
 import { applyApiFieldErrors } from "../../shared/api/formErrors";
 import type { ApiError } from "../../shared/api/httpClient";
@@ -35,6 +35,11 @@ import { OrderCustomerNotificationsPanel } from "./OrderCustomerNotificationsPan
 import { useCanSeeCustomerNotifications } from "./customerNotificationAccess";
 import { OrderGeometrySection } from "./OrderGeometrySection";
 import { OrderSourceConnector } from "./OrderSourceConnector";
+import { OrderAttemptChips } from "./OrderAttemptChips";
+import { RescheduleDrawer } from "./RescheduleDrawer";
+import { RedeliveryDrawer } from "./RedeliveryDrawer";
+import { RescheduleHistorySection } from "./RescheduleHistorySection";
+import { canReschedule, shortfallActions } from "./orderAttempts";
 
 const FORM_ID = "order-form";
 
@@ -80,6 +85,10 @@ interface OrderFormDrawerProps {
   canManage: boolean;
   onClose: () => void;
   onSaved: () => void;
+  /** Tras reprogramar o reeditar desde la ficha: el drawer sigue abierto y la lista se refresca. */
+  onChanged?: () => void;
+  /** Abre otro pedido (un eslabón de la cadena de reediciones). */
+  onOpenOrder?: (orderId: string) => void;
 }
 
 const KNOWN_FIELDS = new Set<keyof OrderFormValues>([
@@ -165,7 +174,10 @@ function previewTotals(lines: OrderLineFormValues[], declared: DeclaredFormValue
 }
 
 
-export function OrderFormDrawer({ companyId, orderId, canManage, onClose, onSaved }: OrderFormDrawerProps) {
+export function OrderFormDrawer({
+  companyId, orderId, canManage, onClose, onSaved, onChanged, onOpenOrder,
+}: OrderFormDrawerProps) {
+  const queryClient = useQueryClient();
   const orderQuery = useQuery({
     queryKey: ["order", companyId, orderId],
     queryFn: ({ signal }) => fetchOrder(companyId, orderId as string, signal),
@@ -191,26 +203,44 @@ export function OrderFormDrawer({ companyId, orderId, canManage, onClose, onSave
     );
   }
 
+  const order = orderQuery.data ?? null;
   return (
     <OrderForm
+      // Una reprogramación cambia la fecha y quizá el estado: el formulario se vuelve a sembrar.
+      key={order ? `${order.id}:${order.version}:${order.serviceDate}:${order.status}` : "new"}
       companyId={companyId}
-      order={orderQuery.data ?? null}
+      order={order}
       canManage={canManage}
       onClose={onClose}
       onSaved={onSaved}
+      onOpenOrder={onOpenOrder}
+      onRescheduled={(updated) => {
+        if (updated) queryClient.setQueryData(["order", companyId, orderId], updated);
+        else void queryClient.invalidateQueries({ queryKey: ["order", companyId, orderId] });
+        void queryClient.invalidateQueries({ queryKey: ["order-reschedules", companyId, orderId] });
+        onChanged?.();
+      }}
+      onRedelivered={() => {
+        void queryClient.invalidateQueries({ queryKey: ["order", companyId, orderId] });
+        onChanged?.();
+      }}
     />
   );
 }
 
 function OrderForm({
-  companyId, order, canManage, onClose, onSaved,
+  companyId, order, canManage, onClose, onSaved, onOpenOrder, onRescheduled, onRedelivered,
 }: {
   companyId: string;
   order: OrderDetailView | null;
   canManage: boolean;
   onClose: () => void;
   onSaved: () => void;
+  onOpenOrder?: (orderId: string) => void;
+  onRescheduled: (updated?: OrderDetailView) => void;
+  onRedelivered: () => void;
 }) {
+  const [attemptPanel, setAttemptPanel] = useState<"reschedule" | "redeliver" | null>(null);
   const isEdit = order !== null;
   const canShareTracking = useCanShareTracking();
   const canSeeCustomerNotifications = useCanSeeCustomerNotifications();
@@ -396,13 +426,28 @@ function OrderForm({
           <Box sx={{ display: "grid", gap: 1.5 }}>
             {formError && <Alert severity="error">{formError}</Alert>}
             {isEdit && (
-              <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
+              <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", alignItems: "center" }}>
                 <StatusChip label={enumLabel("orderStatus", order.status)} tone="open" variant="solid" />
                 <StatusChip label={enumLabel("orderFulfillmentStatus", order.fulfillmentStatus)} tone="neutral" />
                 {isPartlyPlanned(order) && (
                   <StatusChip label={`${t("Parcialmente planificado")} · ${t("pendiente")} ${order.pendingPallets ?? 0} pallets`} tone="neutral" />
                 )}
                 {!isEditable && <StatusChip label={t("Solo lectura")} tone="cancelled" />}
+                <OrderAttemptChips attempts={order.attempts} onOpenOrder={onOpenOrder} />
+                <Box sx={{ flex: 1 }} />
+                {/* Reprogramar y Reeditar se guardan solos, con su propio panel: no tocan el formulario. */}
+                {canManage && canReschedule(order.status) && (
+                  <Button size="small" variant="outlined" startIcon={<EventRepeatRounded />}
+                    disabled={isDirty} onClick={() => setAttemptPanel("reschedule")}>
+                    {t("Reprogramar")}
+                  </Button>
+                )}
+                {canManage && shortfallActions(order.status, order.attempts, undefined).redeliver && (
+                  <Button size="small" variant="outlined" startIcon={<CallSplitRounded />}
+                    onClick={() => setAttemptPanel("redeliver")}>
+                    {t("Reeditar")}
+                  </Button>
+                )}
               </Box>
             )}
             {isEdit && !isEditable && (
@@ -702,6 +747,11 @@ function OrderForm({
           </Disclosure>
         </Step>
 
+        {/* Las fechas por las que pasó el pedido, solo si se movió alguna vez. */}
+        {isEdit && (order.attempts?.rescheduleCount ?? 0) > 0 && (
+          <RescheduleHistorySection companyId={companyId} orderId={order.id} />
+        )}
+
         {/* ADR-038: la tienda u Odoo de la que llegó, si la trajo un conector. */}
         {isEdit && <OrderSourceConnector companyId={companyId} orderId={order.id} />}
 
@@ -729,6 +779,25 @@ function OrderForm({
           <OrderCustomerNotificationsPanel companyId={companyId} orderId={order.id} />
         )}
       </Box>
+
+      {isEdit && attemptPanel === "reschedule" && (
+        <RescheduleDrawer
+          companyId={companyId}
+          orders={[{ id: order.id, orderNumber: order.orderNumber, serviceDate: order.serviceDate, status: order.status }]}
+          onClose={() => setAttemptPanel(null)}
+          onRescheduled={onRescheduled}
+        />
+      )}
+      {isEdit && attemptPanel === "redeliver" && (
+        <RedeliveryDrawer
+          companyId={companyId}
+          orderId={order.id}
+          orderNumber={order.orderNumber}
+          onClose={() => setAttemptPanel(null)}
+          onCreated={onRedelivered}
+          onOpenOrder={onOpenOrder}
+        />
+      )}
     </FormDrawer>
   );
 }

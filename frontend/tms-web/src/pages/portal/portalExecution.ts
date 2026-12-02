@@ -191,7 +191,11 @@ export function usePortalExecution(companyId: string, tripId: string, shipmentNu
       const problem = videoProblem(video, false);
       if (problem) throw new ExecutionRejectedError(describeVideoProblem(problem));
     }
-    if (!offline.online || offline.hasQueuedExecution(tripId)) return queue();
+    // ADR-044: «Iniciar viaje» tampoco adelanta a una confirmación de carga del mismo viaje que siga en
+    // la cola: con la carga obligatoria, el servidor lo rechazaría.
+    const driverQueued = action.type === "START" && offline.entries.some((entry) =>
+      entry.tripId === tripId && entry.kind === "DRIVER" && entry.state !== "FAILED");
+    if (!offline.online || offline.hasQueuedExecution(tripId) || driverQueued) return queue();
     try {
       const detail = await sendPortalExecution(companyId, tripId, action, idempotencyKey,
         video ? options.onUploadProgress : undefined);

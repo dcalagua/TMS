@@ -30,7 +30,9 @@ public record SchedulingFilter(
         Boolean hasHold,
         OrderStatus status,
         String frequency,
-        String orderNumber) {
+        String orderNumber,
+        // V95 (ADR-043): true keeps only orders rescheduled at least once («Reprogramado»).
+        Boolean rescheduled) {
 
     /** The pseudo route code for "no route resolved" - NOT_CONFIGURED, NOT_FOUND or AMBIGUOUS. */
     public static final String NO_ROUTE = "NONE";

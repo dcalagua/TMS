@@ -101,7 +101,13 @@ public enum IntegrationScope {
      * The ERP reports what it paid against an exported carrier invoice (migration V67, ADR-023
      * section 2). TMS records it and moves no money (D-01).
      */
-    PAYABLE_PAYMENT_WRITE("integration.payable-payment:write", IntegrationScopeGroup.FINANCE, false);
+    PAYABLE_PAYMENT_WRITE("integration.payable-payment:write", IntegrationScopeGroup.FINANCE, false),
+
+    /**
+     * The ERP sends the debts a driver collects at a stop without a delivery - an earlier invoice
+     * (migration V98, ADR-046). Upserted by the sender's reference; TMS records and moves no money (D-01).
+     */
+    COLLECTION_TASK_WRITE("integration.collection-task:write", IntegrationScopeGroup.FINANCE, false);
 
     private static final Map<String, IntegrationScope> BY_CODE = Arrays.stream(values())
             .collect(Collectors.toUnmodifiableMap(IntegrationScope::code, Function.identity()));

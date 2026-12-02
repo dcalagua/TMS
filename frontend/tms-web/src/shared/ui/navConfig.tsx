@@ -21,6 +21,7 @@ import {
   InsightsRounded,
   LeaderboardRounded,
   PointOfSaleRounded,
+  RequestQuoteRounded,
   EmojiEventsRounded,
   GavelRounded,
   ReportProblemRounded,
@@ -108,6 +109,7 @@ export const ICON_TINTS: Record<string, string> = {
   "/reporting": "#26C6DA",
   "/reporting/carriers": "#26A69A",
   "/reporting/driver-scorecard": "#26A69A",
+  "/reporting/execution-feedback": "#26A69A",
   "/ai": "#7E4FB0",
   "/value": "#7E4FB0",
   "/orders": "#29B6F6",
@@ -127,6 +129,7 @@ export const ICON_TINTS: Record<string, string> = {
   "/settlement/cost-to-serve": "#A1887F",
   "/settlement/claims": "#E57373",
   "/settlement/cash-on-delivery": "#66BB6A",
+  "/settlement/cash-on-delivery/tasks": "#66BB6A",
   "/incidents": "#FF8A65",
   "/work-assignments": "#7E57C2",
   "/masters/locations": "#4FC3F7",
@@ -257,6 +260,9 @@ export const NAV_SECTIONS: NavSection[] = [
       // V93, ADR-041: lo que los conductores cobran en la puerta y lo que rinden. TMS registra, no cobra.
       { to: "/settlement/cash-on-delivery", label: "Cobranza en ruta", icon: <PointOfSaleRounded />,
         capability: "CASH_ON_DELIVERY_VIEW", keywords: ["cobranza", "recaudo", "contra entrega", "liquidación", "caja"] },
+      // V98, ADR-046: deudas que el conductor cobra en una parada sin entrega (una factura anterior).
+      { to: "/settlement/cash-on-delivery/tasks", label: "Tareas de cobro", icon: <RequestQuoteRounded />,
+        capability: "CASH_ON_DELIVERY_VIEW", keywords: ["cobro", "deuda", "factura", "cobranza", "sin entrega"] },
       // ADR-026: el costo de los viajes repartido entre sus pedidos. Sin margen.
       { to: "/settlement/cost-to-serve", label: "Costo para servir", icon: <InsightsRounded />, capability: "COST_TO_SERVE_VIEW" },
       // Antes en «Comercial»: las tarifas siguen detrás de su propia capability.
@@ -281,6 +287,10 @@ export const NAV_SECTIONS: NavSection[] = [
         capability: "CARRIER_SCORECARD_VIEW", keywords: ["ranking", "desempeño"] },
       { to: "/reporting/driver-scorecard", label: "Scorecard de conductores", icon: <EmojiEventsRounded />,
         capability: "DRIVER_SCORECARD_VIEW", keywords: ["conductores", "choferes", "ranking", "desempeño"] },
+      // Fase 1 de la retroalimentación: cómo se ejecutaron los despachos según el GPS y los horarios.
+      { to: "/reporting/execution-feedback", label: "Retroalimentación de viajes", icon: <InsightsRounded />,
+        capability: "TRANSPORT_MONITOR_VIEW",
+        keywords: ["retroalimentación", "detenciones", "desvíos", "tráfico", "ubicaciones", "esperas"] },
     ],
   },
   {

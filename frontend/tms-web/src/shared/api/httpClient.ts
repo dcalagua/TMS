@@ -30,6 +30,21 @@ export type ProblemCode =
   | "feature-not-configured"
   /** ADR-013 §13.8: la empresa exige la confirmación del almacén y el despacho manual no trae override. */
   | "dispatch-requires-external-confirmation"
+  /** ADR-044: la empresa no deja que el conductor inicie el viaje desde el portal o la app. HTTP 409. */
+  | "driver-start-disabled"
+  /** ADR-045: la empresa no deja que el conductor reordene sus paradas. HTTP 409. */
+  | "stop-reorder-disabled"
+  /** ADR-045: el orden de las paradas solo se cambia con el viaje en ruta; antes es de la oficina. HTTP 409. */
+  | "stop-reorder-not-on-road"
+  /** ADR-037/045: el viaje cambió (versión o paradas pendientes) desde que se calculó el orden. HTTP 409. */
+  | "stop-sequence-changed"
+  /** ADR-045: la propuesta de orden del conductor ya no está pendiente. HTTP 409. */
+  | "stop-reorder-proposal-closed"
+  /**
+   * V98 (ADR-046): la empresa tiene apagadas las tareas de cobro sin entrega
+   * («Permitir tareas de cobro sin entrega»). HTTP 409.
+   */
+  | "cod-feature-disabled"
   /** Demasiadas solicitudes seguidas (ADR-029, ADR-031). HTTP 429, con `Retry-After`. */
   | "rate-limited"
   /** ADR-030: un cálculo necesita coordenadas que el maestro de ubicaciones aún no tiene. */

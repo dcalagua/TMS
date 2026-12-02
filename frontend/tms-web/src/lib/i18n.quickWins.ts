@@ -14,8 +14,8 @@ export const EN_QUICK_WINS: Record<string, string> = {
   "Lee datos maestros y flota, gestiona pedidos y arma viajes en una empresa.":
     "Reads master data and fleet, manages orders and builds trips for one company.",
   "Acceso de solo lectura a los datos operativos de una empresa.": "Read-only access to the operational data of one company.",
-  "Usuario de un transportista: ve los viajes despachados asignados a su transportista y reporta la entrega de sus documentos. Nada más.":
-    "A user of a carrier company: sees the dispatched trips assigned to that carrier and reports the delivery of their documents. Nothing else.",
+  "Usuario de un transportista: ve todos los viajes asignados a su transportista, registra su ejecución y consulta sus facturas.":
+    "A user of a carrier company: sees every trip assigned to that carrier, records its execution and reads its invoices.",
 
   // D4: el catálogo de alcances de una credencial
   "ERP": "ERP",

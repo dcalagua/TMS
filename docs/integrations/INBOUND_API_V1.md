@@ -609,6 +609,11 @@ Absent leaves the order's terms as they are; present sets or replaces them (the 
 nothing). An invalid block is a `400` and nothing is written. TMS records what the driver collected and moves
 no money (D-01); the collections come back to the ERP through the «Cobranza en ruta» export.
 
+Since V98 (ADR-046): a re-send whose only change is the `cashOnDelivery` block answers **`UPDATED`** (the order's
+terms changed; the order itself keeps its version) - before it answered `UNCHANGED` (E16). Once anything was
+collected for the order its `currency` is fixed: a block in another currency is `409` (E14). A debt to collect
+**without** a delivery is a collection task (§16), not an order.
+
 **Order type (contract v1.3, V94, ADR-042, additive).** An order may name its document type as the ERP
 knows it:
 
@@ -1422,3 +1427,66 @@ The clave de acceso decomposes as `15102026` (date) · `06` (comprobante) · `09
 `recipientTaxId`, a `fiscal` object (the V69 fields, null when absent) and `recipients[]`. The carrier
 portal's trip view carries `fiscal` (`fiscalCountry`, `fiscalDocumentCode`, `authorizationNumber`) on
 each document, under the carrier boundary of ADR-018.
+
+## 16. Collection tasks (migration V98, ADR-046)
+
+A debt the driver collects at a stop **without a delivery** - an earlier invoice, a receipt, a debit note. The
+ERP sends it; TMS puts it on the first unfinished trip that stops at the customer's location on or after
+`collectFrom` (or on the trip of that day once it is confirmed), the driver records the payment in the portal or
+the app, and the office reconciles it in «Cobranza en ruta» with the order collections (one ledger, the same
+cash hand-over). TMS records; it moves no money (D-01). Only while the company switched on
+`cod_collect_without_delivery` («Configuración › Cobranza contra entrega»).
+
+### 16.1 `POST /integration/v1/collection-tasks`
+
+Scope `integration.collection-task:write` (group FINANCE). Operation `collection-task.upsert`;
+`Idempotency-Key` recommended (replay = first response; another payload = 409). Upsert by
+`externalSource` + `externalReference`.
+
+```json
+{
+  "externalSource": "SAPB1_PE",
+  "externalReference": "FAC-F001-000123",
+  "destinationCode": "BODEGA-1",
+  "customerName": "Bodega Doña Rosa",
+  "documentType": "INVOICE",
+  "documentNumber": "F001-000123",
+  "currency": "PEN",
+  "amount": 350.00,
+  "acceptedMethods": ["CASH", "TRANSFER", "YAPE_PLIN"],
+  "dueDate": "2026-11-30",
+  "collectFrom": "2026-12-03",
+  "notes": "Saldo de factura de noviembre"
+}
+```
+
+| Field | Rule |
+|---|---|
+| `externalSource`, `externalReference` | Required; ≤ 60 / ≤ 120. The key of the upsert. |
+| `destinationCode` | Required; an active TMS location (the customer's). |
+| `customerName` | Required, ≤ 200. |
+| `documentType` | `INVOICE`, `RECEIPT`, `DEBIT_NOTE` or `OTHER`. |
+| `documentNumber` | Required, ≤ 60. TMS checks no fiscal format: it receives, never issues (ADR-028). |
+| `currency`, `amount` | ISO 4217; > 0, two decimals. Never converted. |
+| `acceptedMethods` | `CASH`, `TRANSFER`, `YAPE_PLIN`, `CHECK`; absent = all four. `CREDIT` is refused. |
+| `dueDate` | Optional, informative. |
+| `collectFrom` | Optional; the first operating day a trip may collect it; absent = today (company zone). |
+| `cancelled`, `cancelReason` | `true` withdraws the task (refused once something was collected). |
+
+Answers:
+
+```json
+201 Created   { "id": "…", "outcome": "CREATED",   "status": "OPEN", "tripId": "…" }
+200 OK        { "id": "…", "outcome": "UPDATED",   "status": "PARTIAL", "tripId": "…" }
+200 OK        { "id": "…", "outcome": "UNCHANGED", "status": "OPEN", "tripId": null }
+```
+
+`status` is `OPEN` (nothing collected), `PARTIAL`, `COLLECTED` or `CANCELLED`; `tripId` the trip that collects it,
+null while no unfinished trip stops at the customer. Errors: `409 cod-feature-disabled` (switch off); `400`
+unknown destination or a field rule; `409` the currency changes after a payment, the amount drops below what was
+collected, the task was cancelled (send a new `externalReference`); `404` a cancellation of an unknown task.
+
+### 16.2 What comes back
+
+What was collected per task reaches the ERP in the «Cobranza en ruta» export (`GET /api/v1/cash-on-delivery/export`,
+rows with `kind = TASK`, `documentType`, `documentNumber`). A webhook for collections is not part of v1.

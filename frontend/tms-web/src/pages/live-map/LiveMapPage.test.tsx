@@ -119,6 +119,22 @@ describe("LiveMapPage", () => {
     expect(screen.getByRole("application", { name: "Mapa de la flota en ruta" })).toBeInTheDocument();
   });
 
+  it("marca «Detenido N min» en la lista y en el panel cuando el camión no se mueve", async () => {
+    const user = userEvent.setup();
+    const stopped = { ...ON_TIME, stoppedSince: new Date(Date.now() - 25 * 60000).toISOString(), stoppedMinutes: 25 };
+    fetchLiveFleet.mockResolvedValueOnce({ ...FLEET, vehicles: [stopped, LATE] });
+    fetchLiveFleetTrip.mockResolvedValueOnce({ ...DETAIL, vehicle: stopped });
+    renderPage();
+    const list = await screen.findByRole("list", { name: "Vehículos en ruta" });
+    await waitFor(() => expect(within(list).getByText("Detenido 25 min")).toBeInTheDocument());
+    // El otro camión se mueve: sin chip.
+    expect(within(list).getAllByText(/Detenido/)).toHaveLength(1);
+    await user.click(await within(list).findByRole("button", { name: /ABC-123/ }));
+    // El panel reemplaza a la lista y repite el aviso junto a la última posición.
+    expect(await screen.findByText("Última posición")).toBeInTheDocument();
+    expect(screen.getByText("Detenido 25 min")).toBeInTheDocument();
+  });
+
   it("filtra por estado desde los contadores", async () => {
     const user = userEvent.setup();
     renderPage();

@@ -122,6 +122,12 @@ export interface AdministeredUserView {
   carrierId?: string | null
   carrierName?: string | null
   /**
+   * ADR-044: el conductor de la flota al que está ligada una membresía `CARRIER_DRIVER`; `null` para
+   * un operador del transportista o una membresía de oficina.
+   */
+  driverId?: string | null
+  driverName?: string | null
+  /**
    * ADR-031: si la persona tiene cuenta de acceso. `false` mientras no la tiene — recién invitada, o
    * invitada antes de que existiera el correo de bienvenida —; «Reenviar invitación» lo resuelve.
    * Opcional para tolerar un backend anterior.
@@ -139,7 +145,7 @@ export interface RoleView {
    * transportista solo recibe roles `CARRIER`. La pantalla ofrece una familia u otra según si se
    * eligió transportista.
    */
-  scopeLevel: 'ORGANIZATION' | 'COMPANY' | 'CARRIER'
+  scopeLevel: 'ORGANIZATION' | 'COMPANY' | 'CARRIER' | 'DRIVER'
   /** An ORGANIZATION role on a company membership grants nothing, so the picker refuses it. */
   assignable: boolean
   permissionCodes: string[]
@@ -150,7 +156,27 @@ export interface RoleView {
  * y una de oficina ninguno; el backend rechaza cualquier otra pareja, así que no se ofrece.
  */
 export function rolesForMembership(roles: RoleView[], carrierScoped: boolean): RoleView[] {
-  return roles.filter((role) => (role.scopeLevel === 'CARRIER') === carrierScoped)
+  return roles.filter((role) => isCarrierFamily(role.scopeLevel) === carrierScoped)
+}
+
+/** ADR-044: los roles de un transportista son de dos ámbitos, operador (`CARRIER`) y conductor (`DRIVER`). */
+export function isCarrierFamily(scopeLevel: RoleView['scopeLevel']): boolean {
+  return scopeLevel === 'CARRIER' || scopeLevel === 'DRIVER'
+}
+
+/**
+ * ADR-044: una membresía de transportista es de operador o de conductor, nunca las dos. Al marcar un
+ * rol de un ámbito se desmarcan los del otro; con un rol `DRIVER` hay que elegir el conductor.
+ */
+export function selectCarrierRole(roles: RoleView[], selected: string[], code: string): string[] {
+  const scope = roles.find((role) => role.code === code)?.scopeLevel
+  const kept = selected.filter((candidate) => roles.find((role) => role.code === candidate)?.scopeLevel === scope)
+  return kept.includes(code) ? kept : [...kept, code]
+}
+
+/** Si los roles elegidos son de conductor (ADR-044): entonces se pide `driverId`. */
+export function needsDriver(roles: RoleView[], selected: string[]): boolean {
+  return selected.some((code) => roles.find((role) => role.code === code)?.scopeLevel === 'DRIVER')
 }
 
 export interface UserInviteRequest {
@@ -159,6 +185,8 @@ export interface UserInviteRequest {
   roleCodes: string[]
   /** ADR-018: con transportista, la membresía es de transportista y solo admite roles `CARRIER`. */
   carrierId?: string | null
+  /** ADR-044: con conductor (requiere transportista), solo roles `DRIVER` (`CARRIER_DRIVER`). */
+  driverId?: string | null
 }
 
 export interface UserListParams {
@@ -233,11 +261,13 @@ export function updateUserRoles(
   companyId: string,
   membershipId: string,
   roleCodes: string[],
+  /** ADR-044: para una membresía de transportista, el conductor si los roles son de conductor. */
+  driverId?: string | null,
 ): Promise<AdministeredUserView> {
   return apiRequest<AdministeredUserView>(`/admin/users/${membershipId}/roles`, {
     method: 'PUT',
     companyId,
-    body: { roleCodes },
+    body: driverId === undefined ? { roleCodes } : { roleCodes, driverId },
   })
 }
 

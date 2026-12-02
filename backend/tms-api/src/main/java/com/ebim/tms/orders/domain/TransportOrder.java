@@ -160,6 +160,25 @@ public class TransportOrder {
     @Column(name = "totals_source", nullable = false)
     private TotalsSource totalsSource = TotalsSource.DECLARED;
 
+    // The redelivery chain (V95, ADR-043): set once, when TMS creates this order from a failed or partial
+    // delivery of another; null on every ordinary order. ck_transport_order_redelivery_lineage keeps the
+    // four together.
+    @Column(name = "redelivery_of_order_id", updatable = false)
+    private UUID redeliveryOfOrderId;
+
+    @Column(name = "root_order_id", updatable = false)
+    private UUID rootOrderId;
+
+    @Column(name = "redelivery_attempt", updatable = false)
+    private Integer redeliveryAttempt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "redelivery_reason_code", updatable = false)
+    private RescheduleReason redeliveryReasonCode;
+
+    @Column(name = "redelivery_note", updatable = false)
+    private String redeliveryNote;
+
     @Version
     @Column(name = "version", nullable = false)
     private long version;
@@ -364,6 +383,69 @@ public class TransportOrder {
 
     public UUID createdBy() {
         return createdBy;
+    }
+
+    /** The order this one redelivers (V95), or null for an ordinary order. */
+    public UUID redeliveryOfOrderId() {
+        return redeliveryOfOrderId;
+    }
+
+    /** The first order of the redelivery chain, or null for an ordinary order. */
+    public UUID rootOrderId() {
+        return rootOrderId;
+    }
+
+    /** The n of {@code <root>-R<n>}, or null for an ordinary order. */
+    public Integer redeliveryAttempt() {
+        return redeliveryAttempt;
+    }
+
+    public RescheduleReason redeliveryReasonCode() {
+        return redeliveryReasonCode;
+    }
+
+    public String redeliveryNote() {
+        return redeliveryNote;
+    }
+
+    /** Whether this order was created by TMS from another order's failed or partial delivery. */
+    public boolean isRedelivery() {
+        return redeliveryOfOrderId != null;
+    }
+
+    /**
+     * Marks a freshly created order as the redelivery of {@code original} (V95, ADR-043). Called once,
+     * before the first save; the columns are not updatable.
+     */
+    public void markAsRedeliveryOf(TransportOrder original, int attempt, RescheduleReason reason, String note) {
+        if (this.id != null) {
+            throw new IllegalStateException("A redelivery is marked as such when it is created.");
+        }
+        this.redeliveryOfOrderId = original.id();
+        this.rootOrderId = original.rootOrderId() != null ? original.rootOrderId() : original.id();
+        this.redeliveryAttempt = attempt;
+        this.redeliveryReasonCode = reason;
+        this.redeliveryNote = note;
+    }
+
+    /**
+     * «Reprogramar» (V95, ADR-043): a new service date, which is not a content edit - the order keeps
+     * {@code NOT_READY} or {@code READY_FOR_PLANNING}, and a {@code PLANNED} order that nothing is
+     * allocated to any more (it came off its trip in the same transaction) returns to
+     * {@code READY_FOR_PLANNING}. Legality - the status, the date, the trips - is
+     * {@code OrderRescheduleService}'s; this asserts only what the transition table says.
+     */
+    public void reschedule(LocalDate newServiceDate, UUID actorId) {
+        if (!allocated().isZero()) {
+            throw new IllegalStateException("Order " + orderNumber + " still has part of it on a trip.");
+        }
+        if (status == OrderStatus.PLANNED) {
+            transitionTo(OrderStatus.READY_FOR_PLANNING);
+        } else if (status != OrderStatus.NOT_READY && status != OrderStatus.READY_FOR_PLANNING) {
+            throw new IllegalStateException("Order " + orderNumber + " cannot be rescheduled from " + status + ".");
+        }
+        this.serviceDate = newServiceDate;
+        this.updatedBy = actorId;
     }
 
     public UUID updatedBy() {

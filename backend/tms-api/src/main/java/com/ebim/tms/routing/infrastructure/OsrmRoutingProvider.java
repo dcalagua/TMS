@@ -2,6 +2,7 @@ package com.ebim.tms.routing.infrastructure;
 
 import com.ebim.tms.routing.domain.TravelEstimateRow;
 import com.ebim.tms.shared.reference.GeoPoint;
+import com.ebim.tms.shared.reference.RouteGeometryPort.RouteGeometry;
 import com.ebim.tms.shared.reference.RoutingPort;
 import com.ebim.tms.shared.reference.RoutingSource;
 import com.ebim.tms.shared.reference.TravelEstimate;
@@ -60,6 +61,9 @@ public class OsrmRoutingProvider extends RemoteRoutingProviderSupport {
 
     private static final BigDecimal METRES_PER_KM = BigDecimal.valueOf(1000);
 
+    /** The most points a road line is drawn through (ADR-045). */
+    static final int MAX_GEOMETRY_WAYPOINTS = 100;
+
     private final OsrmRoutingProperties properties;
     private final HttpClient http;
     private final ObjectMapper json;
@@ -111,6 +115,38 @@ public class OsrmRoutingProvider extends RemoteRoutingProviderSupport {
         }
         JsonNode route = routes.get(0);
         return estimate(route.get("distance"), route.get("duration"));
+    }
+
+    /**
+     * The street line through the waypoints, for the driver's map (ADR-045):
+     * {@code /route/v1/{profile}/{lon,lat;...}?overview=simplified&geometries=polyline6}. Simplified,
+     * because a phone draws a line, not a survey; polyline6 because it is OSRM's most precise encoding and
+     * a string the app decodes in a few lines. More than {@link #MAX_GEOMETRY_WAYPOINTS} points is
+     * not asked for (OSRM's default {@code --max-viaroute-size} is 500, and a trip that long is not drawn
+     * on a phone): empty, and the map draws straight lines.
+     */
+    @Override
+    protected Optional<RouteGeometry> fetchGeometry(List<GeoPoint> waypoints) throws IOException, InterruptedException {
+        if (waypoints.size() > MAX_GEOMETRY_WAYPOINTS || waypoints.stream().anyMatch(point -> point == null)) {
+            return Optional.empty();
+        }
+        String path = waypoints.stream().map(OsrmRoutingProvider::coordinate).collect(Collectors.joining(";"));
+        URI uri = URI.create(properties.baseUrl() + "/route/v1/" + properties.profile() + "/" + path
+                + "?overview=simplified&geometries=polyline6&alternatives=false&steps=false");
+        JsonNode body = get(uri, properties.requestTimeout());
+        if (body == null) {
+            return Optional.empty();
+        }
+        JsonNode routes = body.get("routes");
+        if (routes == null || !routes.isArray() || routes.isEmpty()) {
+            return Optional.empty();
+        }
+        JsonNode geometry = routes.get(0).get("geometry");
+        if (geometry == null || !geometry.isString() || geometry.asString().isEmpty()) {
+            // An object here would be GeoJSON - not what was asked for. Better no line than a wrong one.
+            return Optional.empty();
+        }
+        return Optional.of(new RouteGeometry(geometry.asString(), 6, name));
     }
 
     @Override

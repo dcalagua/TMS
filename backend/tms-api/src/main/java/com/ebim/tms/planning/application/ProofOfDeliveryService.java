@@ -49,9 +49,12 @@ public class ProofOfDeliveryService implements ProofOfDeliveryPort, CashCollecti
     private final TripRepository trips;
     private final EvidenceStoragePort storage;
     private final CodCollectionStore collections;
+    private final CodCollectionService codCollections;
 
     public ProofOfDeliveryService(OrderDeliveryRepository deliveries, DeliveryEvidenceRepository evidence,
-            TripRepository trips, EvidenceStoragePort storage, CodCollectionStore collections) {
+            TripRepository trips, EvidenceStoragePort storage, CodCollectionStore collections,
+            CodCollectionService codCollections) {
+        this.codCollections = codCollections;
         this.deliveries = deliveries;
         this.evidence = evidence;
         this.trips = trips;
@@ -128,6 +131,20 @@ public class ProofOfDeliveryService implements ProofOfDeliveryPort, CashCollecti
         return Optional.of(new CollectedAmount(currency, paid, credit,
                 totals.stream().filter(total -> total.amount().signum() > 0)
                         .map(CodCollectionStore.MethodTotal::method).toList()));
+    }
+
+    /** V95 (ADR-043): the same net the collection ceiling uses - {@link CodCollectionService#coveredFor}. */
+    @Override
+    @Transactional(readOnly = true)
+    public BigDecimal coveredFor(UUID orderId, UUID companyId) {
+        return codCollections.coveredFor(companyId, orderId);
+    }
+
+    /** V98 (ADR-046, E14): any row of the ledger for the order, read as the office (owner scope). */
+    @Override
+    @Transactional(readOnly = true)
+    public boolean anyCollectionFor(UUID orderId, UUID companyId) {
+        return codCollections.anyCollectionFor(companyId, orderId);
     }
 
     private static boolean isImage(DeliveryEvidence artefact) {

@@ -21,6 +21,24 @@ public interface CashCollectionLookupPort {
      */
     Optional<CollectedAmount> collectedFor(UUID orderId, UUID tripId, UUID companyId);
 
+    /**
+     * The net covered for the order on every trip - money and credit, office corrections included: the
+     * figure the collection ceiling is checked against ({@code CodCollectionService}). Asked by
+     * {@code orders} when «Reeditar» (V95, ADR-043) carries the unpaid balance to the redelivery order.
+     * Zero when nothing was collected. Default zero, so a test double written as a lambda keeps compiling.
+     */
+    default BigDecimal coveredFor(UUID orderId, UUID companyId) {
+        return BigDecimal.ZERO;
+    }
+
+    /**
+     * Whether any payment or correction was ever recorded for the order (V98, E14): its terms' currency is
+     * then fixed, because the ledger holds amounts in it and TMS converts nothing. Default false.
+     */
+    default boolean anyCollectionFor(UUID orderId, UUID companyId) {
+        return false;
+    }
+
     record CollectedAmount(String currency, BigDecimal paid, BigDecimal onCredit, List<CashPaymentMethod> methods) {
 
         public CollectedAmount {

@@ -10,7 +10,7 @@ import { apiRequest } from './httpClient'
 //
 
 /** Who moved the trip to `IN_TRANSIT`. Null while it has not departed. */
-export type DispatchSource = 'OPERATOR' | 'INTEGRATION' | 'OPERATOR_OVERRIDE'
+export type DispatchSource = 'OPERATOR' | 'INTEGRATION' | 'OPERATOR_OVERRIDE' | 'DRIVER'
 
 /**
  * How the warehouse's dispatch compares with the plan. `UNVERIFIED` means no current document;

@@ -87,7 +87,8 @@ public class PrincipalResolutionService implements PrincipalLoader {
                 row.organizationCode(),
                 row.organizationName(),
                 permissions.getOrDefault(companyId, Set.of()),
-                row.carrierId())));
+                row.carrierId(),
+                row.carrierId() == null ? null : row.driverId())));
         return List.copyOf(scopes);
     }
 

@@ -231,6 +231,17 @@ export function DriverFormDrawer({ companyId, driver, onClose, onSaved }: Driver
       </Box>
 
       {isEdit && (
+        <Alert severity={driver.linkedUser ? "info" : "warning"} variant="outlined" sx={{ mt: 2 }}>
+          {driver.linkedUser
+            ? t("Usuario de la app: {{name}} ({{email}}){{state}}. Ve solo los viajes asignados a este conductor.", {
+              name: driver.linkedUser.fullName, email: driver.linkedUser.email,
+              state: driver.linkedUser.active ? "" : t(" · acceso revocado"),
+            })
+            : t("Sin usuario de la app. Para que entre al portal, invítalo en Configuración › Usuarios con el rol «Conductor del transportista».")}
+        </Alert>
+      )}
+
+      {isEdit && (
         <FleetDocumentsSection
           companyId={companyId} subjectType="DRIVER" subjectId={driver.id} subjectLabel={`${driver.code} · ${driver.fullName}`}
           canRead={hasPermission("fleet.document:read")} canManage={hasPermission("fleet.document:manage")}

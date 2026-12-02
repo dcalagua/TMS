@@ -56,7 +56,7 @@ class DriverServiceTest {
         AuditActorProvider actors = mock(AuditActorProvider.class);
         when(actors.requireAppUserId()).thenReturn(ACTOR);
 
-        service = new DriverService(driverRepository, carrierRepository, actors, mock(AuditRecorder.class));
+        service = new DriverService(driverRepository, carrierRepository, actors, mock(AuditRecorder.class), null);
         when(driverRepository.saveAndFlush(any(Driver.class))).thenAnswer(call -> call.getArgument(0));
         when(driverRepository.save(any(Driver.class))).thenAnswer(call -> call.getArgument(0));
     }

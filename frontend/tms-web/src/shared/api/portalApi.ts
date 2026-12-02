@@ -10,8 +10,9 @@ import type { CashPaymentMethod } from './cashOnDeliveryApi'
 
 //
 // El portal de transportistas (ADR-018 §6). Lo usa un usuario con membresía de transportista y
-// rol `CARRIER_OPERATOR`: ve los viajes de su transportista que el almacén ya despachó y reporta
-// documento a documento. Va por el mismo cliente HTTP que el resto (bearer + `X-Company-Id`).
+// rol `CARRIER_OPERATOR` (todos los viajes de su transportista) o `CARRIER_DRIVER` (solo los de su
+// conductor de flota, ADR-044): ve los viajes desde que la oficina los confirma y reporta documento a
+// documento. Va por el mismo cliente HTTP que el resto (bearer + `X-Company-Id`).
 //
 
 export const IDEMPOTENCY_KEY_HEADER = 'Idempotency-Key'
@@ -19,11 +20,22 @@ export const IDEMPOTENCY_KEY_HEADER = 'Idempotency-Key'
 /** At most this many photos per report; the server enforces the same bound. */
 export const MAX_REPORT_PHOTOS = 5
 
+/**
+ * ADR-044: en qué sección del portal va el viaje. `UPCOMING` = confirmado o listo, aún sin salir
+ * (solo lectura salvo la carga, el chat y «Iniciar viaje»); `ON_ROAD` = en ruta; `FINISHED` = cerrado.
+ */
+export type PortalTripPhase = 'UPCOMING' | 'ON_ROAD' | 'FINISHED'
+
 export interface PortalTripSummary {
   tripId: string
   shipmentNumber: string
   status: string
+  /** ADR-044. Ausente en una copia guardada por una versión anterior: se deduce de `status`. */
+  phase?: PortalTripPhase
   planningDate: string
+  /** ADR-044: la salida planificada, para ordenar los próximos. */
+  plannedDepartureAt?: string | null
+  /** El despacho del almacén, si no la salida real del viaje; null mientras no salió. */
   dispatchedAt: string | null
   originName: string | null
   vehicleLicensePlate: string | null
@@ -124,6 +136,8 @@ export interface PortalStop {
   actualDepartureAt?: string | null
   /** V70: the orders delivered here, each with what was recorded for it. */
   orders?: PortalStopOrder[]
+  /** V98: debts to collect at this stop without a delivery. Absent on an older server or cached trip. */
+  collectionTasks?: PortalCollectionTask[]
 }
 
 /** An order delivered at a portal stop (V70). The assigned amounts bound a partial delivery. */
@@ -158,6 +172,31 @@ export interface PortalCashOnDelivery {
   onCredit: number
   /** Lo que falta cobrar, nunca negativo. */
   remaining: number
+  collections: PortalCollection[]
+  /**
+   * V98: la empresa deja cobrar aunque la entrega haya fallado (el cliente paga y rechaza la
+   * mercadería). Ausente en un servidor anterior o en una copia guardada antes: no se permite.
+   */
+  collectOnFailedDelivery?: boolean
+}
+
+/**
+ * V98 (ADR-046): una deuda que se cobra en esta parada sin entrega —una factura anterior—. Solo llegan
+ * las de las paradas del viaje, y ninguna si la empresa tiene apagadas las tareas de cobro.
+ */
+export interface PortalCollectionTask {
+  taskId: string
+  customerName: string
+  documentType: 'INVOICE' | 'RECEIPT' | 'DEBIT_NOTE' | 'OTHER' | string
+  documentNumber: string
+  currency: string
+  amount: number
+  acceptedMethods: CashPaymentMethod[]
+  dueDate: string | null
+  notes: string | null
+  collected: number
+  remaining: number
+  status: 'OPEN' | 'PARTIAL' | 'COLLECTED' | 'CANCELLED' | string
   collections: PortalCollection[]
 }
 
@@ -253,12 +292,41 @@ export interface PortalTripDetail {
    * urgent stop). `stops` already come in the new order; this is what the banner says. Null otherwise.
    */
   routeChange?: PortalRouteChange | null
+  /**
+   * ADR-044: si el conductor puede iniciar el viaje desde aquí y, si no, por qué. Solo mientras el
+   * viaje es «Próximo»; null (o ausente) en ruta o finalizado.
+   */
+  start?: PortalTripStart | null
+}
+
+/** Por qué «Iniciar viaje» está deshabilitado (ADR-044). */
+export type PortalTripStartBlocker =
+  | 'EXTERNAL_CONFIRMATION_REQUIRED'
+  | 'DRIVER_START_DISABLED'
+  | 'LOAD_CHECK_REQUIRED'
+  | 'NO_VEHICLE'
+  | 'NO_DRIVER'
+
+export interface PortalTripStart {
+  allowed: boolean
+  blockers: PortalTripStartBlocker[]
+  dispatchMode: 'MANUAL' | 'HYBRID' | 'EXTERNAL_REQUIRED'
+  loadCheckMode: 'OFF' | 'OPTIONAL' | 'REQUIRED'
+}
+
+/** La sección de un viaje, también para una copia antigua sin `phase`. */
+export function portalTripPhase(trip: Pick<PortalTripSummary, 'phase' | 'status'>): PortalTripPhase {
+  if (trip.phase) return trip.phase
+  if (trip.status === 'IN_TRANSIT') return 'ON_ROAD'
+  if (trip.status === 'COMPLETED') return 'FINISHED'
+  return 'UPCOMING'
 }
 
 /** Mirrors `PortalTripDetailView.RouteChange`. */
 export interface PortalRouteChange {
   changedAt: string
-  source: 'OPTIMIZED' | 'MANUAL'
+  /** ADR-045: DRIVER cuando el orden lo eligió el conductor (libre o aprobado por la oficina). */
+  source: 'OPTIMIZED' | 'MANUAL' | 'DRIVER'
   baselineKm: number | null
   resultKm: number | null
 }
@@ -316,6 +384,14 @@ export type PortalExecutionAction =
       video?: Blob | null }
   /** V93: a payment for an order already delivered at this stop. */
   | { type: 'COLLECT'; stopId: string; orderId: string; input: PortalCollectionInput }
+  /** V98: a payment for a collection task at this stop (no delivery). Only once the stop was reached. */
+  | { type: 'COLLECT_TASK'; stopId: string; taskId: string; input: PortalCollectionInput }
+  /**
+   * ADR-044: «Iniciar viaje». Sale antes que las llegadas del mismo viaje (la cola respeta el orden).
+   * Posición opcional (ambas o ninguna) y kilometraje opcional.
+   */
+  | { type: 'START'; startedAt: string; latitude?: number | null; longitude?: number | null;
+      odometerKm?: number | null }
 
 /** The video an action carries, if any (V88): the offline queue caps its size. */
 export function actionVideo(action: PortalExecutionAction): Blob | null {
@@ -324,6 +400,8 @@ export function actionVideo(action: PortalExecutionAction): Blob | null {
     case 'STOP': return action.transition === 'fail' ? action.video ?? null : null
     case 'INCIDENT': return action.video ?? null
     case 'COLLECT': return null
+    case 'COLLECT_TASK': return null
+    case 'START': return null
   }
 }
 
@@ -505,6 +583,24 @@ export function sendPortalExecution(
         `/portal/trips/${tripId}/stops/${action.stopId}/orders/${action.orderId}/collections`,
         { companyId, headers, formData: buildCollectionFormData(action.input) },
       )
+    case 'COLLECT_TASK':
+      return apiUpload<PortalTripDetail>(
+        `/portal/trips/${tripId}/stops/${action.stopId}/collection-tasks/${action.taskId}/collections`,
+        { companyId, headers, formData: buildCollectionFormData(action.input) },
+      )
+    case 'START':
+      return apiRequest<PortalTripDetail>(`/portal/trips/${tripId}/start`, {
+        method: 'POST',
+        companyId,
+        headers,
+        body: {
+          startedAt: action.startedAt,
+          ...(action.latitude != null && action.longitude != null
+            ? { latitude: action.latitude, longitude: action.longitude }
+            : {}),
+          ...(action.odometerKm != null ? { odometerKm: action.odometerKm } : {}),
+        },
+      })
     case 'INCIDENT':
       if (action.video) {
         return apiUpload<PortalTripDetail>(`/portal/trips/${tripId}/incidents`, {
@@ -638,4 +734,87 @@ export function reportPortalPositions(
     headers: { [IDEMPOTENCY_KEY_HEADER]: idempotencyKey },
     body: { source: 'PORTAL_WEB', positions },
   })
+}
+
+// --- «Mi caja» (V98) ---------------------------------------------------------------------------
+//
+// Lo que el conductor (o el transportista, para todos sus conductores) cobró en un día, lo que tiene
+// que rendir y si ya lo contó la oficina. Solo lectura: TMS registra, no mueve dinero (D-01).
+
+export interface PortalCashMethods {
+  cash: number
+  transfer: number
+  yapePlin: number
+  check: number
+  credit: number
+}
+
+export interface PortalCashTotal {
+  currency: string
+  byMethod: PortalCashMethods
+  paid: number
+  credit: number
+  toHandIn: number
+  handedIn: number
+  pendingHandIn: number
+  stillToCollect: number
+}
+
+export type PortalCashHandoverStatus = 'NOT_COUNTED' | 'PENDING' | 'CONFIRMED'
+
+export interface PortalCashTripCurrency {
+  currency: string
+  byMethod: PortalCashMethods
+  paid: number
+  credit: number
+  toHandIn: number
+  stillToCollect: number
+  handover: {
+    status: PortalCashHandoverStatus | string
+    expectedAmount: number
+    handedAmount: number
+    outstanding: number
+  } | null
+}
+
+export interface PortalCashItem {
+  kind: 'ORDER' | 'TASK'
+  id: string
+  label: string
+  customerName: string | null
+  currency: string
+  amount: number
+  collectedHere: number
+  remaining: number
+  deliveryResult: DeliveryResult | null
+  collections: { method: CashPaymentMethod; amount: number; reference: string | null; collectedAt: string }[]
+}
+
+export interface PortalCashStop {
+  stopId: string
+  sequence: number | null
+  destinationName: string | null
+  items: PortalCashItem[]
+}
+
+export interface PortalCashTrip {
+  tripId: string
+  shipmentNumber: string
+  tripStatus: string
+  driverName: string | null
+  currencies: PortalCashTripCurrency[]
+  stops: PortalCashStop[]
+}
+
+export interface PortalCashSummary {
+  date: string
+  scope: 'DRIVER' | 'CARRIER'
+  totals: PortalCashTotal[]
+  trips: PortalCashTrip[]
+}
+
+/** «Mi caja» de un día (por defecto, hoy en el servidor). */
+export function fetchPortalCashSummary(companyId: string, date: string | null,
+  signal?: AbortSignal): Promise<PortalCashSummary> {
+  return apiRequest<PortalCashSummary>('/portal/cash-summary', { companyId, signal, query: { date } })
 }

@@ -37,7 +37,8 @@ class WebhookEventTypeTest {
     @DisplayName("order and carrier-invoice events are subscribable and have no shipment mirror (V61, V67)")
     void businessEventsAreTheRest() {
         assertThat(WebhookEventType.BUSINESS_EVENTS).containsExactlyInAnyOrder(WebhookEventType.ORDER_CANCELLED,
-                WebhookEventType.INVOICE_APPROVED, WebhookEventType.PAYABLE_EXPORTED, WebhookEventType.PAYABLE_PAID);
+                WebhookEventType.INVOICE_APPROVED, WebhookEventType.PAYABLE_EXPORTED, WebhookEventType.PAYABLE_PAID,
+                WebhookEventType.ORDER_REDELIVERY_CREATED);
         assertThat(Arrays.stream(ShipmentEventType.values()).map(Enum::name))
                 .doesNotContainAnyElementsOf(WebhookEventType.BUSINESS_EVENTS.stream().map(Enum::name).toList());
     }

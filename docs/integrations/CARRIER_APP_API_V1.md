@@ -2,7 +2,9 @@
 
 **Audience:** the developer of the native Android driver app. **Status:** v1, implemented on branch
 `feat/driver-app-parity` (migration V82) on top of the carrier portal (ADR-018, V57; V70 addendum;
-ADR-019). The web portal (`frontend/tms-web/src/pages/portal`) is a client of exactly these endpoints;
+ADR-019). **ADR-044 (V96, additive):** driver logins (`CARRIER_DRIVER`), trips visible before they are
+dispatched («Próximos»), and «Iniciar viaje» (§2b). **ADR-045 (V97, additive):** the route on a map and
+the driver reordering their pending stops (§2c). The web portal (`frontend/tms-web/src/pages/portal`) is a client of exactly these endpoints;
 nothing below is web-only.
 
 TMS stays the source of truth: the app reads and writes through the Spring Boot API only. It never
@@ -25,12 +27,23 @@ Accept:          application/json
 * **Auth.** Sign in with Supabase Auth (email/password or the method the tenant uses) and send the
   access token as a bearer. Refresh it with the Supabase SDK before it expires; a `401` means refresh
   and retry. No cookies, no sessions: every request is self-contained.
-* **Who may call.** A user whose membership in the company has a `carrier_id` and the role
-  `CARRIER_OPERATOR`. The carrier is resolved **server-side** from the membership, never from the
-  request. Permissions used here: `portal.trip:read` (reads), `portal.stop:execute` (stop actions,
-  incidents, chat, load check, location proposals, the driver assistant §7b), `portal.delivery:report` (delivery result + POD).
+* **Who may call.** A user whose membership in the company has a `carrier_id`, with one of two roles
+  (ADR-044):
+
+  | Role | Membership | Sees | Permissions |
+  |---|---|---|---|
+  | `CARRIER_OPERATOR` | carrier, no driver | **every** trip assigned to the carrier | `portal.trip:read`, `portal.document:report`, `portal.stop:execute`, `portal.delivery:report`, `portal.invoice:read` |
+  | `CARRIER_DRIVER` | carrier **and one fleet driver** of that carrier | **only the trips whose `driver` is that driver** | the same, **without** `portal.invoice:read` |
+
+  The carrier and the driver are resolved **server-side** from the membership, never from the request.
+  A driver login is created by the shipper's administrator («Usuarios › Invitar»: carrier + driver); one
+  fleet driver has at most one active login. Permissions used here: `portal.trip:read` (reads, device
+  registration), `portal.stop:execute` (start, stop actions, incidents, chat, load check, location
+  proposals, positions, the driver assistant §7b), `portal.delivery:report` (delivery result + POD + COD).
 * **Bootstrap.** `GET /api/v1/me` returns the user, their companies and the permissions per company.
-  Pick the company whose membership carries the carrier; send its id as `X-Company-Id`.
+  Pick the company whose membership carries the carrier; send its id as `X-Company-Id`. Each company
+  carries `carrierId`, `carrierName` and - for a driver login - `driverId` and `driverName` (ADR-044); show
+  «Conductor: <driverName>» and hide invoices when `portal.invoice:read` is absent.
 * **Times** are ISO-8601 with offset (`2026-12-01T08:15:00-05:00` or `...Z`). Every write that
   happened "at a time" accepts the **phone's** time of the tap (`occurredAt`, `sentAt`,
   `checkedAt`, `capturedAt`, `deliveredAt`): send the time the driver pressed the button, not the
@@ -66,8 +79,14 @@ Branch on `status` and `code`, show `detail` to the driver (English today; the w
 | 400 | `malformed-request` / `validation-failed` | The request breaks a rule (missing field, too long, bad coordinates, photos not stored on this deployment). | **No.** Mark the queued item failed and show `detail`. |
 | 401 | `unauthenticated` / `invalid-token` | Token missing/expired. | Pause the queue, refresh the token, then resume. |
 | 403 | `access-denied`, `company-scope-forbidden`, `principal-not-provisioned` | Not a carrier user / lacks the permission / not a member of `X-Company-Id`. | No. |
-| 404 | `resource-not-found` | The trip is not one of **your carrier's dispatched** trips (same answer for "does not exist"), or the stop/order/message is not on it. | No. |
-| 409 | `conflict` | State does not allow it (trip not `IN_TRANSIT`, stop not reached, load already confirmed, load check required first, proposal already reviewed). | No. |
+| 404 | `resource-not-found` | The trip is not one **you can see** - another carrier's, **another driver's** (for a driver login), a draft or cancelled one - same answer for "does not exist"; or the stop/order/message is not on it. | No. |
+| 409 | `conflict` | State does not allow it (trip not `IN_TRANSIT`, stop not reached, load already confirmed, load check required first, proposal already reviewed, a start the office's dispatch checks refuse). | No. |
+| 409 | `dispatch-requires-external-confirmation` | «Iniciar viaje» in a company whose dispatch mode is `EXTERNAL_REQUIRED`: only the warehouse/ERP dispatches (§2b). | No. |
+| 409 | `driver-start-disabled` | «Iniciar viaje» in a company that does not let drivers start trips (§2b). | No. |
+| 409 | `stop-reorder-disabled` | Reordering stops in a company where the driver follows the office's order (§2c). | No. |
+| 409 | `stop-reorder-not-on-road` | Reordering stops of a trip that is not `IN_TRANSIT` (§2c). | No. |
+| 409 | `stop-sequence-changed` | The trip moved on since the order was computed: stale `tripVersion`, or a stop was reached/closed (§2c). | No: reload the route and decide again. |
+| 409 | `cod-feature-disabled` | A cash-on-delivery option the company has not switched on: a collection after a `FAILED` delivery, or anything about collection tasks (§3.3, §3.4). | No. |
 | 409 | `idempotency-key-reused` | The same key was used for a **different** action/target. Client bug: generate a new key. | No. |
 | 413 | `payload-too-large` | File over the limit. | No. |
 | 423 | `tenant-suspended` | The tenant is suspended: writes refused, reads still work. | Later. |
@@ -96,12 +115,22 @@ signal. Wipe the cache and the queue when the user signs out or another user sig
 
 ---
 
-## 2. Trips (existing, ADR-018 / V70 - relied on)
+## 2. Trips (existing, ADR-018 / V70 - relied on; visibility changed by ADR-044)
+
+**Which trips (ADR-044).** A trip is visible once its plan is binding - status `CONFIRMED`,
+`READY_FOR_DISPATCH`, `IN_TRANSIT` or `COMPLETED` - **with or without a warehouse dispatch** (before
+ADR-044 only trips a warehouse had dispatched were listed, so a company without a warehouse integration
+showed nothing). Never `DRAFT` or `CANCELLED`. An operator sees every such trip of the carrier; a driver
+only the ones assigned to them.
 
 | Method | Path | Permission | Notes |
 |---|---|---|---|
-| GET | `/portal/trips?days=14&pendingOnly=false` | `portal.trip:read` | My carrier's dispatched trips, newest first (`days` 1..90). |
-| GET | `/portal/trips/{tripId}` | `portal.trip:read` | One trip: stops in sequence, each with `executionStatus`, `allowedExecutionTransitions`, contact, `latitude/longitude`, `orders` (with `lines` and the recorded `delivery`) and `documents`; plus `incidents`, `evidenceEnabled` and (ADR-037, additive) `routeChange` - `{changedAt, source, baselineKm, resultKm}` when the office reordered the stops after departure, else null: show «La oficina reordenó tus paradas» and keep following `stops`, which already come in the new order. |
+| GET | `/portal/trips?days=14&pendingOnly=false` | `portal.trip:read` | My trips (`days` 1..90): the upcoming ones planned within the window first, then the departed ones newest first. Each item carries `phase` and `plannedDepartureAt` (below). |
+| GET | `/portal/trips/{tripId}` | `portal.trip:read` | One trip: stops in sequence, each with `executionStatus`, `allowedExecutionTransitions`, contact, `latitude/longitude`, `orders` (with `lines` and the recorded `delivery`) and `documents`; plus `incidents`, `evidenceEnabled`, (ADR-037, additive) `routeChange` - `{changedAt, source, baselineKm, resultKm}` when the stops were reordered after departure, else null: show «La oficina reordenó tus paradas» unless `source` is `DRIVER` (ADR-045: the driver did it, or the office approved the driver's proposal) and keep following `stops`, which already come in the new order - and (ADR-044) `start`, below. |
+| POST | `/portal/trips/{tripId}/start` | `portal.stop:execute` | «Iniciar viaje» (§2b). |
+| GET | `/portal/trips/{tripId}/route` | `portal.trip:read` | The trip on a map: stops with ETAs, legs, last position, road `geometry` when available, `reorder` (§2c, ADR-045). |
+| POST | `/portal/trips/{tripId}/stop-sequence/preview` | `portal.stop:execute` | Impact of a new order of the pending stops; writes nothing (§2c). Online only. |
+| PUT | `/portal/trips/{tripId}/stop-sequence` | `portal.stop:execute` | Save (FREE) or propose (APPROVAL) the new order; `Idempotency-Key` + `tripVersion` (§2c). Online only. |
 | POST | `/portal/trips/{tripId}/stops/{stopId}/arrive` | `portal.stop:execute` | JSON `{"occurredAt": "...", "notes": null, "latitude": -12.05, "longitude": -77.04}` (position optional, both or neither). |
 | POST | `/portal/trips/{tripId}/stops/{stopId}/service` | `portal.stop:execute` | `{"occurredAt": "..."}` |
 | POST | `/portal/trips/{tripId}/stops/{stopId}/complete` | `portal.stop:execute` | `{"occurredAt": "..."}` |
@@ -113,11 +142,249 @@ Stop actions and deliveries are accepted only while the trip is `IN_TRANSIT` (`4
 only the transitions in `allowedExecutionTransitions`. They all answer with the whole portal trip
 (same shape as `GET /portal/trips/{tripId}`), so the app can replace its cached copy.
 
+**List item fields added by ADR-044** (in `GET /portal/trips` and in `trip` of the detail):
+
+| Field | Meaning |
+|---|---|
+| `phase` | `UPCOMING` (`CONFIRMED` / `READY_FOR_DISPATCH`: «Próximos»), `ON_ROAD` (`IN_TRANSIT`: «En ruta»), `FINISHED` (`COMPLETED`: «Finalizados»). Group the list by it. |
+| `plannedDepartureAt` | The plan's departure, or null. Show it on upcoming trips («Sale 08:00»). |
+| `dispatchedAt` | When it left: the warehouse/ERP dispatch time, else the departure TMS recorded (office, override or **driver**). `null` while upcoming. |
+
+**An upcoming trip** is read-only: its stops, orders and documents can be shown (and cached for offline
+use - the web portal caches the detail and load check of up to 10 upcoming trips each time it reads the
+list online), the chat (§5) and the load check (§4) work, but every stop action answers `409` until the
+trip is on the road. Starting it is §2b.
+
+## 2b. Start the trip - «Iniciar viaje» (ADR-044, V96, new)
+
+The driver dispatches their own trip: it becomes `IN_TRANSIT` exactly as if the office had dispatched it
+(the same events to the warehouse/ERP, the customer's «despachado» message, the live map), recorded as
+`dispatch_source = DRIVER` with the driver's user as the person who dispatched.
+
+### When it is possible: `start` in the trip detail
+
+`GET /portal/trips/{tripId}` carries `start` **only while the trip is upcoming** (`null` otherwise):
+
+```json
+"start": {
+  "allowed": false,
+  "blockers": ["LOAD_CHECK_REQUIRED"],
+  "dispatchMode": "MANUAL",
+  "loadCheckMode": "REQUIRED"
+}
+```
+
+| `blockers[]` value | Show (the web portal's text) | Cleared by |
+|---|---|---|
+| `EXTERNAL_CONFIRMATION_REQUIRED` | «La empresa exige la confirmación del almacén/ERP para despachar» | Nothing the driver can do: dispatch mode `EXTERNAL_REQUIRED`. Hide or disable the button. |
+| `DRIVER_START_DISABLED` | «El inicio de viaje por el conductor está deshabilitado» | The office turning «Permitir que el conductor inicie el viaje» on. |
+| `NO_VEHICLE` | «El viaje no tiene vehículo asignado» | The office. |
+| `NO_DRIVER` | «El viaje no tiene conductor asignado» | The office. |
+| `LOAD_CHECK_REQUIRED` | «Confirma la carga antes de iniciar» | Submitting the load check (§4) - allowed on an upcoming trip. |
+
+`allowed: true` means none of these applies. The office's dispatch checks (vehicle in maintenance,
+licence expired, a compliance document missing, the vehicle or driver busy on another trip, an order on
+hold) are evaluated when the driver taps, and refuse with `409 conflict` and the office's sentence in
+`detail`.
+
+### The request
+
+`POST /portal/trips/{tripId}/start` - JSON, `portal.stop:execute`, header `Idempotency-Key` required
+(§1.3; receipt action `TRIP_START`).
+
+```json
+{ "startedAt": "2026-12-02T07:58:10-05:00", "latitude": -12.0464, "longitude": -77.0428, "odometerKm": 120345.6 }
+```
+
+| Field | Rule |
+|---|---|
+| `startedAt` | Optional. When the driver tapped «Iniciar viaje» (the phone's time; keep it through the offline queue). Null = now. More than 5 minutes ahead of the server is `400`; before the trip was confirmed / made ready is `400`. |
+| `latitude` / `longitude` | Optional, both or neither (`400` for half). Kept on the departure's timeline entry; decides nothing (ADR-007). |
+| `odometerKm` | Optional, `0..9 999 999`, kept with one decimal on the trip (`start_odometer_km`). |
+
+Answer `200`: the whole portal trip, now `status: IN_TRANSIT`, `phase: ON_ROAD`, `start: null`. Start
+sharing positions (§7) from here.
+
+| HTTP | `code` | Meaning |
+|---|---|---|
+| 200 | - | Started. **Also** when the trip was already `IN_TRANSIT` / `COMPLETED` - the warehouse/ERP or the office dispatched it first ("first dispatch wins"): the current trip is returned and nothing is recorded. Remove the queued entry. |
+| 400 | `validation-failed` / `malformed-request` | Missing/oversized `Idempotency-Key`, half a coordinate, negative odometer, a future `startedAt`. Do not retry. |
+| 404 | `resource-not-found` | Not a trip you can see (another driver's trip included). |
+| 409 | `dispatch-requires-external-confirmation` | The company dispatches only by warehouse/ERP confirmation. Do not retry. |
+| 409 | `driver-start-disabled` | The company does not let drivers start trips. Do not retry. |
+| 409 | `conflict` | No vehicle / no driver, the REQUIRED load check missing, an office dispatch check failed (`detail` says which), or the trip is no longer startable. Do not retry as is. |
+| 409 | `idempotency-key-reused` | The key was used for another action. |
+| 423 | `tenant-suspended` | Retry later. |
+
+**Offline.** Queue «Iniciar viaje» like a stop action, in the trip's ordered lane: **before** that trip's
+arrivals and deliveries (which the server refuses until the trip is on the road) and **after** a load
+check queued for it. Show the trip as «En ruta (pendiente de sincronizar)» while it waits; if the server
+refuses it (`4xx`), put the trip back in «Próximos» and show the reason.
+
+**HYBRID.** If the warehouse/ERP confirmation arrives after the driver's start it is reconciled, never
+applied twice; the driver's departure stands (ADR-013 §3).
+
 **V82:** with the company's load check `REQUIRED`, the four stop actions answer
 `409 conflict` ("Confirm the load of trip ... before starting its stops.") until the load check of
 section 4 exists. Read the mode from `GET .../load-check` and gate the UI.
 
 ---
+
+## 2c. The route on a map and the order of the pending stops (ADR-045, V97, new)
+
+The driver sees the trip on a map - origin, numbered stops coloured by status, the truck's last position,
+the line of the route - and, **while the trip is on the road**, may reorder the stops still pending. How
+much the driver decides is the company's setting `driverStopReorder` (office: «Configuración › App del
+conductor»):
+
+| Mode | What «Guardar» does |
+|---|---|
+| `FREE` (default) | The order is applied at once - the trip's stops are renumbered, `sequenceSource` becomes `DRIVER`, the ETAs are recomputed from the truck, customers whose ETA moved past the company's threshold are told (ADR-032), and the office reads a message from the driver in the trip chat (§5) with the new order and the km. |
+| `APPROVAL` | A **proposal** is sent: nothing moves until the office approves it (then it is applied exactly as `FREE`, still `DRIVER`, with the approver recorded) or rejects it with a reason. The driver reads the answer in the chat and in `reorder.proposal` of the route. A newer proposal replaces a pending one. |
+| `DISABLED` | The driver follows the office's order; `PUT` answers `409 stop-reorder-disabled`. |
+
+**Rules, whatever the mode.** Only `PENDING` stops move. The stops already resolved, and the one the truck
+is at (`ARRIVED`/`IN_SERVICE`), stay in front, in their order, and are **not sent**. Only while the trip is
+`IN_TRANSIT`: before departure the plan - and the warehouse's loading order - belong to the office
+(`409 stop-reorder-not-on-road`).
+
+**Online only.** Reordering needs the server's impact (preview) and the trip version, so it is **not**
+queued offline: disable «Cambiar orden» without signal and say why. The map itself may be shown from the
+last cached `GET .../route`.
+
+### 2c.1 Read the route
+
+`GET /portal/trips/{tripId}/route` - `portal.trip:read`, same visibility as §2 (a driver gets `404` for
+another driver's trip).
+
+```json
+{
+  "tripId": "6f0...", "shipmentNumber": "SH-000123", "status": "IN_TRANSIT", "phase": "ON_ROAD",
+  "tripVersion": 14,
+  "origin": { "name": "CD Lurín", "latitude": -12.27, "longitude": -76.87 },
+  "stops": [
+    { "stopId": "91c...", "sequence": 1, "status": "COMPLETED", "movable": false,
+      "locationCode": "CLI-0042", "locationName": "Bodega San Martín", "address": "Av. Perú 123",
+      "latitude": -12.05, "longitude": -77.04, "windowStart": "09:00:00", "windowEnd": "12:00:00",
+      "contactName": "Rosa Pérez", "contactPhone": "+51 987 654 321",
+      "plannedArrivalAt": "2026-12-02T09:40:00-05:00",
+      "eta": { "arrivalAt": "2026-12-02T09:40:00-05:00", "departureAt": "2026-12-02T09:55:00-05:00",
+               "source": "MEASURED_ROUTE", "missesWindow": false, "basis": "PLANNED" } },
+    { "stopId": "a7e...", "sequence": 2, "status": "PENDING", "movable": true, "...": "...",
+      "eta": { "arrivalAt": "2026-12-02T11:05:00-05:00", "departureAt": "2026-12-02T11:20:00-05:00",
+               "source": "FALLBACK", "missesWindow": false, "basis": "LIVE" } }
+  ],
+  "position": { "latitude": -12.06, "longitude": -77.03, "recordedAt": "2026-12-02T10:58:00-05:00" },
+  "start": { "source": "LIVE_POSITION", "label": null, "latitude": -12.06, "longitude": -77.03,
+             "at": "2026-12-02T11:00:00-05:00" },
+  "legs": [ { "fromStopId": null, "toStopId": "91c...", "distanceKm": 31.2, "travelMinutes": 48,
+              "provenance": "ROAD" } ],
+  "distanceKm": 58.7, "provenance": "ROAD",
+  "geometry": { "encoding": "polyline6", "polyline": "~kgxUbcvupC...", "provider": "OSRM_DRIVING" },
+  "sequenceSource": "DRIVER", "sequenceChangedAt": "2026-12-02T10:30:00-05:00",
+  "reorder": { "mode": "FREE", "allowed": true, "blockers": [], "requiresApproval": false, "proposal": null }
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `tripVersion` | Send it back on `PUT .../stop-sequence`. |
+| `stops[].movable` | `true` for a `PENDING` stop of a trip on the road: the ones a reorder sends. |
+| `stops[].plannedArrivalAt` | The arrival the office last stamped on the stop (ADR-011); null when none. |
+| `stops[].eta` | The best estimate now. `basis: LIVE` - on the road, a pending stop measured from the truck (§`start`); `PLANNED` - the stamped one. `source: FALLBACK` means a straight-line leg was used: show it as approximate («llegada aprox.»). `null` = no estimate (a leg could not be measured): show a gap, never invent a time. |
+| `legs[]` | Origin → first stop → ... → last stop in the current order, from TMS's routing port (ADR-010) with `provenance` `ROAD` (a road provider) or `ESTIMATE` (straight line). Null figures when a point has no coordinates. |
+| `position` | The truck's last reported position (any source: this phone, the GPS provider); null when none. |
+| `start` | Where the live ETAs are measured from (ADR-037: `AT_STOP`, `LIVE_POSITION` < 30 min, `LAST_STOP`, `ORIGIN`); null before departure. |
+| `geometry` | The street line through origin and stops, **only when the deployment runs a road provider** (OSRM). `encoding` `polyline6`: Google's encoded-polyline algorithm at **6** decimals (Android: `PolyUtil.decode` from `android-maps-utils` works at 5 - divide by 10 or decode with precision 6). **`null`**: draw straight dashed lines between the points and say «líneas rectas, no siguen las calles». The line is for display only; km and ETAs never come from it. |
+| `sequenceSource` | Who chose the current order: `OPTIMIZED`, `MANUAL` (the office), `DRIVER`, or null (assignment order). |
+| `reorder.allowed` / `blockers[]` | Whether «Cambiar orden» is offered now. `DISABLED` («En esta empresa sigues el orden de la oficina»), `NOT_ON_ROAD` («El orden se puede cambiar cuando el viaje esté en ruta»), `FEWER_THAN_TWO_PENDING` (nothing to reorder). |
+| `reorder.requiresApproval` | `true` in `APPROVAL`: label the button «Enviar propuesta». |
+| `reorder.proposal` | The trip's newest proposal - `{id, status: PENDING|APPROVED|REJECTED|SUPERSEDED, stopIds, createdAt, decidedAt, decisionReason}` - or null. Show «Esperando a la oficina» / the rejection reason. |
+
+### 2c.2 Preview: what the new order would do (writes nothing)
+
+`POST /portal/trips/{tripId}/stop-sequence/preview` - `portal.stop:execute`.
+
+```json
+{ "stopIds": ["a7e...", "c33...", "b19..."] }
+```
+
+`stopIds`: **every** `PENDING` stop, once, in the new order. The answer measures both orders from where the
+truck is, with the office's own machinery (ADR-037: routing port, ADR-011 ETA engine):
+
+```json
+{
+  "tripId": "6f0...", "tripVersion": 14, "mode": "FREE", "requiresApproval": false, "changed": true,
+  "start": { "source": "LIVE_POSITION", "...": "..." }, "provenance": "ESTIMATE",
+  "before": { "stopIds": ["..."], "distanceKm": 26.6, "drivingMinutes": 50, "totalMinutes": 80,
+              "windowViolations": 0, "unscheduledStops": 0,
+              "stops": [ { "stopId": "a7e...", "sequence": 2, "locationName": "...", "windowStart": "09:00:00",
+                           "windowEnd": "12:00:00", "legKm": 5.1, "legMinutes": 11,
+                           "etaArrivalAt": "...", "etaDepartureAt": "...", "missesWindow": false } ] },
+  "after":  { "...": "same shape" },
+  "deltaKm": 2.7, "deltaMinutes": 5, "windowsNewlyAtRisk": ["c33..."]
+}
+```
+
+Show «Recorrido 26,6 km → 29,3 km (+2,7 km)», the minutes, and the stops in `windowsNewlyAtRisk` («Llegarías
+fuera de ventana a ...») before letting the driver save. Same `409`/`400` answers as the save (no version
+check).
+
+### 2c.3 Save (FREE) or propose (APPROVAL)
+
+`PUT /portal/trips/{tripId}/stop-sequence` - `portal.stop:execute`, header **`Idempotency-Key`** required
+(receipt action `STOP_REORDER`).
+
+```json
+{ "stopIds": ["a7e...", "c33...", "b19..."], "tripVersion": 14 }
+```
+
+Answer `200`:
+
+```json
+{ "outcome": "APPLIED", "proposalId": null, "route": { "...": "the route of 2c.1, as it is now" } }
+```
+
+`outcome`: `APPLIED` (FREE: the trip follows it now; `route.tripVersion` moved), `PROPOSED` (APPROVAL:
+`proposalId` set, nothing moved yet) or `REPLAYED` (the same key again: nothing was done twice - the current
+route is returned). Generate a new key per «Guardar» tap and reuse it only to retry that same tap after a
+network failure.
+
+| HTTP | `code` | Meaning |
+|---|---|---|
+| 400 | `malformed-request` / `validation-failed` | No `Idempotency-Key`, no `tripVersion`, `stopIds` empty, repeating a stop, or naming one that is not on this trip. |
+| 404 | `resource-not-found` | Not a trip you can see. |
+| 409 | `stop-reorder-disabled` | `driverStopReorder = DISABLED`. Hide the feature. |
+| 409 | `stop-reorder-not-on-road` | The trip is not `IN_TRANSIT` (not started, or finished). |
+| 409 | `stop-sequence-changed` | `tripVersion` is stale, or `stopIds` is not today's pending set (a stop was reached or closed meanwhile). Reload `GET .../route` and let the driver decide again. |
+| 409 | `idempotency-key-reused` | The key was used for another action. |
+| 423 | `tenant-suspended` | Retry later. |
+
+**What the office sees.** FREE: a chat message written as the driver («Reordené mis paradas pendientes.
+Nuevo orden: 1. ... · llegada aprox. 10:35 ... Recorrido pendiente: 26,6 km → 22,1 km») - the office's
+unread badge and bell light up - and «Orden cambiado por el conductor» on the trip. APPROVAL: the proposal
+in the trip workspace with «Aprobar» / «Rechazar», and a chat message «Propongo un nuevo orden ...». The
+office's answer comes back as an office message («La oficina aprobó el orden que propusiste ...» or «La
+oficina rechazó el orden que propusiste: <motivo> ...»). The portal's «La oficina reordenó tus paradas»
+banner (`routeChange`) is **not** shown when `source` is `DRIVER`.
+
+**Not told:** the warehouse (ADR-037 §2 - a WMS ignores plan events once the load is shipped).
+
+### 2c.4 Navigation and contact, per stop (deep links)
+
+Turn-by-turn navigation is delegated to the apps the driver already uses; TMS sends no coordinates to them
+beyond the link the driver taps.
+
+| Button | Link |
+|---|---|
+| «Google Maps» | `https://www.google.com/maps/dir/?api=1&destination={lat},{lon}` (Android: the same URL opens the Maps app; `google.navigation:q={lat},{lon}` starts navigation directly) |
+| «Waze» | `https://waze.com/ul?ll={lat},{lon}&navigate=yes` |
+| «WhatsApp» | `https://wa.me/{digits}` - the stop's `contactPhone` with everything but digits removed; the web portal completes a 9-digit Peruvian mobile (starts with 9) with `51`. Only when the stop has a phone. |
+| «Llamar» | `tel:{contactPhone with only digits and +}` |
+
+**Android map.** The app may draw the route with the Google Maps SDK for Android (markers from `origin`,
+`stops`, `position`; the polyline from `geometry` when present, straight dashed lines otherwise). Confirm
+the SDK's pricing for the deployment; TMS does not depend on it.
 
 ## 3. Proof of delivery (existing, V70 - relied on)
 
@@ -219,7 +486,20 @@ permission `portal.delivery:report`, header `Idempotency-Key` (§1.3; action `CO
 Answer: the portal trip (`200`). Errors: `400` method not accepted / other currency / bad amount / voucher
 not an image; `409` the order has nothing to collect, the order was not handed over at this stop
 (`DELIVERED`/`PARTIAL`) yet, the amount exceeds `remaining`, or the trip is not on the road; `404` not
-your trip. A replay with the same key answers the current trip and records nothing; the same key on
+your trip.
+
+**Collecting on a failed delivery (V98, ADR-046).** Each `cashOnDelivery` block also carries
+`collectOnFailedDelivery` (boolean, the company switch, default `false`). When `true`, a payment may also be
+recorded - with the delivery (`result=FAILED` plus the `collection*` fields) or on its own - for an order
+whose delivery at this stop is `FAILED` (the customer pays although the goods were refused). The ceiling still
+holds. When `false`, such a payment is `409 cod-feature-disabled`; `REJECTED` and `NOT_ATTEMPTED` are always
+`409 conflict`. If the office later turns a delivery from `DELIVERED` into `FAILED`, the payments stay and the
+office sees them flagged («Cobro observado»).
+
+**`remaining` counts every carrier (V98, E12).** `paid + onCredit` and `remaining` include payments of the order
+recorded on any trip - another carrier's earlier attempt included - although the app only lists this trip's
+`collections`. Two payments of the same order, on one trip or two, are serialised on the server (E13): the
+second one is checked against the first. A replay with the same key answers the current trip and records nothing; the same key on
 another action is `409`.
 
 **Offline.** Queue it in the same ordered outbox as the delivery so it replays **after** it; keep the key
@@ -227,6 +507,70 @@ of the entry across retries. Show a queued payment as collected «pendiente de s
 
 **What the office sees** (§8): expected vs collected per trip, driver and day, differences, the vouchers,
 and the cash hand-over («liquidación de caja»): one person records the count, another confirms it.
+
+### 3.4 Collection tasks - a debt collected at a stop without a delivery (V98, ADR-046, new)
+
+Only when the company switched on «tareas de cobro» (`cod_collect_without_delivery`). A task is something the
+customer owes without a delivery today - an earlier invoice, a receipt, a debit note - put on the trip that stops
+at the customer by the office or the ERP. TMS records the payment; it moves no money.
+
+**Read.** Each `stops[]` of `GET /portal/trips/{tripId}` carries `collectionTasks` (`[]` when the switch is off or
+none is on this stop):
+
+```json
+"collectionTasks": [
+  {"taskId": "…", "customerName": "Bodega Doña Rosa", "documentType": "INVOICE", "documentNumber": "F001-123",
+   "currency": "PEN", "amount": 300.00, "acceptedMethods": ["CASH", "YAPE_PLIN"], "dueDate": "2026-11-30",
+   "notes": null, "collected": 100.00, "remaining": 200.00, "status": "PARTIAL",
+   "collections": [{"id": "…", "kind": "COLLECTION", "method": "CASH", "amount": 100.00, "reference": null,
+                    "collectedAt": "…", "hasVoucher": false, "source": "CARRIER_PORTAL"}]}
+]
+```
+
+`documentType`: `INVOICE` | `RECEIPT` | `DEBIT_NOTE` | `OTHER`. `status`: `OPEN` | `PARTIAL` | `COLLECTED`
+(`CANCELLED` tasks are not shown). `collected`/`remaining` count every trip; `collections` are this trip's.
+`CREDIT` is never accepted for a task.
+
+**Record a payment.** `POST /portal/trips/{tripId}/stops/{stopId}/collection-tasks/{taskId}/collections` -
+`multipart/form-data`, permission `portal.delivery:report`, header `Idempotency-Key` (action `COD_TASK_COLLECT`;
+the receipt names the task, so the same key on another task is `409 idempotency-key-reused`). Same parts as
+§3.3 (`method`, `amount`, `currency`, `reference`, `notes`, `collectedAt`, `voucher`). Answer: the portal trip.
+
+Errors: `409 cod-feature-disabled` (switch off); `404` the task is not on this stop of this trip (or not your
+trip); `409 conflict` the stop has not been reached (record the arrival first), the amount exceeds `remaining`,
+the task was cancelled, or the trip is not on the road; `400` method not accepted / other currency / bad amount.
+Offline: queue it like an order's payment, after the arrival of its stop.
+
+### 3.5 «Mi caja» - what I collected and what I must hand in (V98, ADR-046, new)
+
+`GET /portal/cash-summary?date=YYYY-MM-DD` (permission `portal.trip:read`; `date` defaults to today in the
+company's zone). A **driver** login sees its own trips (`scope: "DRIVER"`); a **carrier operator** every trip
+of the carrier (`scope: "CARRIER"`). Trips of that operating day, or that departed that day.
+
+```json
+{"date": "2026-12-02", "scope": "DRIVER",
+ "totals": [{"currency": "PEN",
+             "byMethod": {"cash": 450.00, "transfer": 0, "yapePlin": 80.00, "check": 0, "credit": 30.00},
+             "paid": 530.00, "credit": 30.00, "toHandIn": 450.00, "handedIn": 300.00, "pendingHandIn": 150.00,
+             "stillToCollect": 120.00}],
+ "trips": [{"tripId": "…", "shipmentNumber": "SH-000123", "tripStatus": "IN_TRANSIT", "driverName": "…",
+            "currencies": [{"currency": "PEN", "byMethod": {…}, "paid": 530.00, "credit": 30.00,
+                            "toHandIn": 450.00, "stillToCollect": 120.00,
+                            "handover": {"status": "NOT_COUNTED", "expectedAmount": 300.00,
+                                         "handedAmount": 300.00, "outstanding": 150.00}}],
+            "stops": [{"stopId": "…", "sequence": 1, "destinationName": "Bodega Doña Rosa",
+                       "items": [{"kind": "ORDER", "id": "…", "label": "PED-0001", "customerName": "…",
+                                  "currency": "PEN", "amount": 150.00, "collectedHere": 150.00, "remaining": 0,
+                                  "deliveryResult": "DELIVERED",
+                                  "collections": [{"method": "CASH", "amount": 150.00, "reference": null,
+                                                   "collectedAt": "…"}]}]}]}]}
+```
+
+`toHandIn` = cash + cheques (what the driver holds); `handedIn` = what the office counted in confirmed
+hand-overs; `pendingHandIn` = cash and cheques in no confirmed count. `handover.status`: `NOT_COUNTED` (cash not
+yet counted - including what was collected after a confirmed count, which the office hands in with a
+**supplementary** count), `PENDING` (counted, waiting for the second person) or `CONFIRMED`. `stillToCollect`
+is what the orders (handed over, pending, or failed when the company allows it) and the tasks still ask.
 
 ---
 
@@ -277,7 +621,8 @@ until it exists). After the check:
 ### 4.2 Submit the check
 
 `POST /portal/trips/{tripId}/load-check` - `multipart/form-data`, `portal.stop:execute`,
-`Idempotency-Key` required. The trip must be `IN_TRANSIT`.
+`Idempotency-Key` required. The trip must be `CONFIRMED`, `READY_FOR_DISPATCH` (at the dock, before
+«Iniciar viaje» - ADR-044) or `IN_TRANSIT` (before the first stop).
 
 | Part | Type | Rule |
 |---|---|---|
@@ -288,8 +633,9 @@ until it exists). After the check:
 
 Build the checklist from `GET /portal/trips/{tripId}`: every `stops[].orders[]` with its quantities
 and `lines`, and the `documents` of each stop. Answer: the same body as 4.1. Errors: `400` (invalid
-discrepancy, mode `OFF`), `404` (not your trip), `409` (`conflict`: trip not on the road, or the trip
-already has a check), `409 idempotency-key-reused`.
+discrepancy, mode `OFF`), `404` (not your trip), `409` (`conflict`: trip completed, or the trip
+already has a check), `409 idempotency-key-reused`. With the mode `REQUIRED`, the check is also what
+clears `LOAD_CHECK_REQUIRED` from «Iniciar viaje» (§2b).
 
 `GET /portal/trips/{tripId}/load-check/photo` downloads the photo (`Content-Disposition: attachment`).
 
@@ -641,7 +987,9 @@ as before when there is no video.
 | `GET /planning/trip-messages/unread` | `planning.trip:read` |
 | `GET /planning/trips/{tripId}/load-check`, `GET .../load-check/photo` | `planning.trip:read` |
 | `GET /masterdata/location-proposals?status=PENDING`, `POST .../{id}/approve|reject` `{"note"}` | `masterdata.location:read` / `:manage` |
-| `GET/PUT /admin/companies/current/driver-app` `{"loadCheckMode": "OFF|OPTIONAL|REQUIRED"}` | `iam.company:read` / `:manage` |
+| `GET/PUT /admin/companies/current/driver-app` `{"loadCheckMode": "OFF|OPTIONAL|REQUIRED", "driverCanStartTrip": true, "driverStopReorder": "FREE|APPROVAL|DISABLED"}` (ADR-044/ADR-045; the last two optional on PUT: absent keeps the current value) | `iam.company:read` / `:manage` |
+| `GET /planning/trips/{tripId}/stop-sequence-proposals` (who chose the order, the driver's proposals newest first, each with `applicable`), `POST .../{proposalId}/approve` `{"version": 14}` (version optional; re-validated, applied as `DRIVER`, approver recorded; `409 stop-reorder-proposal-closed` / `stop-sequence-changed` / `stop-reorder-not-on-road`), `POST .../{proposalId}/reject` `{"reason": "..."}` (required, ≤500) (ADR-045) | `planning.trip:read` / `planning.trip:manage` |
+| `POST /admin/users` `{email, fullName, roleCodes:["CARRIER_DRIVER"], carrierId, driverId}`, `PUT /admin/users/{id}/roles` `{roleCodes, driverId}` (ADR-044: create / switch a driver login) | `iam.membership:manage` |
 | `GET /planning/trips/{tripId}/exceptions/{exceptionId}/evidence`, `GET .../evidence/{id}/content` (V88, incident videos) | `planning.trip:read` |
 | `GET /cash-on-delivery`, `/export`, `/trips/{tripId}`, `.../collections/{id}/voucher` (V93, «Cobranza en ruta») | `settlement.invoice:read` |
 | `POST /cash-on-delivery/trips/{tripId}/stops/{stopId}/orders/{orderId}/collections`, `.../orders/{orderId}/adjustments`, `.../trips/{tripId}/handovers` | `settlement.payment:record` |
@@ -654,8 +1002,12 @@ A carrier user calling these gets `403`.
 
 ## 9. Isolation guarantees
 
-* The carrier comes from the membership; a carrier only ever reaches trips assigned to it **and**
-  already dispatched by the warehouse. Everything else is one `404`.
+* The carrier (and, for a driver login, the driver) comes from the membership; an operator only ever
+  reaches trips assigned to its carrier, a driver only trips assigned to its carrier **and** to that
+  driver, and only once the plan is binding (`CONFIRMED` onwards, ADR-044). Everything else is one `404`.
+* ADR-044: `tms.current_driver_id()` narrows the trip's own RESTRICTIVE policy for a driver session; every
+  table below defers to `tms.trip`, so a driver's transaction cannot read or write another driver's rows
+  even with a missing predicate in code (proved by `DriverStartedTripIntegrationTest`).
 * In the database, every table behind these endpoints (`trip_message`, `trip_load_check`,
   `trip_load_check_line`, `location_position_proposal`, and V70's execution tables) has a RESTRICTIVE
   row-level policy keyed on `tms.current_carrier_id()`: even a missing predicate in code could not
@@ -663,6 +1015,9 @@ A carrier user calling these gets `403`.
 * V93: `order_cash_on_delivery` (read only, the orders of your trips), `cod_collection` (read and insert
   `COLLECTION` rows of your trips; never update, delete or correct) and `cod_handover` (read only) carry the
   same RESTRICTIVE policy (proved by `CashOnDeliveryIntegrationTest`).
+* V97 (ADR-045): `stop_sequence_proposal` carries the same RESTRICTIVE policy, deferring to `tms.trip` - a
+  driver reads and writes only the proposals of their own trips, and can change only a proposal's decision
+  columns (proved by `DriverStopReorderIntegrationTest`).
 * Tenant isolation (company) applies on top (ADR-005).
 
 ## 10. Change policy
@@ -723,7 +1078,7 @@ An FCM message with a `notification` (title/body in Spanish, ready to show) and 
 
 | `data.type` | When | Other `data` keys | Suggested action on tap |
 |---|---|---|---|
-| `TRIP_DISPATCHED` | The warehouse dispatched a trip of your carrier; it is now in the portal. Once per trip. | `tripId`, `pushId` | Open the trip |
+| `TRIP_DISPATCHED` | «Nuevo viaje»: a trip reached you - its plan was confirmed, a driver was assigned, or it was dispatched by any source (ADR-044; the name is kept from V88). Once per trip, carrier and assigned driver: the dispatch after a confirmation does not ring again; a newly assigned driver is told. | `tripId`, `pushId` | Open the trip |
 | `CHAT_MESSAGE` | The office wrote in the trip chat. Body = the message (cut at 140 chars) or «Te enviaron una foto.» | `tripId`, `pushId` | Open the chat (section 5) |
 | `STOPS_RESEQUENCED` | The office changed the order of the stops of a trip you already see. | `tripId`, `stopId` (the next outstanding stop, when known), `pushId` | Re-read the trip, show the next stop |
 
@@ -734,7 +1089,8 @@ values as "open the trip list" - new types may be added.
 
 ### 11.4 Who receives
 
-Every phone registered by an active user of the trip's carrier in that company. There is no per-driver
-targeting yet (TMS has no link from a fleet driver to an app user): a carrier with several drivers
-receives pushes for all its trips. A trip rings only once the portal can show it (dispatched by the
-warehouse), so a tap never lands on "trip not found".
+The phones of the people who can see the trip (ADR-044): every active **operator** login of the trip's
+carrier (`CARRIER_OPERATOR`, no driver) and the active **driver** login linked to the trip's assigned
+driver - resolved when the push is sent, so a reassignment rings the new driver. Another driver of the
+same carrier is never rung. A trip rings only once the portal can show it (`CONFIRMED` onwards), so a tap
+never lands on "trip not found".

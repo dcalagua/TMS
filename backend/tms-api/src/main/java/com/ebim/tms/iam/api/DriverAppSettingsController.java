@@ -37,7 +37,8 @@ public class DriverAppSettingsController {
 
     @PutMapping
     @PreAuthorize("hasAuthority('iam.company:manage')")
-    @Operation(summary = "Set the load check mode: OFF, OPTIONAL (default) or REQUIRED")
+    @Operation(summary = "Set the load check mode (OFF, OPTIONAL, REQUIRED), whether drivers may start trips and"
+            + " whether they may reorder their pending stops (FREE, APPROVAL, DISABLED)")
     @Parameter(name = "X-Company-Id", in = ParameterIn.HEADER, required = true,
             description = "Id of a company the caller is a member of")
     public DriverAppSettingsView update(CompanyScope scope, @RequestBody DriverAppSettingsView request) {

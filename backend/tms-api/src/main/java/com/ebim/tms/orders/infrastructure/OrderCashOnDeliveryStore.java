@@ -52,6 +52,20 @@ public class OrderCashOnDeliveryStore {
                 .optional();
     }
 
+    /** {@link #find}, locking the row to the end of the transaction (V98, E13). */
+    public Optional<Row> findForUpdate(UUID companyId, UUID orderId) {
+        return jdbc.sql("""
+                SELECT id, order_id, currency, amount, accepted_methods, source, notes, version, updated_at, updated_by
+                  FROM tms.order_cash_on_delivery
+                 WHERE company_id = :companyId AND order_id = :orderId
+                   FOR UPDATE
+                """)
+                .param("companyId", companyId)
+                .param("orderId", orderId)
+                .query((rs, n) -> map(rs))
+                .optional();
+    }
+
     public Map<UUID, Row> findAll(UUID companyId, Collection<UUID> orderIds) {
         if (orderIds == null || orderIds.isEmpty()) {
             return Map.of();

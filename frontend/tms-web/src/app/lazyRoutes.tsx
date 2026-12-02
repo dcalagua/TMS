@@ -28,8 +28,13 @@ export const ReportsPage = lazyPage(() =>
   import("../pages/reporting/ReportsPage").then((m) => ({ default: m.ReportsPage })));
 export const DriverScorecardPage = lazyPage(() =>
   import("../pages/reporting/DriverScorecardPage").then((m) => ({ default: m.DriverScorecardPage })));
+export const ExecutionFeedbackPage = lazyPage(() =>
+  import("../pages/reporting/ExecutionFeedbackPage").then((m) => ({ default: m.ExecutionFeedbackPage })));
 export const CashOnDeliveryPage = lazyPage(() =>
   import("../pages/settlement/CashOnDeliveryPage").then((m) => ({ default: m.CashOnDeliveryPage })));
+// V98 (ADR-046): deudas que se cobran en una parada sin entrega.
+export const CollectionTasksPage = lazyPage(() =>
+  import("../pages/settlement/CollectionTasksPage").then((m) => ({ default: m.CollectionTasksPage })));
 export const TrackingProofOfDeliveryPage = lazyPage(() =>
   import("../pages/public/TrackingProofOfDeliveryPage").then((m) => ({ default: m.TrackingProofOfDeliveryPage })));
 export const CarrierScorecardPage = lazyPage(() =>
@@ -139,6 +144,9 @@ export const PortalInvoicesPage = lazyPage(() =>
   import("../pages/portal/PortalInvoicesPage").then((m) => ({ default: m.PortalInvoicesPage })));
 export const PortalInvoicePage = lazyPage(() =>
   import("../pages/portal/PortalInvoicePage").then((m) => ({ default: m.PortalInvoicePage })));
+// V98: «Mi caja» del conductor, en el mismo trozo del portal.
+export const PortalCashSummaryPage = lazyPage(() =>
+  import("../pages/portal/PortalCashSummaryPage").then((m) => ({ default: m.PortalCashSummaryPage })));
 
 export const CompanySettingsPage = lazyPage(() =>
   import("../pages/settings/CompanySettingsPage").then((m) => ({ default: m.CompanySettingsPage })));

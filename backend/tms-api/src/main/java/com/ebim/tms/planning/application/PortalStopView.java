@@ -19,11 +19,26 @@ import java.util.UUID;
  *
  * <p>Since V75 it also carries who receives at the destination, their phone and what the driver
  * must know on arrival, as the office set them on the location. Null when not set.
+ *
+ * <p>Since V98 (ADR-046) it carries the collection tasks to collect there - debts without a delivery -
+ * when the company switched them on; an empty list otherwise.
  */
 public record PortalStopView(UUID stopId, Integer sequence, String destinationName, String address,
         String contactName, String contactPhone, String deliveryInstructions,
         BigDecimal latitude, BigDecimal longitude, List<PortalDocumentView> documents,
         StopExecutionStatus executionStatus, Set<StopExecutionStatus> allowedExecutionTransitions,
         OffsetDateTime actualArrivalAt, OffsetDateTime serviceStartedAt, OffsetDateTime actualDepartureAt,
-        List<PortalStopOrderView> orders) {
+        List<PortalStopOrderView> orders, List<PortalStopOrderView.PortalCollectionTaskView> collectionTasks) {
+
+    /** A stop without collection tasks (V98: the company switch off, or none assigned here). */
+    public PortalStopView(UUID stopId, Integer sequence, String destinationName, String address,
+            String contactName, String contactPhone, String deliveryInstructions,
+            BigDecimal latitude, BigDecimal longitude, List<PortalDocumentView> documents,
+            StopExecutionStatus executionStatus, Set<StopExecutionStatus> allowedExecutionTransitions,
+            OffsetDateTime actualArrivalAt, OffsetDateTime serviceStartedAt, OffsetDateTime actualDepartureAt,
+            List<PortalStopOrderView> orders) {
+        this(stopId, sequence, destinationName, address, contactName, contactPhone, deliveryInstructions, latitude,
+                longitude, documents, executionStatus, allowedExecutionTransitions, actualArrivalAt, serviceStartedAt,
+                actualDepartureAt, orders, List.of());
+    }
 }

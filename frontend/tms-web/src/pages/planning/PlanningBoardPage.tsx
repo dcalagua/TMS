@@ -303,6 +303,7 @@ export function PlanningBoardPage() {
           tripId={openTripId}
           siblingTrips={trips}
           canManage={canManageTrips}
+          canRescheduleOrders={hasPermission("orders.order:manage")}
           onClose={() => setOpenTripId(null)}
           onChanged={refreshBoard}
         />

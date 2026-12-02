@@ -9,7 +9,7 @@ import {
   LocalShippingRounded, ArrowUpwardRounded, ArrowDownwardRounded, DeleteOutlineRounded,
   SwapHorizRounded, SaveRounded, BadgeRounded, AltRouteRounded, CancelRounded, ScheduleRounded,
   BadgeOutlined, CheckRounded, CloseRounded, LocalShippingOutlined, RedoRounded, ReportRounded,
-  WarehouseOutlined,
+  WarehouseOutlined, EventRepeatRounded,
 } from "@mui/icons-material";
 import type { ApiError } from "../../shared/api/httpClient";
 import { fetchRoutes } from "../../shared/api/routesApi";
@@ -30,6 +30,8 @@ import { R, T, type StatusTone } from "../../theme";
 import { TripDriverDrawer } from "./TripDriverDrawer";
 import { TripVehicleDrawer } from "./TripVehicleDrawer";
 import { RouteSequenceTools } from "../trips/routeOptimization/RouteSequenceTools";
+import { RescheduleDrawer, type RescheduleTarget } from "../orders/RescheduleDrawer";
+import { TRIP_STATUSES_ALLOWING_RESCHEDULE, isCommittedTrip } from "../orders/orderAttempts";
 
 interface TripDetailDrawerProps {
   companyId: string;
@@ -37,6 +39,8 @@ interface TripDetailDrawerProps {
   /** Los demás viajes del plan, para poder mover un pedido de uno a otro sin salir de aquí. */
   siblingTrips: TripView[];
   canManage: boolean;
+  /** `orders.order:manage`: «Reprogramar» un pedido del viaje mientras el viaje no haya salido. */
+  canRescheduleOrders?: boolean;
   onClose: () => void;
   onChanged: () => void;
 }
@@ -70,7 +74,7 @@ function moveItem<T>(items: T[], from: number, to: number): T[] {
  * planificador es lo mismo que publicaría una integración saliente.
  */
 export function TripDetailDrawer({
-  companyId, tripId, siblingTrips, canManage, onClose, onChanged,
+  companyId, tripId, siblingTrips, canManage, canRescheduleOrders = false, onClose, onChanged,
 }: TripDetailDrawerProps) {
   const theme = useTheme();
   const isNarrow = useMediaQuery(theme.breakpoints.down("md"));
@@ -95,6 +99,7 @@ export function TripDetailDrawer({
   const [savingRoute, setSavingRoute] = useState(false);
   const [selectedStopId, setSelectedStopId] = useState<string | null>(null);
   const [mobileStopTab, setMobileStopTab] = useState<"map" | "list">("list");
+  const [rescheduleFor, setRescheduleFor] = useState<RescheduleTarget | null>(null);
 
   const serverStopIds = detail
     ? detail.stops.slice().sort((a, b) => a.sequence - b.sequence).map((s) => s.destinationId)
@@ -651,6 +656,22 @@ export function TripDetailDrawer({
                             ) : trip.status === "IN_TRANSIT" || trip.status === "COMPLETED" ? (
                               <StatusChip label={t("Pendiente")} tone="neutral" />
                             ) : null}
+                            {/* Otra fecha para el pedido: sale de este viaje mientras no haya salido. */}
+                            {canRescheduleOrders && TRIP_STATUSES_ALLOWING_RESCHEDULE.includes(trip.status) && (
+                              <Tooltip title={t("Reprogramar")}>
+                                <IconButton
+                                  size="small"
+                                  aria-label={t("Reprogramar {{number}}", { number: assignment.orderNumber })}
+                                  onClick={() => setRescheduleFor({
+                                    id: assignment.orderId,
+                                    orderNumber: assignment.orderNumber,
+                                    committedShipment: isCommittedTrip(trip.status) ? trip.shipmentNumber : null,
+                                  })}
+                                >
+                                  <EventRepeatRounded fontSize="small" />
+                                </IconButton>
+                              </Tooltip>
+                            )}
                           </Box>
                           <Typography variant="caption" color="text.secondary" noWrap>
                             {assignment.destinationName ?? assignment.destinationCode ?? "-"}
@@ -758,6 +779,19 @@ export function TripDetailDrawer({
           trip={detail.trip}
           onClose={() => setShowDriverDrawer(false)}
           onSaved={(next) => { applyDetail(next); setShowDriverDrawer(false); }}
+        />
+      )}
+
+      {rescheduleFor && (
+        <RescheduleDrawer
+          companyId={companyId}
+          orders={[rescheduleFor]}
+          onClose={() => setRescheduleFor(null)}
+          onRescheduled={() => {
+            // El backend sacó el pedido del viaje: se vuelve a leer el viaje entero.
+            void queryClient.invalidateQueries({ queryKey });
+            onChanged();
+          }}
         />
       )}
     </>

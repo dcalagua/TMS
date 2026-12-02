@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { Box, Button, InputAdornment, MenuItem, TextField, Typography } from "@mui/material";
+import { Box, Button, Chip, InputAdornment, MenuItem, TextField, Typography } from "@mui/material";
 import {
-  AltRouteRounded, EventRounded, FlagRounded, RadioButtonCheckedRounded, SearchRounded, TuneRounded,
-  WarehouseRounded,
+  AltRouteRounded, EventRepeatRounded, EventRounded, FlagRounded, RadioButtonCheckedRounded, SearchRounded,
+  TuneRounded, WarehouseRounded,
 } from "@mui/icons-material";
 import { ORDER_PRIORITIES, type OrderPriority } from "../../shared/api/ordersApi";
 import { NO_ROUTE } from "../../shared/api/schedulingApi";
@@ -147,6 +147,18 @@ export function SchedulingFilterBar({ value, onChange, origins, routes }: {
           />
         )}
       </FilterMenuChip>
+
+      {/* Un interruptor y no un desplegable: o se ven solo los reprogramados, o todos. */}
+      <Chip
+        icon={<EventRepeatRounded />}
+        label={t("Solo reprogramados")}
+        clickable
+        aria-pressed={value.rescheduled === "true"}
+        color={value.rescheduled === "true" ? "primary" : "default"}
+        variant={value.rescheduled === "true" ? "filled" : "outlined"}
+        onClick={() => set({ rescheduled: value.rescheduled === "true" ? "" : "true" })}
+        sx={{ fontWeight: 600 }}
+      />
 
       <FilterMenuChip
         icon={<TuneRounded />}

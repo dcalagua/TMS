@@ -28,5 +28,8 @@ public record CompanyAccessView(
         /** The carrier this account acts for here (ADR-018); null for everyone but carrier users. */
         UUID carrierId,
         String carrierName,
+        /** The fleet driver this login is (ADR-044), or null for anyone but a carrier's driver. */
+        UUID driverId,
+        String driverName,
         /** The organization's operational state (lifecycle.v1, ADR-021): the banner's input, never a grant. */
         OperationalStatusView operationalStatus) {}

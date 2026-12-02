@@ -121,6 +121,21 @@ export function DriversPage() {
     },
     { key: "carrier", header: t("Transportista"), render: (d) => d.carrierBusinessName ?? t("Flota propia") },
     {
+      // ADR-044: quién entra al portal o a la app como este conductor (rol «Conductor del transportista»).
+      key: "appUser",
+      header: t("Usuario de la app"),
+      render: (d) => d.linkedUser
+        ? (
+          <Box sx={{ display: "grid" }}>
+            <Typography variant="body2" sx={{ fontWeight: 600 }}>{d.linkedUser.fullName}</Typography>
+            <Typography variant="caption" color={d.linkedUser.active ? "text.secondary" : "warning.main"}>
+              {d.linkedUser.active ? d.linkedUser.email : t("{{email}} · acceso revocado", { email: d.linkedUser.email })}
+            </Typography>
+          </Box>
+        )
+        : <Typography variant="caption" color="text.secondary">{t("Sin usuario")}</Typography>,
+    },
+    {
       key: "license",
       header: t("Licencia"),
       render: (d) => (

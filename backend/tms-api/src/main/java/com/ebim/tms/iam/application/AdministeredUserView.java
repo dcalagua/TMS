@@ -43,9 +43,17 @@ public record AdministeredUserView(
          * Whether the person has a sign-in account (ADR-031). False for a profile invited before the
          * invitation email existed, or whose invitation could not be issued: «Reenviar invitación».
          */
-        boolean accountLinked) {
+        boolean accountLinked,
+        /** The fleet driver this carrier user is (ADR-044), or null for an operator and an office user. */
+        UUID driverId,
+        String driverName) {
 
     public static AdministeredUserView from(AdministeredUserRow row, List<String> roleCodes, String carrierName) {
+        return from(row, roleCodes, carrierName, null);
+    }
+
+    public static AdministeredUserView from(AdministeredUserRow row, List<String> roleCodes, String carrierName,
+            String driverName) {
         return new AdministeredUserView(
                 row.membershipId(),
                 row.appUserId(),
@@ -58,6 +66,8 @@ public record AdministeredUserView(
                 row.createdAt(),
                 row.carrierId(),
                 carrierName,
-                row.accountLinked());
+                row.accountLinked(),
+                row.driverId(),
+                driverName);
     }
 }

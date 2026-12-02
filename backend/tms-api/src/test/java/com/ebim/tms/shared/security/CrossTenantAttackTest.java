@@ -154,6 +154,12 @@ class CrossTenantAttackTest {
     @MockitoBean
     private com.ebim.tms.orders.application.OrderTypeService orderTypeService;
 
+    // V95 (ADR-043): «Reprogramado (n)» and the redelivery chain on every order row, and the redelivery mode.
+    @MockitoBean
+    private com.ebim.tms.orders.application.OrderAttemptsReader orderAttemptsReader;
+    @MockitoBean
+    private com.ebim.tms.shared.settings.OrderRedeliverySettingsPort orderRedeliverySettingsPort;
+
     // A second module, to show the property is the chain's and not one service's habit.
     @MockitoBean
     private TripService tripService;

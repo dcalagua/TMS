@@ -1,6 +1,7 @@
 # ADR-034 - Route sequence optimisation behind a port, on jsprit
 
 **Status:** Accepted
+**Amended by:** ADR-045 (2026-12-02) - the trip's driver, a person, may reorder the pending stops of a trip on the road (FREE / APPROVAL / DISABLED per company), through the same en-route write path.
 **Date:** 2026-11-30
 **Migration:** V78
 **Lifts from "Deferred by decision":** OR-Tools / route optimisation (`CLAUDE.md`)

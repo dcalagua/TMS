@@ -26,6 +26,11 @@ public record RoleCatalogueRow(
     public static final String SCOPE_COMPANY = "COMPANY";
     /** A role for a carrier membership only (ADR-018). Granted anywhere else it grants nothing. */
     public static final String SCOPE_CARRIER = "CARRIER";
+    /**
+     * A role for a driver membership only - a carrier membership linked to one fleet driver (ADR-044).
+     * Granted anywhere else it grants nothing.
+     */
+    public static final String SCOPE_DRIVER = "DRIVER";
 
     /** Whether this role can be attached to a company-scoped membership and mean something. */
     public boolean assignableToCompanyMembership() {
@@ -34,9 +39,9 @@ public record RoleCatalogueRow(
 
     /**
      * Whether a company screen may grant it at all: a company role to an ordinary membership, a
-     * carrier role to a carrier one (ADR-018). Only organization-wide roles are out of its reach.
+     * carrier role to a carrier one (ADR-018), a driver role to a driver one (ADR-044). Only organization-wide roles are out of its reach.
      */
     public boolean assignableFromCompanyScreen() {
-        return SCOPE_COMPANY.equals(scopeLevel) || SCOPE_CARRIER.equals(scopeLevel);
+        return SCOPE_COMPANY.equals(scopeLevel) || SCOPE_CARRIER.equals(scopeLevel) || SCOPE_DRIVER.equals(scopeLevel);
     }
 }

@@ -89,7 +89,7 @@ class IntegrationScopeCatalogueApiIntegrationTest {
     }
 
     @Test
-    @DisplayName("an administrator reads all twelve scopes, in enum order, with group and carrier flag")
+    @DisplayName("an administrator reads all thirteen scopes, in enum order, with group and carrier flag")
     void administratorReadsTheWholeCatalogue() throws Exception {
         String body = mockMvc.perform(get(SCOPES)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + TestJwts.validFor(ADMIN_AUTH))
@@ -100,7 +100,7 @@ class IntegrationScopeCatalogueApiIntegrationTest {
         List<String> codes = JsonPath.read(body, "$[*].code");
         assertThat(codes).containsExactlyElementsOf(
                 Arrays.stream(IntegrationScope.values()).map(IntegrationScope::code).toList());
-        assertThat(codes).hasSize(12).contains("integration.dispatch:write", "integration.warehouse-milestone:write");
+        assertThat(codes).hasSize(13).contains("integration.dispatch:write", "integration.warehouse-milestone:write");
 
         List<String> warehouse = JsonPath.read(body, "$[?(@.group == 'WAREHOUSE')].code");
         assertThat(warehouse).containsExactlyInAnyOrder("integration.shipment:read", "integration.dispatch:write",

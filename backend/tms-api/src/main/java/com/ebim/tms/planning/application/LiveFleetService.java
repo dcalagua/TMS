@@ -86,13 +86,17 @@ public class LiveFleetService {
     private final LiveFleetProperties properties;
     private final Clock clock;
     private final VehicleTelematicsPort telematics;
+    /** ADR-047: when a stationary vehicle becomes «Detenido» on the map, and the radius that is "not moving". */
+    private final com.ebim.tms.planning.application.review.ExecutionReviewProperties review;
 
     @SuppressWarnings("java:S107")
     public LiveFleetService(LiveFleetQueries queries, LatestPositionPort positions, RoutingPort routing,
             DestinationLookupPort destinations, OriginLookupPort origins, PlanningRunRepository planningRuns,
             CarrierLookupPort carriers, VehicleLookupPort vehicles, DriverLookupPort drivers,
             TripOrderAssignmentRepository assignments, OrderPlanningPort orders, LiveFleetProperties properties,
-            Clock clock, VehicleTelematicsPort telematics) {
+            Clock clock, VehicleTelematicsPort telematics,
+            com.ebim.tms.planning.application.review.ExecutionReviewProperties review) {
+        this.review = review;
         this.telematics = telematics;
         this.queries = queries;
         this.positions = positions;
@@ -215,6 +219,11 @@ public class LiveFleetService {
         // through the driver's phone: the office asks the driver to share only in the second case.
         Set<UUID> withGps = telematics.vehiclesWithGps(companyId,
                 trips.stream().map(OnRoadTrip::vehicleId).filter(Objects::nonNull).toList());
+        // ADR-047: «Detenido N min» - one batched statement, never a query per vehicle.
+        int stoppedAfter = review.liveStoppedMinutes();
+        Map<UUID, OffsetDateTime> stationary = positions.stationarySinceByTrip(companyId,
+                trips.stream().map(OnRoadTrip::tripId).toList(), review.stationaryRadiusM(),
+                Math.max(stoppedAfter * 8, 180));
 
         List<LiveFleetView.Vehicle> result = new ArrayList<>(trips.size());
         for (OnRoadTrip trip : trips) {
@@ -235,6 +244,17 @@ public class LiveFleetService {
             VehicleCapacityReference vehicle = get(vehicleRefs, trip.vehicleId());
             DriverReference driver = get(driverRefs, trip.driverId());
 
+            // Stopped long enough, with a live signal, and not at a stop it is serving or about to serve.
+            OffsetDateTime stoppedSince = stationary.get(trip.tripId());
+            Integer stoppedMinutes = stoppedSince == null ? null
+                    : (int) Math.max(0, Duration.between(stoppedSince, now).toMinutes());
+            boolean nearNextStop = next != null && place != null && place.hasCoordinates() && position != null
+                    && com.ebim.tms.planning.application.review.ExecutionReviewAnalyzer.haversine(
+                            position.latitude().doubleValue(), position.longitude().doubleValue(),
+                            place.latitude().doubleValue(), place.longitude().doubleValue()) <= review.defaultGeofenceM();
+            boolean stopped = stoppedMinutes != null && stoppedMinutes >= stoppedAfter && signal != Signal.NONE
+                    && (next == null || !isAtStop(next)) && !nearNextStop;
+
             result.add(new LiveFleetView.Vehicle(trip.tripId(), trip.shipmentNumber(), "IN_TRANSIT",
                     trip.carrierId(), carrier == null ? null : carrier.name(),
                     trip.dispatchPlate() != null ? trip.dispatchPlate() : vehicle == null ? null : vehicle.licensePlate(),
@@ -247,7 +267,8 @@ public class LiveFleetService {
                             Math.max(0, Duration.between(position.occurredAt(), now).toSeconds())),
                     next == null ? null : nextStopView(next, place, estimate, zone),
                     trip.stopsDone(), trip.stopsTotal(), trip.openIncidents(),
-                    trip.vehicleId() != null && withGps.contains(trip.vehicleId())));
+                    trip.vehicleId() != null && withGps.contains(trip.vehicleId()),
+                    stopped ? stoppedSince : null, stopped ? stoppedMinutes : null));
         }
         return result;
     }

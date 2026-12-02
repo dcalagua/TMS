@@ -81,13 +81,18 @@ public class PlanningRunService {
     private final AuditActorProvider auditActorProvider;
     private final AuditRecorder auditRecorder;
 
+    /** V98 (ADR-046): a confirmed trip takes the open collection tasks of its stops. */
+    private final CollectionTaskService collectionTasks;
+
     public PlanningRunService(PlanningRunRepository planningRunRepository, TripRepository tripRepository,
             TripOrderAssignmentRepository assignmentRepository, ShipmentEventPublisher events,
             TripAssignmentService assignments, OriginLookupPort originLookupPort,
             DestinationLookupPort destinationLookupPort, OrderPlanningPort orderPlanningPort,
             VehicleLookupPort vehicleLookupPort, PlanningCapacityService capacityService,
             TripCostEstimationPort tripCostEstimationPort, TripViewAssembler assembler,
-            AuditActorProvider auditActorProvider, AuditRecorder auditRecorder, Clock clock) {
+            AuditActorProvider auditActorProvider, AuditRecorder auditRecorder, Clock clock,
+            CollectionTaskService collectionTasks) {
+        this.collectionTasks = collectionTasks;
         this.clock = clock;
         this.planningRunRepository = planningRunRepository;
         this.tripRepository = tripRepository;
@@ -307,6 +312,9 @@ public class PlanningRunService {
         // (TripCostEstimationPort): a company that has entered no tariffs, or a shipment no card
         // covers, still confirms. A real failure rolls this transaction back with everything else.
         tripCostEstimationPort.estimateOnConfirmation(scope, trip.id(), actorId);
+
+        // V98 (ADR-046): the debts to collect at this trip's stops go on it, when the company collects them.
+        collectionTasks.assignToConfirmedTrip(scope, trip);
     }
 
     /**

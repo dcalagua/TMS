@@ -75,7 +75,9 @@ public record OrderDetailView(
          */
         OrderGeometryView geometry,
         // V94 (ADR-042): the order document type, null when the order named none.
-        UUID orderTypeId) {
+        UUID orderTypeId,
+        // V95 (ADR-043): rescheduled how often, and the redelivery chain - never null.
+        OrderAttempts attempts) {
 
     /** The order's geometry as the order form shows it ("Ocupa: N pilas · m3 efectivos · m2 · alto"). */
     public record OrderGeometryView(
@@ -109,6 +111,12 @@ public record OrderDetailView(
      */
     public static OrderDetailView from(TransportOrder order, MasterReference origin, MasterReference destination,
             OrderFulfillmentStatus fulfillmentStatus) {
+        return from(order, origin, destination, fulfillmentStatus, OrderAttempts.NONE);
+    }
+
+    /** {@link #from(TransportOrder, MasterReference, MasterReference, OrderFulfillmentStatus)} with its attempts (V95). */
+    public static OrderDetailView from(TransportOrder order, MasterReference origin, MasterReference destination,
+            OrderFulfillmentStatus fulfillmentStatus, OrderAttempts attempts) {
         List<OrderLineView> lines = order.lines().stream().map(OrderLineView::from).toList();
         return new OrderDetailView(order.id(), order.orderNumber(), order.externalSource(), order.externalReference(),
                 order.originId(), origin == null ? null : origin.code(), origin == null ? null : origin.name(),
@@ -121,7 +129,8 @@ public record OrderDetailView(
                 lines, order.version(), order.createdAt(), order.updatedAt(),
                 order.allocated().weightKg(), order.allocated().volumeM3(), order.allocated().pallets(),
                 order.allocation().pending().weightKg(), order.allocation().pending().volumeM3(),
-                order.allocation().pending().pallets(), OrderGeometryView.from(order), order.orderTypeId());
+                order.allocation().pending().pallets(), OrderGeometryView.from(order), order.orderTypeId(),
+                attempts == null ? OrderAttempts.NONE : attempts);
     }
 
     public record OrderLineView(

@@ -184,3 +184,13 @@ a WhatsApp pack template carrying the amount (the pack's «Entregado» keeps its
 offers «Descargar constancia»; custom texts and email use `{{cobro}}`/`{{constancia}}`), a server-side
 export of the driver scorecard (the screen builds the Excel), the office «Descargar PDF» on the POD page
 (the office page keeps printing from the browser).
+
+## Addendum (2026-12-02, V98) - configurable collection and collection tasks
+
+ADR-046 amends sections 2-4: with `company_settings.cod_collect_on_failed_delivery` a collection is also allowed
+on a `FAILED` delivery; with `cod_collect_without_delivery` the driver collects **collection tasks** (debts without
+a delivery) into the same `tms.cod_collection` ledger (`collection_task_id`, exactly one of order/task); the ceiling
+is read as the office sees it and serialised on the order's terms row (not the trip's); a collection after a
+confirmed hand-over is handed in with a **supplementary** count (`supplement_number`); the report counts each order
+once and flags payments whose delivery is no longer handed over; the terms' currency is fixed once collected; an
+ERP re-send changing only the terms answers `UPDATED`. «Mi caja» (`GET /portal/cash-summary`) is new.

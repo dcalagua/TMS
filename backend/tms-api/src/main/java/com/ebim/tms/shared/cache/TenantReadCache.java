@@ -115,7 +115,7 @@ public final class TenantReadCache<V> {
                 .collect(Collectors.joining(","));
         // The permission list itself, not a hash of it: a collision would hand one person's sections
         // to another, and a few hundred bytes of key is cheap.
-        return scope.companyId() + "|" + scope.carrierId() + "|" + scope.timeZone() + "|" + permissions;
+        return scope.companyId() + "|" + scope.carrierId() + "|" + scope.driverId() + "|" + scope.timeZone() + "|" + permissions;
     }
 
     private record Entry<V>(CompletableFuture<V> value, Instant expiresAt) {

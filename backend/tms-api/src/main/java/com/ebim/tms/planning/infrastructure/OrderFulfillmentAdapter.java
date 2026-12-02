@@ -55,6 +55,38 @@ public class OrderFulfillmentAdapter implements OrderFulfillmentPort {
         return deliveryLines.anyForOrder(companyId, orderId);
     }
 
+    /**
+     * V95 (ADR-043): what every delivery of the order handed over per line, summed across attempts. A
+     * delivered or partial result with no line rows means the products were not said - the caller cannot
+     * tell what is still owed of each one and refuses to guess.
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public DeliveredLines deliveredByLine(UUID orderId, UUID companyId) {
+        List<OrderDelivery> attempts = deliveries.findByCompanyIdAndOrderIdIn(companyId, Set.of(orderId));
+        if (attempts.isEmpty()) {
+            return DeliveredLines.NONE;
+        }
+        Map<UUID, List<OrderDeliveryLineQueries.DeliveryLineRow>> lines = deliveryLines.linesOf(companyId,
+                attempts.stream().map(OrderDelivery::id).toList());
+        Map<UUID, java.math.BigDecimal> delivered = new HashMap<>();
+        boolean handedOverWithoutLines = false;
+        for (OrderDelivery attempt : attempts) {
+            List<OrderDeliveryLineQueries.DeliveryLineRow> rows = lines.getOrDefault(attempt.id(), List.of());
+            boolean handedOver = attempt.result() == DeliveryResult.DELIVERED
+                    || attempt.result() == DeliveryResult.PARTIAL;
+            if (handedOver && rows.isEmpty()) {
+                handedOverWithoutLines = true;
+            }
+            for (OrderDeliveryLineQueries.DeliveryLineRow row : rows) {
+                if (row.quantityDelivered() != null) {
+                    delivered.merge(row.orderLineId(), row.quantityDelivered(), java.math.BigDecimal::add);
+                }
+            }
+        }
+        return new DeliveredLines(delivered, true, handedOverWithoutLines);
+    }
+
     @Override
     @Transactional(readOnly = true)
     public Map<UUID, OrderFulfillmentStatus> fulfillmentOf(Collection<UUID> orderIds, UUID companyId) {

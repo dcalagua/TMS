@@ -64,6 +64,12 @@ export interface LiveVehicle {
   openIncidents: number
   /** El camión tiene GPS propio (un equipo asignado en una conexión activa). Opcional en respuestas antiguas. */
   vehicleHasGps?: boolean
+  /**
+   * Retroalimentación de viajes: desde cuándo el camión no se mueve, solo cuando lleva 15 min o más
+   * detenido lejos de una parada en atención. Opcional en respuestas antiguas.
+   */
+  stoppedSince?: string | null
+  stoppedMinutes?: number | null
 }
 
 export interface LiveFleetTotals {

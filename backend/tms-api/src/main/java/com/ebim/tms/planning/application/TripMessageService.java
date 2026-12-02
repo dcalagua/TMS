@@ -148,6 +148,19 @@ public class TripMessageService {
         send(scope, tripId, idempotencyKey, new SendCommand(text, null, null), MessageAuthorSide.OFFICE);
     }
 
+    /**
+     * A message the driver's app sends because of something the driver just did to the trip (ADR-045: the
+     * pending stops were reordered, or a new order was proposed). Written as the driver, on the CARRIER
+     * side, so the office reads it in the chat, its unread badge lights up and the bell rings - exactly as
+     * a message the driver typed. Idempotent by {@code idempotencyKey}; a long body is cut, never refused.
+     */
+    @Transactional
+    public void carrierNotice(CompanyScope scope, UUID tripId, String idempotencyKey, String body) {
+        PortalTripService.requireCarrier(scope);
+        String text = body.length() <= MAX_BODY ? body : body.substring(0, MAX_BODY - 1) + "…";
+        send(scope, tripId, idempotencyKey, new SendCommand(text, null, null), MessageAuthorSide.CARRIER);
+    }
+
     /** Somebody in the office opened the chat: the carrier's messages are read and the bell is answered. */
     @Transactional
     public TripMessageThreadView officeMarkRead(CompanyScope scope, UUID tripId) {

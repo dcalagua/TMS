@@ -46,7 +46,23 @@ public record LiveFleetView(
             int stopsDone,
             int stopsTotal,
             int openIncidents,
-            boolean vehicleHasGps) {
+            boolean vehicleHasGps,
+            /**
+             * ADR-047: since when the vehicle has not moved (within the stationary radius), when that is at
+             * least the configured minutes and it is not at a stop being served; null otherwise. Informative.
+             */
+            OffsetDateTime stoppedSince,
+            Integer stoppedMinutes) {
+
+        @SuppressWarnings("java:S107")
+        public Vehicle(UUID tripId, String shipmentNumber, String tripStatus, UUID carrierId, String carrierName,
+                String vehiclePlate, String driverName, OffsetDateTime departedAt, MarkerState state, Signal signal,
+                ScheduleState scheduleState, Position position, NextStop nextStop, int stopsDone, int stopsTotal,
+                int openIncidents, boolean vehicleHasGps) {
+            this(tripId, shipmentNumber, tripStatus, carrierId, carrierName, vehiclePlate, driverName, departedAt,
+                    state, signal, scheduleState, position, nextStop, stopsDone, stopsTotal, openIncidents,
+                    vehicleHasGps, null, null);
+        }
     }
 
     /**

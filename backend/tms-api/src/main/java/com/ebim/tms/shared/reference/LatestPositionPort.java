@@ -30,4 +30,14 @@ public interface LatestPositionPort {
      * straight line between two fixes is shorter than the road between them.
      */
     Map<UUID, java.math.BigDecimal> drivenKmByTrip(UUID companyId, Collection<UUID> tripIds);
+
+    /**
+     * Since when each trip's vehicle has stayed within {@code radiusM} of its latest position (ADR-047, the
+     * live map's «Detenido N min»), looking back at most {@code lookbackMinutes}. Trips without positions
+     * are absent. A position informs and moves nothing (ADR-007).
+     */
+    default Map<UUID, java.time.OffsetDateTime> stationarySinceByTrip(UUID companyId, Collection<UUID> tripIds,
+            int radiusM, int lookbackMinutes) {
+        return Map.of();
+    }
 }

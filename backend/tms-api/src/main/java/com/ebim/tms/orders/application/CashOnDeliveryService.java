@@ -11,6 +11,7 @@ import com.ebim.tms.shared.audit.AuditAction;
 import com.ebim.tms.shared.audit.AuditActorProvider;
 import com.ebim.tms.shared.audit.AuditAggregateType;
 import com.ebim.tms.shared.audit.AuditRecorder;
+import com.ebim.tms.shared.reference.CashCollectionLookupPort;
 import com.ebim.tms.shared.reference.CashPaymentMethod;
 import com.ebim.tms.shared.security.CompanyScope;
 import java.math.BigDecimal;
@@ -51,13 +52,17 @@ public class CashOnDeliveryService {
     private final TransportOrderRepository orders;
     private final AuditRecorder audit;
     private final AuditActorProvider actors;
+    /** V98 (E14): whether the order already has collections, which fixes the terms' currency. */
+    private final org.springframework.beans.factory.ObjectProvider<CashCollectionLookupPort> collections;
 
     public CashOnDeliveryService(OrderCashOnDeliveryStore store, TransportOrderRepository orders, AuditRecorder audit,
-            AuditActorProvider actors) {
+            AuditActorProvider actors, org.springframework.beans.factory.ObjectProvider<CashCollectionLookupPort> collections) {
         this.store = store;
         this.orders = orders;
         this.audit = audit;
         this.actors = actors;
+        // Resolved on use: planning answers the port and itself asks orders for the terms.
+        this.collections = collections;
     }
 
     /**
@@ -89,6 +94,22 @@ public class CashOnDeliveryService {
 
     @Transactional
     public CashOnDeliveryView set(CompanyScope scope, UUID orderId, CashOnDeliveryRequest request, Source source) {
+        return apply(scope, orderId, request, source).view();
+    }
+
+    /** What {@link #apply} did: the terms now, and whether anything changed (V98, E16). */
+    public record Applied(CashOnDeliveryView view, boolean changed) {
+    }
+
+    /**
+     * {@link #set}, saying whether it changed anything - so the ERP's upsert that changes only the
+     * {@code cashOnDelivery} block answers {@code UPDATED}, not {@code UNCHANGED} (E16).
+     *
+     * <p>The currency is fixed once anything was collected for the order (E14): the ledger holds amounts in
+     * it, and TMS converts nothing. Correct the collections first (or remove them with corrections).
+     */
+    @Transactional
+    public Applied apply(CompanyScope scope, UUID orderId, CashOnDeliveryRequest request, Source source) {
         TransportOrder order = requireOrder(scope, orderId);
         if (order.status() == OrderStatus.CANCELLED) {
             throw new ConflictException("Order " + order.orderNumber() + " is cancelled: there is nothing to collect.");
@@ -96,7 +117,12 @@ public class CashOnDeliveryService {
         Terms terms = validate(request);
         Optional<OrderCashOnDeliveryStore.Row> previous = store.find(scope.companyId(), orderId);
         if (previous.isPresent() && same(previous.get(), terms)) {
-            return toView(previous.get());
+            return new Applied(toView(previous.get()), false);
+        }
+        if (previous.isPresent() && !previous.get().currency().equals(terms.currency())
+                && anyCollection(orderId, scope.companyId())) {
+            throw new ConflictException("Order " + order.orderNumber() + " already has collections in "
+                    + previous.get().currency() + ": its currency cannot change. TMS converts no currency.");
         }
         OrderCashOnDeliveryStore.Row saved = store.upsert(scope.companyId(), orderId, terms.currency(), terms.amount(),
                 terms.methods(), source.name(), terms.notes(), actors.writerAppUserId());
@@ -113,7 +139,7 @@ public class CashOnDeliveryService {
             detail.put("previousAcceptedMethods", before.acceptedMethods().stream().map(Enum::name).toList());
         });
         audit.record(scope, AuditAggregateType.TRANSPORT_ORDER, orderId, AuditAction.COD_EXPECTATION_SET, detail);
-        return toView(saved);
+        return new Applied(toView(saved), true);
     }
 
     @Transactional
@@ -129,6 +155,11 @@ public class CashOnDeliveryService {
         detail.put("previousCurrency", previous.get().currency());
         detail.put("previousAmount", previous.get().amount().toPlainString());
         audit.record(scope, AuditAggregateType.TRANSPORT_ORDER, orderId, AuditAction.COD_EXPECTATION_REMOVED, detail);
+    }
+
+    private boolean anyCollection(UUID orderId, UUID companyId) {
+        CashCollectionLookupPort port = collections.getIfAvailable();
+        return port != null && port.anyCollectionFor(orderId, companyId);
     }
 
     private TransportOrder requireOrder(CompanyScope scope, UUID orderId) {

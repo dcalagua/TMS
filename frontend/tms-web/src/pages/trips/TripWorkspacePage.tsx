@@ -11,6 +11,7 @@ import {
   InventoryRounded, AttachFileRounded, DownloadRounded, BadgeRounded, EditRounded,
   HourglassTopRounded, LocalShippingOutlined, MapOutlined, PlaceOutlined, ReportProblemOutlined,
   HistoryRounded, Inventory2Outlined, PrintRounded, ShareRounded, GavelRounded, PlayCircleRounded,
+  EventRepeatRounded,
 } from "@mui/icons-material";
 import type { ApiError, DownloadedFile } from "../../shared/api/httpClient";
 import { VideoPlayerDialog } from "../../shared/ui/VideoPlayerDialog";
@@ -23,6 +24,8 @@ import {
   type TripStopView,
 } from "../../shared/api/planningApi";
 import { tripQueryKeys, useTripDetail, useTripTracking, useTripWarehouse } from "./tripQueries";
+import { RescheduleDrawer, type RescheduleTarget } from "../orders/RescheduleDrawer";
+import { TRIP_STATUSES_ALLOWING_RESCHEDULE, isCommittedTrip } from "../orders/orderAttempts";
 import {
   DISPATCH_OVERRIDE_PERMISSION, OVERRIDE_REASON_MAX_LENGTH, describeDispatchError, dispatchActionFor,
   isExternalConfirmationRequired, normalizeOverrideReason,
@@ -49,6 +52,7 @@ import { TripTenderCard } from "./TripTenderCard";
 import { TripTimeline } from "./TripTimeline";
 import { FAR_FROM_STOP_KM, arrivalDistanceByStop, arrivalDistanceHint, fmtDistance } from "./arrivalDistance";
 import { TripTrackingCard } from "./TripTrackingCard";
+import { TripExecutionReviewCard } from "./TripExecutionReviewCard";
 import { TripWarehouseCard } from "./TripWarehouseCard";
 import { TripDocumentsCard } from "./TripDocumentsCard";
 import { TripRouteCard } from "./TripRouteCard";
@@ -61,6 +65,7 @@ import { ShareTrackingDrawer } from "./ShareTrackingDrawer";
 import { TripChatButton } from "./TripChatDrawer";
 import { IncidentPlaybook } from "../claims/IncidentPlaybook";
 import { TripLoadCheckCard } from "./TripLoadCheckCard";
+import { DriverStopOrderCard } from "./DriverStopOrderCard";
 import { useCanShareTracking } from "../orders/trackingLinks";
 import { DelayRiskBadge } from "../../shared/ui/DelayRiskBadge";
 import { canReadDelayRisk, useDelayRisk } from "../../shared/ui/useDelayRisk";
@@ -192,6 +197,9 @@ export function TripWorkspacePage() {
   /** ADR-029: el pedido de una parada cuyo enlace de seguimiento se está compartiendo. */
   const [shareFor, setShareFor] = useState<{ orderId: string; orderNumber: string; stopLabel: string } | null>(null);
   const canShareTracking = useCanShareTracking();
+  /** Otra fecha para un pedido del viaje, mientras el viaje no haya salido (sale de él). */
+  const [rescheduleFor, setRescheduleFor] = useState<RescheduleTarget | null>(null);
+  const canRescheduleOrders = hasPermission("orders.order:manage");
   const [busy, setBusy] = useState(false);
 
   const detail: TripDetailView | undefined = tripQuery.data;
@@ -943,6 +951,24 @@ export function TripWorkspacePage() {
                                     <Typography variant="caption" color="text.disabled">{t("Sin registrar")}</Typography>
                                   )}
                                   <Box sx={{ flex: 1 }} />
+                                  {canRescheduleOrders && TRIP_STATUSES_ALLOWING_RESCHEDULE.includes(trip.status) && (
+                                    <Tooltip title={t("Reprogramar")}>
+                                      <IconButton
+                                        size="small"
+                                        aria-label={t("Reprogramar {{number}}", { number: assignment.orderNumber })}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          setRescheduleFor({
+                                            id: assignment.orderId,
+                                            orderNumber: assignment.orderNumber,
+                                            committedShipment: isCommittedTrip(trip.status) ? trip.shipmentNumber : null,
+                                          });
+                                        }}
+                                      >
+                                        <EventRepeatRounded fontSize="small" />
+                                      </IconButton>
+                                    </Tooltip>
+                                  )}
                                   {canShareTracking && (
                                     <Tooltip title={t("Compartir seguimiento")}>
                                       <IconButton
@@ -1152,6 +1178,10 @@ export function TripWorkspacePage() {
           {/* V82: lo que el conductor confirmó de la carga antes de la primera parada. */}
           <TripLoadCheckCard companyId={companyId} tripId={trip.id} />
 
+          {/* ADR-045: el orden que eligió o propuso el conductor, con «Aprobar» / «Rechazar». */}
+          <DriverStopOrderCard companyId={companyId} tripId={trip.id} tripVersion={trip.version}
+            canManage={hasPermission("planning.trip:manage")} onChanged={refresh} />
+
           {canReadEmissions && <TripEmissionCard companyId={companyId} tripId={trip.id} version={trip.version} />}
 
           {canMonitor && (
@@ -1159,6 +1189,18 @@ export function TripWorkspacePage() {
               tracking={trackingQuery.data}
               loading={trackingQuery.isPending}
               failed={trackingQuery.isError}
+            />
+          )}
+
+          {/* Fase 1 de la retroalimentación: cómo se ejecutó, una vez que el viaje salió. */}
+          {canMonitor && (trip.status === "IN_TRANSIT" || trip.status === "COMPLETED") && (
+            <TripExecutionReviewCard
+              companyId={companyId}
+              tripId={trip.id}
+              canRecompute={canExecute}
+              origin={mapOrigin}
+              stops={mapStops}
+              track={trackingQuery.data?.track ?? []}
             />
           )}
 
@@ -1252,6 +1294,15 @@ export function TripWorkspacePage() {
           trip={trip}
           onClose={() => setShowDriverDrawer(false)}
           onSaved={() => { setShowDriverDrawer(false); refresh(); }}
+        />
+      )}
+
+      {rescheduleFor && (
+        <RescheduleDrawer
+          companyId={companyId}
+          orders={[rescheduleFor]}
+          onClose={() => setRescheduleFor(null)}
+          onRescheduled={refresh}
         />
       )}
 

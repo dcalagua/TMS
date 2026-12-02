@@ -1,6 +1,6 @@
 import { ApiError, apiRequest } from './httpClient'
 import type { PageResponse } from './pageResponse'
-import type { OrderDetailView, OrderPriority, OrderStatus } from './ordersApi'
+import type { OrderAttempts, OrderDetailView, OrderPriority, OrderStatus } from './ordersApi'
 
 /**
  * Programación y liberación (ADR-014). Todo lo que devuelve este módulo se **deriva al leer** en el
@@ -74,6 +74,8 @@ export interface SchedulingRow {
   routeFrequencyCode: string | null
   activeHolds: number
   activeBlockingHolds: number
+  /** Reprogramaciones y reediciones; opcional para tolerar un backend anterior. */
+  attempts?: OrderAttempts | null
 }
 
 export interface SchedulingCounts {
@@ -116,6 +118,8 @@ export interface SchedulingFilterParams {
   status?: OrderStatus
   frequency?: string
   orderNumber?: string
+  /** Solo pedidos reprogramados al menos una vez. */
+  rescheduled?: boolean
 }
 
 export interface SchedulingListParams extends SchedulingFilterParams {

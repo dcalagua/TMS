@@ -184,7 +184,7 @@ public class Trip {
     @Column(name = "dispatched_by")
     private UUID dispatchedBy;
 
-    /** OPERATOR, OPERATOR_OVERRIDE or INTEGRATION once departed (V52); null before. */
+    /** OPERATOR, OPERATOR_OVERRIDE, DRIVER (ADR-044) or INTEGRATION once departed (V52); null before. */
     @Enumerated(EnumType.STRING)
     @Column(name = "dispatch_source")
     private DispatchSource dispatchSource;
@@ -196,6 +196,10 @@ public class Trip {
     /** The credential that took the ready step on the way to an external dispatch (V52). */
     @Column(name = "ready_by_client")
     private UUID readyByClient;
+
+    /** The odometer the driver read when starting the trip (ADR-044); null when not given. */
+    @Column(name = "start_odometer_km")
+    private java.math.BigDecimal startOdometerKm;
 
     @Column(name = "actual_completion_at")
     private OffsetDateTime actualCompletionAt;
@@ -412,6 +416,21 @@ public class Trip {
 
     public UUID readyByClient() {
         return readyByClient;
+    }
+
+    public java.math.BigDecimal startOdometerKm() {
+        return startOdometerKm;
+    }
+
+    /**
+     * The odometer the driver typed when starting the trip (ADR-044). Written with the departure and never
+     * again: a second start of a trip already on the road is a replay, not a correction.
+     */
+    public void recordStartOdometer(java.math.BigDecimal odometerKm) {
+        if (odometerKm != null && odometerKm.signum() < 0) {
+            throw new IllegalArgumentException("an odometer reading is not negative");
+        }
+        this.startOdometerKm = odometerKm;
     }
 
     public OffsetDateTime actualCompletionAt() {

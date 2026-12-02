@@ -77,6 +77,10 @@ const SCOPE_TEXT: Record<string, { label: string; help: string }> = {
     label: "Registrar pagos de facturas",
     help: "El ERP informa lo que pagó contra una factura de transportista exportada. TMS lo registra y no mueve dinero.",
   },
+  "integration.collection-task:write": {
+    label: "Enviar tareas de cobro",
+    help: "El ERP envía deudas que el conductor cobra en una parada sin entrega (una factura anterior). TMS registra lo cobrado y no mueve dinero.",
+  },
 };
 
 /** El orden de los grupos en el formulario; uno que esta versión no conoce va al final. */

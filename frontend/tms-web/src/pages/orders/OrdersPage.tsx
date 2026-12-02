@@ -5,12 +5,12 @@ import { Box, Button, Chip, Tooltip, Typography } from "@mui/material";
 import { fetchOrderTypes } from "../../shared/api/numberingApi";
 import {
   AddRounded, UploadRounded, AssignmentTurnedInRounded, EditRounded, VisibilityRounded,
-  CheckCircleRounded, CancelRounded, ReplayRounded, BoltRounded,
+  CheckCircleRounded, CancelRounded, ReplayRounded, BoltRounded, EventRepeatRounded, CallSplitRounded,
 } from "@mui/icons-material";
 import { fetchDestinations } from "../../shared/api/destinationsApi";
 import type { ApiError } from "../../shared/api/httpClient";
 import {
-  REOPENABLE_ORDER_STATUSES, cancelOrder, fetchOrderStatusCounts, fetchOrders,
+  cancelOrder, fetchOrderStatusCounts, fetchOrders,
   reopenOrderForPlanning,
   type OrderFulfillmentStatus, type OrderPriority, type OrderStatus, type OrderView,
 } from "../../shared/api/ordersApi";
@@ -36,6 +36,10 @@ import { releaseWithOverride } from "../scheduling/releaseFlow";
 import { OrderFilterBar, OrderStatusTabs } from "./OrderFilters";
 import { DEFAULT_ORDER_FILTERS, type OrderFilters } from "./orderFilterModel";
 import { OccupancyCell } from "../../shared/geometry/Occupancy";
+import { OrderAttemptChips } from "./OrderAttemptChips";
+import { RescheduleDrawer } from "./RescheduleDrawer";
+import { RedeliveryDrawer } from "./RedeliveryDrawer";
+import { canReschedule, shortfallActions, useRedeliveryMode } from "./orderAttempts";
 
 const PAGE_SIZE = 25;
 
@@ -59,7 +63,9 @@ const STATUS_TONE: Record<OrderStatus, StatusTone> = {
 };
 
 type ModalState = { mode: "create" } | { mode: "edit"; orderId: string } | { mode: "import" } | { mode: "ai" }
-  | { mode: "urgent"; orderId: string; orderNumber: string } | null;
+  | { mode: "urgent"; orderId: string; orderNumber: string }
+  | { mode: "reschedule"; order: OrderView }
+  | { mode: "redeliver"; orderId: string; orderNumber: string } | null;
 
 /** Totales de las filas que están en pantalla. Deliberadamente no se presentan como una cifra de
  * toda la empresa: el backend pagina, así que lo que hay más allá de esta página simplemente no
@@ -161,6 +167,8 @@ export function OrdersPage() {
   // ADR-037: «Insertar como urgente» - un pedido liberado para hoy, en un viaje de hoy.
   const canInsertUrgent = hasPermission("planning.trip:read");
   const queryClient = useQueryClient();
+  // Reabrir o Reeditar un pedido que volvió corto depende del modo de la empresa.
+  const redeliveryMode = useRedeliveryMode(companyId, canManage);
 
   const [searchParams, setSearchParams] = useSearchParams();
   const [page, setPage] = useState(0);
@@ -399,6 +407,8 @@ export function OrdersPage() {
                 <span><StatusChip label={t("Parcialmente planificado")} tone="neutral" /></span>
               </Tooltip>
             )}
+            <OrderAttemptChips attempts={order.attempts}
+              onOpenOrder={(orderId) => setModal({ mode: "edit", orderId })} />
           </Box>
           <Typography noWrap sx={{
             fontSize: T.micro + 0.5, mt: "3px",
@@ -424,7 +434,9 @@ export function OrdersPage() {
         // decide si vale la pena dibujar el botón.
         const cancellable = order.status !== "CANCELLED" && order.status !== "PLANNED"
           && order.status !== "IN_EXECUTION" && order.status !== "DELIVERED";
-        const reopenable = REOPENABLE_ORDER_STATUSES.includes(order.status);
+        // Con una reedición viva no se ofrece ni Reabrir ni Reeditar; en modo REDELIVERY_ORDER,
+        // Reeditar sustituye a Reabrir.
+        const shortfall = shortfallActions(order.status, order.attempts, redeliveryMode);
         return (
           <ActionMenu
             items={[
@@ -450,12 +462,28 @@ export function OrdersPage() {
                     onSelect: () => setModal({ mode: "urgent", orderId: order.id, orderNumber: order.orderNumber }),
                   }]
                 : []),
-              ...(reopenable
+              ...(canReschedule(order.status)
+                ? [{
+                    key: "reschedule",
+                    label: t("Reprogramar"),
+                    icon: <EventRepeatRounded />,
+                    onSelect: () => setModal({ mode: "reschedule", order }),
+                  }]
+                : []),
+              ...(shortfall.reopen
                 ? [{
                     key: "reopen",
                     label: t("Reabrir para planificar"),
                     icon: <ReplayRounded />,
                     onSelect: () => void reopen(order),
+                  }]
+                : []),
+              ...(shortfall.redeliver
+                ? [{
+                    key: "redeliver",
+                    label: t("Reeditar"),
+                    icon: <CallSplitRounded />,
+                    onSelect: () => setModal({ mode: "redeliver", orderId: order.id, orderNumber: order.orderNumber }),
                   }]
                 : []),
               ...(cancellable
@@ -546,6 +574,8 @@ export function OrdersPage() {
           orderId={modal.mode === "edit" ? modal.orderId : null}
           canManage={canManage}
           onClose={() => setModal(null)}
+          onChanged={refresh}
+          onOpenOrder={(orderId) => setModal({ mode: "edit", orderId })}
           onSaved={() => {
             const wasEdit = modal.mode === "edit";
             setModal(null);
@@ -558,6 +588,29 @@ export function OrdersPage() {
       {modal?.mode === "urgent" && (
         <UrgentInsertionDrawer companyId={companyId} orderId={modal.orderId} orderNumber={modal.orderNumber}
           canApply={hasPermission("planning.trip:manage")} onClose={() => setModal(null)} onApplied={refresh} />
+      )}
+
+      {modal?.mode === "reschedule" && (
+        <RescheduleDrawer
+          companyId={companyId}
+          orders={[{
+            id: modal.order.id, orderNumber: modal.order.orderNumber,
+            serviceDate: modal.order.serviceDate, status: modal.order.status,
+          }]}
+          onClose={() => setModal(null)}
+          onRescheduled={refresh}
+        />
+      )}
+
+      {modal?.mode === "redeliver" && (
+        <RedeliveryDrawer
+          companyId={companyId}
+          orderId={modal.orderId}
+          orderNumber={modal.orderNumber}
+          onClose={() => setModal(null)}
+          onCreated={refresh}
+          onOpenOrder={(orderId) => setModal({ mode: "edit", orderId })}
+        />
       )}
 
       {modal?.mode === "ai" && (

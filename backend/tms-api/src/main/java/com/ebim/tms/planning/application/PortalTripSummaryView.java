@@ -8,6 +8,10 @@ import java.util.UUID;
 /**
  * A trip as the carrier portal lists it (ADR-018). Plate and driver are the warehouse dispatch's -
  * what physically left - and fall back to the plan's when the dispatch did not say.
+ *
+ * <p>ADR-044: {@code phase} is where the trip stands for the driver - {@code UPCOMING} (confirmed, not
+ * dispatched yet: «Próximos»), {@code ON_ROAD} («En ruta») or {@code FINISHED} («Finalizados»).
+ * {@code dispatchedAt} is the warehouse dispatch time, else the departure TMS recorded; null while upcoming.
  */
 public record PortalTripSummaryView(
         UUID tripId,
@@ -32,7 +36,35 @@ public record PortalTripSummaryView(
          * report is what is counted, not a good outcome. The same rule «Pendientes» reads.
          */
         int recordedOrderCount,
-        LocationFeed locationFeed) {
+        LocationFeed locationFeed,
+        Phase phase,
+        OffsetDateTime plannedDepartureAt) {
+
+    /** Where the trip stands for the driver (ADR-044). */
+    public enum Phase {
+        UPCOMING, ON_ROAD, FINISHED;
+
+        public static Phase of(TripStatus status) {
+            return switch (status) {
+                case IN_TRANSIT -> ON_ROAD;
+                case COMPLETED, CANCELLED -> FINISHED;
+                default -> UPCOMING;
+            };
+        }
+    }
+
+    /** The pre-ADR-044 shape, for callers that build one by hand: the phase follows the status. */
+    @SuppressWarnings("java:S107")
+    public PortalTripSummaryView(UUID tripId, String shipmentNumber, TripStatus status, LocalDate planningDate,
+            OffsetDateTime dispatchedAt, String originName, String vehicleLicensePlate, String driverName,
+            int stopCount, int documentCount, int pendingCount, int deliveredCount, int rejectedCount,
+            int notDeliveredCount, int returnedCount, int orderCount, int recordedOrderCount,
+            LocationFeed locationFeed) {
+        this(tripId, shipmentNumber, status, planningDate, dispatchedAt, originName, vehicleLicensePlate, driverName,
+                stopCount, documentCount, pendingCount, deliveredCount, rejectedCount, notDeliveredCount,
+                returnedCount, orderCount, recordedOrderCount, locationFeed, status == null ? null : Phase.of(status),
+                null);
+    }
 
     /**
      * Whether the office already sees this truck without the driver's help, for the portal's «Comparte tu

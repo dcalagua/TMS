@@ -23,6 +23,7 @@ const BACKEND_SCOPES = [
   "integration.order:read",
   "integration.warehouse-order-event:write",
   "integration.payable-payment:write",
+  "integration.collection-task:write",
 ];
 
 const BACKEND_EVENTS = [

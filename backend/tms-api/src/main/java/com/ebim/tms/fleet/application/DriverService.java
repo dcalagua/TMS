@@ -14,6 +14,7 @@ import com.ebim.tms.shared.audit.AuditAction;
 import com.ebim.tms.shared.audit.AuditActorProvider;
 import com.ebim.tms.shared.audit.AuditAggregateType;
 import com.ebim.tms.shared.audit.AuditRecorder;
+import com.ebim.tms.shared.reference.DriverLoginPort;
 import com.ebim.tms.shared.security.CompanyScope;
 import java.time.LocalDate;
 import java.util.HashMap;
@@ -55,9 +56,12 @@ public class DriverService {
     private final CarrierRepository carrierRepository;
     private final AuditActorProvider auditActorProvider;
     private final AuditRecorder auditRecorder;
+    /** The app login of each driver (ADR-044), answered by iam; null in a unit test built without it. */
+    private final DriverLoginPort logins;
 
     public DriverService(DriverRepository driverRepository, CarrierRepository carrierRepository,
-            AuditActorProvider auditActorProvider, AuditRecorder auditRecorder) {
+            AuditActorProvider auditActorProvider, AuditRecorder auditRecorder, DriverLoginPort logins) {
+        this.logins = logins;
         this.driverRepository = driverRepository;
         this.carrierRepository = carrierRepository;
         this.auditActorProvider = auditActorProvider;
@@ -73,8 +77,10 @@ public class DriverService {
         List<Driver> drivers = page.getContent();
 
         Map<UUID, Carrier> carriersById = carriersOf(drivers, scope);
+        Map<UUID, DriverLoginPort.DriverLogin> loginsById = loginsOf(scope, drivers.stream().map(Driver::id).toList());
         List<DriverView> content = drivers.stream()
-                .map(driver -> DriverView.from(driver, carriersById.get(driver.carrierId()), today))
+                .map(driver -> DriverView.from(driver, carriersById.get(driver.carrierId()), today,
+                        loginsById.get(driver.id())))
                 .toList();
         return new PageResponse<>(content, pageQuery.pageNumber(), pageQuery.pageSize(), page.getTotalElements());
     }
@@ -107,6 +113,15 @@ public class DriverService {
         Normalized values = Normalized.of(request);
         Carrier carrier = requireCarrierInScope(scope, request.carrierId());
         requireUnique(scope, values, id);
+        if (!Objects.equals(driver.carrierId(), request.carrierId())) {
+            // ADR-044: a driver's app login belongs to the driver's carrier (V96's composite key). Moving the
+            // driver would leave a login acting for the wrong carrier, so it is unlinked first.
+            DriverLoginPort.DriverLogin login = loginsOf(scope, List.of(id)).get(id);
+            if (login != null) {
+                throw new ConflictException("This driver has an app login (" + login.email() + ") for the current"
+                        + " carrier. Unlink or revoke it before changing the driver's carrier.");
+            }
+        }
 
         UUID actorId = auditActorProvider.requireAppUserId();
         driver.applyChanges(values.code(), values.firstName(), values.lastName(), values.documentType(),
@@ -146,7 +161,19 @@ public class DriverService {
     }
 
     private DriverView toView(CompanyScope scope, Driver driver, Carrier carrier) {
-        return DriverView.from(driver, carrier, scope.today());
+        DriverLoginPort.DriverLogin login = driver.id() == null ? null
+                : loginsOf(scope, List.of(driver.id())).get(driver.id());
+        return DriverView.from(driver, carrier, scope.today(), login);
+    }
+
+    /** A plain HashMap, for the reason {@link #carriersOf} gives: a lookup by a null id answers null. */
+    private Map<UUID, DriverLoginPort.DriverLogin> loginsOf(CompanyScope scope, List<UUID> driverIds) {
+        Map<UUID, DriverLoginPort.DriverLogin> byId = new HashMap<>();
+        List<UUID> known = driverIds.stream().filter(Objects::nonNull).toList();
+        if (logins != null && !known.isEmpty()) {
+            byId.putAll(logins.loginsOf(known, scope.companyId()));
+        }
+        return byId;
     }
 
     private Driver find(CompanyScope scope, UUID id) {

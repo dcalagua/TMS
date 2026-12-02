@@ -30,4 +30,12 @@ public interface StopServicePort {
      * schedule that adds zero is the honest reading of it.
      */
     Map<UUID, Integer> findServiceMinutes(Collection<UUID> locationIds, UUID companyId);
+
+    /**
+     * The geofence radius of each place that has one (ADR-011's circle), for the execution review
+     * (ADR-047) to tell "at the customer" from "stopped somewhere"; places without one are absent.
+     */
+    default Map<UUID, Integer> findGeofenceRadii(Collection<UUID> locationIds, UUID companyId) {
+        return Map.of();
+    }
 }

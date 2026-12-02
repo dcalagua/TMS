@@ -79,11 +79,13 @@ public class OrderSchedulingService {
     private final RouteResolutionPort routeResolutionPort;
     private final ServiceCalendarPort serviceCalendarPort;
     private final Clock clock;
+    private final OrderAttemptsReader attemptsReader;
 
     public OrderSchedulingService(TransportOrderRepository transportOrderRepository,
             OrderHoldRepository holdRepository, OriginLookupPort originLookupPort,
             DestinationLookupPort destinationLookupPort, RouteResolutionPort routeResolutionPort,
-            ServiceCalendarPort serviceCalendarPort, Clock clock) {
+            ServiceCalendarPort serviceCalendarPort, Clock clock, OrderAttemptsReader attemptsReader) {
+        this.attemptsReader = attemptsReader;
         this.transportOrderRepository = transportOrderRepository;
         this.holdRepository = holdRepository;
         this.originLookupPort = originLookupPort;
@@ -248,11 +250,13 @@ public class OrderSchedulingService {
                 orders.stream().map(TransportOrder::originId).collect(Collectors.toSet()), scope.companyId());
         Map<UUID, MasterReference> destinations = destinationLookupPort.findAllInCompany(
                 orders.stream().map(TransportOrder::destinationId).collect(Collectors.toSet()), scope.companyId());
+        Map<UUID, OrderAttempts> attempts = attemptsReader.of(scope.companyId(), orders);
         return orders.stream()
                 .map(order -> SchedulingRowView.of(order, origins.get(order.originId()),
                         destinations.get(order.destinationId()), assessed.assessments().get(order.id()),
                         assessed.activeHolds().getOrDefault(order.id(), 0L),
-                        assessed.activeBlockingHolds().getOrDefault(order.id(), 0L)))
+                        assessed.activeBlockingHolds().getOrDefault(order.id(), 0L),
+                        attempts.getOrDefault(order.id(), OrderAttempts.NONE)))
                 .toList();
     }
 
@@ -262,7 +266,7 @@ public class OrderSchedulingService {
         Set<OrderStatus> statuses = filter.status() == null ? BOARD_STATUSES : EnumSet.of(filter.status());
         return OrderSchedulingSpecifications.board(scope.companyId(), filter.orderNumber(), filter.originId(),
                 filter.serviceDateFrom(), filter.serviceDateTo(), statuses, filter.priority(), filter.customer(),
-                filter.hasHold());
+                filter.hasHold(), Boolean.TRUE.equals(filter.rescheduled()));
     }
 
     private List<TransportOrder> loadBounded(Specification<TransportOrder> specification, Sort sort) {

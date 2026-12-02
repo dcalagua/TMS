@@ -3,6 +3,7 @@ import type { LiveMapRoute, LiveMapVehicle } from "../../shared/maps/LiveFleetMa
 import type { DelayRiskTrip } from "../../shared/api/delayRiskApi";
 import { riskPercent } from "../../shared/ui/delayRisk";
 import { t } from "../../lib/i18n";
+import { fmtMinutes } from "../../lib/locale";
 
 /**
  * Lo que la pantalla «Mapa en vivo» (ADR-033) decide sin React: colores y nombres de cada estado,
@@ -170,3 +171,14 @@ export function toMapRoute(detail: LiveTripDetail | undefined): LiveMapRoute | n
   };
 }
 
+
+
+/**
+ * «Detenido N min» (retroalimentación de viajes): el servidor solo manda los minutos cuando el camión
+ * lleva 15 min o más quieto lejos de una parada en atención. `null` cuando no aplica.
+ */
+export function stoppedLabel(vehicle: { stoppedMinutes?: number | null }): string | null {
+  const minutes = vehicle.stoppedMinutes;
+  if (minutes === null || minutes === undefined || !Number.isFinite(minutes) || minutes <= 0) return null;
+  return t("Detenido {{d}}", { d: fmtMinutes(minutes) });
+}

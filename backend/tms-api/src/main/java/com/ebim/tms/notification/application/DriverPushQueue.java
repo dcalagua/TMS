@@ -85,7 +85,8 @@ public class DriverPushQueue {
             return Optional.empty();
         }
         QueuedPush push = found.get();
-        List<Target> targets = outbox.liveDevices(scope.companyId(), push.carrierId(), properties.maxDevicesPerPush());
+        List<Target> targets = outbox.liveDevices(scope.companyId(), push.carrierId(), push.tripId(),
+                properties.maxDevicesPerPush());
         if (targets.isEmpty()) {
             outbox.skip(scope.companyId(), id, NO_DEVICE, now());
             return Optional.empty();

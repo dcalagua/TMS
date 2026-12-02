@@ -968,6 +968,47 @@ export const SCOPE_DOCS: ScopeDoc[] = [
       },
     ],
   },
+  {
+    code: "integration.collection-task:write",
+    summary: "El ERP envía una deuda que el conductor cobra en una parada sin entrega (una factura anterior). TMS registra lo cobrado y no mueve dinero.",
+    exchanges: [
+      {
+        key: "collection-task",
+        title: "Enviar una tarea de cobro",
+        method: "POST",
+        path: "/collection-tasks",
+        body: {
+          externalSource: ERP_SOURCE,
+          externalReference: "FAC-F001-000456",
+          destinationCode: "TDA-SURCO",
+          customerName: "Bodega Rosita",
+          documentType: "INVOICE",
+          documentNumber: "F001-000456",
+          currency: "PEN",
+          amount: 350.0,
+          acceptedMethods: ["CASH", "TRANSFER", "YAPE_PLIN"],
+          dueDate: "2026-12-15",
+          collectFrom: "2026-12-03",
+          notes: "Cobrar antes de descargar",
+          cancelled: false,
+        },
+        responses: [
+          {
+            status: 201,
+            label: "Tarea creada (200 UPDATED o UNCHANGED si ya existía)",
+            body: { id: "5d2c1b0a-9e8f-4a7b-8c6d-1e2f3a4b5c6d", outcome: "CREATED", status: "OPEN", tripId: SHIPMENT_ID },
+          },
+        ],
+        notes: [
+          "Idempotente por externalSource + externalReference: reenviar la misma tarea la actualiza o responde UNCHANGED.",
+          "cancelled: true anula la tarea; lo ya cobrado se conserva.",
+          "documentType: INVOICE, RECEIPT, DEBIT_NOTE u OTHER. acceptedMethods: CASH, TRANSFER, YAPE_PLIN o CHECK.",
+          "tripId es el viaje pendiente al que se asignó sola (con una parada en ese destino), o null.",
+          "409 cod-feature-disabled si la empresa tiene apagadas las tareas de cobro sin entrega.",
+        ],
+      },
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------

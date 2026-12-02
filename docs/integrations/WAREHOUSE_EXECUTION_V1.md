@@ -108,12 +108,20 @@ contract does not promise that a trip can be split across loads.** That would be
 | Contract event | TMS event (outbox, webhook) | When | Status |
 |---|---|---|---|
 | `TRANSPORT_PLAN_CONFIRMED` | `SHIPMENT_CONFIRMED` | The planning run is confirmed and the trip is committed | produced today |
-| `TRANSPORT_PLAN_UPDATED` | `SHIPMENT_CHANGED` | The driver changes on a `CONFIRMED` / `READY_FOR_DISPATCH` trip (metadata `change=DRIVER`); the stop order changes before departure (`change=STOP_SEQUENCE`, ADR-034); an urgent order joins a `CONFIRMED` trip (`change=ORDER_ADDED`, ADR-037) | produced today (`TripService.announcePlanChange`, `TripSequenceOptimizationService`, `TripService.insertUrgentOrder`) |
+| `TRANSPORT_PLAN_UPDATED` | `SHIPMENT_CHANGED` | The driver changes on a `CONFIRMED` / `READY_FOR_DISPATCH` trip (metadata `change=DRIVER`); the stop order changes before departure (`change=STOP_SEQUENCE`, ADR-034); an urgent order joins a `CONFIRMED` trip (`change=ORDER_ADDED`, ADR-037); an order is rescheduled off a `CONFIRMED` / `READY_FOR_DISPATCH` trip with no warehouse dispatch (`change=ORDER_REMOVED`, metadata `orderNumber`, `reason`; ADR-043) | produced today (`TripService.announcePlanChange`, `TripSequenceOptimizationService`, `TripService.insertUrgentOrder`, `OrderTripReleaseService`) |
 | `TRANSPORT_PLAN_CANCELLED` | `SHIPMENT_CANCELLED` | A committed trip is cancelled | produced today |
 
 **The vehicle of a confirmed trip never changes**, and orders never leave one. A different plan is a
 `TRANSPORT_PLAN_CANCELLED` followed by a `TRANSPORT_PLAN_CONFIRMED` for a **new**
 `transportReference` (ADR-013 §9).
+
+**ADR-043 amendment - a rescheduled order may leave.** «Reprogramar» takes an order off a
+`CONFIRMED` or `READY_FOR_DISPATCH` trip for which no dispatch confirmation (`DISPATCH_CONFIRMED`) was
+received, unless it is the trip's last order (then the trip is cancelled instead). TMS sends
+`TRANSPORT_PLAN_UPDATED` (`change=ORDER_REMOVED`) and the plan read live no longer carries the order. A
+WMS whose load is still `DRAFT`/`PLANNED` drops the order from it; one already `LOADING` treats it as an
+operational exception, and the order shows as a discrepancy if it is dispatched anyway (ADR-013 §5). Once
+a dispatch was received the order can no longer be rescheduled.
 
 **ADR-037 amendment - an urgent order may join.** While the trip is `CONFIRMED` (nothing loaded),
 an urgent order released for the same day may be added to it; TMS sends `TRANSPORT_PLAN_UPDATED`
@@ -372,6 +380,29 @@ Informative. **A milestone never moves a TMS lifecycle.**
 
 **There is no `DISPATCH_CANCELLED`.** A WMS dispatch cannot be undone. Goods that come back are a
 return, and TMS records them as a delivery outcome and reopen (ADR-009), not as a cancelled dispatch.
+
+### 4.4 An ERP may confirm the dispatch (ADR-044)
+
+Nothing in `DISPATCH_CONFIRMED` is warehouse-specific. **Any integration credential of the company that
+holds the scope `integration.dispatch:write`** may call `POST /integration/v1/dispatch-confirmations` -
+a WMS, or an ERP that knows when the truck left (a delivery note posted, a goods issue). The rules are
+the same for every producer:
+
+- `sourceSystem` names the producer (`EWM_EBIM`, `SAPB1_PE`, `ODOO_EBIM`...); `dispatchReference` is the
+  producer's own document number (a delivery note, a goods issue); `transportReference` is
+  `trip.shipment_number`. An ERP with no warehouse code sends the origin's `external_reference` (or its
+  code) as `warehouseCode`, or accepts the `WAREHOUSE_MISMATCH` discrepancy.
+- What happens follows the company's dispatch mode exactly as in §4.3 and ADR-013 §3: `MANUAL` records and
+  reconciles, `EXTERNAL_REQUIRED` applies the dispatch, `HYBRID` applies it **only if nobody dispatched
+  first**.
+- **The driver may dispatch first (ADR-044).** In `MANUAL` and `HYBRID` the trip's driver can start the
+  trip from the carrier portal or the driver app (`dispatch_source = DRIVER`). A confirmation arriving
+  after that is a second arrival: stored, compared, `RECONCILED`, and it never moves the trip again; the
+  driver's departure time is kept and the confirmation's time is kept on the document (`DISPATCH_TIME`
+  when they differ by more than 15 minutes). In `EXTERNAL_REQUIRED` the driver cannot start a trip:
+  the confirmation is the dispatch.
+- The ERP hears the departure like a WMS does: the `TRANSPORT_PLAN_*` / shipment events of §3 and the
+  webhook `SHIPMENT_DISPATCHED`, whoever dispatched.
 
 ---
 
@@ -713,6 +744,23 @@ company's or an unknown order):
   "status": "CANCELLED", "cancelledAt": "2026-10-18T09:12:44Z",
   "cancelReason": "Cliente anuló la compra", "updatedAt": "2026-10-18T09:12:44Z" }
 ```
+
+**Redelivery orders (V95, ADR-043).** The same read carries, on an order TMS created with «Reeditar» for
+a failed or partial delivery, an additive `redelivery` block (`null` on every other order); the
+`ORDER_REDELIVERY_CREATED` webhook points at such an order:
+
+```json
+{ "orderNumber": "TO-00010011-R1", "externalSource": null, "externalReference": null,
+  "status": "READY_FOR_PLANNING", "cancelledAt": null, "cancelReason": null, "updatedAt": "2026-12-02T15:10:00Z",
+  "redelivery": { "originalOrderNumber": "TO-00010011", "originalExternalSource": "SAPB1_PE",
+    "originalExternalReference": "PED-1011", "rootOrderNumber": "TO-00010011", "attempt": 1,
+    "reasonCode": "CUSTOMER_ABSENT",
+    "lines": [ { "lineNumber": 1, "materialCode": "MAT-A", "materialDescription": "Producto A",
+                 "quantity": 4, "uom": "UN" } ] } }
+```
+
+The redelivery has its own number and no ERP key of its own: the warehouse or ERP finds its document
+through `originalExternalSource` / `originalExternalReference` and prepares only the pending lines.
 
 Reconciliation - `GET /integration/v1/orders?status=CANCELLED&updatedSince=2026-10-18T00:00:00Z&page=0&size=200`
 returns a page of the same objects ordered by `updatedAt, orderNumber`.

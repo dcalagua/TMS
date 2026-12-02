@@ -1,5 +1,6 @@
 package com.ebim.tms.fleet.application;
 
+import com.ebim.tms.shared.reference.DriverLoginPort;
 import com.ebim.tms.fleet.domain.Carrier;
 import com.ebim.tms.fleet.domain.Driver;
 import com.ebim.tms.shared.reference.DriverLicenseStatus;
@@ -36,7 +37,9 @@ public record DriverView(
         String carrierBusinessName,
         boolean active,
         OffsetDateTime createdAt,
-        OffsetDateTime updatedAt) {
+        OffsetDateTime updatedAt,
+        /** The app login of this driver (ADR-044), or null when the driver has none. */
+        DriverLoginPort.DriverLogin linkedUser) {
 
     /**
      * @param carrier the driver's carrier, already resolved by the caller (batched for lists) -
@@ -44,11 +47,17 @@ public record DriverView(
      * @param today the day the licence status is judged against
      */
     public static DriverView from(Driver driver, Carrier carrier, LocalDate today) {
+        return from(driver, carrier, today, null);
+    }
+
+    /** {@link #from(Driver, Carrier, LocalDate)} with the driver's app login (ADR-044), or null. */
+    public static DriverView from(Driver driver, Carrier carrier, LocalDate today,
+            DriverLoginPort.DriverLogin linkedUser) {
         return new DriverView(driver.id(), driver.code(), driver.firstName(), driver.lastName(), driver.fullName(),
                 driver.documentType(), driver.documentNumber(), driver.phone(), driver.licenseNumber(),
                 driver.licenseCategory(), driver.licenseExpiresOn(),
                 DriverLicenseStatus.of(driver.licenseExpiresOn(), today), driver.carrierId(),
                 carrier == null ? null : carrier.code(), carrier == null ? null : carrier.businessName(),
-                driver.active(), driver.createdAt(), driver.updatedAt());
+                driver.active(), driver.createdAt(), driver.updatedAt(), linkedUser);
     }
 }

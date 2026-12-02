@@ -130,6 +130,64 @@ class LatestPositionAdapter implements LatestPositionPort {
         return driven;
     }
 
+    /**
+     * One statement: the newest position per trip (the {@code LATERAL ... LIMIT 1} probe of
+     * {@link #latestByTrip}), the positions of the look-back window behind it with their haversine distance
+     * to it, and the earliest of those after the last one that was further than {@code radiusM}.
+     */
+    @Override
+    public Map<UUID, OffsetDateTime> stationarySinceByTrip(UUID companyId, Collection<UUID> tripIds, int radiusM,
+            int lookbackMinutes) {
+        if (tripIds == null || tripIds.isEmpty()) {
+            return Map.of();
+        }
+        List<UUID> wanted = new ArrayList<>(new LinkedHashSet<>(tripIds));
+        if (wanted.size() > MAX_TRIPS) {
+            wanted = wanted.subList(0, MAX_TRIPS);
+        }
+        Map<UUID, OffsetDateTime> since = new LinkedHashMap<>();
+        jdbc.sql("""
+                WITH latest AS (
+                    SELECT p.trip_id, p.occurred_at, p.latitude, p.longitude
+                    FROM unnest(ARRAY[:tripIds]::uuid[]) AS wanted(trip_id)
+                    CROSS JOIN LATERAL (
+                        SELECT tp.trip_id, tp.occurred_at, tp.latitude, tp.longitude
+                        FROM tms.tracking_position tp
+                        WHERE tp.company_id = :companyId AND tp.trip_id = wanted.trip_id
+                        ORDER BY tp.occurred_at DESC
+                        LIMIT 1
+                    ) p
+                ), recent AS (
+                    SELECT tp.trip_id, tp.occurred_at,
+                           2 * 6371008.8 * asin(sqrt(
+                               power(sin(radians(tp.latitude - l.latitude) / 2), 2)
+                               + cos(radians(l.latitude)) * cos(radians(tp.latitude))
+                                 * power(sin(radians(tp.longitude - l.longitude) / 2), 2))) AS meters
+                    FROM latest l
+                    JOIN tms.tracking_position tp
+                      ON tp.company_id = :companyId AND tp.trip_id = l.trip_id
+                     AND tp.occurred_at >= l.occurred_at - make_interval(mins => :lookback)
+                     AND tp.occurred_at <= l.occurred_at
+                ), moved AS (
+                    SELECT trip_id, max(occurred_at) FILTER (WHERE meters > :radius) AS last_away
+                    FROM recent GROUP BY trip_id
+                )
+                SELECT r.trip_id, min(r.occurred_at) AS since
+                FROM recent r JOIN moved m ON m.trip_id = r.trip_id
+                WHERE m.last_away IS NULL OR r.occurred_at > m.last_away
+                GROUP BY r.trip_id
+                """)
+                .param("companyId", companyId)
+                .param("tripIds", wanted)
+                .param("lookback", Math.max(1, lookbackMinutes))
+                .param("radius", (double) Math.max(1, radiusM))
+                .query((rs, n) -> Map.entry(rs.getObject("trip_id", UUID.class),
+                        rs.getObject("since", OffsetDateTime.class)))
+                .list()
+                .forEach(entry -> since.put(entry.getKey(), entry.getValue()));
+        return since;
+    }
+
     private static ReportedPosition map(ResultSet rs) throws SQLException {
         return new ReportedPosition(rs.getObject("trip_id", UUID.class),
                 rs.getObject("occurred_at", OffsetDateTime.class), rs.getBigDecimal("latitude"),
