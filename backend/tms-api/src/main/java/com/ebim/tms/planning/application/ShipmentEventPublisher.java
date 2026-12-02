@@ -15,6 +15,7 @@ import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 /**
@@ -51,9 +52,17 @@ public class ShipmentEventPublisher {
     private final AuditRecorder auditRecorder;
     private final TransportEventRecorder transportEvents;
     private final EventFanoutPort eventFanout;
+    /**
+     * The fifth audience (ADR-044): the carrier and its driver, told when a trip becomes or stays visible in
+     * the portal. Resolved lazily, because it reaches the orders module's document port and nothing that
+     * publishes a shipment event should have to be built after it.
+     */
+    private final ObjectProvider<CarrierTripAnnouncer> carrierAnnouncer;
 
     public ShipmentEventPublisher(ShipmentOutboxEventRepository outboxRepository, AuditRecorder auditRecorder,
-            TransportEventRecorder transportEvents, EventFanoutPort eventFanout) {
+            TransportEventRecorder transportEvents, EventFanoutPort eventFanout,
+            ObjectProvider<CarrierTripAnnouncer> carrierAnnouncer) {
+        this.carrierAnnouncer = carrierAnnouncer;
         this.outboxRepository = outboxRepository;
         this.auditRecorder = auditRecorder;
         this.transportEvents = transportEvents;
@@ -133,6 +142,13 @@ public class ShipmentEventPublisher {
         TransportEventType timelineType = transportEventFor(eventType);
         if (timelineType != null) {
             transportEvents.record(scope, trip.id(), tripStopId, timelineType, occurredAt, timelineNotes, detail);
+        }
+
+        if (tripStopId == null) {
+            CarrierTripAnnouncer announcer = carrierAnnouncer.getIfAvailable();
+            if (announcer != null) {
+                announcer.published(scope, trip, eventType, occurredAt);
+            }
         }
     }
 

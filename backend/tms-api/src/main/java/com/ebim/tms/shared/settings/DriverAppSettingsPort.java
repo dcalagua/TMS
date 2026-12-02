@@ -12,4 +12,21 @@ public interface DriverAppSettingsPort {
 
     /** The company's load check mode; {@link LoadCheckMode#OPTIONAL} when it has no settings row. */
     LoadCheckMode loadCheckMode(UUID companyId);
+
+    /**
+     * Whether the company lets its drivers start (dispatch) a trip from the portal or the app (ADR-044,
+     * {@code company_settings.driver_can_start_trip}); {@code true} when it has no settings row.
+     */
+    default boolean driverCanStartTrip(UUID companyId) {
+        return true;
+    }
+
+    /**
+     * Whether the company lets its drivers reorder the pending stops of a trip on the road (ADR-045,
+     * {@code company_settings.driver_stop_reorder}); {@link DriverStopReorderMode#FREE} when it has no
+     * settings row.
+     */
+    default DriverStopReorderMode driverStopReorder(UUID companyId) {
+        return DriverStopReorderMode.FREE;
+    }
 }

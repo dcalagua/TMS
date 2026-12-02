@@ -27,6 +27,9 @@ import java.util.UUID;
  * @param carrierId the carrier this caller acts for in this company (ADR-018), or null for everyone
  *     who is not a carrier user. Set, the caller sees only that carrier's trips - in the services
  *     and, through {@code tms.current_carrier_id()}, in Row Level Security
+ * @param driverId the fleet driver this caller is (ADR-044), only for a driver membership of a carrier;
+ *     null for a carrier operator and for everyone else. Set, the caller sees only the trips assigned
+ *     to that driver - in the services and, through {@code tms.current_driver_id()}, in RLS
  */
 public record CompanyScope(
         UUID companyId,
@@ -37,22 +40,49 @@ public record CompanyScope(
         String organizationCode,
         String organizationName,
         Set<Permission> permissions,
-        UUID carrierId) {
+        UUID carrierId,
+        UUID driverId) {
 
     public CompanyScope {
         permissions = Set.copyOf(permissions);
+        if (driverId != null && carrierId == null) {
+            throw new IllegalArgumentException("a driver scope is a carrier scope");
+        }
+    }
+
+    /** A scope that acts for a carrier as a whole (an operator), or for no carrier when null. */
+    public CompanyScope(UUID companyId, String companyCode, String companyName, String timeZone,
+            UUID organizationId, String organizationCode, String organizationName, Set<Permission> permissions,
+            UUID carrierId) {
+        this(companyId, companyCode, companyName, timeZone, organizationId, organizationCode, organizationName,
+                permissions, carrierId, null);
     }
 
     /** A scope that acts for no carrier: every caller except a carrier-portal user. */
     public CompanyScope(UUID companyId, String companyCode, String companyName, String timeZone,
             UUID organizationId, String organizationCode, String organizationName, Set<Permission> permissions) {
         this(companyId, companyCode, companyName, timeZone, organizationId, organizationCode, organizationName,
-                permissions, null);
+                permissions, null, null);
     }
 
     /** True for a carrier-portal user (ADR-018): their world is one carrier's trips. */
     public boolean isCarrierScoped() {
         return carrierId != null;
+    }
+
+    /** True for a driver of a carrier (ADR-044): their world is the trips assigned to them. */
+    public boolean isDriverScoped() {
+        return driverId != null;
+    }
+
+    /**
+     * The same company with no carrier, no driver and <b>no permission</b>: for a read-only check the
+     * office's view must answer (ADR-044: the dispatch readiness of a driver-started trip, which reads the
+     * fleet compliance file a carrier session never sees). Never the context of a request's own work.
+     */
+    public CompanyScope withoutCarrier() {
+        return new CompanyScope(companyId, companyCode, companyName, timeZone, organizationId, organizationCode,
+                organizationName, Set.of(), null, null);
     }
 
     public boolean has(Permission permission) {

@@ -63,6 +63,9 @@ tms:
   push:
     # Same reason (V88): tests drive DriverPushDispatchService.dispatchDue() by hand.
     dispatch-enabled: false
+  execution-review:
+    # Same reason (ADR-047): tests drive ExecutionReviewJob.reviewCompletedTrips() or recompute by hand.
+    job-enabled: false
   performance:
     read-cache:
       # Off (workstream E2): an integration test changes data and reads it back at once, and a

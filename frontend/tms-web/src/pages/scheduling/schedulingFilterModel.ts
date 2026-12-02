@@ -13,6 +13,8 @@ export interface Filters {
   hold: "" | "with" | "without";
   frequency: string;
   status: "" | Extract<OrderStatus, "NOT_READY" | "READY_FOR_PLANNING">;
+  /** «Solo reprogramados»: `"true"` o vacío (texto, porque los filtros viven en la URL). */
+  rescheduled: "" | "true";
 }
 
 function todayIso(): string {
@@ -32,7 +34,7 @@ export function defaultFilters(): Filters {
   const today = todayIso();
   return {
     originId: "", routeCode: "", serviceDateFrom: today, serviceDateTo: plusDays(today, 7), customer: "",
-    priority: "", eligibility: "", hold: "", frequency: "", status: "",
+    priority: "", eligibility: "", hold: "", frequency: "", status: "", rescheduled: "",
   };
 }
 
@@ -49,5 +51,6 @@ export function toParams(filters: Filters): SchedulingFilterParams {
     hasHold: filters.hold === "" ? undefined : filters.hold === "with",
     frequency: filters.frequency.trim() || undefined,
     status: filters.status || undefined,
+    rescheduled: filters.rescheduled === "true" ? true : undefined,
   };
 }

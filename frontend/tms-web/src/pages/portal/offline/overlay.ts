@@ -1,5 +1,5 @@
 import type {
-  PortalCashOnDelivery, PortalCollectionInput, PortalDocument, PortalIncident, PortalStop, PortalStopOrder,
+  PortalCashOnDelivery, PortalCollectionInput, PortalCollectionTask, PortalDocument, PortalIncident, PortalStop, PortalStopOrder,
   PortalTripDetail,
 } from "../../../shared/api/portalApi";
 import { STOP_TRANSITION_TARGET } from "../../../shared/api/portalApi";
@@ -46,6 +46,17 @@ export interface ShownIncident extends PortalIncident {
 export interface ShownTripDetail extends Omit<PortalTripDetail, "stops" | "incidents"> {
   stops: ShownStop[];
   incidents: ShownIncident[];
+  /**
+   * ADR-044: «Iniciar viaje» espera en la cola. El viaje se enseña ya en ruta —para que el conductor
+   * pueda marcar su primera llegada sin señal— marcado «pendiente de sincronizar».
+   */
+  startPendingSync?: boolean;
+}
+
+/** ADR-044: hay un «Iniciar viaje» de este viaje en la cola (PENDING o SENDING). */
+export function hasQueuedStart(entries: OutboxEntry[], tripId: string): boolean {
+  return entries.some((entry) => entry.tripId === tripId && entry.kind === "EXECUTION"
+    && entry.state !== "FAILED" && entry.action.type === "START");
 }
 
 /**
@@ -109,9 +120,24 @@ export function applyOutboxOverlay(detail: PortalTripDetail, entries: OutboxEntr
   }));
   const incidents: ShownIncident[] = (detail.incidents ?? []).map((incident) => ({ ...incident, pendingSync: false }));
 
-  const onTheRoad = detail.trip.status === "IN_TRANSIT";
+  // ADR-044: un «Iniciar viaje» en cola pone el viaje en ruta en lo enseñado.
+  const startQueued = executions.some((entry) => entry.action.type === "START")
+    && (detail.trip.status === "CONFIRMED" || detail.trip.status === "READY_FOR_DISPATCH");
+  const trip = startQueued
+    ? { ...detail.trip, status: "IN_TRANSIT", phase: "ON_ROAD" as const }
+    : detail.trip;
+  if (startQueued) {
+    stops = stops.map((stop) => stop.stopId === null ? stop : {
+      ...stop,
+      executionStatus: stop.executionStatus ?? "PENDING",
+      allowedExecutionTransitions: STOP_TRANSITIONS[stop.executionStatus ?? "PENDING"],
+    });
+  }
+  const startFields = startQueued ? { trip, start: null, startPendingSync: true } : {};
+  const onTheRoad = trip.status === "IN_TRANSIT";
   for (const entry of executions) {
     const action = entry.action;
+    if (action.type === "START") continue;
     if (action.type === "STOP") {
       const target = STOP_TRANSITION_TARGET[action.transition];
       stops = stops.map((stop) => stop.stopId !== action.stopId ? stop : {
@@ -158,6 +184,13 @@ export function applyOutboxOverlay(detail: PortalTripDetail, entries: OutboxEntr
           cashOnDelivery: withQueuedCollection(order.cashOnDelivery, action.input, entry.id, entry.reportedAt),
         }),
       });
+    } else if (action.type === "COLLECT_TASK") {
+      // V98: el cobro de una tarea en cola ya resta de lo que falta; su id `pending-` lo marca.
+      stops = stops.map((stop) => stop.stopId !== action.stopId || !stop.collectionTasks ? stop : {
+        ...stop,
+        collectionTasks: stop.collectionTasks.map((task) => task.taskId !== action.taskId ? task
+          : withQueuedTaskCollection(task, action.input, entry.id, entry.reportedAt)),
+      });
     } else {
       const stop = stops.find((candidate) => candidate.stopId === action.tripStopId);
       incidents.push({
@@ -169,7 +202,8 @@ export function applyOutboxOverlay(detail: PortalTripDetail, entries: OutboxEntr
   }
   for (const entry of failedExecutions) {
     const action = entry.action;
-    if (action.type === "INCIDENT") continue;
+    // V98: un cobro de tarea rechazado se ve en la hoja de sincronización, no en la parada.
+    if (action.type === "INCIDENT" || action.type === "START" || action.type === "COLLECT_TASK") continue;
     stops = stops.map((stop) => {
       if (stop.stopId !== action.stopId || stop.pendingSync) return stop;
       if (action.type === "STOP") return { ...stop, syncFailed: true };
@@ -181,14 +215,15 @@ export function applyOutboxOverlay(detail: PortalTripDetail, entries: OutboxEntr
     });
   }
 
-  if (!changed) return { ...detail, stops, incidents };
+  if (!changed) return { ...detail, ...startFields, stops, incidents };
 
   const documents = stops.flatMap((stop) => stop.documents);
   const count = (status: PortalDocument["status"]) => documents.filter((doc) => doc.status === status).length;
   return {
     ...detail,
+    ...startFields,
     trip: {
-      ...detail.trip,
+      ...trip,
       pendingCount: count("PENDING"),
       deliveredCount: count("DELIVERED"),
       rejectedCount: count("REJECTED"),
@@ -215,6 +250,24 @@ function withQueuedCollection(cod: PortalCashOnDelivery | null | undefined, inpu
     onCredit,
     remaining: Math.max(0, Math.round((cod.amount - paid - onCredit) * 100) / 100),
     collections: [...cod.collections, {
+      id: `pending-${entryId}`, kind: "COLLECTION", method: input.method, amount: input.amount,
+      reference: input.reference ?? null, collectedAt: input.collectedAt ?? reportedAt,
+      hasVoucher: Boolean(input.voucher), source: "CARRIER_PORTAL",
+    }],
+  };
+}
+
+/** V98: lo mismo para una tarea de cobro sin entrega. */
+function withQueuedTaskCollection(task: PortalCollectionTask, input: PortalCollectionInput, entryId: string,
+  reportedAt: string): PortalCollectionTask {
+  const collected = Math.round((task.collected + input.amount) * 100) / 100;
+  const remaining = Math.max(0, Math.round((task.remaining - input.amount) * 100) / 100);
+  return {
+    ...task,
+    collected,
+    remaining,
+    status: remaining === 0 ? "COLLECTED" : "PARTIAL",
+    collections: [...task.collections, {
       id: `pending-${entryId}`, kind: "COLLECTION", method: input.method, amount: input.amount,
       reference: input.reference ?? null, collectedAt: input.collectedAt ?? reportedAt,
       hasVoucher: Boolean(input.voucher), source: "CARRIER_PORTAL",

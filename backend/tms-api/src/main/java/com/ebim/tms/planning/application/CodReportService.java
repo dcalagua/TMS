@@ -9,12 +9,12 @@ import com.ebim.tms.planning.application.CodViews.OrderView;
 import com.ebim.tms.planning.application.CodViews.ReportView;
 import com.ebim.tms.planning.application.CodViews.TotalView;
 import com.ebim.tms.planning.application.CodViews.TripRowView;
-import com.ebim.tms.planning.domain.DeliveryResult;
 import com.ebim.tms.planning.domain.Trip;
 import com.ebim.tms.planning.infrastructure.CodCollectionStore;
 import com.ebim.tms.planning.infrastructure.CodCollectionStore.CollectionRow;
 import com.ebim.tms.planning.infrastructure.CodCollectionStore.HandoverRow;
 import com.ebim.tms.planning.infrastructure.CodCollectionStore.OrderRow;
+import com.ebim.tms.planning.infrastructure.CodCollectionStore.TaskRow;
 import com.ebim.tms.planning.infrastructure.CodCollectionStore.TripRow;
 import com.ebim.tms.planning.infrastructure.TripRepository;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
@@ -27,7 +27,10 @@ import com.ebim.tms.shared.reference.DriverLookupPort;
 import com.ebim.tms.shared.reference.DriverReference;
 import com.ebim.tms.shared.reference.OrderReferencePort;
 import com.ebim.tms.shared.reference.OrderReferencePort.OrderCostReference;
+import com.ebim.tms.shared.reference.DestinationLookupPort;
+import com.ebim.tms.shared.reference.MasterReference;
 import com.ebim.tms.shared.security.CompanyScope;
+import com.ebim.tms.shared.settings.CashOnDeliverySettingsPort;
 import java.math.BigDecimal;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -68,11 +71,16 @@ public class CodReportService {
     private final DriverLookupPort drivers;
     private final CarrierLookupPort carriers;
     private final AuditActorProvider actors;
+    private final CashOnDeliverySettingsPort settings;
+    private final DestinationLookupPort destinations;
 
     @SuppressWarnings("java:S107")
     public CodReportService(CodCollectionStore store, TripRepository trips, TripViewAssembler assembler,
             CashOnDeliveryLookupPort terms, OrderReferencePort orders, DriverLookupPort drivers,
-            CarrierLookupPort carriers, AuditActorProvider actors) {
+            CarrierLookupPort carriers, AuditActorProvider actors, CashOnDeliverySettingsPort settings,
+            DestinationLookupPort destinations) {
+        this.settings = settings;
+        this.destinations = destinations;
         this.store = store;
         this.trips = trips;
         this.assembler = assembler;
@@ -86,7 +94,8 @@ public class CodReportService {
     @Transactional(readOnly = true)
     public ReportView report(CompanyScope scope, KpiFilter filter, UUID carrierId, UUID driverId) {
         KpiRange range = KpiRange.of(scope, filter);
-        List<TripRow> rows = store.tripRows(scope.companyId(), range.from(), range.to(), carrierId, driverId);
+        List<TripRow> rows = store.tripRows(scope.companyId(), range.from(), range.to(), carrierId, driverId,
+                onFailed(scope));
         Map<UUID, String> driverNames = driverNames(scope, rows.stream().map(TripRow::driverId));
         Map<UUID, String> carrierNames = carrierNames(scope, rows.stream().map(TripRow::carrierId));
         List<TripRowView> views = rows.stream().map(row -> toView(row, driverNames, carrierNames)).toList();
@@ -102,7 +111,8 @@ public class CodReportService {
                 row.paid(), row.credit(), covered, covered.subtract(row.due()), row.handedIn(),
                 row.handoverId() == null ? null
                         : new HandoverSummaryView(row.handoverId(), row.handoverStatus(), row.handedAmount(),
-                                row.handoverDifference()));
+                                row.handoverDifference()),
+                row.tasks(), row.flagged(), row.uncounted());
     }
 
     /** Per currency: sums, and how many trips still owe a count or show a difference. */
@@ -117,8 +127,11 @@ public class CodReportService {
                         .map(row -> row.handover().handedAmount()).reduce(BigDecimal.ZERO, BigDecimal::add),
                 group.stream().filter(row -> row.handover() != null && "PENDING".equals(row.handover().status()))
                         .count(),
-                group.stream().filter(row -> row.handover() == null && row.toHandIn().signum() > 0).count(),
-                group.stream().filter(row -> row.difference().signum() != 0).count())));
+                // V98 (E11): a trip still owes a count while cash is in none - a supplementary one included.
+                group.stream().filter(row -> row.uncounted().signum() > 0
+                        && (row.handover() == null || !"PENDING".equals(row.handover().status()))).count(),
+                group.stream().filter(row -> row.difference().signum() != 0).count(),
+                group.stream().mapToLong(TripRowView::flaggedCollections).sum())));
         return totals;
     }
 
@@ -142,7 +155,12 @@ public class CodReportService {
         Map<UUID, TripStopView> stopByDestination = plan.stops().stream()
                 .collect(Collectors.toMap(TripStopView::destinationId, Function.identity(), (left, right) -> left));
         Map<UUID, List<CollectionRow>> collectionsByOrder = collections.stream()
+                .filter(row -> row.orderId() != null)
                 .collect(Collectors.groupingBy(CollectionRow::orderId));
+        boolean onFailed = onFailed(scope);
+        // V98: what this trip owes per order (each order counted once, E14) and its flagged payments (E15).
+        Map<UUID, OrderRow> dueByOrder = store.orderRows(companyId, null, null, null, null, tripId, onFailed).stream()
+                .collect(Collectors.toMap(OrderRow::orderId, Function.identity(), (left, right) -> left));
 
         Set<UUID> unknown = new HashSet<>(collectionsByOrder.keySet());
         unknown.removeAll(assignmentByOrder.keySet());
@@ -163,9 +181,12 @@ public class CodReportService {
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
             BigDecimal credit = rows.stream().filter(row -> !row.method().isMoney()).map(CollectionRow::amount)
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
-            boolean handedOver = delivery != null
-                    && (delivery.result() == DeliveryResult.DELIVERED || delivery.result() == DeliveryResult.PARTIAL);
+            String result = delivery == null || delivery.result() == null ? null : delivery.result().name();
+            boolean resolved = result != null && !"NOT_ATTEMPTED".equals(result)
+                    && (!"FAILED".equals(result) || !rows.isEmpty());
             BigDecimal expected = term == null ? null : term.amount();
+            OrderRow due = dueByOrder.get(orderId);
+            BigDecimal dueOnTrip = due == null ? null : due.due();
             orderViews.add(new OrderView(orderId,
                     assignment != null ? assignment.orderNumber() : reference == null ? null : reference.orderNumber(),
                     assignment != null ? assignment.customerName() : reference == null ? null : reference.customerName(),
@@ -175,8 +196,9 @@ public class CodReportService {
                     delivery == null || delivery.result() == null ? null : delivery.result().name(),
                     term != null ? term.currency() : rows.get(0).currency(),
                     expected, term == null ? List.of() : term.acceptedMethods(), paid, credit,
-                    handedOver ? paid.add(credit).subtract(expected == null ? BigDecimal.ZERO : expected) : null,
-                    rows.stream().map(CodReportService::toView).toList()));
+                    resolved && dueOnTrip != null ? paid.add(credit).subtract(dueOnTrip) : null,
+                    rows.stream().map(row -> toView(row, flagged(row, result, onFailed))).toList(), dueOnTrip,
+                    due == null ? 0 : due.flagged()));
         }
         orderViews.sort(Comparator.comparing((OrderView view) -> view.stopSequence() == null ? Integer.MAX_VALUE
                 : view.stopSequence()).thenComparing(view -> view.orderNumber() == null ? "" : view.orderNumber()));
@@ -186,15 +208,25 @@ public class CodReportService {
                 .collect(Collectors.groupingBy(HandoverRow::currency, LinkedHashMap::new, Collectors.toList()));
         Set<String> currencies = new java.util.TreeSet<>(handoversByCurrency.keySet());
         orderViews.forEach(view -> currencies.add(view.currency()));
+        // V98: the tasks on this trip or collected on it, and their payments here.
+        List<CodViews.TaskLineView> taskViews = taskLines(scope, tripId, collections, plan);
+        taskViews.forEach(view -> currencies.add(view.currency()));
         List<HandInView> handIn = new ArrayList<>();
         for (String currency : currencies) {
             List<HandoverRow> history = handoversByCurrency.getOrDefault(currency, List.of());
-            HandoverRow live = history.stream().filter(row -> !"REJECTED".equals(row.status())).findFirst()
-                    .orElse(null);
-            handIn.add(new HandInView(currency, store.handedInNet(companyId, tripId, currency).max(BigDecimal.ZERO),
-                    live == null ? null : toView(live, actor),
+            HandoverRow live = history.stream().filter(row -> "PENDING".equals(row.status())).findFirst()
+                    .orElse(history.stream().filter(row -> "CONFIRMED".equals(row.status()))
+                            .max(Comparator.comparingInt(HandoverRow::supplementNumber)).orElse(null));
+            BigDecimal expectedNow = store.handedInNet(companyId, tripId, currency).max(BigDecimal.ZERO);
+            BigDecimal counted = history.stream().filter(row -> !"REJECTED".equals(row.status()))
+                    .map(HandoverRow::expectedAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+            handIn.add(new HandInView(currency, expectedNow, live == null ? null : toView(live, actor),
                     history.stream().filter(row -> "REJECTED".equals(row.status())).map(row -> toView(row, actor))
-                            .toList()));
+                            .toList(),
+                    counted, expectedNow.subtract(counted).max(BigDecimal.ZERO),
+                    history.stream().filter(row -> "CONFIRMED".equals(row.status()))
+                            .sorted(Comparator.comparingInt(HandoverRow::supplementNumber))
+                            .map(row -> toView(row, actor)).toList()));
         }
 
         TripView view = plan.trip();
@@ -202,7 +234,51 @@ public class CodReportService {
         String carrierName = view.carrierName() != null ? view.carrierName()
                 : carrierNames(scope, java.util.stream.Stream.of(carrierId)).get(carrierId);
         return new CodViews.TripDetailView(trip.id(), trip.shipmentNumber(), trip.planningDate(), trip.status().name(),
-                view.driverId(), view.driverName(), carrierId, carrierName, orderViews, handIn);
+                view.driverId(), view.driverName(), carrierId, carrierName, orderViews, handIn, taskViews);
+    }
+
+    /** The collection tasks of one trip's detail (V98), with this trip's payments of each. */
+    private List<CodViews.TaskLineView> taskLines(CompanyScope scope, UUID tripId, List<CollectionRow> collections,
+            TripDetailView plan) {
+        List<TaskRow> rows = store.taskRows(scope.companyId(), null, null, null, null, tripId);
+        if (rows.isEmpty()) {
+            return List.of();
+        }
+        Map<UUID, List<CollectionRow>> byTask = collections.stream().filter(CollectionRow::isTask)
+                .collect(Collectors.groupingBy(CollectionRow::collectionTaskId));
+        Map<UUID, MasterReference> places = destinations.findAllInCompany(
+                rows.stream().map(TaskRow::destinationId).collect(Collectors.toSet()), scope.companyId());
+        Map<UUID, TripStopView> stopByDestination = plan.stops().stream()
+                .collect(Collectors.toMap(TripStopView::destinationId, Function.identity(), (left, right) -> left));
+        List<CodViews.TaskLineView> views = new ArrayList<>();
+        for (TaskRow row : rows) {
+            BigDecimal collected = row.here().add(row.elsewhere());
+            TripStopView stop = stopByDestination.get(row.destinationId());
+            MasterReference place = places.get(row.destinationId());
+            views.add(new CodViews.TaskLineView(row.taskId(), row.customerName(), row.documentType(),
+                    row.documentNumber(), place == null ? null : place.name(), stop == null ? null : stop.id(),
+                    stop == null ? null : stop.sequence(), row.currency(), row.amount(), row.here(), row.elsewhere(),
+                    row.amount().subtract(collected).max(BigDecimal.ZERO),
+                    CollectionTaskViews.statusOf(row.taskStatus(), row.amount(), collected), row.assignedHere(),
+                    byTask.getOrDefault(row.taskId(), List.of()).stream().map(collection -> toView(collection, false))
+                            .toList()));
+        }
+        return views;
+    }
+
+    /** E15: an order's payment whose delivery here is no longer handed over (and not an allowed failed one). */
+    static boolean flagged(CollectionRow row, String deliveryResult, boolean collectOnFailedDelivery) {
+        if (row.orderId() == null || !"COLLECTION".equals(row.kind())) {
+            return false;
+        }
+        if ("DELIVERED".equals(deliveryResult) || "PARTIAL".equals(deliveryResult)) {
+            return false;
+        }
+        return !("FAILED".equals(deliveryResult) && collectOnFailedDelivery);
+    }
+
+    private boolean onFailed(CompanyScope scope) {
+        return settings.cashOnDeliverySettings(scope.companyId()).collectOnFailedDelivery();
     }
 
     /**
@@ -214,9 +290,13 @@ public class CodReportService {
     public KpiExportFile export(CompanyScope scope, KpiFilter filter, UUID carrierId, UUID driverId) {
         KpiRange range = KpiRange.of(scope, filter);
         UUID companyId = scope.companyId();
-        List<OrderRow> rows = store.orderRows(companyId, range.from(), range.to(), carrierId, driverId, null);
-        Map<UUID, String> driverNames = driverNames(scope, rows.stream().map(OrderRow::driverId));
-        Map<UUID, String> carrierNames = carrierNames(scope, rows.stream().map(OrderRow::carrierId));
+        List<OrderRow> rows = store.orderRows(companyId, range.from(), range.to(), carrierId, driverId, null,
+                onFailed(scope));
+        List<TaskRow> taskRows = store.taskRows(companyId, range.from(), range.to(), carrierId, driverId, null);
+        Map<UUID, String> driverNames = driverNames(scope, java.util.stream.Stream.concat(
+                rows.stream().map(OrderRow::driverId), taskRows.stream().map(TaskRow::driverId)));
+        Map<UUID, String> carrierNames = carrierNames(scope, java.util.stream.Stream.concat(
+                rows.stream().map(OrderRow::carrierId), taskRows.stream().map(TaskRow::carrierId)));
         Map<UUID, OrderCostReference> references = new HashMap<>();
         List<UUID> orderIds = rows.stream().map(OrderRow::orderId).distinct().toList();
         for (int from = 0; from < orderIds.size(); from += 2000) {
@@ -225,14 +305,16 @@ public class CodReportService {
         }
         List<String> header = List.of("planningDate", "shipmentNumber", "driver", "carrier", "orderNumber",
                 "customerReference", "customerName", "deliveryResult", "currency", "expected", "cash", "transfer",
-                "yapePlin", "check", "credit", "paid", "covered", "difference", "references", "lastCollectedAt");
+                "yapePlin", "check", "credit", "paid", "covered", "difference", "references", "lastCollectedAt",
+                "kind", "documentType", "documentNumber", "dueOnTrip", "flaggedCollections");
         List<List<String>> lines = new ArrayList<>();
         for (OrderRow row : rows) {
             OrderCostReference reference = references.get(row.orderId());
             BigDecimal paid = row.cash().add(row.transfer()).add(row.wallet()).add(row.cheque());
             BigDecimal covered = paid.add(row.credit());
-            boolean handedOver = "DELIVERED".equals(row.deliveryResult()) || "PARTIAL".equals(row.deliveryResult());
-            BigDecimal difference = handedOver && row.expected() != null ? covered.subtract(row.expected()) : null;
+            boolean resolved = row.deliveryResult() != null && !"NOT_ATTEMPTED".equals(row.deliveryResult())
+                    && (!"FAILED".equals(row.deliveryResult()) || covered.signum() != 0);
+            BigDecimal difference = resolved && row.due() != null ? covered.subtract(row.due()) : null;
             lines.add(java.util.Arrays.asList(String.valueOf(row.planningDate()), row.shipmentNumber(),
                     driverNames.get(row.driverId()), carrierNames.get(row.carrierId()),
                     reference == null ? null : reference.orderNumber(),
@@ -240,7 +322,19 @@ public class CodReportService {
                     reference == null ? null : reference.customerName(), row.deliveryResult(), row.currency(),
                     plain(row.expected()), plain(row.cash()), plain(row.transfer()), plain(row.wallet()),
                     plain(row.cheque()), plain(row.credit()), plain(paid), plain(covered), plain(difference),
-                    row.references(), row.lastCollectedAt() == null ? null : DATE_TIME.format(row.lastCollectedAt())));
+                    row.references(), row.lastCollectedAt() == null ? null : DATE_TIME.format(row.lastCollectedAt()),
+                    "ORDER", null, null, plain(row.due()), String.valueOf(row.flagged())));
+        }
+        // V98 (ADR-046): the collection tasks collected on (or assigned to) the range's trips, one row each.
+        for (TaskRow row : taskRows) {
+            BigDecimal paid = row.cash().add(row.transfer()).add(row.wallet()).add(row.cheque());
+            lines.add(java.util.Arrays.asList(String.valueOf(row.planningDate()), row.shipmentNumber(),
+                    driverNames.get(row.driverId()), carrierNames.get(row.carrierId()), null, null, row.customerName(),
+                    null, row.currency(), plain(row.amount()), plain(row.cash()), plain(row.transfer()),
+                    plain(row.wallet()), plain(row.cheque()), plain(BigDecimal.ZERO), plain(paid), plain(row.here()),
+                    null, row.references(),
+                    row.lastCollectedAt() == null ? null : DATE_TIME.format(row.lastCollectedAt()), "TASK",
+                    row.documentType(), row.documentNumber(), plain(row.here()), "0"));
         }
         return new KpiExportFile("tms-cobranza-" + range.from() + "-to-" + range.to() + ".csv",
                 DelimitedTextWriter.write(header, lines));
@@ -250,15 +344,16 @@ public class CodReportService {
         return amount == null ? null : amount.toPlainString();
     }
 
-    private static CollectionView toView(CollectionRow row) {
+    private static CollectionView toView(CollectionRow row, boolean flagged) {
         return new CollectionView(row.id(), row.kind(), row.method(), row.currency(), row.amount(), row.reference(),
-                row.notes(), row.reason(), row.collectedAt(), row.source(), row.hasVoucher());
+                row.notes(), row.reason(), row.collectedAt(), row.source(), row.hasVoucher(), flagged,
+                row.collectionTaskId());
     }
 
     private static HandoverView toView(HandoverRow row, UUID actor) {
         return new HandoverView(row.id(), row.currency(), row.expectedAmount(), row.handedAmount(), row.difference(),
                 row.status(), row.notes(), row.recordedAt(), actor != null && actor.equals(row.recordedBy()),
-                row.confirmedAt(), row.rejectedAt(), row.rejectionReason(), row.version());
+                row.confirmedAt(), row.rejectedAt(), row.rejectionReason(), row.version(), row.supplementNumber());
     }
 
     private Map<UUID, String> driverNames(CompanyScope scope, java.util.stream.Stream<UUID> ids) {

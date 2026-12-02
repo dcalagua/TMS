@@ -35,4 +35,6 @@ public record AdministeredUserRow(
         /** The carrier this membership acts for (ADR-018), or null. */
         UUID carrierId,
         /** Whether the profile has its Supabase Auth account linked - without one the person cannot sign in. */
-        boolean accountLinked) {}
+        boolean accountLinked,
+        /** The fleet driver this carrier membership is (ADR-044), or null. */
+        UUID driverId) {}

@@ -119,6 +119,32 @@ class OrderUpsertReleaseIntegrationTest {
     }
 
     @Test
+    @DisplayName("V98 (E16): a re-send that changes only the cashOnDelivery block answers UPDATED, not UNCHANGED")
+    void aCashOnDeliveryOnlyChangeIsUpdated() throws Exception {
+        String reference = "PED-" + UUID.randomUUID();
+        upsert(withCod(body(reference, "NORMAL", true), "100.00")).andExpect(status().isCreated());
+        long version = version(reference);
+
+        upsert(withCod(body(reference, "NORMAL", false), "100.00"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.outcome").value("UNCHANGED"));
+        upsert(withCod(body(reference, "NORMAL", false), "120.00"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.outcome").value("UPDATED"))
+                .andExpect(jsonPath("$.status").value("READY_FOR_PLANNING"));
+
+        // The order itself was not rewritten: only its terms changed.
+        assertThat(version(reference)).isEqualTo(version);
+        assertThat(queryString("SELECT cod.amount::text FROM tms.order_cash_on_delivery cod JOIN tms.transport_order o"
+                + " ON o.id = cod.order_id WHERE o.external_reference = '" + reference + "'")).isEqualTo("120.00");
+    }
+
+    private static String withCod(String body, String amount) {
+        return body.replace("\"markReadyForPlanning\"", "\"cashOnDelivery\": {\"currency\": \"PEN\", \"amount\": "
+                + amount + ", \"acceptedMethods\": [\"CASH\"]},\n  \"markReadyForPlanning\"");
+    }
+
+    @Test
     @DisplayName("a relevant change from the ERP does un-release the order, so the release is judged again")
     void aRelevantChangeUnreleases() throws Exception {
         String reference = "PED-" + UUID.randomUUID();

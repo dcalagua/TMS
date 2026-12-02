@@ -6,11 +6,12 @@ import {
 } from "@mui/material";
 import { CheckRounded, PersonAddRounded, PersonRounded } from "@mui/icons-material";
 import { fetchCarriers } from "../../shared/api/carriersApi";
+import { fetchDrivers } from "../../shared/api/driversApi";
 import { applyApiFieldErrors } from "../../shared/api/formErrors";
 import type { ApiError } from "../../shared/api/httpClient";
 import {
   fetchAssignableRoles, inviteUser, updateUserProfile, updateUserRoles,
-  rolesForMembership, type AdministeredUserView,
+  needsDriver, rolesForMembership, selectCarrierRole, type AdministeredUserView,
 } from "../../shared/api/administrationApi";
 import { ActiveBadge, FormDrawer, FormRow, FormSection } from "../../shared/ui/components";
 import { t } from "../../lib/i18n";
@@ -26,6 +27,8 @@ interface UserFormValues {
   roleCodes: string[];
   /** `""` = membresía de oficina. Solo se elige al invitar. */
   carrierId: string;
+  /** ADR-044: el conductor de la flota de un `CARRIER_DRIVER`; `""` para un operador. */
+  driverId: string;
 }
 
 interface UserFormDrawerProps {
@@ -37,7 +40,7 @@ interface UserFormDrawerProps {
   onSaved: (invited?: AdministeredUserView) => void;
 }
 
-const KNOWN_FIELDS = new Set<keyof UserFormValues>(["email", "fullName", "roleCodes", "carrierId"]);
+const KNOWN_FIELDS = new Set<keyof UserFormValues>(["email", "fullName", "roleCodes", "carrierId", "driverId"]);
 
 /**
  * Invitar a alguien a esta empresa, o cambiarle el nombre y los roles.
@@ -77,16 +80,27 @@ export function UserFormDrawer({ companyId, user, onClose, onSaved }: UserFormDr
       fullName: user?.fullName ?? "",
       roleCodes: user?.roleCodes ?? [],
       carrierId: user?.carrierId ?? "",
+      driverId: user?.driverId ?? "",
     },
   });
 
   const carrierId = useWatch({ control, name: "carrierId" });
+  const driverId = useWatch({ control, name: "driverId" });
+  const roleCodes = useWatch({ control, name: "roleCodes" });
   const carrierScoped = carrierId !== "";
   const roles = rolesForMembership(rolesQuery.data ?? [], carrierScoped);
+  // ADR-044: con un rol de conductor, la membresía se liga a un conductor de la flota de ese transportista.
+  const driverScoped = carrierScoped && needsDriver(rolesQuery.data ?? [], roleCodes);
+  const driversQuery = useQuery({
+    queryKey: ["drivers-for-user", companyId, carrierId],
+    queryFn: ({ signal }) => fetchDrivers({ companyId, carrierId, active: true, size: 200, signal }),
+    enabled: driverScoped,
+  });
 
   /** Cambiar de oficina a transportista (o al revés) deja fuera los roles de la otra familia. */
   function changeCarrier(next: string) {
     setValue("carrierId", next, { shouldDirty: true });
+    setValue("driverId", "", { shouldDirty: true });
     const allowed = new Set(rolesForMembership(rolesQuery.data ?? [], next !== "").map((role) => role.code));
     setValue("roleCodes", getValues("roleCodes").filter((code) => allowed.has(code)), { shouldDirty: true });
   }
@@ -97,13 +111,20 @@ export function UserFormDrawer({ companyId, user, onClose, onSaved }: UserFormDr
       setFormError(t("Selecciona al menos un rol"));
       return;
     }
+    const asDriver = values.carrierId !== "" && needsDriver(rolesQuery.data ?? [], values.roleCodes);
+    if (asDriver && values.driverId === "") {
+      setError("driverId", { message: t("Elige el conductor de la flota") });
+      setFormError(t("Un conductor del transportista se liga a un conductor de la flota."));
+      return;
+    }
 
     try {
       if (isEdit) {
         // Dos llamadas y no una: el nombre y los roles son endpoints distintos porque son
         // decisiones distintas — corregir cómo se llama alguien no es cambiar lo que puede hacer.
         await updateUserProfile(companyId, user.membershipId, values.fullName.trim());
-        await updateUserRoles(companyId, user.membershipId, values.roleCodes);
+        await updateUserRoles(companyId, user.membershipId, values.roleCodes,
+          user.carrierId ? (asDriver ? values.driverId : null) : undefined);
         onSaved();
       } else {
         const invited = await inviteUser(companyId, {
@@ -111,6 +132,7 @@ export function UserFormDrawer({ companyId, user, onClose, onSaved }: UserFormDr
           fullName: values.fullName.trim(),
           roleCodes: values.roleCodes,
           carrierId: values.carrierId || null,
+          driverId: asDriver ? values.driverId : null,
         });
         onSaved(invited);
       }
@@ -171,7 +193,7 @@ export function UserFormDrawer({ companyId, user, onClose, onSaved }: UserFormDr
 
         <FormSection
           title={t("Transportista")}
-          help={t("Solo para usuarios de un transportista: entran al portal y ven únicamente los viajes despachados de ese transportista.")}
+          help={t("Solo para usuarios de un transportista: entran al portal y ven únicamente los viajes de ese transportista (un conductor, solo los suyos).")}
         >
           {isEdit ? (
             <Typography variant="body2">
@@ -194,8 +216,30 @@ export function UserFormDrawer({ companyId, user, onClose, onSaved }: UserFormDr
           )}
           {carrierScoped && (
             <Alert severity="info" sx={{ mt: 1 }}>
-              {t("Solo se ofrecen roles de transportista: un usuario de transportista no puede tener roles de oficina.")}
+              {t("Solo se ofrecen roles de transportista: un usuario de transportista no puede tener roles de oficina. Un operador ve todos los viajes del transportista; un conductor, solo los suyos.")}
             </Alert>
+          )}
+          {driverScoped && (
+            <TextField
+              select size="small" fullWidth label={t("Conductor de la flota")} required sx={{ mt: 1.5 }}
+              value={driverId}
+              onChange={(e) => setValue("driverId", e.target.value, { shouldDirty: true, shouldValidate: false })}
+              error={Boolean(errors.driverId) || driversQuery.isError}
+              helperText={errors.driverId?.message
+                ?? (driversQuery.isError ? t("No se pudo cargar la lista de conductores.") : t("Verá solo los viajes asignados a este conductor."))}
+            >
+              <MenuItem value="" disabled>{t("Elige un conductor")}</MenuItem>
+              {(driversQuery.data?.content ?? []).map((driver) => {
+                const takenBy = driver.linkedUser && driver.linkedUser.membershipId !== user?.membershipId
+                  ? driver.linkedUser : null;
+                return (
+                  <MenuItem key={driver.id} value={driver.id} disabled={takenBy !== null}>
+                    {driver.fullName} ({driver.code})
+                    {takenBy && ` · ${t("ya ligado a {{email}}", { email: takenBy.email })}`}
+                  </MenuItem>
+                );
+              })}
+            </TextField>
           )}
         </FormSection>
 
@@ -220,8 +264,9 @@ export function UserFormDrawer({ companyId, user, onClose, onSaved }: UserFormDr
                         disabled={!role.assignable || user?.organizationWide}
                         checked={field.value.includes(role.code)}
                         onChange={(e) => {
+                          // ADR-044: operador o conductor, nunca los dos: marcar uno desmarca el otro ámbito.
                           const next = e.target.checked
-                            ? [...field.value, role.code]
+                            ? (carrierScoped ? selectCarrierRole(rolesQuery.data ?? [], field.value, role.code) : [...field.value, role.code])
                             : field.value.filter((code) => code !== role.code);
                           field.onChange(next);
                         }}

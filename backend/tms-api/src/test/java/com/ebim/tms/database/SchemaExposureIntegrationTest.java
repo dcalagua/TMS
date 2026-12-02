@@ -138,6 +138,14 @@ class SchemaExposureIntegrationTest {
             "order_cash_on_delivery", "cod_collection", "cod_handover",
             // V94: order types and per-origin shipment numbering (ADR-042).
             "order_type", "origin_shipment_numbering",
+            // V95: the reschedule history of an order (ADR-043).
+            "order_reschedule",
+            // V97: the driver's stop order proposals (ADR-045).
+            "stop_sequence_proposal",
+            // V98: collection tasks - debts collected at a stop without a delivery (ADR-046).
+            "collection_task",
+            // V99: the trip execution review (ADR-047). Derived and replaced whole: the full grant.
+            "trip_execution_review", "trip_execution_finding",
             // V56: MasterAdmin commercial entitlements. Same posture as V51 - owner only, tms_app holds
             // no grant and a deny-all policy; the scoped read goes through a SECURITY DEFINER function.
             "platform_entitlement_applied", "platform_entitlement_audit", "platform_entitlement_jti",
@@ -237,7 +245,15 @@ class SchemaExposureIntegrationTest {
             // V93: cash on delivery (ADR-041).
             "order_cash_on_delivery", "cod_collection", "cod_handover",
             // V94: order types and per-origin shipment numbering (ADR-042).
-            "order_type", "origin_shipment_numbering");
+            "order_type", "origin_shipment_numbering",
+            // V95: the reschedule history of an order (ADR-043).
+            "order_reschedule",
+            // V97: the driver's stop order proposals (ADR-045).
+            "stop_sequence_proposal",
+            // V98: collection tasks (ADR-046).
+            "collection_task",
+            // V99: the trip execution review (ADR-047; a carrier session sees none of it).
+            "trip_execution_review", "trip_execution_finding");
 
     /**
      * The only tables allowed to carry a {@code company_id} and <em>not</em> the tenant policy.
@@ -449,7 +465,11 @@ class SchemaExposureIntegrationTest {
                                   -- V88: the portal registers phones and attaches incident videos.
                                   'push_device', 'trip_exception_evidence',
                                   -- V93: the portal reads the order's COD terms and records collections.
-                                  'order_cash_on_delivery', 'cod_collection', 'cod_handover']) AS t(name)
+                                  'order_cash_on_delivery', 'cod_collection', 'cod_handover',
+                                  -- V97 (ADR-045): the driver's stop order proposals.
+                                  'stop_sequence_proposal',
+                                  -- V98: the portal reads its trips' collection tasks (ADR-046).
+                                  'collection_task']) AS t(name)
                 WHERE NOT EXISTS (SELECT 1 FROM pg_policies p
                                    WHERE p.schemaname = 'tms' AND p.tablename = t.name
                                      AND p.policyname = 'p_carrier_scope' AND p.permissive = 'RESTRICTIVE')
@@ -590,6 +610,12 @@ class SchemaExposureIntegrationTest {
         withheld.put("cod_handover", List.of("DELETE"));
         withheld.put("order_type", List.of("DELETE"));
         withheld.put("origin_shipment_numbering", List.of("DELETE"));
+        // V95: the reschedule history is append-only (ADR-043).
+        withheld.put("order_reschedule", List.of("UPDATE", "DELETE"));
+        // V97: what a driver proposed never changes; only the decision columns are granted (ADR-045).
+        withheld.put("stop_sequence_proposal", List.of("UPDATE", "DELETE"));
+        // V98: a collection task is cancelled, never deleted (ADR-046).
+        withheld.put("collection_task", List.of("DELETE"));
         // Canonical location replaced these; they are read-only projections now (V23).
         withheld.put("origin", List.of("INSERT", "UPDATE", "DELETE"));
         withheld.put("destination", List.of("INSERT", "UPDATE", "DELETE"));

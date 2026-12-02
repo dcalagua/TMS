@@ -14,8 +14,9 @@ import org.springframework.stereotype.Component;
 /**
  * Where planning rings the driver (V88, ADR-039) - one place, so every trigger asks the same question
  * first: <b>can the carrier see this trip?</b> A push that opens to "trip not found" is worse than none,
- * so a trip rings its carrier only once the portal shows it (ADR-018 section 3: not DRAFT or CANCELLED,
- * and a current warehouse dispatch on file).
+ * so a trip rings its carrier only once the portal shows it (ADR-044: CONFIRMED, READY_FOR_DISPATCH,
+ * IN_TRANSIT or COMPLETED, with or without a warehouse dispatch). Who is rung - the carrier's operators and
+ * the trip's assigned driver, never another driver of the carrier - is decided when the push is sent.
  *
  * <p>Everything here runs in the caller's transaction and never fails it: {@link DriverPushPublisher}
  * queues in a savepoint and swallows its own failures.
@@ -35,11 +36,14 @@ public class DriverPushTrigger {
         this.portalTrips = portalTrips;
     }
 
-    /** A warehouse dispatch made the trip visible in the portal: «Nuevo viaje». Rings once per trip and carrier. */
+    /**
+     * The trip is visible in the portal (ADR-044: confirmed, a driver assigned, or dispatched by any source):
+     * «Nuevo viaje». Rings once per trip, carrier and assigned driver.
+     */
     public void tripVisibleToCarrier(CompanyScope scope, Trip trip, OffsetDateTime at) {
         if (visible(scope, trip)) {
-            publisher.publish(scope, DriverPush.tripDispatched(trip.carrierId(), trip.id(), trip.shipmentNumber(),
-                    trip.stops().size(), at));
+            publisher.publish(scope, DriverPush.tripDispatched(trip.carrierId(), trip.driverId(), trip.id(),
+                    trip.shipmentNumber(), trip.stops().size(), at));
         }
     }
 

@@ -152,7 +152,9 @@ function PortalShell({ allowed }: { allowed: boolean }) {
               {selected?.carrierName ?? t("Portal del transportista")}
             </Typography>
             <Typography noWrap color="text.secondary" sx={{ display: "block", lineHeight: 1.25, fontSize: 13 }}>
-              {selected?.name ?? ""}
+              {selected?.driverId
+                ? [selected.name, t("Conductor: {{name}}", { name: selected.driverName ?? "" })].filter(Boolean).join(" · ")
+                : selected?.name ?? ""}
             </Typography>
           </Box>
           <PositionSharingChip />

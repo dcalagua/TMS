@@ -192,14 +192,30 @@ export function downloadTripLoadCheckPhoto(companyId: string, tripId: string,
   return apiDownload(`/planning/trips/${tripId}/load-check/photo`, { companyId, signal })
 }
 
+/**
+ * La configuración de la app del conductor (V82, ADR-044). `driverCanStartTrip`: si el conductor puede
+ * iniciar el viaje desde el portal o la app (empresas en MANUAL o HYBRID). Por defecto, sí.
+ */
+export interface DriverAppSettings {
+  loadCheckMode: LoadCheckMode
+  /** Ausente en un servidor anterior a ADR-044. */
+  driverCanStartTrip?: boolean
+  /**
+   * ADR-045: si el conductor puede reordenar sus paradas pendientes en ruta - FREE (por defecto: se aplica),
+   * APPROVAL (propone y la oficina aprueba) o DISABLED. Ausente en un servidor anterior; al guardar, ausente
+   * queda como estaba.
+   */
+  driverStopReorder?: 'FREE' | 'APPROVAL' | 'DISABLED'
+}
+
 /** `iam.company:read`. */
-export function fetchDriverAppSettings(companyId: string, signal?: AbortSignal): Promise<{ loadCheckMode: LoadCheckMode }> {
+export function fetchDriverAppSettings(companyId: string, signal?: AbortSignal): Promise<DriverAppSettings> {
   return apiRequest('/admin/companies/current/driver-app', { companyId, signal })
 }
 
-/** `iam.company:manage`. */
-export function saveDriverAppSettings(companyId: string, loadCheckMode: LoadCheckMode): Promise<{ loadCheckMode: LoadCheckMode }> {
-  return apiRequest('/admin/companies/current/driver-app', { method: 'PUT', companyId, body: { loadCheckMode } })
+/** `iam.company:manage`. `loadCheckMode` siempre; `driverCanStartTrip` ausente queda como estaba. */
+export function saveDriverAppSettings(companyId: string, changes: DriverAppSettings): Promise<DriverAppSettings> {
+  return apiRequest('/admin/companies/current/driver-app', { method: 'PUT', companyId, body: changes })
 }
 
 // --- location proposals ----------------------------------------------------------------------

@@ -39,8 +39,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * What a carrier user reads in the portal (ADR-018): the dispatched trips assigned to their carrier
- * and the documents to report on each.
+ * What a carrier user reads in the portal (ADR-018): the trips assigned to their carrier - since ADR-044
+ * every committed trip, dispatched or not, and for a driver only the trips assigned to them - and the
+ * documents to report on each.
  *
  * <p>The carrier comes from the resolved {@link CompanyScope}, never from the request, and every
  * statement names it. The V57 policies narrow the same statements again in the database.
@@ -65,6 +66,10 @@ public class PortalTripService {
     private final CashOnDeliveryLookupPort cashOnDeliveryTerms;
     private final CodCollectionStore codCollections;
     private final LatestPositionPort positions;
+    private final TripStartPolicy startPolicy;
+    private final com.ebim.tms.shared.settings.CashOnDeliverySettingsPort codSettings;
+    private final CodOwnerLedger codLedger;
+    private final com.ebim.tms.planning.infrastructure.CollectionTaskStore collectionTasks;
 
     /** A vendor position older than this no longer counts as «the truck's GPS is reporting». */
     static final java.time.Duration GPS_FEED_FRESH = java.time.Duration.ofMinutes(30);
@@ -75,8 +80,14 @@ public class PortalTripService {
             DocumentEvidenceStore evidenceStore, TripRepository trips, PlanningRunRepository planningRuns,
             OriginLookupPort origins, TripViewAssembler assembler, Clock clock, OrderReferencePort orderReferencePort,
             CashOnDeliveryLookupPort cashOnDeliveryTerms, CodCollectionStore codCollections,
-            LatestPositionPort positions) {
+            LatestPositionPort positions, TripStartPolicy startPolicy,
+            com.ebim.tms.shared.settings.CashOnDeliverySettingsPort codSettings, CodOwnerLedger codLedger,
+            com.ebim.tms.planning.infrastructure.CollectionTaskStore collectionTasks) {
+        this.codSettings = codSettings;
+        this.codLedger = codLedger;
+        this.collectionTasks = collectionTasks;
         this.positions = positions;
+        this.startPolicy = startPolicy;
         this.cashOnDeliveryTerms = cashOnDeliveryTerms;
         this.codCollections = codCollections;
         this.orderReferencePort = orderReferencePort;
@@ -107,7 +118,11 @@ public class PortalTripService {
             throw new InvalidRequestException("days must be between 1 and " + MAX_DAYS + ".");
         }
         OffsetDateTime since = OffsetDateTime.now(clock).minusDays(days);
-        List<PortalTripRow> rows = queries.carrierTrips(scope.companyId(), carrierId, since, pendingOnly, MAX_TRIPS);
+        // ADR-044: upcoming trips planned from the same window on, so a confirmed trip of yesterday that
+        // never left still shows; one from last month does not.
+        java.time.LocalDate sinceDay = since.atZoneSameInstant(scope.zoneId()).toLocalDate();
+        List<PortalTripRow> rows = queries.carrierTrips(scope.companyId(), carrierId, scope.driverId(), since,
+                sinceDay, pendingOnly, MAX_TRIPS);
         return summaries(scope, rows);
     }
 
@@ -156,7 +171,13 @@ public class PortalTripService {
         // V75: the products of each order that travels whole, so a partial delivery can name them.
         Map<UUID, List<PortalStopOrderView.PortalOrderLineView>> linesByOrder = orderLinesOf(scope, plan);
         // V93 (ADR-041): what each order asks to be collected at the door, and what is already recorded.
-        Map<UUID, PortalStopOrderView.PortalCashOnDeliveryView> codByOrder = cashOnDeliveryOf(scope, tripId, plan);
+        com.ebim.tms.shared.settings.CashOnDeliverySettingsPort.CashOnDeliverySettings cod =
+                codSettings.cashOnDeliverySettings(scope.companyId());
+        Map<UUID, PortalStopOrderView.PortalCashOnDeliveryView> codByOrder = cashOnDeliveryOf(scope, tripId, plan,
+                cod.collectOnFailedDelivery());
+        // V98 (ADR-046): the debts to collect at each stop, when the company collects without a delivery.
+        Map<UUID, List<PortalStopOrderView.PortalCollectionTaskView>> tasksByStop = cod.collectWithoutDelivery()
+                ? collectionTasksOf(scope, tripId) : Map.of();
         Map<String, OrderDeliveryView> deliveryByStopAndOrder = plan.deliveries().stream()
                 .collect(Collectors.toMap(delivery -> delivery.tripStopId() + "|" + delivery.orderId(),
                         delivery -> delivery, (left, right) -> left));
@@ -176,7 +197,8 @@ public class PortalTripService {
                     stop.contactName(), stop.contactPhone(), stop.deliveryInstructions(),
                     stop.latitude(), stop.longitude(), byStop.getOrDefault(stop.id(), List.of()),
                     stop.executionStatus(), stop.allowedExecutionTransitions(), stop.actualArrivalAt(),
-                    stop.serviceStartedAt(), stop.actualDepartureAt(), orders));
+                    stop.serviceStartedAt(), stop.actualDepartureAt(), orders,
+                    tasksByStop.getOrDefault(stop.id(), List.of())));
         });
         if (!unplaced.isEmpty()) {
             stops.add(new PortalStopView(null, null, null, null, null, null, null, null, null, unplaced, null, null,
@@ -193,8 +215,13 @@ public class PortalTripService {
                 ? new PortalTripDetailView.RouteChange(trip.sequenceChangedAt(), trip.sequenceSource(),
                         trip.sequenceBaselineKm(), trip.sequenceResultKm())
                 : null;
+        // ADR-044: may the driver start it, and if not, why - only while it has not left.
+        PortalTripDetailView.TripStart start = PortalTripSummaryView.Phase.of(trip.status())
+                == PortalTripSummaryView.Phase.UPCOMING
+                ? startPolicy.assess(scope, tripId, trip.vehicleId(), trip.driverId()).toView()
+                : null;
         return new PortalTripDetailView(summaries(scope, List.of(row)).get(0), evidenceStore.isEnabled(), stops,
-                incidents, routeChange);
+                incidents, routeChange, start);
     }
 
     /**
@@ -203,7 +230,7 @@ public class PortalTripService {
      * another trip count towards what is covered, so a second attempt does not ask for the money twice.
      */
     private Map<UUID, PortalStopOrderView.PortalCashOnDeliveryView> cashOnDeliveryOf(CompanyScope scope,
-            UUID tripId, TripDetailView plan) {
+            UUID tripId, TripDetailView plan, boolean collectOnFailedDelivery) {
         Set<UUID> orderIds = plan.assignments().stream().map(TripAssignmentView::orderId).collect(Collectors.toSet());
         Map<UUID, CashOnDeliveryLookupPort.CashOnDeliveryTerms> terms =
                 cashOnDeliveryTerms.termsOf(orderIds, scope.companyId());
@@ -211,27 +238,65 @@ public class PortalTripService {
             return Map.of();
         }
         Map<UUID, List<CodCollectionStore.CollectionRow>> onTrip = codCollections.forTrip(scope.companyId(), tripId)
-                .stream().collect(Collectors.groupingBy(CodCollectionStore.CollectionRow::orderId));
+                .stream().filter(row -> row.orderId() != null)
+                .collect(Collectors.groupingBy(CodCollectionStore.CollectionRow::orderId));
         Map<UUID, PortalStopOrderView.PortalCashOnDeliveryView> byOrder = new HashMap<>();
+        // V98 (E12): covered on every trip as the office sees it - another carrier's earlier attempt included -
+        // so the driver is never asked for money already paid. Split money / credit on this trip only.
+        Map<UUID, java.math.BigDecimal> covered = codLedger.coveredByOrders(scope, terms.keySet(), tripId);
         terms.forEach((orderId, term) -> {
-            List<CodCollectionStore.CollectionRow> everywhere = codCollections.forOrder(scope.companyId(), orderId);
-            java.math.BigDecimal paid = everywhere.stream().filter(row -> row.method().isMoney())
+            List<CodCollectionStore.CollectionRow> here = onTrip.getOrDefault(orderId, List.of());
+            java.math.BigDecimal coveredEverywhere = covered.getOrDefault(orderId, java.math.BigDecimal.ZERO);
+            // Credit as recorded on this trip; paid is the rest of what is covered, so paid + credit is exact.
+            java.math.BigDecimal credit = here.stream().filter(row -> !row.method().isMoney())
                     .map(CodCollectionStore.CollectionRow::amount).reduce(java.math.BigDecimal.ZERO,
                             java.math.BigDecimal::add);
-            java.math.BigDecimal credit = everywhere.stream().filter(row -> !row.method().isMoney())
-                    .map(CodCollectionStore.CollectionRow::amount).reduce(java.math.BigDecimal.ZERO,
-                            java.math.BigDecimal::add);
-            java.math.BigDecimal remaining = term.amount().subtract(paid).subtract(credit)
-                    .max(java.math.BigDecimal.ZERO);
+            java.math.BigDecimal paid = coveredEverywhere.subtract(credit);
+            java.math.BigDecimal remaining = term.amount().subtract(coveredEverywhere).max(java.math.BigDecimal.ZERO);
             byOrder.put(orderId, new PortalStopOrderView.PortalCashOnDeliveryView(term.currency(), term.amount(),
                     term.acceptedMethods(), paid, credit, remaining,
                     onTrip.getOrDefault(orderId, List.of()).stream()
                             .map(row -> new PortalStopOrderView.PortalCollectionView(row.id(), row.kind(),
                                     row.method(), row.amount(), row.reference(), row.collectedAt(), row.hasVoucher(),
                                     row.source()))
-                            .toList()));
+                            .toList(), collectOnFailedDelivery));
         });
         return byOrder;
+    }
+
+    /**
+     * The open or settled collection tasks of the trip, per stop (V98, ADR-046), with what was covered on
+     * every trip (owner level, {@link CodOwnerLedger}) and this trip's payments. Cancelled tasks are left out.
+     */
+    private Map<UUID, List<PortalStopOrderView.PortalCollectionTaskView>> collectionTasksOf(CompanyScope scope,
+            UUID tripId) {
+        List<com.ebim.tms.planning.infrastructure.CollectionTaskStore.TaskRow> assigned =
+                collectionTasks.forTrip(scope.companyId(), tripId).stream().filter(task -> !task.cancelled()).toList();
+        if (assigned.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, java.math.BigDecimal> covered = codLedger.coveredByTasks(scope,
+                assigned.stream().map(com.ebim.tms.planning.infrastructure.CollectionTaskStore.TaskRow::id).toList(),
+                tripId);
+        Map<UUID, List<CodCollectionStore.CollectionRow>> onTrip = codCollections.forTrip(scope.companyId(), tripId)
+                .stream().filter(CodCollectionStore.CollectionRow::isTask)
+                .collect(Collectors.groupingBy(CodCollectionStore.CollectionRow::collectionTaskId));
+        Map<UUID, List<PortalStopOrderView.PortalCollectionTaskView>> byStop = new LinkedHashMap<>();
+        for (com.ebim.tms.planning.infrastructure.CollectionTaskStore.TaskRow task : assigned) {
+            java.math.BigDecimal collected = covered.getOrDefault(task.id(), java.math.BigDecimal.ZERO);
+            byStop.computeIfAbsent(task.tripStopId(), key -> new ArrayList<>())
+                    .add(new PortalStopOrderView.PortalCollectionTaskView(task.id(), task.customerName(),
+                            task.documentType(), task.documentNumber(), task.currency(), task.amount(),
+                            task.acceptedMethods(), task.dueDate(), task.notes(), collected,
+                            task.amount().subtract(collected).max(java.math.BigDecimal.ZERO),
+                            CollectionTaskViews.statusOf(task.status(), task.amount(), collected),
+                            onTrip.getOrDefault(task.id(), List.of()).stream()
+                                    .map(row -> new PortalStopOrderView.PortalCollectionView(row.id(), row.kind(),
+                                            row.method(), row.amount(), row.reference(), row.collectedAt(),
+                                            row.hasVoucher(), row.source()))
+                                    .toList()));
+        }
+        return byStop;
     }
 
     /**
@@ -290,9 +355,10 @@ public class PortalTripService {
 
     PortalTripRow visibleTrip(CompanyScope scope, UUID tripId) {
         UUID carrierId = requireCarrier(scope);
-        // One answer for "not yours", "not dispatched yet" and "does not exist": a carrier must not
-        // learn which shipment numbers belong to somebody else.
-        return queries.carrierTrip(scope.companyId(), carrierId, tripId)
+        // One answer for "not yours", "not committed yet", "another driver's" (ADR-044) and "does not
+        // exist": a carrier must not learn which shipment numbers belong to somebody else. This is the
+        // choke point every portal read and write goes through, and the one place the driver narrows it.
+        return queries.carrierTrip(scope.companyId(), carrierId, scope.driverId(), tripId)
                 .orElseThrow(() -> new ResourceNotFoundException("Trip not found."));
     }
 
@@ -325,7 +391,8 @@ public class PortalTripService {
                     row.documentCount(), row.pendingCount(), row.deliveredCount(), row.rejectedCount(),
                     row.notDeliveredCount(), row.returnedCount(), row.orderCount(), row.recordedOrderCount(),
                     row.status() == com.ebim.tms.planning.domain.TripStatus.IN_TRANSIT
-                            ? locationFeed(latest.get(row.tripId()), now) : null);
+                            ? locationFeed(latest.get(row.tripId()), now) : null,
+                    PortalTripSummaryView.Phase.of(row.status()), row.plannedDepartureAt());
         }).toList();
     }
 

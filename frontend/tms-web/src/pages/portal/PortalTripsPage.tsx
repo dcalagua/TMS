@@ -2,13 +2,16 @@ import { useState, type ReactNode } from "react";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import {
-  Box, Card, CardActionArea, CircularProgress, IconButton, Skeleton, ToggleButton, ToggleButtonGroup, Typography,
+  Badge, Box, Button, Card, CardActionArea, CircularProgress, IconButton, Skeleton, Tab, Tabs, ToggleButton, ToggleButtonGroup,
+  Typography,
 } from "@mui/material";
 import {
   ArrowDownwardRounded, AssignmentTurnedInRounded, ChevronRightRounded, CloudUploadRounded, DescriptionRounded,
-  LocalShippingRounded, PersonRounded, PlaceRounded, RefreshRounded, ScheduleRounded, SearchOffRounded, TripOriginRounded,
+  LocalShippingRounded, PersonRounded, PlaceRounded, PointOfSaleRounded, RefreshRounded, ScheduleRounded, SearchOffRounded, TripOriginRounded,
 } from "@mui/icons-material";
-import { fetchPortalTrip, fetchPortalTrips, type PortalStop, type PortalTripSummary } from "../../shared/api/portalApi";
+import {
+  fetchPortalTrip, fetchPortalTrips, portalTripPhase, type PortalStop, type PortalTripPhase, type PortalTripSummary,
+} from "../../shared/api/portalApi";
 import { notifyError, notifySuccess } from "../../lib/ui";
 import { PortalFinderBar } from "./PortalFinderBar";
 import { ScanCodeSheet } from "./ScanCodeSheet";
@@ -22,13 +25,34 @@ import { OfflineBanner } from "./OfflineBanner";
 import { ProgressRing } from "./ProgressRing";
 import { ShareLocationBanner } from "./PositionSharing";
 import { usePortalOffline } from "./offline/offlineContext";
-import { queuedByTrip } from "./offline/overlay";
+import { hasQueuedStart, queuedByTrip } from "./offline/overlay";
+import { usePrefetchUpcoming } from "./offline/prefetchUpcoming";
+import { StartPendingChip } from "./PortalTripStart";
+import { PORTAL_DELIVERY_REPORT } from "./portalExecution";
 import { usePortalQuery } from "./offline/usePortalQuery";
 import { describeLoadError, portalTripsKey } from "./portalReport";
 import { PORTAL_BAR_HEIGHT, PORTAL_PAGE_GRID, SAFE_AREA } from "./portalUi";
 import { usePullToRefresh } from "./usePullToRefresh";
 
 const DAY_OPTIONS = [7, 14, 30] as const;
+
+/** ADR-044: las tres secciones de «Mis viajes», en el orden de las pestañas. */
+export const PORTAL_SECTIONS: { phase: PortalTripPhase; label: string }[] = [
+  { phase: "UPCOMING", label: "Próximos" },
+  { phase: "ON_ROAD", label: "En ruta" },
+  { phase: "FINISHED", label: "Finalizados" },
+];
+
+/**
+ * La pestaña que se abre sola: «En ruta» si hay algo en la carretera, si no «Próximos», si no
+ * «Finalizados». Elegir una a mano la deja fija mientras la pantalla siga abierta.
+ */
+export function defaultSection(counts: Record<PortalTripPhase, number>): PortalTripPhase {
+  if (counts.ON_ROAD > 0) return "ON_ROAD";
+  if (counts.UPCOMING > 0) return "UPCOMING";
+  if (counts.FINISHED > 0) return "FINISHED";
+  return "ON_ROAD";
+}
 const DAYS_KEY = "tms.portal.days";
 const PENDING_KEY = "tms.portal.pendingOnly";
 
@@ -53,8 +77,10 @@ const SEGMENT_SX = {
 } as const;
 
 /**
- * Los viajes del transportista que el almacén ya despachó (ADR-018 §3), del más reciente al más
- * antiguo, cada uno con cuántos de sus documentos están reportados y qué falta. «Pendientes» deja
+ * Los viajes del transportista (ADR-018 §3; ADR-044: visibles desde que la oficina los confirma,
+ * haya o no almacén que confirme el despacho), en tres pestañas: «Próximos» (aún no salen),
+ * «En ruta» y «Finalizados». Un conductor (`CARRIER_DRIVER`) solo recibe los suyos: lo filtra el
+ * servidor. Cada tarjeta dice cuántos de sus documentos están reportados y qué falta. «Pendientes» deja
  * los que tienen un documento por reportar o un pedido sin entrega registrada en ese viaje.
  *
  * Un transportista no ve borradores ni viajes cancelados, ni nada que no le asignaron: lo filtra
@@ -64,7 +90,7 @@ const SEGMENT_SX = {
  */
 export function PortalTripsPage() {
   const navigate = useNavigate();
-  const { selected } = useCompany();
+  const { selected, hasPermission } = useCompany();
   const { entries } = usePortalOffline();
   const companyId = selected?.id ?? "";
   const [days, setDays] = useState(() => readNumber(DAYS_KEY, 14));
@@ -82,6 +108,18 @@ export function PortalTripsPage() {
 
   const trips = tripsQuery.data?.data ?? [];
   const queued = queuedByTrip(entries, companyId);
+  // Un «Iniciar viaje» en cola ya cuenta el viaje «En ruta» (ADR-044), como lo enseña su detalle.
+  const phaseOf = (trip: PortalTripSummary): PortalTripPhase => {
+    const phase = portalTripPhase(trip);
+    return phase === "UPCOMING" && hasQueuedStart(entries, trip.tripId) ? "ON_ROAD" : phase;
+  };
+  const counts: Record<PortalTripPhase, number> = { UPCOMING: 0, ON_ROAD: 0, FINISHED: 0 };
+  trips.forEach((trip) => { counts[phaseOf(trip)] += 1; });
+  const [chosenSection, setChosenSection] = useState<PortalTripPhase | null>(null);
+  const section = chosenSection ?? defaultSection(counts);
+  const sectionTrips = trips.filter((trip) => phaseOf(trip) === section);
+  // Sin señal, un viaje próximo se abre de la copia del teléfono: se guarda al leer la lista.
+  usePrefetchUpcoming(companyId, trips, tripsQuery.data !== undefined && tripsQuery.data.savedAt === null);
 
   // El buscador: por cliente, pedido o guía en todos los viajes de la lista. Las paradas están en el
   // detalle de cada viaje, que se pide solo al buscar (los primeros FINDER_MAX viajes).
@@ -151,6 +189,15 @@ export function PortalTripsPage() {
 
       <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
         <Typography component="h1" sx={{ fontWeight: 800, fontSize: 24, flex: 1 }}>{t("Mis viajes")}</Typography>
+        {/* V98: lo cobrado del día y lo que hay que rendir. */}
+        {hasPermission(PORTAL_DELIVERY_REPORT) && (
+          <Button
+            variant="outlined" color="success" startIcon={<PointOfSaleRounded />} onClick={() => navigate("/portal/cash")}
+            sx={{ minHeight: 48, fontWeight: 800, textTransform: "none", whiteSpace: "nowrap" }}
+          >
+            {t("Mi caja")}
+          </Button>
+        )}
         <IconButton
           onClick={() => void tripsQuery.refetch()} aria-label={t("Recargar")} disabled={tripsQuery.isFetching}
           sx={{ width: 48, height: 48 }}
@@ -208,10 +255,10 @@ export function PortalTripsPage() {
       ) : trips.length === 0 ? (
         <EmptyState
           icon={<LocalShippingRounded />}
-          title={pendingOnly ? t("Nada pendiente") : t("Aún no tienes viajes despachados")}
+          title={pendingOnly ? t("Nada pendiente") : t("Aún no tienes viajes")}
           message={pendingOnly
             ? t("No tienes documentos por reportar ni entregas por registrar en los viajes de estos días.")
-            : t("Los viajes aparecen aquí cuando el almacén los despacha a tu transportista. Si esperas uno, tira hacia abajo para recargar o pregunta en el almacén.")}
+            : t("Los viajes aparecen aquí cuando la oficina los confirma a tu transportista. Si esperas uno, tira hacia abajo para recargar o pregunta en la oficina.")}
         />
       ) : searching ? (
         <FinderResults results={results} lookingUp={lookingUp} query={query.trim()} queued={queued} onOpen={openTrip} />
@@ -222,13 +269,41 @@ export function PortalTripsPage() {
             trip={{ tripId: trip.tripId, companyId, shipmentNumber: trip.shipmentNumber }}
             gpsReporting={trip.locationFeed?.gpsReporting} />
         ))}
+        <Tabs
+          value={section} onChange={(_e, next: PortalTripPhase) => setChosenSection(next)} variant="fullWidth"
+          aria-label={t("Secciones de mis viajes")}
+          sx={{ minHeight: 48, borderBottom: "1px solid", borderColor: "divider" }}
+        >
+          {PORTAL_SECTIONS.map(({ phase, label }) => (
+            <Tab key={phase} value={phase} sx={{ minHeight: 48, fontWeight: 800, fontSize: 15, textTransform: "none", px: 0.5 }}
+              label={(
+                <Badge color="primary" badgeContent={counts[phase]} invisible={counts[phase] === 0}>
+                  <span style={{ paddingRight: counts[phase] > 0 ? 14 : 0 }}>{t(label)}</span>
+                </Badge>
+              )} />
+          ))}
+        </Tabs>
+        {sectionTrips.length === 0 ? (
+          <EmptyState
+            icon={<LocalShippingRounded />}
+            title={section === "UPCOMING" ? t("Sin viajes próximos") : section === "ON_ROAD" ? t("Ningún viaje en ruta") : t("Sin viajes finalizados")}
+            message={section === "UPCOMING"
+              ? t("Aquí aparecen los viajes que la oficina ya confirmó y aún no salen.")
+              : section === "ON_ROAD"
+                ? t("Cuando un viaje sale, pasa a esta pestaña.")
+                : t("Los viajes cerrados de estos días aparecen aquí.")}
+          />
+        ) : (
         <Box component="ul" aria-label={t("Mis viajes")} sx={{ listStyle: "none", m: 0, p: 0, display: "grid", gap: 1.5 }}>
-          {trips.map((trip) => (
+          {sectionTrips.map((trip) => (
             <Box component="li" key={trip.tripId}>
-              <PortalTripCard trip={trip} queued={queued.get(trip.tripId) ?? 0} onOpen={() => navigate(`/portal/trips/${trip.tripId}`)} />
+              <PortalTripCard trip={trip} queued={queued.get(trip.tripId) ?? 0}
+                startQueued={portalTripPhase(trip) === "UPCOMING" && hasQueuedStart(entries, trip.tripId)}
+                onOpen={() => navigate(`/portal/trips/${trip.tripId}`)} />
             </Box>
           ))}
         </Box>
+        )}
         </>
       )}
     </Box>
@@ -309,8 +384,11 @@ function Line({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   );
 }
 
-function PortalTripCard({ trip, queued, onOpen }: { trip: PortalTripSummary; queued: number; onOpen: () => void }) {
+function PortalTripCard({ trip, queued, onOpen, startQueued = false }: {
+  trip: PortalTripSummary; queued: number; onOpen: () => void; startQueued?: boolean;
+}) {
   const reported = trip.documentCount - trip.pendingCount;
+  const upcoming = portalTripPhase(trip) === "UPCOMING";
   return (
     <Card variant="outlined" sx={{ borderRadius: `${R.lg}px` }}>
       <CardActionArea onClick={onOpen} aria-label={t("Abrir viaje {{n}}", { n: trip.shipmentNumber })}
@@ -320,7 +398,13 @@ function PortalTripCard({ trip, queued, onOpen }: { trip: PortalTripSummary; que
             <Typography sx={{ fontWeight: 800, fontSize: 20, lineHeight: 1.2, fontVariantNumeric: "tabular-nums" }}>{trip.shipmentNumber}</Typography>
             <Typography color="text.secondary" sx={{ fontSize: 14, display: "flex", alignItems: "center", gap: 0.5, mt: 0.25 }}>
               <ScheduleRounded sx={{ fontSize: 17 }} />
-              {trip.dispatchedAt ? t("Despachado {{when}}", { when: fmtDateTime(trip.dispatchedAt) }) : t("Despacho sin hora")}
+              {trip.dispatchedAt
+                ? t("Despachado {{when}}", { when: fmtDateTime(trip.dispatchedAt) })
+                : upcoming
+                  ? (trip.plannedDepartureAt
+                    ? t("Sale {{when}}", { when: fmtDateTime(trip.plannedDepartureAt) })
+                    : t("Aún no despacha"))
+                  : t("Despacho sin hora")}
             </Typography>
           </Box>
           {/* El anillo cuenta entregas registradas; los documentos van como texto, bajo la ubicación. */}
@@ -348,6 +432,7 @@ function PortalTripCard({ trip, queued, onOpen }: { trip: PortalTripSummary; que
           {trip.pendingCount > 0 && <StatusChip size="medium" tone="neutral" label={t("{{n}} pendientes", { n: trip.pendingCount })} />}
           {trip.rejectedCount > 0 && <StatusChip size="medium" tone="overdue" label={t("{{n}} rechazados", { n: trip.rejectedCount })} />}
           {trip.notDeliveredCount > 0 && <StatusChip size="medium" tone="inProgress" label={t("{{n}} no entregados", { n: trip.notDeliveredCount })} />}
+          {startQueued && <StartPendingChip />}
           {queued > 0 && <StatusChip size="medium" tone="open" icon={<CloudUploadRounded />} label={t("{{n}} por sincronizar", { n: queued })} />}
           {trip.returnedCount > 0 && (
             <StatusChip size="medium" tone="done" icon={<AssignmentTurnedInRounded />}

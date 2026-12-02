@@ -21,7 +21,7 @@ import { fmtTime } from "../../lib/locale";
 import { LiveVehiclePanel } from "./LiveVehiclePanel";
 import {
   EMPTY_LIVE_FILTERS, LIVE_STATE_COLOR, LIVE_STATE_LABEL, LIVE_STATE_ORDER, carriersOf, countByState, filterVehicles,
-  formatAge, secondsSince, sortVehicles, toMapRoute, toMapVehicles, type LiveFilters,
+  formatAge, secondsSince, sortVehicles, stoppedLabel, toMapRoute, toMapVehicles, type LiveFilters,
 } from "./liveMap";
 
 const DEFAULT_REFRESH_SECONDS = 25;
@@ -242,6 +242,7 @@ const VehicleRow = memo(function VehicleRow({ vehicle, now, risk, onOpen }: {
 }) {
   const color = LIVE_STATE_COLOR[vehicle.state];
   const next = vehicle.nextStop;
+  const stopped = stoppedLabel(vehicle);
   return (
     <ButtonBase onClick={() => onOpen(vehicle.tripId)} sx={{
       width: "100%", display: "block", textAlign: "left", p: 1, borderRadius: "8px",
@@ -266,11 +267,14 @@ const VehicleRow = memo(function VehicleRow({ vehicle, now, risk, onOpen }: {
         {next ? `${next.sequence}. ${next.name ?? "-"}${next.etaAt ? ` · ETA ${fmtTime(next.etaAt)}` : ""}` : t("Sin paradas pendientes")}
         {" · "}{vehicle.stopsDone}/{vehicle.stopsTotal}
       </Typography>
-      <Typography variant="caption" color="text.secondary" component="div">
-        {vehicle.position
-          ? t("hace {{age}}", { age: formatAge(secondsSince(vehicle.position.recordedAt, now)) })
-          : t("Sin posición todavía")}
-      </Typography>
+      <Stack direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
+        <Typography variant="caption" color="text.secondary" component="div">
+          {vehicle.position
+            ? t("hace {{age}}", { age: formatAge(secondsSince(vehicle.position.recordedAt, now)) })
+            : t("Sin posición todavía")}
+        </Typography>
+        {stopped && <Chip size="small" color="warning" variant="outlined" label={stopped} sx={{ height: 20 }} />}
+      </Stack>
     </ButtonBase>
   );
 });

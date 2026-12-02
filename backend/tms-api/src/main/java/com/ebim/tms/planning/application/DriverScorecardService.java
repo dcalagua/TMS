@@ -188,7 +188,7 @@ public class DriverScorecardService {
     /** Cash on delivery per driver and currency, from the «Cobranza en ruta» rows of the range. */
     private List<CodFacts> codFacts(UUID companyId, KpiRange range) {
         Map<String, CodFacts> byKey = new HashMap<>();
-        for (CodCollectionStore.TripRow row : cod.tripRows(companyId, range.from(), range.to(), null, null)) {
+        for (CodCollectionStore.TripRow row : cod.tripRows(companyId, range.from(), range.to(), null, null, false)) {
             if (row.driverId() == null) {
                 continue;
             }

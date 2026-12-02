@@ -105,6 +105,10 @@ both - the same three-layer shape `TripStatus` uses.
 - **No back-fill.** Existing rows keep their state. Inventing a delivery outcome for a shipment
   nobody recorded one against would be exactly the comfortable lie this schema refuses elsewhere.
 
+**Amended by ADR-043 (2026-12-02).** A shortfall may instead be followed by a *redelivery order*
+(«Reeditar», `<root>-R<n>`, only what is still owed). Reopen is refused while the order has a live
+redelivery, and always when the company's `redelivery_mode` is `REDELIVERY_ORDER`.
+
 ## What this does not change
 
 - `OrderFulfillmentStatus` stays derived, stays per-stop, stays the live view, and stays the thing

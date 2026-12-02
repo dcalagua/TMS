@@ -20,4 +20,6 @@ public record CompanyPermissionRow(
         String organizationName,
         String permissionCode,
         /** The membership's carrier (ADR-018), or null for an ordinary membership. */
-        UUID carrierId) {}
+        UUID carrierId,
+        /** The fleet driver of a driver membership (ADR-044), or null. */
+        UUID driverId) {}

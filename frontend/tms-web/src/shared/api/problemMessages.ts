@@ -40,6 +40,18 @@ const CODE_COPY: Record<ProblemCode, string> = {
     "El almacenamiento de fotos y evidencias no está configurado en esta instalación. Un administrador debe habilitarlo.",
   "dispatch-requires-external-confirmation":
     "En esta empresa el despacho lo confirma el almacén (WMS). Espera su confirmación o despacha con override indicando un motivo.",
+  "driver-start-disabled":
+    "En esta empresa el conductor no puede iniciar el viaje: lo despacha la oficina.",
+  "stop-reorder-disabled":
+    "En esta empresa el conductor sigue el orden de la oficina: no puede reordenar sus paradas.",
+  "stop-reorder-not-on-road":
+    "El orden de las paradas solo se cambia con el viaje en ruta. Antes de salir, el orden es de la oficina.",
+  "stop-sequence-changed":
+    "El viaje cambió mientras tanto (una parada se atendió o alguien más lo modificó). Recarga y vuelve a intentarlo.",
+  "stop-reorder-proposal-closed":
+    "Esta propuesta ya no está pendiente: otra persona la resolvió o el conductor envió una más nueva.",
+  "cod-feature-disabled":
+    "Las tareas de cobro sin entrega están desactivadas en esta empresa. Actívalas en Configuración › Empresa › Cobranza contra entrega.",
 };
 
 const FALLBACK = "Algo salió mal. Vuelve a intentarlo.";

@@ -304,6 +304,83 @@ Authoritative documents live under `docs/architecture/`:
   (`tms.origin_shipment_numbering`, planning) - an origin's own prefix and counter (`UPDATE ... RETURNING`
   under the row lock), unique per company and never the company prefix, edited from «Orígenes» via
   `GET|PUT /planning/origin-shipment-numbering`; `trip.shipment_number` unique per company. No new permission.
+- `ADR-043-order-reschedule-and-redelivery.md` - after an order met the plan (V95; amends ADR-009 reopen,
+  ADR-013 §9, ADR-014). **«Reprogramar»** `POST /orders/{id}/reschedule` (bulk `POST /orders/reschedule`,
+  200/207, each order its own transaction): new `service_date` (>= today in the company zone, different) +
+  reason (closed catalogue, OTHER needs a note); an order on a trip that has not left (DRAFT/CONFIRMED/
+  READY_FOR_DISPATCH, no external dispatch) comes off it through planning's `OrderTripReleasePort`
+  (trip lock + version bump, stop removed when empty, ETAs from there cleared, `SHIPMENT_CHANGED`
+  `change=ORDER_REMOVED` when the plan was confirmed; refused on the road, or for the last order of a
+  confirmed trip). Not an edit: status stays/returns to `READY_FOR_PLANNING`. History `tms.order_reschedule`
+  (append-only); «Reprogramado (n)» derived (`attempts` on order rows, `rescheduled=true` on the board).
+  **«Reeditar»** `POST /orders/{id}/redelivery` (+ `/redelivery-preview`): from DELIVERY_FAILED /
+  PARTIALLY_DELIVERED, a NEW order `<root>-R<n>` with the pending quantity per line (V75 line results;
+  partial without them refused), the unpaid COD balance, released on the new date; one live child per
+  order; `ORDER_REDELIVERY_CREATED` webhook. `company_settings.redelivery_mode` `REOPEN` (default) or
+  `REDELIVERY_ORDER` (reopen refused). No new permission (orders.order:manage, planning.trip:manage).
+- `ADR-044-driver-identity-and-driver-started-trips.md` - driver identity and driver-started trips (V96).
+  A **driver login** is a carrier membership with `driver_id` (composite FK to that carrier's driver, one
+  active login per driver) holding only `DRIVER`-level roles (`CARRIER_DRIVER`: portal execution, documents,
+  chat, positions, devices; **no** `portal.invoice:read`); it sees only the trips assigned to its driver,
+  in Java (`PortalTripService.visibleTrip` -> `carrierTrip(company, carrier, driver, trip)`) and in RLS
+  (`tms.current_driver_id()` narrows the trip's `p_carrier_scope`; every child policy defers to the trip).
+  `CARRIER_OPERATOR` is unchanged. **Visibility** (amends ADR-018 §3): a trip is visible once `CONFIRMED`,
+  `READY_FOR_DISPATCH`, `IN_TRANSIT` or `COMPLETED`, with or without a warehouse dispatch; the portal shows
+  `phase` UPCOMING/ON_ROAD/FINISHED («Próximos»/«En ruta»/«Finalizados»). **Start:**
+  `POST /api/v1/portal/trips/{id}/start` (`Idempotency-Key`, action `TRIP_START`, `portal.stop:execute`),
+  only in `MANUAL`/`HYBRID` with `company_settings.driver_can_start_trip` (default true) and the REQUIRED load
+  check done; the office's dispatch (`TripExecutionService.startByDriver`, `DispatchSource.DRIVER`, same
+  events, alerts, customer notice, orders), readiness read from the office's view; `EXTERNAL_REQUIRED` 409
+  `dispatch-requires-external-confirmation`, switch off 409 `driver-start-disabled`; first dispatch wins.
+  «Nuevo viaje» push on confirm/driver change/dispatch (dedupe per trip, carrier, driver), ringing only the
+  operators and the assigned driver (amends ADR-039). Contract: `docs/integrations/CARRIER_APP_API_V1.md`.
+- `ADR-045-driver-stop-reordering-and-route-view.md` - the driver reorders their pending stops and sees the
+  route on a map (V97; amends ADR-034 "nothing resequences by itself" - the driver is a person - and ADR-037).
+  `company_settings.driver_stop_reorder` `FREE` (default) / `APPROVAL` / `DISABLED` («App del conductor»).
+  `GET /portal/trips/{id}/route` (visible-trip scope, driver narrowing): stops with stamped and live ETAs
+  (ADR-037's `RouteFrame`, no new math), legs from `RoutingPort`, last position, `reorder {mode, allowed,
+  blockers, proposal}` and `geometry` (encoded polyline6) **only** from a road provider (`RouteGeometryPort`,
+  OSRM `/route?geometries=polyline6`, same circuit breaker, small in-memory cache), else null = straight lines.
+  `POST .../stop-sequence/preview` (writes nothing) and `PUT .../stop-sequence` (`{stopIds, tripVersion}`,
+  `Idempotency-Key`, receipt `STOP_REORDER`, online only): only `IN_TRANSIT` (409 `stop-reorder-not-on-road`),
+  a permutation of the PENDING stops (400 malformed; 409 `stop-sequence-changed` for a stale version or pending
+  set), `DISABLED` 409 `stop-reorder-disabled`. FREE applies through the office's en-route path
+  (`EnRouteOptimizationService.resequenceOnRoad`: versioned, audited, ETAs re-stamped, ETA-moved customer
+  notice) with `sequence_source = DRIVER` and a chat message written as the driver; APPROVAL stores
+  `tms.stop_sequence_proposal` (one PENDING per trip, tenant + carrier/driver RLS) for the office:
+  `GET /planning/trips/{id}/stop-sequence-proposals`, `POST .../{pid}/approve` (re-validated, applied, approver
+  recorded) / `reject` (reason; 409 `stop-reorder-proposal-closed`). Navigation by deep link (Google Maps,
+  Waze, WhatsApp). No new permission. Contract: `docs/integrations/CARRIER_APP_API_V1.md` §2c.
+- `ADR-046-collection-tasks-and-configurable-cod.md` - configurable cash on delivery and collection tasks
+  (V98; amends ADR-041, owner decision D2, defects E11-E16). Two switches on `company_settings`, both off:
+  `cod_collect_on_failed_delivery` (a collection on a `FAILED` delivery too; the ceiling holds and «Reeditar»
+  carries only the unpaid balance) and `cod_collect_without_delivery` (**collection tasks**, `tms.collection_task`:
+  a debt collected at a stop without a delivery; status OPEN/CANCELLED stored, PARTIAL/COLLECTED derived from the
+  ledger), edited at `/admin/companies/current/cash-on-delivery-settings`; off -> 409 `cod-feature-disabled`. Tasks:
+  office `/collection-tasks` (`settlement.invoice:read` / `settlement.payment:record`), ERP
+  `POST /integration/v1/collection-tasks` (scope `integration.collection-task:write`, upsert by external
+  source+reference), auto-assigned to the earliest unfinished trip stopping at the customer (on create/edit and on
+  trip confirmation) or by hand; paid into the same `tms.cod_collection` ledger (`collection_task_id`, exactly one
+  of order/task) from the portal (`.../stops/{s}/collection-tasks/{task}/collections`, action `COD_TASK_COLLECT`,
+  stop reached) or the office. The ceiling is read as the office sees it (`CodOwnerLedger`: other trips in a
+  read-only `REQUIRES_NEW` owner-view transaction, ADR-044's technique) after locking the order's terms row
+  (E12/E13); supplementary hand-overs (`supplement_number`, four eyes, E11); the terms' currency fixed once
+  collected and each order due once in the report (E14); payments whose delivery is no longer handed over flagged,
+  derived (E15); an ERP re-send changing only `cashOnDelivery` answers `UPDATED` (E16). «Mi caja»
+  `GET /api/v1/portal/cash-summary?date=` (driver: own trips; operator: the carrier's). D-01 holds. Contracts:
+  `CARRIER_APP_API_V1.md` §3.3-3.5, `INBOUND_API_V1.md` §16.
+- `ADR-047-trip-execution-review.md` - «Retroalimentación de viajes», phase 1 (V99).
+  `planning.application.review.ExecutionReviewAnalyzer` (pure) reads a trip's GPS track and stop
+  times into findings - `LONG_STOP`, `SLOW_MOVEMENT` (congestion, probably), `CUSTOMER_WAIT`, `DEPOT_DELAY`,
+  `OUT_OF_SEQUENCE`, `ARRIVAL_NOT_MARKED`, `LOCATION_MISMATCH` - with a GPS quality (COMPLETE/PARTIAL/NONE);
+  thresholds `tms.execution-review.*`. **Informative only (ADR-007):** never moves a lifecycle, never notifies.
+  Stored in `tms.trip_execution_review` / `_finding` (replaced whole; tenant RLS; carrier sessions see nothing)
+  by `ExecutionReviewJob` (completed trips, on by default) or «Recalcular»; a GET on an unreviewed or
+  on-the-road trip answers a provisional review and writes nothing. Office API under
+  `/planning/trips/{id}/execution-review[/recompute]` and `/planning/execution-review/findings[/export]|summary|
+  locations` (`monitoring.transport:read`; recompute `planning.trip:execute`); the location report suggests a
+  corrected point (median of «Llegué» presses) for a person to apply. Live map: `stoppedSince`/`stoppedMinutes`
+  («Detenido N min»). Page `/reporting/execution-feedback`. Route deviation needs OSRM (phase 2).
 - `ADR-033-live-fleet-map.md` - the live fleet map (V81) lifted from "Deferred" for a prospect migrating
   from Drivin: `GET /api/v1/monitoring/live-fleet[/{tripId}]` (`monitoring.transport:read`) lists the
   `IN_TRANSIT` trips with last position, signal, next stop, ETA (`StopScheduleEngine` over the uncached

@@ -153,15 +153,21 @@ class CarrierDocumentDeliveryIntegrationTest {
     // -----------------------------------------------------------------------------------------
 
     @Test
-    @DisplayName("the carrier sees the trip only once the dispatch arrives, with its documents pending")
+    @DisplayName("ADR-044: the carrier sees the trip from its confirmation, documents pending, and still after the"
+            + " dispatch arrives")
     void visibleOnDispatch() throws Exception {
         Shipment shipment = confirmedShipment(carrierA);
         documents(shipment, "INVOICE", "F001-" + SEQUENCE.incrementAndGet());
         documents(shipment, "GRE_REMITENTE", "T001-" + SEQUENCE.incrementAndGet());
 
-        asCarrier(CARRIER_A_AUTH, get(PORTAL + "/" + shipment.tripId)).andExpect(status().isNotFound());
+        // Before ADR-044 this was a 404 until the warehouse dispatch arrived; a confirmed trip is now
+        // «Próximo» with its documents tracked, whether or not a warehouse is integrated.
+        asCarrier(CARRIER_A_AUTH, get(PORTAL + "/" + shipment.tripId)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.trip.phase").value("UPCOMING"))
+                .andExpect(jsonPath("$.trip.dispatchedAt").doesNotExist())
+                .andExpect(jsonPath("$.stops[0].documents.length()").value(2));
         assertThat(value("SELECT count(*) FROM tms.document_delivery WHERE trip_id = '" + shipment.tripId + "'"))
-                .isEqualTo("0");
+                .isEqualTo("2");
 
         dispatch(shipment);
 

@@ -37,6 +37,12 @@ class CashOnDeliveryLookupAdapter implements CashOnDeliveryLookupPort, DeliveryS
     }
 
     @Override
+    public java.util.Optional<CashOnDeliveryTerms> lockTerms(UUID orderId, UUID companyId) {
+        return store.findForUpdate(companyId, orderId).map(row -> new CashOnDeliveryTerms(orderId, row.currency(),
+                row.amount(), row.acceptedMethods()));
+    }
+
+    @Override
     public Map<UUID, Integer> ratingsOf(Collection<UUID> orderIds, UUID companyId) {
         if (orderIds == null || orderIds.isEmpty()) {
             return Map.of();

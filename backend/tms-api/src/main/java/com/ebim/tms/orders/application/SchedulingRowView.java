@@ -57,10 +57,12 @@ public record SchedulingRowView(
         String locationFrequencyCode,
         String routeFrequencyCode,
         long activeHolds,
-        long activeBlockingHolds) {
+        long activeBlockingHolds,
+        // V95 (ADR-043): rescheduled how often, and the redelivery chain - never null.
+        OrderAttempts attempts) {
 
     static SchedulingRowView of(TransportOrder order, MasterReference origin, MasterReference destination,
-            SchedulingAssessment assessment, long activeHolds, long activeBlockingHolds) {
+            SchedulingAssessment assessment, long activeHolds, long activeBlockingHolds, OrderAttempts attempts) {
         RouteResolution route = assessment.routeResolution();
         return new SchedulingRowView(order.id(), order.orderNumber(), order.externalReference(),
                 order.customerName(), order.customerReference(), order.originId(),
@@ -75,6 +77,6 @@ public record SchedulingRowView(
                 route.route().map(RouteResolution.ResolvedRoute::name).orElse(null),
                 route.candidates().stream().map(RouteResolution.ResolvedRoute::code).toList(),
                 assessment.locationFrequencyCode(), assessment.routeFrequencyCode(), activeHolds,
-                activeBlockingHolds);
+                activeBlockingHolds, attempts == null ? OrderAttempts.NONE : attempts);
     }
 }

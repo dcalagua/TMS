@@ -148,6 +148,39 @@ public class EnRouteOptimizationService {
         UUID actorId = auditActorProvider.requireAppUserId();
         String source = request.sourceOrDefault();
 
+        OnRoadResequence done = resequenceOnRoad(scope, trip, stops, submitted, source, actorId,
+                Map.of("algorithm", "MANUAL".equals(source) ? "MANUAL" : optimizer.algorithm()), () -> {
+                    count("conflict");
+                    return new ConflictException(
+                            "This trip was changed by someone else since it was loaded. Reload and try again.");
+                });
+        messages.officeNotice(scope, trip.id(), "en-route-sequence:" + trip.id() + ":" + trip.version(),
+                driverMessage(done.after(), done.frame().zone()));
+        count("applied");
+        return tripService.get(scope, trip.id());
+    }
+
+    /** What an on-road resequence wrote: the frame it was measured in, the run before and after, and when. */
+    record OnRoadResequence(RouteFrame frame, Plan before, Plan after, int firstSequence, OffsetDateTime at) {
+    }
+
+    /**
+     * The one write path for a new order of the pending stops of a trip on the road - the office's
+     * (ADR-037) and the driver's (ADR-045, source {@code DRIVER}). The caller has locked the trip, checked
+     * its status and version, and that {@code submitted} is exactly the pending set.
+     *
+     * <p>Writes the order (V78 columns), re-stamps the pending stops' ETAs from where the vehicle is, audits
+     * {@code TRIP}/{@code UPDATE} with {@code change=STOP_SEQUENCE}, {@code phase=EN_ROUTE} and the figures
+     * before and after (plus {@code auditExtras}), and hands the re-stamped schedule to the ETA-moved
+     * customer notice (ADR-032). Telling the other side - the chat - is the caller's.
+     *
+     * @param raced what to throw when the optimistic lock loses a race at flush
+     */
+    @SuppressWarnings("java:S107")
+    OnRoadResequence resequenceOnRoad(CompanyScope scope, Trip trip, List<StopState> stops, List<UUID> submitted,
+            String source, UUID actorId, Map<String, Object> auditExtras,
+            java.util.function.Supplier<RuntimeException> raced) {
+        List<UUID> pending = EnRoutePlanner.pending(stops);
         RouteFrame frame = frames.frame(scope, trip, null, null);
         int firstSequence = stops.size() - pending.size() + 1;
         Plan before = frame.evaluate(pending, firstSequence);
@@ -159,9 +192,8 @@ public class EnRouteOptimizationService {
         restamp(trip, frame, submitted, firstSequence, now);
         try {
             tripRepository.saveAndFlush(trip);
-        } catch (ObjectOptimisticLockingFailureException raced) {
-            count("conflict");
-            throw new ConflictException("This trip was changed by someone else since it was loaded. Reload and try again.");
+        } catch (ObjectOptimisticLockingFailureException lost) {
+            throw raced.get();
         }
 
         Map<String, Object> metadata = new LinkedHashMap<>();
@@ -169,7 +201,7 @@ public class EnRouteOptimizationService {
         metadata.put("phase", "EN_ROUTE");
         metadata.put("shipmentNumber", trip.shipmentNumber());
         metadata.put("source", source);
-        metadata.put("algorithm", "MANUAL".equals(source) ? "MANUAL" : optimizer.algorithm());
+        metadata.putAll(auditExtras);
         metadata.put("start", frame.start().source().name());
         metadata.put("provenance", frame.provenance());
         metadata.put("pendingStops", submitted.size());
@@ -183,10 +215,7 @@ public class EnRouteOptimizationService {
         if (notices != null) {
             notices.etaRecomputed(scope, trip, frame.schedule(submitted, firstSequence), now);
         }
-        messages.officeNotice(scope, trip.id(), "en-route-sequence:" + trip.id() + ":" + trip.version(),
-                driverMessage(after, frame.zone()));
-        count("applied");
-        return tripService.get(scope, trip.id());
+        return new OnRoadResequence(frame, before, after, firstSequence, now);
     }
 
     /**

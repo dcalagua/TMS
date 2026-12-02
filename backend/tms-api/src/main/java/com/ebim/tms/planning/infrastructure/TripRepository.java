@@ -29,6 +29,22 @@ public interface TripRepository extends JpaRepository<Trip, UUID>, JpaSpecificat
     Optional<Trip> findByIdAndCompanyId(UUID id, UUID companyId);
 
     /**
+     * A trip's status and shipment number without loading the entity (V95, ADR-043): «Reprogramar»
+     * judges every trip of an order first and locks only the ones it will change, and a trip already in
+     * the persistence context would not take {@link #findByIdAndCompanyIdForAssignment}'s version bump.
+     */
+    @Query("SELECT t.status AS status, t.shipmentNumber AS shipmentNumber FROM Trip t "
+            + "WHERE t.id = :id AND t.companyId = :companyId")
+    Optional<TripStatusRow> findStatusRow(@Param("id") UUID id, @Param("companyId") UUID companyId);
+
+    /** See {@link #findStatusRow}. */
+    interface TripStatusRow {
+        TripStatus getStatus();
+
+        String getShipmentNumber();
+    }
+
+    /**
      * The serialization point of the whole module: every mutation that changes what a trip
      * carries takes this lock first, so two planners assigning different orders to the same trip
      * cannot both read "there is room" and then both write. {@code SELECT ... FOR UPDATE} on one

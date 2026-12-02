@@ -77,6 +77,10 @@ class CodCollectionServiceTest {
     private final AuditActorProvider actors = mock(AuditActorProvider.class);
     private final Trip trip = mock(Trip.class);
     private final OrderDelivery delivery = mock(OrderDelivery.class);
+    private final com.ebim.tms.shared.settings.CashOnDeliverySettingsPort settings =
+            mock(com.ebim.tms.shared.settings.CashOnDeliverySettingsPort.class);
+    private final com.ebim.tms.planning.infrastructure.CollectionTaskStore tasks =
+            mock(com.ebim.tms.planning.infrastructure.CollectionTaskStore.class);
     private CodCollectionService service;
 
     @BeforeEach
@@ -84,7 +88,11 @@ class CodCollectionServiceTest {
         EvidenceStorageProperties properties = new EvidenceStorageProperties(EvidenceStorageProperties.Mode.LOCAL,
                 "/tmp/x", DataSize.ofMegabytes(5), List.of("image/jpeg", "image/png", "application/pdf"));
         service = new CodCollectionService(store, terms, deliveries, trips, storage, properties, audit, actors,
-                Clock.fixed(Instant.parse("2026-12-01T15:00:00Z"), ZoneOffset.UTC));
+                Clock.fixed(Instant.parse("2026-12-01T15:00:00Z"), ZoneOffset.UTC), settings, new CodOwnerLedger(store, mock(org.springframework.beans.factory.ObjectProvider.class)),
+                tasks);
+        when(settings.cashOnDeliverySettings(COMPANY))
+                .thenReturn(com.ebim.tms.shared.settings.CashOnDeliverySettingsPort.CashOnDeliverySettings.OFF);
+        when(terms.lockTerms(ORDER, COMPANY)).thenCallRealMethod();
         when(trip.id()).thenReturn(TRIP);
         when(trip.shipmentNumber()).thenReturn("SH-1");
         when(trip.status()).thenReturn(TripStatus.IN_TRANSIT);
@@ -98,7 +106,6 @@ class CodCollectionServiceTest {
         when(delivery.orderId()).thenReturn(ORDER);
         when(delivery.result()).thenReturn(DeliveryResult.DELIVERED);
         when(deliveries.findByCompanyIdAndTripStopIdAndOrderId(COMPANY, STOP, ORDER)).thenReturn(Optional.of(delivery));
-        when(store.forOrder(COMPANY, ORDER)).thenReturn(List.of());
         when(actors.requireAppUserId()).thenReturn(CLERK);
         when(store.insert(any())).thenAnswer(invocation -> saved(invocation.getArgument(0)));
     }
@@ -149,8 +156,7 @@ class CodCollectionServiceTest {
 
         when(delivery.result()).thenReturn(DeliveryResult.PARTIAL);
         when(deliveries.findByCompanyIdAndTripStopIdAndOrderId(COMPANY, STOP, ORDER)).thenReturn(Optional.of(delivery));
-        when(store.forOrder(COMPANY, ORDER)).thenReturn(List.of(row("COLLECTION", CashPaymentMethod.CASH, "100"),
-                row("COLLECTION", CashPaymentMethod.CREDIT, "30")));
+        covered("130");
         assertThatThrownBy(() -> collect(command(CashPaymentMethod.YAPE_PLIN, "20.01", null)))
                 .isInstanceOf(ConflictException.class).hasMessageContaining("more than this order asks");
         collect(command(CashPaymentMethod.YAPE_PLIN, "20", null));
@@ -180,7 +186,7 @@ class CodCollectionServiceTest {
     @DisplayName("a correction needs a reason, never leaves less than nothing, and is the office's")
     void adjustments() {
         when(store.forTrip(COMPANY, TRIP)).thenReturn(List.of(row("COLLECTION", CashPaymentMethod.CASH, "100")));
-        when(store.forOrder(COMPANY, ORDER)).thenReturn(List.of(row("COLLECTION", CashPaymentMethod.CASH, "100")));
+        covered("100");
         assertThatThrownBy(() -> service.adjust(SCOPE, TRIP, ORDER,
                 new AdjustmentCommand(CashPaymentMethod.CASH, new BigDecimal("-10"), " ", null)))
                 .isInstanceOf(InvalidRequestException.class).hasMessageContaining("reason");
@@ -236,18 +242,19 @@ class CodCollectionServiceTest {
     @Test
     @DisplayName("hand-over: one live count per trip and currency, expected frozen from cash and cheques")
     void recordsHandover() {
-        when(store.liveHandover(COMPANY, TRIP, "PEN")).thenReturn(Optional.empty());
+        when(store.liveHandovers(COMPANY, TRIP, "PEN")).thenReturn(List.of());
         when(store.handedInNet(COMPANY, TRIP, "PEN")).thenReturn(new BigDecimal("100.00"));
-        when(store.insertHandover(eq(COMPANY), eq(TRIP), any(), eq("PEN"), any(), any(), any(), eq(CLERK), any()))
+        when(store.insertHandover(eq(COMPANY), eq(TRIP), any(), eq("PEN"), any(), any(), any(), eq(CLERK), any(),
+                org.mockito.ArgumentMatchers.anyInt()))
                 .thenAnswer(invocation -> new HandoverRow(UUID.randomUUID(), TRIP, null, "PEN",
                         invocation.getArgument(4), invocation.getArgument(5),
                         ((BigDecimal) invocation.getArgument(5)).subtract(invocation.getArgument(4)), "PENDING", null,
                         CLERK, OffsetDateTime.now(), null, null, null, null, null, 0));
         service.recordHandover(SCOPE, TRIP, new HandoverCommand("pen", new BigDecimal("95.5"), null));
         verify(store).insertHandover(eq(COMPANY), eq(TRIP), any(), eq("PEN"), eq(new BigDecimal("100.00")),
-                eq(new BigDecimal("95.50")), any(), eq(CLERK), any());
+                eq(new BigDecimal("95.50")), any(), eq(CLERK), any(), eq(0));
 
-        when(store.liveHandover(COMPANY, TRIP, "PEN")).thenReturn(Optional.of(mock(HandoverRow.class)));
+        when(store.liveHandovers(COMPANY, TRIP, "PEN")).thenReturn(List.of(handover("PENDING", "100.00", 0)));
         assertThatThrownBy(() -> service.recordHandover(SCOPE, TRIP, new HandoverCommand("PEN", BigDecimal.TEN, null)))
                 .isInstanceOf(ConflictException.class);
         assertThatThrownBy(() -> service.recordHandover(SCOPE, TRIP, new HandoverCommand("PEN",
@@ -256,6 +263,118 @@ class CodCollectionServiceTest {
         when(trip.status()).thenReturn(TripStatus.CONFIRMED);
         assertThatThrownBy(() -> service.recordHandover(SCOPE, TRIP, new HandoverCommand("PEN", BigDecimal.TEN, null)))
                 .isInstanceOf(ConflictException.class).hasMessageContaining("on the road");
+    }
+
+    @Test
+    @DisplayName("V98: with cod_collect_on_failed_delivery a FAILED delivery may be collected, still within the terms")
+    void collectsOnFailedDeliveryWhenAllowed() {
+        when(delivery.result()).thenReturn(DeliveryResult.FAILED);
+        assertThatThrownBy(() -> collect(command(CashPaymentMethod.CASH, "10", null)))
+                .isInstanceOf(com.ebim.tms.shared.api.CodFeatureDisabledException.class);
+        when(settings.cashOnDeliverySettings(COMPANY)).thenReturn(
+                new com.ebim.tms.shared.settings.CashOnDeliverySettingsPort.CashOnDeliverySettings(true, false));
+        covered("100");
+        assertThatThrownBy(() -> collect(command(CashPaymentMethod.CASH, "50.01", null)))
+                .isInstanceOf(ConflictException.class).hasMessageContaining("more than this order asks");
+        collect(command(CashPaymentMethod.CASH, "50", null));
+        verify(store).insert(any());
+        // NOT_ATTEMPTED stays refused whatever the switch says.
+        when(delivery.result()).thenReturn(DeliveryResult.NOT_ATTEMPTED);
+        assertThatThrownBy(() -> collect(command(CashPaymentMethod.CASH, "1", null)))
+                .isInstanceOf(ConflictException.class).hasMessageContaining("NOT_ATTEMPTED");
+    }
+
+    @Test
+    @DisplayName("V98 (E13): the order's terms are locked before the ceiling is read")
+    void locksTheTermsFirst() {
+        collect(command(CashPaymentMethod.CASH, "10", null));
+        org.mockito.InOrder order = org.mockito.Mockito.inOrder(terms, store);
+        order.verify(terms).lockTerms(ORDER, COMPANY);
+        order.verify(store).coveredByOrders(eq(COMPANY), any(), org.mockito.ArgumentMatchers.isNull());
+        order.verify(store).insert(any());
+    }
+
+    @Test
+    @DisplayName("V98 (E11): after a confirmed count, a supplementary count expects only what came after it")
+    void supplementaryHandover() {
+        when(store.liveHandovers(COMPANY, TRIP, "PEN")).thenReturn(List.of(handover("CONFIRMED", "100.00", 0)));
+        when(store.handedInNet(COMPANY, TRIP, "PEN")).thenReturn(new BigDecimal("100.00"));
+        assertThatThrownBy(() -> service.recordHandover(SCOPE, TRIP, new HandoverCommand("PEN", BigDecimal.TEN, null)))
+                .isInstanceOf(ConflictException.class).hasMessageContaining("already handed over");
+
+        when(store.handedInNet(COMPANY, TRIP, "PEN")).thenReturn(new BigDecimal("130.00"));
+        when(store.insertHandover(eq(COMPANY), eq(TRIP), any(), eq("PEN"), any(), any(), any(), eq(CLERK), any(),
+                org.mockito.ArgumentMatchers.anyInt()))
+                .thenAnswer(invocation -> new HandoverRow(UUID.randomUUID(), TRIP, null, "PEN",
+                        invocation.getArgument(4), invocation.getArgument(5),
+                        ((BigDecimal) invocation.getArgument(5)).subtract(invocation.getArgument(4)), "PENDING", null,
+                        CLERK, OffsetDateTime.now(), null, null, null, null, null, 0, invocation.getArgument(9)));
+        service.recordHandover(SCOPE, TRIP, new HandoverCommand("PEN", new BigDecimal("30"), null));
+        verify(store).insertHandover(eq(COMPANY), eq(TRIP), any(), eq("PEN"), eq(new BigDecimal("30.00")),
+                eq(new BigDecimal("30.00")), any(), eq(CLERK), any(), eq(1));
+    }
+
+    @Test
+    @DisplayName("V98: a task is collected only with the switch on, on its stop, once reached, within its amount")
+    void collectsTasks() {
+        UUID task = UUID.randomUUID();
+        com.ebim.tms.planning.domain.TripStop stop = mock(com.ebim.tms.planning.domain.TripStop.class);
+        when(stop.id()).thenReturn(STOP);
+        when(stop.executionStatus()).thenReturn(com.ebim.tms.planning.domain.StopExecutionStatus.ARRIVED);
+        when(trip.stops()).thenReturn(List.of(stop));
+        when(tasks.lock(COMPANY, task)).thenReturn(true);
+        when(tasks.find(COMPANY, task)).thenReturn(Optional.of(taskRow(task, TRIP, STOP)));
+        CollectionCommand cash = command(CashPaymentMethod.CASH, "200", null);
+
+        assertThatThrownBy(() -> service.collectTask(SCOPE, trip, STOP, task, cash,
+                CodCollectionService.Source.CARRIER_PORTAL))
+                .isInstanceOf(com.ebim.tms.shared.api.CodFeatureDisabledException.class);
+        when(settings.cashOnDeliverySettings(COMPANY)).thenReturn(
+                new com.ebim.tms.shared.settings.CashOnDeliverySettingsPort.CashOnDeliverySettings(false, true));
+        assertThatThrownBy(() -> service.collectTask(SCOPE, trip, UUID.randomUUID(), task, cash,
+                CodCollectionService.Source.CARRIER_PORTAL))
+                .isInstanceOf(com.ebim.tms.shared.api.ResourceNotFoundException.class);
+        when(store.coveredByTasks(eq(COMPANY), any(), any())).thenReturn(Map.of(task, new BigDecimal("400.00")));
+        assertThatThrownBy(() -> service.collectTask(SCOPE, trip, STOP, task, cash,
+                CodCollectionService.Source.CARRIER_PORTAL))
+                .isInstanceOf(ConflictException.class).hasMessageContaining("more than this task asks");
+        assertThatThrownBy(() -> service.collectTask(SCOPE, trip, STOP, task,
+                command(CashPaymentMethod.CREDIT, "10", null), CodCollectionService.Source.CARRIER_PORTAL))
+                .isInstanceOf(InvalidRequestException.class);
+        when(stop.executionStatus()).thenReturn(com.ebim.tms.planning.domain.StopExecutionStatus.PENDING);
+        assertThatThrownBy(() -> service.collectTask(SCOPE, trip, STOP, task,
+                command(CashPaymentMethod.CASH, "100", null), CodCollectionService.Source.CARRIER_PORTAL))
+                .isInstanceOf(ConflictException.class).hasMessageContaining("not been reached");
+        when(stop.executionStatus()).thenReturn(com.ebim.tms.planning.domain.StopExecutionStatus.ARRIVED);
+        service.collectTask(SCOPE, trip, STOP, task, command(CashPaymentMethod.CASH, "100", null),
+                CodCollectionService.Source.CARRIER_PORTAL);
+        ArgumentCaptor<NewCollection> row = ArgumentCaptor.forClass(NewCollection.class);
+        verify(store).insert(row.capture());
+        assertThat(row.getValue().orderId()).isNull();
+        assertThat(row.getValue().collectionTaskId()).isEqualTo(task);
+    }
+
+    private void covered(String amount) {
+        when(store.coveredByOrders(eq(COMPANY), any(), any())).thenReturn(Map.of(ORDER, new BigDecimal(amount)));
+    }
+
+    private static HandoverRow handover(String status, String expected, int supplement) {
+        boolean confirmed = "CONFIRMED".equals(status);
+        return new HandoverRow(UUID.randomUUID(), TRIP, null, "PEN", new BigDecimal(expected), new BigDecimal(expected),
+                BigDecimal.ZERO, status, null, CLERK, OffsetDateTime.parse("2026-12-01T14:00Z"),
+                confirmed ? SUPERVISOR : null, confirmed ? OffsetDateTime.parse("2026-12-01T14:10Z") : null, null, null,
+                null, 1, supplement);
+    }
+
+    private static com.ebim.tms.planning.infrastructure.CollectionTaskStore.TaskRow taskRow(UUID id, UUID tripId,
+            UUID stopId) {
+        return new com.ebim.tms.planning.infrastructure.CollectionTaskStore.TaskRow(id, UUID.randomUUID(), "Bodega",
+                "INVOICE", "F001-1", "PEN", new BigDecimal("500.00"),
+                List.of(CashPaymentMethod.CASH, CashPaymentMethod.YAPE_PLIN), null,
+                java.time.LocalDate.parse("2026-12-01"), null, "OFFICE", null, null, "OPEN", null, null, tripId, stopId,
+                "AUTO", OffsetDateTime.parse("2026-12-01T10:00Z"), 0, OffsetDateTime.parse("2026-12-01T10:00Z"),
+                OffsetDateTime.parse("2026-12-01T10:00Z"), BigDecimal.ZERO, "SH-1", "IN_TRANSIT",
+                java.time.LocalDate.parse("2026-12-01"));
     }
 
     private void collect(CollectionCommand command) {

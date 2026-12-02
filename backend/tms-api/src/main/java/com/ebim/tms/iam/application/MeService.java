@@ -2,6 +2,7 @@ package com.ebim.tms.iam.application;
 
 import com.ebim.tms.iam.lifecycle.application.TenantLifecycleService;
 import com.ebim.tms.shared.reference.CarrierLookupPort;
+import com.ebim.tms.shared.reference.DriverLookupPort;
 import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.settings.CompanySettingsPort;
 import com.ebim.tms.shared.security.TmsPrincipal;
@@ -34,8 +35,12 @@ public class MeService {
     /** Optional too: the default country is a form default, and without it {@code /me} answers {@code PE}. */
     private final ObjectProvider<CompanySettingsPort> settings;
 
+    /** Optional: a driver login's name (ADR-044) is a label too. */
+    private final ObjectProvider<DriverLookupPort> drivers;
+
     public MeService(ObjectProvider<CarrierLookupPort> carriers, ObjectProvider<TenantLifecycleService> lifecycle,
-            ObjectProvider<CompanySettingsPort> settings) {
+            ObjectProvider<CompanySettingsPort> settings, ObjectProvider<DriverLookupPort> drivers) {
+        this.drivers = drivers;
         this.carriers = carriers;
         this.lifecycle = lifecycle;
         this.settings = settings;
@@ -48,7 +53,7 @@ public class MeService {
                 .sorted(Comparator.comparing(CompanyScope::organizationCode)
                         .thenComparing(CompanyScope::companyCode))
                 .map(scope -> CompanyAccessViews.from(scope, carriers.getIfAvailable(),
-                        states.get(scope.organizationId()), settings.getIfAvailable()))
+                        states.get(scope.organizationId()), settings.getIfAvailable(), drivers.getIfAvailable()))
                 .toList();
 
         return new MeView(

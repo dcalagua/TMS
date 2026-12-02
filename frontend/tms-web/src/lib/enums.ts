@@ -48,6 +48,8 @@ export const ENUM_LABELS = {
     ORDER_HOLD_PLACED: "Retención aplicada",
     ORDER_HOLD_RELEASED: "Retención levantada",
     ORDER_RELEASED: "Pedido liberado",
+    ORDER_RESCHEDULED: "Pedido reprogramado",
+    ORDER_REDELIVERY_CREATED: "Reedición creada",
     REMOVE_ORDER: "Pedido retirado",
     SHIPMENT_CANCELLED: "Envío cancelado",
     SHIPMENT_COMPLETED: "Envío completado",
@@ -332,6 +334,25 @@ export const ENUM_LABELS = {
     CONFIRMED: "Confirmada",
     REJECTED: "Rechazada",
   },
+  /** V98 (ADR-046): una deuda que se cobra en una parada sin entrega. */
+  collectionTaskStatus: {
+    OPEN: "Pendiente",
+    PARTIAL: "Parcial",
+    COLLECTED: "Cobrada",
+    CANCELLED: "Anulada",
+  },
+  collectionDocumentType: {
+    INVOICE: "Factura",
+    RECEIPT: "Boleta",
+    DEBIT_NOTE: "Nota de débito",
+    OTHER: "Otro",
+  },
+  /** «Mi caja» del portal: si la oficina ya contó lo que el conductor rinde. */
+  portalCashHandoverStatus: {
+    NOT_COUNTED: "Sin contar",
+    PENDING: "Contado, por confirmar",
+    CONFIRMED: "Confirmado",
+  },
   paymentRequestStatus: {
     PENDING: "Por confirmar",
     CONFIRMED: "Confirmada",
@@ -409,6 +430,7 @@ export const ENUM_LABELS = {
     INTEGRATION: "Confirmación del almacén (WMS)",
     OPERATOR: "Despacho manual (TMS)",
     OPERATOR_OVERRIDE: "Override manual con motivo",
+    DRIVER: "Conductor (app)",
   },
   /** ADR-013 §5: cómo compara lo que salió con el plan. */
   dispatchVerificationStatus: {
@@ -726,6 +748,20 @@ export const ENUM_LABELS = {
     NORMAL: "Normal",
     URGENT: "Urgente",
   },
+  rescheduleReason: {
+    CUSTOMER_REQUEST: "Pedido del cliente",
+    CUSTOMER_ABSENT: "Cliente ausente",
+    NO_STOCK: "Sin stock",
+    ADDRESS_ISSUE: "Problema de dirección",
+    NO_CAPACITY: "Sin capacidad",
+    CREDIT_HOLD: "Bloqueo de crédito",
+    WEATHER_OR_ROAD: "Clima o vía",
+    OTHER: "Otro",
+  },
+  redeliveryMode: {
+    REOPEN: "Reabrir el mismo pedido (actual)",
+    REDELIVERY_ORDER: "Crear un pedido de reedición (-R1, -R2…)",
+  },
   orderStatus: {
     CANCELLED: "Cancelado",
     DELIVERED: "Entregado",
@@ -868,6 +904,7 @@ export const ENUM_LABELS = {
    * (ver `roleLabel`).
    */
   roleCode: {
+    CARRIER_DRIVER: "Conductor del transportista",
     CARRIER_OPERATOR: "Operador del transportista",
     COMPANY_ADMIN: "Administrador de la empresa",
     ORGANIZATION_ADMIN: "Administrador de la organización",
@@ -876,7 +913,8 @@ export const ENUM_LABELS = {
   },
   /** La descripción de cada rol, por el mismo motivo que `roleCode`. */
   roleDescription: {
-    CARRIER_OPERATOR: "Usuario de un transportista: ve los viajes despachados asignados a su transportista y reporta la entrega de sus documentos. Nada más.",
+    CARRIER_DRIVER: "Conductor de un transportista, ligado a un conductor de la flota: ve solo los viajes que tiene asignados, los inicia, registra paradas, entregas y documentos. No ve facturas.",
+    CARRIER_OPERATOR: "Usuario de un transportista: ve todos los viajes asignados a su transportista, registra su ejecución y consulta sus facturas.",
     COMPANY_ADMIN: "Control total de una empresa: datos maestros, flota, pedidos, planificación y los accesos de esa empresa.",
     ORGANIZATION_ADMIN: "Control total de una organización: sus empresas, usuarios, accesos y datos operativos.",
     PLANNER: "Lee datos maestros y flota, gestiona pedidos y arma viajes en una empresa.",

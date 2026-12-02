@@ -152,7 +152,17 @@ export function UsersPage() {
       key: "carrier",
       header: t("Transportista"),
       render: (user) => user.carrierId
-        ? <Chip size="small" color="info" variant="outlined" icon={<LocalShippingRounded />} label={user.carrierName ?? t("Transportista")} />
+        ? (
+          <Box sx={{ display: "grid", gap: 0.25, justifyItems: "start" }}>
+            <Chip size="small" color="info" variant="outlined" icon={<LocalShippingRounded />} label={user.carrierName ?? t("Transportista")} />
+            {/* ADR-044: un conductor del transportista ve solo los viajes de su conductor de flota. */}
+            {user.driverId && (
+              <Typography variant="caption" color="text.secondary">
+                {t("Conductor: {{name}}", { name: user.driverName ?? t("sin nombre") })}
+              </Typography>
+            )}
+          </Box>
+        )
         : <Typography variant="caption" color="text.secondary">{t("Oficina")}</Typography>,
     },
     { key: "since", header: t("Desde"), render: (user) => fmtDate(user.createdAt) },

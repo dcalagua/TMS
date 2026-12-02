@@ -31,7 +31,32 @@ public record PortalStopOrderView(UUID orderId, String orderNumber, String custo
      */
     public record PortalCashOnDeliveryView(String currency, BigDecimal amount,
             List<com.ebim.tms.shared.reference.CashPaymentMethod> acceptedMethods, BigDecimal paid,
-            BigDecimal onCredit, BigDecimal remaining, List<PortalCollectionView> collections) {
+            BigDecimal onCredit, BigDecimal remaining, List<PortalCollectionView> collections,
+            boolean collectOnFailedDelivery) {
+
+        /**
+         * @param collectOnFailedDelivery the company records a collection when the delivery FAILED too (V98,
+         *     ADR-046): the app then offers «Cobrar» after a failed result
+         */
+        public PortalCashOnDeliveryView(String currency, BigDecimal amount,
+                List<com.ebim.tms.shared.reference.CashPaymentMethod> acceptedMethods, BigDecimal paid,
+                BigDecimal onCredit, BigDecimal remaining, List<PortalCollectionView> collections) {
+            this(currency, amount, acceptedMethods, paid, onCredit, remaining, collections, false);
+        }
+    }
+
+    /**
+     * A collection task at the stop (V98, ADR-046): a debt the customer pays the driver without a delivery,
+     * such as an earlier invoice. {@code collected} counts every trip (as the office sees it), so a second
+     * attempt never asks for what was already paid; {@code collections} are the ones of this trip.
+     *
+     * @param status OPEN (nothing yet), PARTIAL, COLLECTED or CANCELLED
+     */
+    public record PortalCollectionTaskView(UUID taskId, String customerName, String documentType,
+            String documentNumber, String currency, BigDecimal amount,
+            List<com.ebim.tms.shared.reference.CashPaymentMethod> acceptedMethods, java.time.LocalDate dueDate,
+            String notes, BigDecimal collected, BigDecimal remaining, String status,
+            List<PortalCollectionView> collections) {
     }
 
     /** One recorded payment, as the driver sees it. */

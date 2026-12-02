@@ -39,6 +39,8 @@ import com.ebim.tms.shared.reference.RouteResolutionPort.OriginDestination;
 import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.settings.CompanySettingsPort;
 import com.ebim.tms.shared.settings.LoadGeometrySettings;
+import com.ebim.tms.shared.settings.OrderRedeliverySettingsPort;
+import com.ebim.tms.shared.settings.RedeliveryMode;
 import java.math.BigDecimal;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
@@ -89,7 +91,10 @@ public class OrderService {
     private final RouteReferenceLookupPort routeReferenceLookupPort;
 
     private final OrderTypeService orderTypeService;
+    private final OrderAttemptsReader attemptsReader;
+    private final OrderRedeliverySettingsPort redeliverySettings;
 
+    @SuppressWarnings("java:S107")
     public OrderService(TransportOrderRepository transportOrderRepository,
             TransportOrderLineRepository transportOrderLineRepository, OriginLookupPort originLookupPort,
             DestinationLookupPort destinationLookupPort, OrderFulfillmentPort orderFulfillmentPort,
@@ -97,7 +102,10 @@ public class OrderService {
             AuditRecorder auditRecorder, OrderSchedulingService orderSchedulingService,
             OrderLinePhysicalResolver physicalResolver, BusinessEventPublisher businessEvents,
             LoadGeometrySettings geometrySettings, RouteResolutionPort routeResolutionPort,
-            RouteReferenceLookupPort routeReferenceLookupPort, OrderTypeService orderTypeService) {
+            RouteReferenceLookupPort routeReferenceLookupPort, OrderTypeService orderTypeService,
+            OrderAttemptsReader attemptsReader, OrderRedeliverySettingsPort redeliverySettings) {
+        this.attemptsReader = attemptsReader;
+        this.redeliverySettings = redeliverySettings;
         this.orderTypeService = orderTypeService;
         this.routeResolutionPort = routeResolutionPort;
         this.routeReferenceLookupPort = routeReferenceLookupPort;
@@ -146,6 +154,8 @@ public class OrderService {
                 .collect(Collectors.toSet());
         Map<UUID, RouteReference> zonesByRoute = routeReferenceLookupPort.findAllInCompany(resolvedRouteIds,
                 scope.companyId());
+        // V95 (ADR-043): «Reprogramado (n)» and the redelivery chain, three batched queries for the page.
+        Map<UUID, OrderAttempts> attempts = attemptsReader.of(scope.companyId(), orders);
 
         List<OrderView> content = orders.stream()
                 .map(order -> {
@@ -155,7 +165,8 @@ public class OrderService {
                             .map(route -> zonesByRoute.get(route.routeId())).orElse(null);
                     return OrderView.from(order, origins.get(order.originId()), destinations.get(order.destinationId()),
                             lineCountOf(lineCounts.get(order.id())), stacksOf(lineCounts.get(order.id())),
-                            fulfillment.getOrDefault(order.id(), OrderFulfillmentStatus.PENDING), resolution, zone);
+                            fulfillment.getOrDefault(order.id(), OrderFulfillmentStatus.PENDING), resolution, zone,
+                            attempts.getOrDefault(order.id(), OrderAttempts.NONE));
                 })
                 .toList();
         return new PageResponse<>(content, pageQuery.pageNumber(), pageQuery.pageSize(), page.getTotalElements());
@@ -247,7 +258,8 @@ public class OrderService {
         TransportOrder saved = saveOrConflict(order);
         auditRecorder.record(scope, AuditAggregateType.TRANSPORT_ORDER, saved.id(), AuditAction.UPDATE,
                 Map.of("orderNumber", saved.orderNumber()));
-        return OrderDetailView.from(saved, origin, destination, fulfillmentOf(scope, saved.id()));
+        return OrderDetailView.from(saved, origin, destination, fulfillmentOf(scope, saved.id()),
+                attemptsReader.of(scope.companyId(), saved));
     }
 
     /**
@@ -407,6 +419,12 @@ public class OrderService {
             throw new ConflictException("Order " + order.orderNumber() + " has part of it on a trip and cannot be "
                     + "cancelled directly; unassign it from its trip first.");
         }
+        OrderAttempts.OrderLink redelivery = liveRedeliveryOf(scope, order);
+        if (redelivery != null) {
+            // V95 (ADR-043): the original keeps its true outcome; what is still owed now lives on the child.
+            throw new ConflictException("Order " + order.orderNumber() + " is being redelivered as "
+                    + redelivery.orderNumber() + ". Cancel " + redelivery.orderNumber() + " instead.");
+        }
 
         order.cancel(blankToNull(reason), auditActorProvider.writerAppUserId());
         TransportOrder saved = saveOrConflict(order);
@@ -449,6 +467,18 @@ public class OrderService {
             throw new ConflictException("Only an order that came back short can be reopened for planning "
                     + "(current status: " + order.status() + ").");
         }
+        // V95 (ADR-043): a second attempt that already has its own order is not reopened as well, and a
+        // company that works with redelivery orders does not reopen at all.
+        OrderAttempts.OrderLink redelivery = liveRedeliveryOf(scope, order);
+        if (redelivery != null) {
+            throw new ConflictException("Order " + order.orderNumber() + " is already being redelivered as "
+                    + redelivery.orderNumber() + ", so it cannot be reopened.");
+        }
+        if (redeliverySettings.redeliveryMode(scope.companyId()) == RedeliveryMode.REDELIVERY_ORDER) {
+            throw new ConflictException("This company plans second attempts as redelivery orders: use «Reeditar»"
+                    + " to create a redelivery order with what is still owed, instead of reopening "
+                    + order.orderNumber() + ".");
+        }
 
         OrderStatus reopenedFrom = order.status();
         order.reopenForPlanning(auditActorProvider.writerAppUserId());
@@ -470,7 +500,20 @@ public class OrderService {
                 .get(order.originId());
         MasterReference destination = destinationLookupPort
                 .findAllInCompany(Set.of(order.destinationId()), scope.companyId()).get(order.destinationId());
-        return OrderDetailView.from(order, origin, destination, fulfillmentOf(scope, order.id()));
+        return OrderDetailView.from(order, origin, destination, fulfillmentOf(scope, order.id()),
+                attemptsReader.of(scope.companyId(), order));
+    }
+
+    /** The order's live (non-cancelled) redelivery, or null (V95, ADR-043). */
+    private OrderAttempts.OrderLink liveRedeliveryOf(CompanyScope scope, TransportOrder order) {
+        OrderAttempts attempts = attemptsReader.of(scope.companyId(), order);
+        return attempts == null ? null : attempts.redeliveredBy();
+    }
+
+    /** The detail view of an order, for the other use cases of the module (reschedule, redelivery). */
+    @Transactional(readOnly = true)
+    public OrderDetailView detailOf(CompanyScope scope, TransportOrder order) {
+        return toDetailView(scope, order);
     }
 
     /**

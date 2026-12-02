@@ -138,9 +138,37 @@ public class CashOnDeliveryController {
         return reports.trip(scope, tripId);
     }
 
+    @PostMapping("/trips/{tripId}/collection-tasks/{taskId}/collections")
+    @PreAuthorize("hasAuthority('settlement.payment:record')")
+    @Operation(summary = "Record a payment of a collection task the driver could not enter (V98)",
+            description = "The same rules as the portal: the task is on this trip, its currency and methods, never "
+                    + "above its amount; only while the company records collection tasks.")
+    @Parameter(name = "X-Company-Id", in = ParameterIn.HEADER, required = true,
+            description = "Id of a company the caller is a member of")
+    public CodViews.TripDetailView collectTask(CompanyScope scope, @PathVariable UUID tripId,
+            @PathVariable UUID taskId, @RequestBody OfficeCollectionRequest request) {
+        collections.collectTaskInOffice(scope, tripId, taskId, new CollectionCommand(request.method(),
+                request.amount(), request.currency(), request.reference(), request.notes(), request.collectedAt(),
+                null));
+        return reports.trip(scope, tripId);
+    }
+
+    @PostMapping("/trips/{tripId}/collection-tasks/{taskId}/adjustments")
+    @PreAuthorize("hasAuthority('settlement.payment:record')")
+    @Operation(summary = "Correct what was collected for a collection task, with a reason (signed amount, V98)")
+    @Parameter(name = "X-Company-Id", in = ParameterIn.HEADER, required = true,
+            description = "Id of a company the caller is a member of")
+    public CodViews.TripDetailView adjustTask(CompanyScope scope, @PathVariable UUID tripId,
+            @PathVariable UUID taskId, @RequestBody AdjustmentCommand request) {
+        collections.adjustTask(scope, tripId, taskId, request);
+        return reports.trip(scope, tripId);
+    }
+
     @PostMapping("/trips/{tripId}/handovers")
     @PreAuthorize("hasAuthority('settlement.payment:record')")
-    @Operation(summary = "Record the cash a driver handed in (first pair of eyes)")
+    @Operation(summary = "Record the cash a driver handed in (first pair of eyes)",
+            description = "With a confirmed count already there, this is a supplementary count of the cash and "
+                    + "cheques collected after it (V98, E11); refused when nothing more was collected.")
     @Parameter(name = "X-Company-Id", in = ParameterIn.HEADER, required = true,
             description = "Id of a company the caller is a member of")
     public CodViews.TripDetailView recordHandover(CompanyScope scope, @PathVariable UUID tripId,

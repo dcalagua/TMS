@@ -17,6 +17,8 @@ import com.ebim.tms.shared.audit.AuditActorProvider;
 import com.ebim.tms.shared.audit.AuditAggregateType;
 import com.ebim.tms.shared.audit.AuditRecorder;
 import com.ebim.tms.shared.reference.CarrierLookupPort;
+import com.ebim.tms.shared.reference.DriverLookupPort;
+import com.ebim.tms.shared.reference.DriverReference;
 import com.ebim.tms.shared.security.CompanyScope;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -82,11 +84,14 @@ public class UserAdministrationService {
     /** The welcome email of somebody with no sign-in account yet (ADR-031). */
     private final UserInvitationService invitations;
     private final AuthEmailRateLimiter rateLimiter;
+    /** A carrier driver's fleet driver (ADR-044): checked on invite and role change, named in the list. */
+    private final DriverLookupPort drivers;
 
     public UserAdministrationService(UserAdministrationRepository repository,
             CompanyAdministrationRepository companyRepository,
             AuditActorProvider auditActorProvider, AuditRecorder auditRecorder, CarrierLookupPort carriers,
-            UserInvitationService invitations, AuthEmailRateLimiter rateLimiter) {
+            UserInvitationService invitations, AuthEmailRateLimiter rateLimiter, DriverLookupPort drivers) {
+        this.drivers = drivers;
         this.invitations = invitations;
         this.rateLimiter = rateLimiter;
         this.repository = repository;
@@ -115,10 +120,13 @@ public class UserAdministrationService {
                 repository.roleCodesOf(rows.stream().map(AdministeredUserRow::membershipId).toList());
         Map<UUID, String> carrierNames = carrierNames(scope, rows.stream()
                 .map(AdministeredUserRow::carrierId).filter(Objects::nonNull).collect(Collectors.toSet()));
+        Map<UUID, String> driverNames = driverNames(scope, rows.stream()
+                .map(AdministeredUserRow::driverId).filter(Objects::nonNull).collect(Collectors.toSet()));
         List<AdministeredUserView> content = rows.stream()
                 .map(row -> AdministeredUserView.from(
                         row, rolesByMembership.getOrDefault(row.membershipId(), List.of()),
-                        row.carrierId() == null ? null : carrierNames.get(row.carrierId())))
+                        row.carrierId() == null ? null : carrierNames.get(row.carrierId()),
+                        row.driverId() == null ? null : driverNames.get(row.driverId())))
                 .toList();
         return new PageResponse<>(content, pageQuery.pageNumber(), pageQuery.pageSize(), total);
     }
@@ -151,10 +159,12 @@ public class UserAdministrationService {
         UUID actorId = auditActorProvider.requireAppUserId();
         String email = request.email().trim().toLowerCase(Locale.ROOT);
         UUID carrierId = request.carrierId();
+        UUID driverId = request.driverId();
         if (carrierId != null && carriers.findActiveInCompany(carrierId, scope.companyId()).isEmpty()) {
             throw new InvalidRequestException("The carrier is not an active carrier of this company.");
         }
-        Set<UUID> roleIds = resolveAssignableRoles(request.roleCodes(), carrierId);
+        requireLinkableDriver(scope, carrierId, driverId, null);
+        Set<UUID> roleIds = resolveAssignableRoles(request.roleCodes(), carrierId, driverId);
         List<String> roleCodes = normalizedCodes(request.roleCodes());
 
         UUID appUserId = resolveOrCreateProfile(email, request.fullName().trim(), actorId);
@@ -177,19 +187,28 @@ public class UserAdministrationService {
             if (membership.active()) {
                 throw new ConflictException("'" + email + "' already has access to this company.");
             }
-            repository.setMembershipActive(membership.id(), scope.companyId(), true, actorId);
-            if (!Objects.equals(membership.carrierId(), carrierId)) {
-                // Let back in as what they are invited as now - carrier user or not - like the roles.
-                repository.setMembershipCarrier(membership.id(), scope.companyId(), carrierId, actorId);
+            if (!Objects.equals(membership.carrierId(), carrierId) || !Objects.equals(membership.driverId(), driverId)) {
+                // Let back in as what they are invited as now - carrier user, driver (ADR-044) or not - like
+                // the roles. Before the reactivation, so ux_membership_driver_active judges the new link.
+                repository.setMembershipCarrier(membership.id(), scope.companyId(), carrierId, driverId, actorId);
+            }
+            try {
+                repository.setMembershipActive(membership.id(), scope.companyId(), true, actorId);
+            } catch (DataIntegrityViolationException taken) {
+                throw driverAlreadyLinked();
             }
             membershipId = membership.id();
             action = AuditAction.ACTIVATE;
         } else {
             try {
                 membershipId = repository.insertMembership(
-                        appUserId, scope.organizationId(), scope.companyId(), carrierId, actorId);
+                        appUserId, scope.organizationId(), scope.companyId(), carrierId, driverId, actorId);
             } catch (DataIntegrityViolationException raced) {
-                // uq_membership_user_organization_company, lost between the read above and here.
+                // uq_membership_user_organization_company, lost between the read above and here - or, for a
+                // driver (ADR-044), ux_membership_driver_active lost to another invitation of the same driver.
+                if (driverId != null) {
+                    throw driverAlreadyLinked();
+                }
                 throw new ConflictException("'" + email + "' already has access to this company.");
             }
             action = AuditAction.CREATE;
@@ -201,6 +220,9 @@ public class UserAdministrationService {
         detail.put("roles", roleCodes);
         if (carrierId != null) {
             detail.put("carrierId", carrierId.toString());
+        }
+        if (driverId != null) {
+            detail.put("driverId", driverId.toString());
         }
         auditRecorder.record(scope, AuditAggregateType.MEMBERSHIP, membershipId, action, detail);
         AdministeredUserView view = toView(scope, find(scope, membershipId));
@@ -261,15 +283,36 @@ public class UserAdministrationService {
         UUID actorId = auditActorProvider.requireAppUserId();
         requireNotSelf(row, actorId, "change your own roles");
 
-        Set<UUID> roleIds = resolveAssignableRoles(request.roleCodes(), row.carrierId());
+        // ADR-044: a carrier user is an operator (no driver) or one fleet driver of that carrier; the roles
+        // and the link change together. An office user has no driver to link.
+        UUID driverId = row.carrierId() == null ? null : request.driverId();
+        if (row.carrierId() == null && request.driverId() != null) {
+            throw new InvalidRequestException("Only a carrier user can be linked to a driver.");
+        }
+        requireLinkableDriver(scope, row.carrierId(), driverId, membershipId);
+        Set<UUID> roleIds = resolveAssignableRoles(request.roleCodes(), row.carrierId(), driverId);
         List<String> before = repository.roleCodesOf(membershipId);
+        if (!Objects.equals(row.driverId(), driverId)) {
+            try {
+                repository.setMembershipCarrier(membershipId, scope.companyId(), row.carrierId(), driverId, actorId);
+            } catch (DataIntegrityViolationException taken) {
+                throw driverAlreadyLinked();
+            }
+        }
         repository.replaceMembershipRoles(membershipId, roleIds, actorId);
         List<String> after = normalizedCodes(request.roleCodes());
 
         // Before and after, both, because that is the whole value of the event: "PLANNER -> VIEWER"
         // answers the question, "VIEWER" alone only says where it ended up.
-        auditRecorder.record(scope, AuditAggregateType.MEMBERSHIP, membershipId, AuditAction.ROLES_CHANGED,
-                Map.of("email", row.email(), "rolesBefore", before, "rolesAfter", after));
+        Map<String, Object> detail = new LinkedHashMap<>();
+        detail.put("email", row.email());
+        detail.put("rolesBefore", before);
+        detail.put("rolesAfter", after);
+        if (!Objects.equals(row.driverId(), driverId)) {
+            detail.put("driverBefore", row.driverId() == null ? "none" : row.driverId().toString());
+            detail.put("driverAfter", driverId == null ? "none" : driverId.toString());
+        }
+        auditRecorder.record(scope, AuditAggregateType.MEMBERSHIP, membershipId, AuditAction.ROLES_CHANGED, detail);
         return toView(scope, find(scope, membershipId));
     }
 
@@ -298,7 +341,12 @@ public class UserAdministrationService {
         requireNotSelf(row, actorId, selfAction);
 
         if (row.membershipActive() != active) {
-            repository.setMembershipActive(membershipId, scope.companyId(), active, actorId);
+            try {
+                repository.setMembershipActive(membershipId, scope.companyId(), active, actorId);
+            } catch (DataIntegrityViolationException taken) {
+                // ADR-044: the driver this login was linked to has another active login now.
+                throw driverAlreadyLinked();
+            }
             auditRecorder.record(scope, AuditAggregateType.MEMBERSHIP, membershipId,
                     active ? AuditAction.ACTIVATE : AuditAction.DEACTIVATE, Map.of("email", row.email()));
         }
@@ -308,7 +356,47 @@ public class UserAdministrationService {
     private AdministeredUserView toView(CompanyScope scope, AdministeredUserRow row) {
         String carrierName = row.carrierId() == null ? null
                 : carrierNames(scope, Set.of(row.carrierId())).get(row.carrierId());
-        return AdministeredUserView.from(row, repository.roleCodesOf(row.membershipId()), carrierName);
+        String driverName = row.driverId() == null ? null
+                : driverNames(scope, Set.of(row.driverId())).get(row.driverId());
+        return AdministeredUserView.from(row, repository.roleCodesOf(row.membershipId()), carrierName, driverName);
+    }
+
+    private Map<UUID, String> driverNames(CompanyScope scope, Set<UUID> driverIds) {
+        if (driverIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, String> names = new HashMap<>();
+        drivers.findAllInCompany(driverIds, scope.companyId()).forEach((id, driver) -> names.put(id, driver.fullName()));
+        return names;
+    }
+
+    /**
+     * ADR-044: a login linked to a fleet driver is a carrier login, for an active driver of that same carrier,
+     * and the only active login of that driver in the company - one driver, one person on the phone.
+     *
+     * @param exceptMembershipId the membership being changed, which may already hold the link
+     */
+    private void requireLinkableDriver(CompanyScope scope, UUID carrierId, UUID driverId, UUID exceptMembershipId) {
+        if (driverId == null) {
+            return;
+        }
+        if (carrierId == null) {
+            throw new InvalidRequestException("A driver login is a carrier login: choose the carrier of the driver.");
+        }
+        DriverReference driver = drivers.findAllInCompany(Set.of(driverId), scope.companyId()).get(driverId);
+        if (driver == null || !driver.active()) {
+            throw new InvalidRequestException("The driver is not an active driver of this company.");
+        }
+        if (!carrierId.equals(driver.carrierId())) {
+            throw new InvalidRequestException("The driver does not work for that carrier.");
+        }
+        repository.activeLoginOfDriver(scope.companyId(), driverId, exceptMembershipId).ifPresent(email -> {
+            throw new ConflictException("That driver already has an app login ('" + email + "'). Revoke it first.");
+        });
+    }
+
+    private static ConflictException driverAlreadyLinked() {
+        return new ConflictException("That driver already has an active app login in this company. Revoke it first.");
     }
 
     private Map<UUID, String> carrierNames(CompanyScope scope, Set<UUID> carrierIds) {
@@ -355,7 +443,7 @@ public class UserAdministrationService {
      * administrator who mistypes a code has to be told, not quietly given a smaller grant than they
      * asked for.
      */
-    private Set<UUID> resolveAssignableRoles(List<String> requestedCodes, UUID carrierId) {
+    private Set<UUID> resolveAssignableRoles(List<String> requestedCodes, UUID carrierId, UUID driverId) {
         Set<String> codes = new LinkedHashSet<>(normalizedCodes(requestedCodes));
         Map<String, RoleReference> found = repository.findRolesByCode(codes);
 
@@ -368,11 +456,24 @@ public class UserAdministrationService {
             // ADR-018: a carrier membership holds carrier roles and nothing else, and an ordinary one
             // holds none. The identity query enforces the same pairing; refusing it here is what
             // keeps an administrator from saving a role that would silently grant nothing.
-            if (carrierId != null) {
+            if (carrierId != null && driverId != null) {
+                // ADR-044: a driver login holds driver roles and nothing else - never an operator's invoices.
+                if (!role.driverRole()) {
+                    throw new InvalidRequestException("'" + code + "' is not a driver role. A driver may only "
+                            + "hold driver roles.");
+                }
+            } else if (carrierId != null) {
+                if (role.driverRole()) {
+                    throw new InvalidRequestException("'" + code + "' is a driver role. Choose the driver this "
+                            + "person is.");
+                }
                 if (!role.carrierRole()) {
                     throw new InvalidRequestException("'" + code + "' is not a carrier role. A carrier user may "
                             + "only hold carrier roles.");
                 }
+            } else if (role.driverRole()) {
+                throw new InvalidRequestException("'" + code + "' is a driver role. Choose the carrier and the "
+                        + "driver this person is.");
             } else if (role.carrierRole()) {
                 throw new InvalidRequestException("'" + code + "' is a carrier role. Choose the carrier this "
                         + "person works for.");

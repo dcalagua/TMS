@@ -1,6 +1,6 @@
 import { METHODS_WITH_REFERENCE, cents, parseMoney, type CashPaymentMethod } from "../../shared/api/cashOnDeliveryApi";
 import type { DeliveryResult } from "../../shared/api/planningApi";
-import type { PortalCashOnDelivery } from "../../shared/api/portalApi";
+import type { PortalCashOnDelivery, PortalCollectionTask } from "../../shared/api/portalApi";
 import { photoProblem } from "../../lib/images";
 import { t } from "../../lib/i18n";
 
@@ -10,8 +10,16 @@ import { t } from "../../lib/i18n";
  * cobró; no mueve dinero.
  */
 
-/** Solo se cobra lo que el cliente recibió. */
-export const takesCollection = (result: DeliveryResult | null) => result === "DELIVERED" || result === "PARTIAL";
+/**
+ * Solo se cobra lo que el cliente recibió; y, si la empresa lo permite (V98,
+ * `collectOnFailedDelivery`), también tras una entrega fallida —el cliente paga aunque la mercadería
+ * no se quedó—. Rechazado y no intentado nunca llevan cobro.
+ */
+export function takesCollection(result: DeliveryResult | null,
+  cod?: Pick<PortalCashOnDelivery, "collectOnFailedDelivery"> | null): boolean {
+  if (result === "DELIVERED" || result === "PARTIAL") return true;
+  return result === "FAILED" && cod?.collectOnFailedDelivery === true;
+}
 
 export const takesReference = (method: CashPaymentMethod | null) => method !== null && METHODS_WITH_REFERENCE.includes(method);
 
@@ -48,6 +56,41 @@ export function validateCollection(values: CollectionFormValues, cod: PortalCash
     const problem = photoProblem(values.voucher);
     if (problem === "type") errors.voucher = t("La foto del voucher debe ser JPEG, PNG o WebP.");
     if (problem === "size") errors.voucher = t("La foto del voucher pesa más de 6 MB. Vuelve a tomarla.");
+  }
+  return errors;
+}
+
+// --- V98: tareas de cobro sin entrega -------------------------------------------------------
+
+/** Una tarea se cobra mientras quede saldo y no esté anulada ni cobrada. */
+export function taskCollectable(task: Pick<PortalCollectionTask, "status" | "remaining">): boolean {
+  return (task.status === "OPEN" || task.status === "PARTIAL") && task.remaining > 0;
+}
+
+/**
+ * Una tarea vista como el cobro de un pedido, para reutilizar el paso «Cobro» y sus reglas: lo ya
+ * cobrado es `amount − remaining`, sin crédito (una deuda anterior no se fía).
+ */
+export function taskAsCashOnDelivery(task: PortalCollectionTask): PortalCashOnDelivery {
+  return {
+    currency: task.currency,
+    amount: task.amount,
+    acceptedMethods: task.acceptedMethods.filter((method) => method !== "CREDIT"),
+    paid: Math.max(0, Math.round((task.amount - task.remaining) * 100) / 100),
+    onCredit: 0,
+    remaining: task.remaining,
+    collections: task.collections,
+  };
+}
+
+/** Las reglas del cobro de una tarea: las del pedido, con el tope en lo que falta del documento. */
+export function validateTaskCollection(values: CollectionFormValues, task: PortalCollectionTask): CollectionErrors {
+  const errors = validateCollection(values, taskAsCashOnDelivery(task));
+  if (errors.method && values.method !== null) errors.method = t("Este documento no acepta ese medio de pago.");
+  const amount = parseMoney(values.amount);
+  if (amount !== null && cents(amount) > cents(task.remaining)) {
+    errors.amount = t("No se puede cobrar más de lo que falta del documento ({{remaining}}).",
+      { remaining: task.remaining.toFixed(2) });
   }
   return errors;
 }

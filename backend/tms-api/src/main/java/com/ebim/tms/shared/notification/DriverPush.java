@@ -13,7 +13,8 @@ import java.util.UUID;
  * stop, the office's own chat text. Build one with the factories so every caller of a type words it,
  * and keys it, the same way.
  *
- * @param carrierId whose drivers: every live device of that carrier's users in the company
+ * @param carrierId whose drivers: the live devices of that carrier's operators and of the trip's assigned
+ *     driver (ADR-044), resolved when it is sent
  * @param stopId the stop the push is about, or null when it is the trip's
  * @param dedupeKey what makes it one fact: the same key twice queues once (per company)
  */
@@ -37,11 +38,25 @@ public record DriverPush(DriverPushType type, UUID carrierId, UUID tripId, UUID 
     /** The trip reached the carrier: dispatched, and from now on visible in the portal. */
     public static DriverPush tripDispatched(UUID carrierId, UUID tripId, String shipmentNumber, int stopCount,
             OffsetDateTime occurredAt) {
+        return tripDispatched(carrierId, null, tripId, shipmentNumber, stopCount, occurredAt);
+    }
+
+    /**
+     * «Nuevo viaje» (ADR-044): the trip became visible to the carrier - its plan was confirmed, a driver was
+     * assigned, or it was dispatched by any source. The type keeps its V88 name for the app's sake. One per
+     * trip, carrier and driver: the dispatch after a confirmation does not ring again, a new driver is told.
+     *
+     * @param driverId the trip's assigned driver at the moment, or null; part of the fact's identity only -
+     *     who is rung is resolved when it is sent (the carrier's operators and the trip's driver then)
+     */
+    public static DriverPush tripDispatched(UUID carrierId, UUID driverId, UUID tripId, String shipmentNumber,
+            int stopCount, OffsetDateTime occurredAt) {
         String stops = stopCount == 1 ? "1 parada" : stopCount + " paradas";
         return new DriverPush(DriverPushType.TRIP_DISPATCHED, carrierId, tripId, null,
                 "Nuevo viaje " + label(shipmentNumber),
                 "Tienes un viaje asignado con " + stops + ". Ábrelo para ver la ruta.",
-                "TRIP_DISPATCHED:" + tripId + ":" + carrierId, occurredAt);
+                "TRIP_DISPATCHED:" + tripId + ":" + carrierId + (driverId == null ? "" : ":" + driverId),
+                occurredAt);
     }
 
     /** The office wrote in the trip chat. The preview is the office's own text, cut short. */

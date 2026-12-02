@@ -20,7 +20,7 @@ import { fmtDateTime, fmtTime } from "../../lib/locale";
 import { enumLabel } from "../../lib/enums";
 import { ShareTrackingDrawer } from "../trips/ShareTrackingDrawer";
 import {
-  LIVE_STATE_COLOR, LIVE_STATE_LABEL, formatAge, isDeviceSource, secondsSince, sourceLabel, windowTime,
+  LIVE_STATE_COLOR, LIVE_STATE_LABEL, formatAge, isDeviceSource, secondsSince, sourceLabel, stoppedLabel, windowTime,
 } from "./liveMap";
 import { sendTripMessage } from "../../shared/api/driverAppApi";
 import { confirmDialog, notifyError, toast } from "../../lib/ui";
@@ -134,6 +134,10 @@ export function LiveVehiclePanel({ vehicle, detail, loading, companyId, now, onB
             <Chip size="small" variant="outlined"
               icon={fromPhone ? <PhoneIphoneRounded /> : <GpsFixedRounded />}
               label={fromPhone ? t("Celular del conductor") : t("GPS del camión")} />
+          )}
+          {stoppedLabel(vehicle) && (
+            <Chip size="small" color="warning" label={stoppedLabel(vehicle)}
+              title={vehicle.stoppedSince ? t("Sin moverse desde las {{time}}", { time: fmtTime(vehicle.stoppedSince) }) : undefined} />
           )}
           {vehicle.vehicleHasGps !== undefined && (
             <Chip size="small" variant="outlined" color={vehicle.vehicleHasGps ? "default" : "warning"}

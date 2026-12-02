@@ -1,6 +1,7 @@
 package com.ebim.tms.orders.infrastructure;
 
 import com.ebim.tms.orders.domain.OrderHold;
+import com.ebim.tms.orders.domain.OrderReschedule;
 import com.ebim.tms.orders.domain.OrderPriority;
 import com.ebim.tms.orders.domain.OrderStatus;
 import com.ebim.tms.orders.domain.TransportOrder;
@@ -26,6 +27,14 @@ public final class OrderSchedulingSpecifications {
     public static Specification<TransportOrder> board(UUID companyId, String orderNumber, UUID originId,
             LocalDate serviceDateFrom, LocalDate serviceDateTo, Collection<OrderStatus> statuses,
             OrderPriority priority, String customer, Boolean hasHold) {
+        return board(companyId, orderNumber, originId, serviceDateFrom, serviceDateTo, statuses, priority, customer,
+                hasHold, false);
+    }
+
+    /** {@link #board} narrowed to orders rescheduled at least once when {@code rescheduledOnly} (V95). */
+    public static Specification<TransportOrder> board(UUID companyId, String orderNumber, UUID originId,
+            LocalDate serviceDateFrom, LocalDate serviceDateTo, Collection<OrderStatus> statuses,
+            OrderPriority priority, String customer, Boolean hasHold, boolean rescheduledOnly) {
         Specification<TransportOrder> specification = TransportOrderSpecifications.matching(companyId, orderNumber,
                 originId, null, serviceDateFrom, serviceDateTo, null, priority);
         specification = specification.and((root, query, cb) -> root.get("status").in(statuses));
@@ -37,6 +46,16 @@ public final class OrderSchedulingSpecifications {
         }
         if (hasHold != null) {
             specification = specification.and(hasHold ? activeHold(companyId, false) : noActiveHold(companyId, false));
+        }
+        if (rescheduledOnly) {
+            specification = specification.and((root, query, cb) -> {
+                Subquery<UUID> subquery = query.subquery(UUID.class);
+                Root<OrderReschedule> reschedule = subquery.from(OrderReschedule.class);
+                subquery.select(reschedule.get("id")).where(
+                        cb.equal(reschedule.get("companyId"), companyId),
+                        cb.equal(reschedule.get("orderId"), root.get("id")));
+                return cb.exists(subquery);
+            });
         }
         return specification;
     }

@@ -109,7 +109,7 @@ export function PortalDeliveryDrawer({
     method: cod ? initialMethod(cod) : null, amount: cod ? initialAmount(cod) : "", reference: "", voucher: [],
   }));
   const [collectionErrors, setCollectionErrors] = useState<CollectionErrors>({});
-  const offersCollection = cod !== null && cod.remaining > 0 && takesCollection(result);
+  const offersCollection = cod !== null && cod.remaining > 0 && takesCollection(result, cod);
 
   const loaded = {
     weightKg: order.assignedWeightKg, volumeM3: order.assignedVolumeM3, pallets: order.assignedPallets,
@@ -139,6 +139,8 @@ export function PortalDeliveryDrawer({
     haptic(15);
     setResult(next);
     setErrors({});
+    // V98: tras una entrega fallida el cobro es la excepción: se ofrece apagado.
+    setCollectNow(next !== "FAILED");
     if (!allowsReceiver(next)) { setReceiverName(""); setReceiverDocument(""); setSigning(false); setSignature(null); }
     if (!takesEvidence(next)) { setPhotos([]); setVideo(null); setVideoError(null); }
   }
@@ -398,6 +400,11 @@ export function PortalDeliveryDrawer({
               label={t("Registrar el cobro con la entrega")}
               sx={{ "& .MuiFormControlLabel-label": { fontWeight: 700, fontSize: 15 } }}
             />
+            {result === "FAILED" && (
+              <Typography color="text.secondary" sx={{ fontSize: 14 }}>
+                {t("La entrega falló, pero el cliente puede pagar igual. Lo cobrado reduce el saldo que pase a la reedición.")}
+              </Typography>
+            )}
             {collectNow ? (
               <PortalCollectionFields
                 cod={cod} value={collection} errors={collectionErrors} evidenceEnabled={evidenceEnabled} disabled={submitting}

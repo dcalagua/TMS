@@ -88,7 +88,9 @@ public record OrderView(
         String zoneCode,
         String zoneName,
         // V94 (ADR-042): the order document type, null when the order named none.
-        UUID orderTypeId) {
+        UUID orderTypeId,
+        // V95 (ADR-043): rescheduled how often, and the redelivery chain - never null.
+        OrderAttempts attempts) {
 
     /** What the list shows of an order's geometry. {@code stacks} is null when no line was measured. */
     public record OrderGeometrySummary(
@@ -115,6 +117,13 @@ public record OrderView(
     public static OrderView from(TransportOrder order, MasterReference origin, MasterReference destination,
             long lineCount, Integer stacks, OrderFulfillmentStatus fulfillmentStatus, RouteResolution resolution,
             RouteReference zone) {
+        return from(order, origin, destination, lineCount, stacks, fulfillmentStatus, resolution, zone,
+                OrderAttempts.NONE);
+    }
+
+    public static OrderView from(TransportOrder order, MasterReference origin, MasterReference destination,
+            long lineCount, Integer stacks, OrderFulfillmentStatus fulfillmentStatus, RouteResolution resolution,
+            RouteReference zone, OrderAttempts attempts) {
         RouteResolution.ResolvedRoute route = resolution == null ? null : resolution.route().orElse(null);
         return new OrderView(order.id(), order.orderNumber(), order.externalSource(), order.externalReference(),
                 order.originId(), origin == null ? null : origin.code(), origin == null ? null : origin.name(),
@@ -136,6 +145,6 @@ public record OrderView(
                 route == null ? null : route.name(),
                 route == null || zone == null ? null : zone.zoneCode(),
                 route == null || zone == null ? null : zone.zoneName(),
-                order.orderTypeId());
+                order.orderTypeId(), attempts == null ? OrderAttempts.NONE : attempts);
     }
 }

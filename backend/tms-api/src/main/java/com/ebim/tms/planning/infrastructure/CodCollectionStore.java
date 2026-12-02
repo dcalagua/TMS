@@ -7,7 +7,9 @@ import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -36,14 +38,30 @@ public class CodCollectionStore {
 
     // --- collections ---------------------------------------------------------------------
 
-    /** One collection row as stored. */
+    /**
+     * One collection row as stored. Exactly one of {@code orderId} and {@code collectionTaskId} is set
+     * (V98, ADR-046): a payment for an order on delivery, or for a collection task.
+     */
     public record CollectionRow(UUID id, UUID tripId, UUID tripStopId, UUID orderId, String kind,
             CashPaymentMethod method, String currency, BigDecimal amount, String reference, String notes,
             String reason, OffsetDateTime collectedAt, String source, UUID recordedBy, String voucherStorageKey,
-            String voucherContentType, Long voucherSizeBytes, OffsetDateTime createdAt) {
+            String voucherContentType, Long voucherSizeBytes, OffsetDateTime createdAt, UUID collectionTaskId) {
+
+        /** An order's payment (the V93 shape). */
+        public CollectionRow(UUID id, UUID tripId, UUID tripStopId, UUID orderId, String kind,
+                CashPaymentMethod method, String currency, BigDecimal amount, String reference, String notes,
+                String reason, OffsetDateTime collectedAt, String source, UUID recordedBy, String voucherStorageKey,
+                String voucherContentType, Long voucherSizeBytes, OffsetDateTime createdAt) {
+            this(id, tripId, tripStopId, orderId, kind, method, currency, amount, reference, notes, reason, collectedAt,
+                    source, recordedBy, voucherStorageKey, voucherContentType, voucherSizeBytes, createdAt, null);
+        }
 
         public boolean hasVoucher() {
             return voucherStorageKey != null;
+        }
+
+        public boolean isTask() {
+            return collectionTaskId != null;
         }
     }
 
@@ -51,13 +69,23 @@ public class CodCollectionStore {
     public record NewCollection(UUID companyId, UUID tripId, UUID tripStopId, UUID orderId, String kind,
             CashPaymentMethod method, String currency, BigDecimal amount, String reference, String notes,
             String reason, OffsetDateTime collectedAt, String source, UUID recordedBy, String voucherStorageKey,
-            String voucherContentType, Long voucherSizeBytes, String voucherChecksum) {
+            String voucherContentType, Long voucherSizeBytes, String voucherChecksum, UUID collectionTaskId) {
+
+        /** An order's payment (the V93 shape). */
+        public NewCollection(UUID companyId, UUID tripId, UUID tripStopId, UUID orderId, String kind,
+                CashPaymentMethod method, String currency, BigDecimal amount, String reference, String notes,
+                String reason, OffsetDateTime collectedAt, String source, UUID recordedBy, String voucherStorageKey,
+                String voucherContentType, Long voucherSizeBytes, String voucherChecksum) {
+            this(companyId, tripId, tripStopId, orderId, kind, method, currency, amount, reference, notes, reason,
+                    collectedAt, source, recordedBy, voucherStorageKey, voucherContentType, voucherSizeBytes,
+                    voucherChecksum, null);
+        }
     }
 
     private static final String COLLECTION_COLUMNS = """
             id, trip_id, trip_stop_id, order_id, kind, method, currency, amount, reference, notes, reason,
             collected_at, source, recorded_by_app_user_id, voucher_storage_key, voucher_content_type,
-            voucher_size_bytes, created_at
+            voucher_size_bytes, created_at, collection_task_id
             """;
 
     public CollectionRow insert(NewCollection row) {
@@ -65,10 +93,10 @@ public class CodCollectionStore {
                 INSERT INTO tms.cod_collection
                        (company_id, trip_id, trip_stop_id, order_id, kind, method, currency, amount, reference, notes,
                         reason, collected_at, source, recorded_by_app_user_id, voucher_storage_key,
-                        voucher_content_type, voucher_size_bytes, voucher_checksum)
+                        voucher_content_type, voucher_size_bytes, voucher_checksum, collection_task_id)
                 VALUES (:companyId, :tripId, :stopId, :orderId, :kind, :method, :currency, :amount, :reference, :notes,
                         :reason, :collectedAt, :source, :recordedBy, :voucherKey, :voucherType, :voucherSize,
-                        :voucherChecksum)
+                        :voucherChecksum, :taskId)
                 """ + " RETURNING " + COLLECTION_COLUMNS)
                 .param("companyId", row.companyId())
                 .param("tripId", row.tripId())
@@ -88,6 +116,7 @@ public class CodCollectionStore {
                 .param("voucherType", row.voucherContentType())
                 .param("voucherSize", row.voucherSizeBytes())
                 .param("voucherChecksum", row.voucherChecksum())
+                .param("taskId", row.collectionTaskId())
                 .query((rs, n) -> collection(rs))
                 .single();
     }
@@ -116,6 +145,61 @@ public class CodCollectionStore {
                 .param("orderId", orderId)
                 .query((rs, n) -> collection(rs))
                 .list();
+    }
+
+    /** Every collection of the task, on any trip, oldest first (V98). */
+    public List<CollectionRow> forTask(UUID companyId, UUID taskId) {
+        return jdbc.sql("SELECT " + COLLECTION_COLUMNS + """
+                  FROM tms.cod_collection
+                 WHERE company_id = :companyId AND collection_task_id = :taskId
+                 ORDER BY collected_at, created_at
+                """)
+                .param("companyId", companyId)
+                .param("taskId", taskId)
+                .query((rs, n) -> collection(rs))
+                .list();
+    }
+
+    /** Whether anything - a payment or a correction - was ever recorded for the order (V98, E14). */
+    public boolean existsForOrder(UUID companyId, UUID orderId) {
+        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM tms.cod_collection WHERE company_id = :companyId"
+                        + " AND order_id = :orderId)")
+                .param("companyId", companyId)
+                .param("orderId", orderId)
+                .query(Boolean.class)
+                .single();
+    }
+
+    /**
+     * The net covered per order (money and credit, corrections included) on every trip but
+     * {@code excludedTripId} (null excludes none). Orders with nothing recorded are absent.
+     */
+    public Map<UUID, BigDecimal> coveredByOrders(UUID companyId, Collection<UUID> orderIds, UUID excludedTripId) {
+        return covered(companyId, "order_id", orderIds, excludedTripId);
+    }
+
+    /** {@link #coveredByOrders} for collection tasks (V98). */
+    public Map<UUID, BigDecimal> coveredByTasks(UUID companyId, Collection<UUID> taskIds, UUID excludedTripId) {
+        return covered(companyId, "collection_task_id", taskIds, excludedTripId);
+    }
+
+    private Map<UUID, BigDecimal> covered(UUID companyId, String column, Collection<UUID> ids, UUID excludedTripId) {
+        if (ids == null || ids.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, BigDecimal> covered = new HashMap<>();
+        // The column is one of two literals chosen above, never request data.
+        jdbc.sql("SELECT " + column + " AS subject, SUM(amount) AS net FROM tms.cod_collection"
+                        + " WHERE company_id = :companyId AND " + column + " = ANY (ARRAY[:ids]::uuid[])"
+                        + " AND (CAST(:excluded AS uuid) IS NULL OR trip_id <> CAST(:excluded AS uuid))"
+                        + " GROUP BY " + column)
+                .param("companyId", companyId)
+                .param("ids", List.copyOf(new java.util.LinkedHashSet<>(ids)))
+                .param("excluded", excludedTripId)
+                .query((rs, n) -> Map.entry(rs.getObject("subject", UUID.class), rs.getBigDecimal("net")))
+                .list()
+                .forEach(entry -> covered.put(entry.getKey(), entry.getValue()));
+        return covered;
     }
 
     public Optional<CollectionRow> find(UUID companyId, UUID tripId, UUID collectionId) {
@@ -149,26 +233,48 @@ public class CodCollectionStore {
     // --- hand-overs ----------------------------------------------------------------------
 
     /** One hand-over as stored. */
+    /**
+     * One hand-over as stored. {@code supplementNumber} (V98, E11) is 0 for the first count of the trip
+     * and currency, n for the n-th supplementary count of what was collected after it.
+     */
     public record HandoverRow(UUID id, UUID tripId, UUID driverId, String currency, BigDecimal expectedAmount,
             BigDecimal handedAmount, BigDecimal difference, String status, String notes, UUID recordedBy,
             OffsetDateTime recordedAt, UUID confirmedBy, OffsetDateTime confirmedAt, UUID rejectedBy,
-            OffsetDateTime rejectedAt, String rejectionReason, long version) {
+            OffsetDateTime rejectedAt, String rejectionReason, long version, int supplementNumber) {
+
+        /** A first count (the V93 shape). */
+        public HandoverRow(UUID id, UUID tripId, UUID driverId, String currency, BigDecimal expectedAmount,
+                BigDecimal handedAmount, BigDecimal difference, String status, String notes, UUID recordedBy,
+                OffsetDateTime recordedAt, UUID confirmedBy, OffsetDateTime confirmedAt, UUID rejectedBy,
+                OffsetDateTime rejectedAt, String rejectionReason, long version) {
+            this(id, tripId, driverId, currency, expectedAmount, handedAmount, difference, status, notes, recordedBy,
+                    recordedAt, confirmedBy, confirmedAt, rejectedBy, rejectedAt, rejectionReason, version, 0);
+        }
     }
 
     private static final String HANDOVER_COLUMNS = """
             id, trip_id, driver_id, currency, expected_amount, handed_amount, difference, status, notes,
             recorded_by_app_user_id, recorded_at, confirmed_by_app_user_id, confirmed_at, rejected_by_app_user_id,
-            rejected_at, rejection_reason, version
+            rejected_at, rejection_reason, version, supplement_number
             """;
 
+    /** A first count (supplement 0). */
     public HandoverRow insertHandover(UUID companyId, UUID tripId, UUID driverId, String currency,
             BigDecimal expected, BigDecimal handed, String notes, UUID recordedBy, OffsetDateTime recordedAt) {
+        return insertHandover(companyId, tripId, driverId, currency, expected, handed, notes, recordedBy, recordedAt, 0);
+    }
+
+    public HandoverRow insertHandover(UUID companyId, UUID tripId, UUID driverId, String currency,
+            BigDecimal expected, BigDecimal handed, String notes, UUID recordedBy, OffsetDateTime recordedAt,
+            int supplementNumber) {
         return jdbc.sql("""
                 INSERT INTO tms.cod_handover
                        (company_id, trip_id, driver_id, currency, expected_amount, handed_amount, notes,
-                        recorded_by_app_user_id, recorded_at)
-                VALUES (:companyId, :tripId, :driverId, :currency, :expected, :handed, :notes, :recordedBy, :recordedAt)
+                        recorded_by_app_user_id, recorded_at, supplement_number)
+                VALUES (:companyId, :tripId, :driverId, :currency, :expected, :handed, :notes, :recordedBy, :recordedAt,
+                        :supplement)
                 """ + " RETURNING " + HANDOVER_COLUMNS)
+                .param("supplement", supplementNumber)
                 .param("companyId", companyId)
                 .param("tripId", tripId)
                 .param("driverId", driverId)
@@ -202,17 +308,19 @@ public class CodCollectionStore {
                 .list();
     }
 
-    public Optional<HandoverRow> liveHandover(UUID companyId, UUID tripId, String currency) {
+    /** Every live count (PENDING or CONFIRMED) of the trip and currency, first count first (V98). */
+    public List<HandoverRow> liveHandovers(UUID companyId, UUID tripId, String currency) {
         return jdbc.sql("SELECT " + HANDOVER_COLUMNS + """
                   FROM tms.cod_handover
                  WHERE company_id = :companyId AND trip_id = :tripId AND currency = :currency
                    AND status IN ('PENDING', 'CONFIRMED')
+                 ORDER BY supplement_number
                 """)
                 .param("companyId", companyId)
                 .param("tripId", tripId)
                 .param("currency", currency)
                 .query((rs, n) -> handover(rs))
-                .optional();
+                .list();
     }
 
     /** @return whether the PENDING row at that version was confirmed */
@@ -252,53 +360,191 @@ public class CodCollectionStore {
     // --- reports -------------------------------------------------------------------------
 
     /**
+     * The trips of a report range: one company, the operating days, not cancelled, optionally one carrier
+     * and one driver - or exactly one trip when {@code :tripId} is set.
+     */
+    private static final String TRIPS = """
+            WITH trips AS (
+                SELECT t.id, t.shipment_number, t.planning_date, t.status, t.driver_id,
+                       COALESCE(t.carrier_id, t.accepted_carrier_id) AS carrier_id
+                  FROM tms.trip t
+                 WHERE t.company_id = :companyId
+                   AND (CAST(:tripId AS uuid) IS NOT NULL OR t.planning_date BETWEEN :from AND :to)
+                   AND (CAST(:tripId AS uuid) IS NULL OR t.id = CAST(:tripId AS uuid))
+                   AND t.status <> 'CANCELLED'
+                   AND (CAST(:carrierId AS uuid) IS NULL
+                        OR COALESCE(t.carrier_id, t.accepted_carrier_id) = CAST(:carrierId AS uuid))
+                   AND (CAST(:driverId AS uuid) IS NULL OR t.driver_id = CAST(:driverId AS uuid))
+            )
+            """;
+
+    /**
+     * What each order with terms owes on each trip of the range (V98, E14): an order is counted ONCE.
+     *
+     * <ul>
+     *   <li>On the order's latest trip (by operating day) its remaining balance is due once the goods were
+     *       handed over (DELIVERED or PARTIAL), or pending while no result is recorded. The remaining balance
+     *       is the terms less what was covered on its OTHER trips and less what a live redelivery order
+     *       ({@code <root>-R<n>}, V95) carried away in its own terms.</li>
+     *   <li>On every other trip - an earlier attempt, a failed one, a trip it only has collections on - what
+     *       was legitimately taken there is what was due there: the rest travelled on.</li>
+     * </ul>
+     *
+     * A single-trip order is therefore due its terms when handed over, as in V93. The join of
+     * {@code tms.order_cash_on_delivery} and {@code tms.transport_order} is the deliberate read-only
+     * cross-module read of ADR-041 section 5.
+     */
+    private static final String ORDER_LINES = """
+            , scoped_orders AS (
+                SELECT a.order_id
+                  FROM tms.trip_order_assignment a JOIN trips t ON t.id = a.trip_id
+                 WHERE a.company_id = :companyId AND a.status = 'ACTIVE'
+                UNION
+                SELECT c.order_id
+                  FROM tms.cod_collection c JOIN trips t ON t.id = c.trip_id
+                 WHERE c.company_id = :companyId AND c.order_id IS NOT NULL
+            ), order_recency AS (
+                SELECT a.trip_id, a.order_id,
+                       ROW_NUMBER() OVER (PARTITION BY a.order_id
+                                          ORDER BY tt.planning_date DESC, tt.created_at DESC, a.trip_id DESC) AS recency
+                  FROM tms.trip_order_assignment a
+                  JOIN tms.trip tt ON tt.id = a.trip_id AND tt.company_id = a.company_id
+                 WHERE a.company_id = :companyId AND a.status = 'ACTIVE' AND tt.status <> 'CANCELLED'
+                   AND a.order_id IN (SELECT order_id FROM scoped_orders)
+            ), order_cov AS (
+                SELECT c.order_id, c.trip_id, SUM(c.amount) AS amount
+                  FROM tms.cod_collection c
+                 WHERE c.company_id = :companyId AND c.order_id IN (SELECT order_id FROM scoped_orders)
+                 GROUP BY c.order_id, c.trip_id
+            ), order_total AS (
+                SELECT order_id, SUM(amount) AS amount FROM order_cov GROUP BY order_id
+            ), carried AS (
+                SELECT child.redelivery_of_order_id AS order_id, SUM(ccod.amount) AS amount
+                  FROM tms.transport_order child
+                  JOIN tms.order_cash_on_delivery ccod
+                    ON ccod.company_id = child.company_id AND ccod.order_id = child.id
+                 WHERE child.company_id = :companyId AND child.status <> 'CANCELLED'
+                   AND child.redelivery_of_order_id IN (SELECT order_id FROM scoped_orders)
+                 GROUP BY child.redelivery_of_order_id
+            ), order_pairs AS (
+                SELECT a.trip_id, a.order_id
+                  FROM tms.trip_order_assignment a JOIN trips t ON t.id = a.trip_id
+                 WHERE a.company_id = :companyId AND a.status = 'ACTIVE'
+                UNION
+                SELECT c.trip_id, c.order_id
+                  FROM tms.cod_collection c JOIN trips t ON t.id = c.trip_id
+                 WHERE c.company_id = :companyId AND c.order_id IS NOT NULL
+            ), order_lines AS (
+                SELECT p.trip_id, p.order_id, cod.currency, cod.amount AS terms, d.result,
+                       COALESCE(h.amount, 0) AS here,
+                       CASE WHEN r.recency = 1 AND d.result IN ('DELIVERED', 'PARTIAL')
+                                 THEN GREATEST(cod.amount - (COALESCE(ot.amount, 0) - COALESCE(h.amount, 0))
+                                               - COALESCE(cr.amount, 0), 0)
+                            WHEN r.recency = 1 AND d.result IS NULL THEN 0
+                            ELSE COALESCE(h.amount, 0) END AS due,
+                       CASE WHEN r.recency = 1 AND d.result IS NULL
+                                 THEN GREATEST(cod.amount - (COALESCE(ot.amount, 0) - COALESCE(h.amount, 0))
+                                               - COALESCE(cr.amount, 0), 0)
+                            ELSE 0 END AS pending
+                  FROM order_pairs p
+                  JOIN tms.order_cash_on_delivery cod ON cod.company_id = :companyId AND cod.order_id = p.order_id
+                  LEFT JOIN order_recency r ON r.trip_id = p.trip_id AND r.order_id = p.order_id
+                  LEFT JOIN tms.order_delivery d
+                    ON d.company_id = :companyId AND d.trip_id = p.trip_id AND d.order_id = p.order_id
+                  LEFT JOIN order_cov h ON h.order_id = p.order_id AND h.trip_id = p.trip_id
+                  LEFT JOIN order_total ot ON ot.order_id = p.order_id
+                  LEFT JOIN carried cr ON cr.order_id = p.order_id
+            )
+            """;
+
+    /**
+     * What each collection task owes on each trip (V98): on the trip it is assigned to, while open, its
+     * remaining balance is pending; anything collected on a trip is what was due there. A debt the customer
+     * does not pay is not a driver's difference.
+     */
+    private static final String TASK_LINES = """
+            , task_cov AS (
+                SELECT c.collection_task_id AS task_id, c.trip_id, SUM(c.amount) AS amount
+                  FROM tms.cod_collection c
+                 WHERE c.company_id = :companyId AND c.collection_task_id IS NOT NULL
+                   AND c.collection_task_id IN (
+                       SELECT tk.id FROM tms.collection_task tk JOIN trips t ON t.id = tk.trip_id
+                        WHERE tk.company_id = :companyId
+                       UNION
+                       SELECT c2.collection_task_id FROM tms.cod_collection c2 JOIN trips t ON t.id = c2.trip_id
+                        WHERE c2.company_id = :companyId AND c2.collection_task_id IS NOT NULL)
+                 GROUP BY c.collection_task_id, c.trip_id
+            ), task_total AS (
+                SELECT task_id, SUM(amount) AS amount FROM task_cov GROUP BY task_id
+            ), task_pairs AS (
+                SELECT tk.trip_id, tk.id AS task_id
+                  FROM tms.collection_task tk JOIN trips t ON t.id = tk.trip_id
+                 WHERE tk.company_id = :companyId
+                UNION
+                SELECT tc.trip_id, tc.task_id FROM task_cov tc JOIN trips t ON t.id = tc.trip_id
+            ), task_lines AS (
+                SELECT p.trip_id, p.task_id, tk.currency, tk.amount AS terms, COALESCE(h.amount, 0) AS here,
+                       COALESCE(h.amount, 0) AS due,
+                       CASE WHEN tk.trip_id = p.trip_id AND tk.status = 'OPEN'
+                                 THEN GREATEST(tk.amount - COALESCE(tt.amount, 0), 0)
+                            ELSE 0 END AS pending
+                  FROM task_pairs p
+                  JOIN tms.collection_task tk ON tk.id = p.task_id AND tk.company_id = :companyId
+                  LEFT JOIN task_cov h ON h.task_id = p.task_id AND h.trip_id = p.trip_id
+                  LEFT JOIN task_total tt ON tt.task_id = p.task_id
+            )
+            """;
+
+    /**
+     * Collections that lost their footing (V98, E15): an order's payment whose delivery on that trip is no
+     * longer DELIVERED or PARTIAL - unless it FAILED and the company allows collecting on a failed delivery.
+     * Derived, not stored: the ledger is append-only and the flag follows the delivery result.
+     */
+    private static final String FLAGGED_PREDICATE = """
+            c.order_id IS NOT NULL AND c.kind = 'COLLECTION'
+            AND (d.result IS NULL OR d.result NOT IN ('DELIVERED', 'PARTIAL'))
+            AND NOT (COALESCE(d.result, '') = 'FAILED' AND :onFailed)
+            """;
+
+    /**
      * One trip and currency of the «Cobranza en ruta» report.
      *
-     * @param due the terms of the orders handed over on the trip (DELIVERED or PARTIAL)
-     * @param pending the terms of the orders on the trip with no result yet
+     * @param due what the trip owes for its orders (counted once per order, {@link #ORDER_LINES}) plus what it
+     *     collected for tasks
+     * @param pending orders with no result yet on their latest trip, and open tasks assigned to the trip
      * @param paid the net collected in money, by every method but CREDIT
      * @param handedIn the net of CASH and CHECK: what the driver must hand in
+     * @param counted the expected figure of every live count (V98, E11): what is already in a hand-over
+     * @param flagged collections of orders whose delivery is no longer handed over (E15)
      */
     public record TripRow(UUID tripId, String shipmentNumber, LocalDate planningDate, String tripStatus,
             UUID driverId, UUID carrierId, String currency, long ordersWithTerms, long ordersDue, BigDecimal due,
             BigDecimal pending, BigDecimal cash, BigDecimal transfer, BigDecimal wallet, BigDecimal cheque,
             BigDecimal credit, BigDecimal paid, BigDecimal handedIn, UUID handoverId, String handoverStatus,
-            BigDecimal handedAmount, BigDecimal handoverDifference) {
+            BigDecimal handedAmount, BigDecimal handoverDifference, long tasks, long flagged, BigDecimal counted) {
+
+        /** Cash and cheques not in any live count yet. */
+        public BigDecimal uncounted() {
+            return handedIn.subtract(counted).max(BigDecimal.ZERO);
+        }
     }
 
-    /**
-     * Every trip of the range with cash-on-delivery terms or collections, one row per currency. The
-     * expected side counts an order once per trip carrying it ({@code ACTIVE} assignment); an order whose
-     * attempt failed on this trip owes nothing here - it is neither due nor pending.
-     */
-    public List<TripRow> tripRows(UUID companyId, LocalDate from, LocalDate to, UUID carrierId, UUID driverId) {
-        return jdbc.sql("""
-                WITH trips AS (
-                    SELECT t.id, t.shipment_number, t.planning_date, t.status, t.driver_id,
-                           COALESCE(t.carrier_id, t.accepted_carrier_id) AS carrier_id
-                      FROM tms.trip t
-                     WHERE t.company_id = :companyId
-                       AND t.planning_date BETWEEN :from AND :to
-                       AND t.status <> 'CANCELLED'
-                       AND (CAST(:carrierId AS uuid) IS NULL
-                            OR COALESCE(t.carrier_id, t.accepted_carrier_id) = CAST(:carrierId AS uuid))
-                       AND (CAST(:driverId AS uuid) IS NULL OR t.driver_id = CAST(:driverId AS uuid))
-                ), terms AS (
-                    SELECT a.trip_id, cod.currency, a.order_id, cod.amount, d.result
-                      FROM tms.trip_order_assignment a
-                      JOIN trips t ON t.id = a.trip_id
-                      JOIN tms.order_cash_on_delivery cod
-                        ON cod.company_id = a.company_id AND cod.order_id = a.order_id
-                      LEFT JOIN tms.order_delivery d
-                        ON d.company_id = a.company_id AND d.trip_id = a.trip_id AND d.order_id = a.order_id
-                     WHERE a.company_id = :companyId AND a.status = 'ACTIVE'
-                ), expected AS (
+    /** Every trip of the range with cash-on-delivery terms, tasks or collections, one row per currency. */
+    public List<TripRow> tripRows(UUID companyId, LocalDate from, LocalDate to, UUID carrierId, UUID driverId,
+            boolean collectOnFailedDelivery) {
+        return jdbc.sql(TRIPS + ORDER_LINES + TASK_LINES + """
+                , expected AS (
                     SELECT trip_id, currency,
                            COUNT(DISTINCT order_id)                                                  AS orders_with_terms,
                            COUNT(DISTINCT order_id) FILTER (WHERE result IN ('DELIVERED', 'PARTIAL')) AS orders_due,
-                           COALESCE(SUM(amount) FILTER (WHERE result IN ('DELIVERED', 'PARTIAL')), 0) AS due,
-                           COALESCE(SUM(amount) FILTER (WHERE result IS NULL), 0)                    AS pending
-                      FROM terms
+                           COALESCE(SUM(due), 0)                                                     AS due,
+                           COALESCE(SUM(pending), 0)                                                 AS pending
+                      FROM order_lines
+                     GROUP BY trip_id, currency
+                ), task_expected AS (
+                    SELECT trip_id, currency, COUNT(DISTINCT task_id) AS tasks,
+                           COALESCE(SUM(due), 0) AS due, COALESCE(SUM(pending), 0) AS pending
+                      FROM task_lines
                      GROUP BY trip_id, currency
                 ), collected AS (
                     SELECT c.trip_id, c.currency,
@@ -311,33 +557,62 @@ public class CodCollectionStore {
                       JOIN trips t ON t.id = c.trip_id
                      WHERE c.company_id = :companyId
                      GROUP BY c.trip_id, c.currency
+                ), flagged AS (
+                    SELECT c.trip_id, c.currency, COUNT(*) AS flagged
+                      FROM tms.cod_collection c
+                      JOIN trips t ON t.id = c.trip_id
+                      LEFT JOIN tms.order_delivery d
+                        ON d.company_id = c.company_id AND d.trip_stop_id = c.trip_stop_id AND d.order_id = c.order_id
+                     WHERE c.company_id = :companyId AND
+                """ + FLAGGED_PREDICATE + """
+                     GROUP BY c.trip_id, c.currency
+                ), counts AS (
+                    SELECT h.trip_id, h.currency,
+                           SUM(h.handed_amount)   AS handed,
+                           SUM(h.difference)      AS difference,
+                           SUM(h.expected_amount) AS counted,
+                           BOOL_OR(h.status = 'PENDING') AS any_pending,
+                           (ARRAY_AGG(h.id ORDER BY (h.status = 'PENDING') DESC, h.supplement_number DESC))[1] AS latest_id
+                      FROM tms.cod_handover h
+                      JOIN trips t ON t.id = h.trip_id
+                     WHERE h.company_id = :companyId AND h.status IN ('PENDING', 'CONFIRMED')
+                     GROUP BY h.trip_id, h.currency
                 ), keyed AS (
                     SELECT trip_id, currency FROM expected
+                    UNION
+                    SELECT trip_id, currency FROM task_expected
                     UNION
                     SELECT trip_id, currency FROM collected
                 )
                 SELECT t.id AS trip_id, t.shipment_number, t.planning_date, t.status, t.driver_id, t.carrier_id,
                        k.currency,
                        COALESCE(e.orders_with_terms, 0) AS orders_with_terms, COALESCE(e.orders_due, 0) AS orders_due,
-                       COALESCE(e.due, 0) AS due, COALESCE(e.pending, 0) AS pending,
+                       COALESCE(e.due, 0) + COALESCE(te.due, 0) AS due,
+                       COALESCE(e.pending, 0) + COALESCE(te.pending, 0) AS pending,
                        COALESCE(c.cash, 0) AS cash, COALESCE(c.transfer, 0) AS transfer,
                        COALESCE(c.wallet, 0) AS wallet, COALESCE(c.cheque, 0) AS cheque,
                        COALESCE(c.credit, 0) AS credit,
-                       h.id AS handover_id, h.status AS handover_status, h.handed_amount, h.difference
+                       h.latest_id AS handover_id,
+                       CASE WHEN h.latest_id IS NULL THEN NULL WHEN h.any_pending THEN 'PENDING' ELSE 'CONFIRMED' END
+                           AS handover_status,
+                       h.handed AS handed_amount, h.difference, COALESCE(h.counted, 0) AS counted,
+                       COALESCE(te.tasks, 0) AS tasks, COALESCE(f.flagged, 0) AS flagged
                   FROM keyed k
                   JOIN trips t ON t.id = k.trip_id
                   LEFT JOIN expected e ON e.trip_id = k.trip_id AND e.currency = k.currency
+                  LEFT JOIN task_expected te ON te.trip_id = k.trip_id AND te.currency = k.currency
                   LEFT JOIN collected c ON c.trip_id = k.trip_id AND c.currency = k.currency
-                  LEFT JOIN tms.cod_handover h
-                    ON h.company_id = :companyId AND h.trip_id = k.trip_id AND h.currency = k.currency
-                   AND h.status IN ('PENDING', 'CONFIRMED')
+                  LEFT JOIN flagged f ON f.trip_id = k.trip_id AND f.currency = k.currency
+                  LEFT JOIN counts h ON h.trip_id = k.trip_id AND h.currency = k.currency
                  ORDER BY t.planning_date DESC, t.shipment_number, k.currency
                 """)
                 .param("companyId", companyId)
                 .param("from", from)
                 .param("to", to)
+                .param("tripId", (Object) null)
                 .param("carrierId", carrierId)
                 .param("driverId", driverId)
+                .param("onFailed", collectOnFailedDelivery)
                 .query((rs, n) -> {
                     BigDecimal cash = rs.getBigDecimal("cash");
                     BigDecimal transfer = rs.getBigDecimal("transfer");
@@ -350,48 +625,36 @@ public class CodCollectionStore {
                             rs.getBigDecimal("due"), rs.getBigDecimal("pending"), cash, transfer, wallet, cheque,
                             rs.getBigDecimal("credit"), cash.add(transfer).add(wallet).add(cheque), cash.add(cheque),
                             rs.getObject("handover_id", UUID.class), rs.getString("handover_status"),
-                            rs.getBigDecimal("handed_amount"), rs.getBigDecimal("difference"));
+                            rs.getBigDecimal("handed_amount"), rs.getBigDecimal("difference"), rs.getLong("tasks"),
+                            rs.getLong("flagged"), rs.getBigDecimal("counted"));
                 })
                 .list();
     }
 
     /**
-     * One order of the export: its terms and what was collected for it on one trip, by method. Orders
-     * with terms on a trip of the range, plus orders collected on such a trip whose terms were removed
-     * later (the money is still there).
+     * One order of the export (or of a trip's detail): its terms and what was collected for it on one trip,
+     * by method. Orders with terms on a trip of the range, plus orders collected on such a trip whose terms
+     * were removed later (the money is still there).
+     *
+     * @param due what this trip owes for the order ({@link #ORDER_LINES}); null without terms
+     * @param flagged collections of the order on this trip whose delivery is no longer handed over (E15)
      */
     public record OrderRow(LocalDate planningDate, UUID tripId, String shipmentNumber, UUID driverId,
             UUID carrierId, UUID orderId, String deliveryResult, String currency, BigDecimal expected,
             BigDecimal cash, BigDecimal transfer, BigDecimal wallet, BigDecimal cheque, BigDecimal credit,
-            String references, OffsetDateTime lastCollectedAt) {
+            String references, OffsetDateTime lastCollectedAt, BigDecimal due, BigDecimal pending, long flagged) {
     }
 
     public List<OrderRow> orderRows(UUID companyId, LocalDate from, LocalDate to, UUID carrierId, UUID driverId,
-            UUID tripId) {
-        return jdbc.sql("""
-                WITH trips AS (
-                    SELECT t.id, t.shipment_number, t.planning_date, t.driver_id,
-                           COALESCE(t.carrier_id, t.accepted_carrier_id) AS carrier_id
-                      FROM tms.trip t
-                     WHERE t.company_id = :companyId
-                       AND (CAST(:tripId AS uuid) IS NOT NULL OR t.planning_date BETWEEN :from AND :to)
-                       AND (CAST(:tripId AS uuid) IS NULL OR t.id = CAST(:tripId AS uuid))
-                       AND t.status <> 'CANCELLED'
-                       AND (CAST(:carrierId AS uuid) IS NULL
-                            OR COALESCE(t.carrier_id, t.accepted_carrier_id) = CAST(:carrierId AS uuid))
-                       AND (CAST(:driverId AS uuid) IS NULL OR t.driver_id = CAST(:driverId AS uuid))
-                ), pairs AS (
-                    SELECT a.trip_id, a.order_id
-                      FROM tms.trip_order_assignment a
-                      JOIN trips t ON t.id = a.trip_id
-                      JOIN tms.order_cash_on_delivery cod
-                        ON cod.company_id = a.company_id AND cod.order_id = a.order_id
-                     WHERE a.company_id = :companyId AND a.status = 'ACTIVE'
+            UUID tripId, boolean collectOnFailedDelivery) {
+        return jdbc.sql(TRIPS + ORDER_LINES + """
+                , pairs AS (
+                    SELECT trip_id, order_id FROM order_lines
                     UNION
                     SELECT c.trip_id, c.order_id
                       FROM tms.cod_collection c
                       JOIN trips t ON t.id = c.trip_id
-                     WHERE c.company_id = :companyId
+                     WHERE c.company_id = :companyId AND c.order_id IS NOT NULL
                 )
                 SELECT t.planning_date, t.id AS trip_id, t.shipment_number, t.driver_id, t.carrier_id, p.order_id,
                        d.result AS delivery_result,
@@ -405,11 +668,17 @@ public class CodCollectionStore {
                        COALESCE(SUM(c.amount) FILTER (WHERE c.method = 'CHECK'), 0)     AS cheque,
                        COALESCE(SUM(c.amount) FILTER (WHERE c.method = 'CREDIT'), 0)    AS credit,
                        string_agg(DISTINCT c.reference, ' / ')                          AS refs,
-                       MAX(c.collected_at)                                              AS last_collected_at
+                       MAX(c.collected_at)                                              AS last_collected_at,
+                       MAX(ol.due)                                                      AS due,
+                       COALESCE(MAX(ol.pending), 0)                                     AS pending,
+                       COUNT(c.id) FILTER (WHERE
+                """ + FLAGGED_PREDICATE + """
+                       )                                                                AS flagged
                   FROM pairs p
                   JOIN trips t ON t.id = p.trip_id
                   LEFT JOIN tms.order_cash_on_delivery cod
                     ON cod.company_id = :companyId AND cod.order_id = p.order_id
+                  LEFT JOIN order_lines ol ON ol.trip_id = p.trip_id AND ol.order_id = p.order_id
                   LEFT JOIN tms.order_delivery d
                     ON d.company_id = :companyId AND d.trip_id = p.trip_id AND d.order_id = p.order_id
                   LEFT JOIN tms.cod_collection c
@@ -424,6 +693,7 @@ public class CodCollectionStore {
                 .param("carrierId", carrierId)
                 .param("driverId", driverId)
                 .param("tripId", tripId)
+                .param("onFailed", collectOnFailedDelivery)
                 .query((rs, n) -> new OrderRow(rs.getObject("planning_date", LocalDate.class),
                         rs.getObject("trip_id", UUID.class), rs.getString("shipment_number"),
                         rs.getObject("driver_id", UUID.class), rs.getObject("carrier_id", UUID.class),
@@ -431,6 +701,58 @@ public class CodCollectionStore {
                         rs.getString("currency"), rs.getBigDecimal("expected"), rs.getBigDecimal("cash"),
                         rs.getBigDecimal("transfer"), rs.getBigDecimal("wallet"), rs.getBigDecimal("cheque"),
                         rs.getBigDecimal("credit"), rs.getString("refs"),
+                        rs.getObject("last_collected_at", OffsetDateTime.class), rs.getBigDecimal("due"),
+                        rs.getBigDecimal("pending"), rs.getLong("flagged")))
+                .list();
+    }
+
+    /** One collection task on one trip, for the export and a trip's detail (V98). */
+    public record TaskRow(LocalDate planningDate, UUID tripId, String shipmentNumber, UUID driverId, UUID carrierId,
+            UUID taskId, String customerName, String documentType, String documentNumber, UUID destinationId,
+            String currency, BigDecimal amount, String taskStatus, boolean assignedHere, BigDecimal cash,
+            BigDecimal transfer, BigDecimal wallet, BigDecimal cheque, BigDecimal here, BigDecimal elsewhere,
+            BigDecimal pending, String references, OffsetDateTime lastCollectedAt) {
+    }
+
+    public List<TaskRow> taskRows(UUID companyId, LocalDate from, LocalDate to, UUID carrierId, UUID driverId,
+            UUID tripId) {
+        return jdbc.sql(TRIPS + TASK_LINES + """
+                SELECT t.planning_date, t.id AS trip_id, t.shipment_number, t.driver_id, t.carrier_id, tl.task_id,
+                       tk.customer_name, tk.document_type, tk.document_number, tk.destination_id, tk.currency,
+                       tk.amount, tk.status AS task_status, (tk.trip_id = t.id) AS assigned_here,
+                       COALESCE(SUM(c.amount) FILTER (WHERE c.method = 'CASH'), 0)      AS cash,
+                       COALESCE(SUM(c.amount) FILTER (WHERE c.method = 'TRANSFER'), 0)  AS transfer,
+                       COALESCE(SUM(c.amount) FILTER (WHERE c.method = 'YAPE_PLIN'), 0) AS wallet,
+                       COALESCE(SUM(c.amount) FILTER (WHERE c.method = 'CHECK'), 0)     AS cheque,
+                       tl.here, COALESCE(tt.amount, 0) - tl.here AS elsewhere, tl.pending,
+                       string_agg(DISTINCT c.reference, ' / ') AS refs, MAX(c.collected_at) AS last_collected_at
+                  FROM task_lines tl
+                  JOIN trips t ON t.id = tl.trip_id
+                  JOIN tms.collection_task tk ON tk.id = tl.task_id AND tk.company_id = :companyId
+                  LEFT JOIN task_total tt ON tt.task_id = tl.task_id
+                  LEFT JOIN tms.cod_collection c
+                    ON c.company_id = :companyId AND c.trip_id = tl.trip_id AND c.collection_task_id = tl.task_id
+                 GROUP BY t.planning_date, t.id, t.shipment_number, t.driver_id, t.carrier_id, tl.task_id,
+                          tk.customer_name, tk.document_type, tk.document_number, tk.destination_id, tk.currency,
+                          tk.amount, tk.status, tk.trip_id, tl.here, tt.amount, tl.pending
+                 ORDER BY t.planning_date, t.shipment_number, tk.document_number
+                """)
+                .param("companyId", companyId)
+                .param("from", from)
+                .param("to", to)
+                .param("carrierId", carrierId)
+                .param("driverId", driverId)
+                .param("tripId", tripId)
+                .query((rs, n) -> new TaskRow(rs.getObject("planning_date", LocalDate.class),
+                        rs.getObject("trip_id", UUID.class), rs.getString("shipment_number"),
+                        rs.getObject("driver_id", UUID.class), rs.getObject("carrier_id", UUID.class),
+                        rs.getObject("task_id", UUID.class), rs.getString("customer_name"),
+                        rs.getString("document_type"), rs.getString("document_number"),
+                        rs.getObject("destination_id", UUID.class), rs.getString("currency"),
+                        rs.getBigDecimal("amount"), rs.getString("task_status"), rs.getBoolean("assigned_here"),
+                        rs.getBigDecimal("cash"), rs.getBigDecimal("transfer"), rs.getBigDecimal("wallet"),
+                        rs.getBigDecimal("cheque"), rs.getBigDecimal("here"), rs.getBigDecimal("elsewhere"),
+                        rs.getBigDecimal("pending"), rs.getString("refs"),
                         rs.getObject("last_collected_at", OffsetDateTime.class)))
                 .list();
     }
@@ -487,7 +809,7 @@ public class CodCollectionStore {
                 rs.getObject("collected_at", OffsetDateTime.class), rs.getString("source"),
                 rs.getObject("recorded_by_app_user_id", UUID.class), rs.getString("voucher_storage_key"),
                 rs.getString("voucher_content_type"), size,
-                rs.getObject("created_at", OffsetDateTime.class));
+                rs.getObject("created_at", OffsetDateTime.class), rs.getObject("collection_task_id", UUID.class));
     }
 
     private static HandoverRow handover(ResultSet rs) throws SQLException {
@@ -498,6 +820,6 @@ public class CodCollectionStore {
                 rs.getObject("recorded_at", OffsetDateTime.class), rs.getObject("confirmed_by_app_user_id", UUID.class),
                 rs.getObject("confirmed_at", OffsetDateTime.class), rs.getObject("rejected_by_app_user_id", UUID.class),
                 rs.getObject("rejected_at", OffsetDateTime.class), rs.getString("rejection_reason"),
-                rs.getLong("version"));
+                rs.getLong("version"), rs.getInt("supplement_number"));
     }
 }

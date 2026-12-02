@@ -46,7 +46,10 @@ public enum IntegrationOperation {
     WAREHOUSE_ORDER_EVENT_BATCH("warehouse-order-event.batch", IntegrationScope.WAREHOUSE_ORDER_EVENT_WRITE),
 
     /** One payment of an exported carrier invoice, reported by the ERP (V67, ADR-023 section 2). */
-    PAYABLE_PAYMENT("payable-payment.record", IntegrationScope.PAYABLE_PAYMENT_WRITE);
+    PAYABLE_PAYMENT("payable-payment.record", IntegrationScope.PAYABLE_PAYMENT_WRITE),
+
+    /** One collection task, upserted by the sender's reference (V98, ADR-046). */
+    COLLECTION_TASK_UPSERT("collection-task.upsert", IntegrationScope.COLLECTION_TASK_WRITE);
 
     private final String code;
     private final IntegrationScope requiredScope;

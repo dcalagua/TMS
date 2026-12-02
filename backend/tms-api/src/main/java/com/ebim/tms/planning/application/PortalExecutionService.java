@@ -14,6 +14,8 @@ import com.ebim.tms.planning.infrastructure.PortalActionReceiptRepository;
 import com.ebim.tms.planning.infrastructure.TripOrderAssignmentRepository;
 import com.ebim.tms.planning.infrastructure.TripRepository;
 import com.ebim.tms.shared.api.ConflictException;
+import com.ebim.tms.shared.api.DispatchRequiresExternalConfirmationException;
+import com.ebim.tms.shared.api.DriverStartDisabledException;
 import com.ebim.tms.shared.api.IdempotencyConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
@@ -85,6 +87,8 @@ public class PortalExecutionService {
     private final IncidentEvidenceService incidentEvidence;
     private final VideoEvidenceGate videoGate;
     private final CodCollectionService collections;
+    private final TripStartPolicy startPolicy;
+    private final TripExecutionService tripExecution;
 
     @SuppressWarnings("java:S107")
     public PortalExecutionService(PortalTripService portal, TripRepository trips,
@@ -92,7 +96,10 @@ public class PortalExecutionService {
             TripDeliveryService deliveries, DeliveryEvidenceService evidence, TripExceptionService exceptions,
             TripOrderAssignmentRepository assignments, OrderDeliveryRepository orderDeliveries,
             AuditActorProvider actors, Clock clock, TripLoadCheckService loadChecks,
-            IncidentEvidenceService incidentEvidence, VideoEvidenceGate videoGate, CodCollectionService collections) {
+            IncidentEvidenceService incidentEvidence, VideoEvidenceGate videoGate, CodCollectionService collections,
+            TripStartPolicy startPolicy, TripExecutionService tripExecution) {
+        this.startPolicy = startPolicy;
+        this.tripExecution = tripExecution;
         this.collections = collections;
         this.incidentEvidence = incidentEvidence;
         this.videoGate = videoGate;
@@ -243,10 +250,108 @@ public class PortalExecutionService {
     }
 
     /**
+     * A payment taken at a stop for a collection task - a debt without a delivery, e.g. an earlier invoice
+     * (V98, ADR-046). Same window, boundary and idempotency as every portal action; the receipt names the
+     * task, so the same key cannot be replayed onto another task of the same stop.
+     */
+    @Transactional
+    public PortalTripDetailView collectTask(CompanyScope scope, UUID tripId, UUID stopId, UUID taskId,
+            String idempotencyKey, CodCollectionService.CollectionCommand command) {
+        return execute(scope, tripId, stopId, null, taskId, PortalAction.COD_TASK_COLLECT, idempotencyKey, () -> {
+            Trip trip = trips.findByIdAndCompanyId(tripId, scope.companyId()).orElseThrow();
+            collections.collectTask(scope, trip, stopId, taskId, command, CodCollectionService.Source.CARRIER_PORTAL);
+        });
+    }
+
+    /**
+     * «Iniciar viaje» (ADR-044): the trip's driver dispatches it from the portal or the app, in a company
+     * that dispatches by hand ({@code MANUAL}) or by whichever comes first ({@code HYBRID}).
+     *
+     * <p>The portal's shape - carrier boundary (a driver reaches only their own trips), key, row lock,
+     * replay - and then the company's rules ({@link TripStartPolicy}) in a fixed order, each with an answer
+     * the app can act on: {@code EXTERNAL_REQUIRED} is the 409 {@code dispatch-requires-external-confirmation}
+     * an office dispatch gets; the company switch off is the 409 {@code driver-start-disabled}; no vehicle, no
+     * driver or the REQUIRED load check missing is a 409 {@code conflict}. The dispatch itself is the
+     * office's ({@link TripExecutionService#startByDriver}): same transitions, same events, same checks.
+     *
+     * <p><b>First dispatch wins.</b> A trip already on the road - the warehouse's confirmation arrived first
+     * in {@code HYBRID}, or the office dispatched it - answers this start with the current trip and keeps the
+     * receipt, so the offline queue settles instead of failing; the later warehouse confirmation reconciles
+     * against whichever departure was first (ADR-013 section 3), as it does today.
+     */
+    @Transactional
+    public PortalTripDetailView start(CompanyScope scope, UUID tripId, String rawKey, PortalTripStartRequest request) {
+        PortalTripService.requireCarrier(scope);
+        String key = requireKey(rawKey);
+        UUID actorId = actors.requireAppUserId();
+        portal.visibleTrip(scope, tripId);
+        Trip trip = trips.findByIdAndCompanyIdForUpdate(tripId, scope.companyId())
+                .orElseThrow(() -> new ResourceNotFoundException("Trip not found."));
+
+        Optional<PortalActionReceipt> previous =
+                receipts.findByCompanyIdAndAppUserIdAndIdempotencyKey(scope.companyId(), actorId, key);
+        if (previous.isPresent()) {
+            if (!previous.get().answersFor(PortalAction.TRIP_START, tripId, null, null)) {
+                throw new IdempotencyConflictException(
+                        "This Idempotency-Key was already used for another action. Send this one with a new key.");
+            }
+            return portal.detail(scope, tripId);
+        }
+
+        if (trip.status() == TripStatus.CONFIRMED || trip.status() == TripStatus.READY_FOR_DISPATCH) {
+            TripStartPolicy.Assessment assessment = startPolicy.assess(scope, tripId, trip.vehicleId(),
+                    trip.driverId());
+            requireStartable(trip, assessment);
+            tripExecution.startByDriver(scope, trip, request.startedAt(), request.odometer(), request.position());
+        } else if (trip.status() != TripStatus.IN_TRANSIT && trip.status() != TripStatus.COMPLETED) {
+            throw new ConflictException("Trip " + trip.shipmentNumber() + " is " + trip.status()
+                    + " and cannot be started.");
+        }
+        // IN_TRANSIT or COMPLETED: somebody dispatched it first. The start is answered, not repeated.
+
+        try {
+            receipts.saveAndFlush(new PortalActionReceipt(scope.companyId(), tripId, null, null,
+                    PortalAction.TRIP_START, actorId, key));
+        } catch (DataIntegrityViolationException raced) {
+            throw new IdempotencyConflictException("This action is already being recorded. Retry it.");
+        }
+        return portal.detail(scope, tripId);
+    }
+
+    /** The company's reasons, in the order the app's messages are most useful. */
+    private static void requireStartable(Trip trip, TripStartPolicy.Assessment assessment) {
+        java.util.List<String> blockers = assessment.blockers();
+        if (blockers.contains(TripStartPolicy.EXTERNAL_CONFIRMATION_REQUIRED)) {
+            throw new DispatchRequiresExternalConfirmationException("Trip " + trip.shipmentNumber()
+                    + " is dispatched by the warehouse's (or the ERP's) confirmation in this company. The driver"
+                    + " cannot start it; wait for the confirmation.");
+        }
+        if (blockers.contains(TripStartPolicy.DRIVER_START_DISABLED)) {
+            throw new DriverStartDisabledException("This company does not let drivers start their trips. Ask the"
+                    + " office to dispatch trip " + trip.shipmentNumber() + ".");
+        }
+        if (blockers.contains(TripStartPolicy.NO_VEHICLE)) {
+            throw new ConflictException("Trip " + trip.shipmentNumber() + " has no vehicle assigned.");
+        }
+        if (blockers.contains(TripStartPolicy.NO_DRIVER)) {
+            throw new ConflictException("Trip " + trip.shipmentNumber() + " has no driver assigned.");
+        }
+        if (blockers.contains(TripStartPolicy.LOAD_CHECK_REQUIRED)) {
+            throw new ConflictException("Confirm the load of trip " + trip.shipmentNumber()
+                    + " before starting it.");
+        }
+    }
+
+    /**
      * The shape every portal action shares: refuse a non-carrier, read the key, check the trip is
      * this carrier's, lock it, answer a replay, check it is on the road, act, keep the receipt.
      */
     private PortalTripDetailView execute(CompanyScope scope, UUID tripId, UUID stopId, UUID orderId,
+            PortalAction action, String rawKey, Runnable work) {
+        return execute(scope, tripId, stopId, orderId, null, action, rawKey, work);
+    }
+
+    private PortalTripDetailView execute(CompanyScope scope, UUID tripId, UUID stopId, UUID orderId, UUID taskId,
             PortalAction action, String rawKey, Runnable work) {
         PortalTripService.requireCarrier(scope);
         String key = requireKey(rawKey);
@@ -258,7 +363,7 @@ public class PortalExecutionService {
         Optional<PortalActionReceipt> previous =
                 receipts.findByCompanyIdAndAppUserIdAndIdempotencyKey(scope.companyId(), actorId, key);
         if (previous.isPresent()) {
-            if (!previous.get().answersFor(action, tripId, stopId, orderId)) {
+            if (!previous.get().answersFor(action, tripId, stopId, orderId, taskId)) {
                 throw new IdempotencyConflictException(
                         "This Idempotency-Key was already used for another action. Send this one with a new key.");
             }
@@ -278,8 +383,9 @@ public class PortalExecutionService {
         work.run();
 
         try {
-            receipts.saveAndFlush(new PortalActionReceipt(scope.companyId(), tripId, stopId, orderId, action,
-                    actorId, key));
+            receipts.saveAndFlush(taskId == null
+                    ? new PortalActionReceipt(scope.companyId(), tripId, stopId, orderId, action, actorId, key)
+                    : PortalActionReceipt.forTask(scope.companyId(), tripId, stopId, taskId, actorId, key));
         } catch (DataIntegrityViolationException raced) {
             // uq_portal_action_receipt_key, lost to the same key arriving twice at once. The row lock
             // above makes this unreachable for one trip; a key reused across two trips at once ends

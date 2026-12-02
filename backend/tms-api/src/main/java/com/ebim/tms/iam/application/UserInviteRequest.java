@@ -42,9 +42,20 @@ public record UserInviteRequest(
          * The carrier this person will act for (ADR-018). Set, the membership is a carrier
          * membership and only CARRIER roles may be granted; null, an ordinary one.
          */
-        UUID carrierId) {
+        UUID carrierId,
+
+        /**
+         * The fleet driver of that carrier this person is (ADR-044). Set, the membership is a driver
+         * membership: it needs {@code carrierId}, the driver must be an active driver of that carrier with no
+         * other active login, and only DRIVER roles may be granted.
+         */
+        UUID driverId) {
 
     public UserInviteRequest(String email, String fullName, List<String> roleCodes) {
-        this(email, fullName, roleCodes, null);
+        this(email, fullName, roleCodes, null, null);
+    }
+
+    public UserInviteRequest(String email, String fullName, List<String> roleCodes, UUID carrierId) {
+        this(email, fullName, roleCodes, carrierId, null);
     }
 }

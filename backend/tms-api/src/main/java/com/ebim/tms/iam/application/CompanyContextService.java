@@ -2,6 +2,7 @@ package com.ebim.tms.iam.application;
 
 import com.ebim.tms.iam.lifecycle.application.TenantLifecycleService;
 import com.ebim.tms.shared.reference.CarrierLookupPort;
+import com.ebim.tms.shared.reference.DriverLookupPort;
 import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.settings.CompanySettingsPort;
 import java.util.Set;
@@ -27,8 +28,12 @@ public class CompanyContextService {
     /** Optional, as in {@link MeService}: the default country is a form default. */
     private final ObjectProvider<CompanySettingsPort> settings;
 
+    /** Optional: a driver login's name (ADR-044) is a label too. */
+    private final ObjectProvider<DriverLookupPort> drivers;
+
     public CompanyContextService(ObjectProvider<CarrierLookupPort> carriers,
-            ObjectProvider<TenantLifecycleService> lifecycle, ObjectProvider<CompanySettingsPort> settings) {
+            ObjectProvider<TenantLifecycleService> lifecycle, ObjectProvider<CompanySettingsPort> settings, ObjectProvider<DriverLookupPort> drivers) {
+        this.drivers = drivers;
         this.carriers = carriers;
         this.lifecycle = lifecycle;
         this.settings = settings;
@@ -37,6 +42,6 @@ public class CompanyContextService {
     public CompanyAccessView describe(CompanyScope scope) {
         return CompanyAccessViews.from(scope, carriers.getIfAvailable(),
                 OperationalStatuses.of(lifecycle.getIfAvailable(), Set.of(scope.organizationId()))
-                        .get(scope.organizationId()), settings.getIfAvailable());
+                        .get(scope.organizationId()), settings.getIfAvailable(), drivers.getIfAvailable());
     }
 }

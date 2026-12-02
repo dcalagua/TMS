@@ -537,6 +537,23 @@ tms:
     # deployment's own network (a server-side request forgery primitive otherwise).
     allow-insecure-endpoints: ${TMS_GPS_ALLOW_INSECURE_ENDPOINTS:false}
     allow-private-network-endpoints: ${TMS_GPS_ALLOW_PRIVATE_ENDPOINTS:false}
+  execution-review:
+    # «Retroalimentación de viajes» (ADR-047): findings read from the GPS track and the stop times of each
+    # trip. Informative only (ADR-007). The background review stores completed trips' reviews.
+    long-stop-minutes: ${TMS_EXECUTION_REVIEW_LONG_STOP_MINUTES:15}
+    stationary-radius-m: ${TMS_EXECUTION_REVIEW_STATIONARY_RADIUS_M:100}
+    slow-speed-kph: ${TMS_EXECUTION_REVIEW_SLOW_SPEED_KPH:10}
+    slow-minutes: ${TMS_EXECUTION_REVIEW_SLOW_MINUTES:15}
+    wait-tolerance-minutes: ${TMS_EXECUTION_REVIEW_WAIT_TOLERANCE_MINUTES:10}
+    depot-tolerance-minutes: ${TMS_EXECUTION_REVIEW_DEPOT_TOLERANCE_MINUTES:15}
+    location-mismatch-m: ${TMS_EXECUTION_REVIEW_LOCATION_MISMATCH_M:200}
+    default-geofence-m: ${TMS_EXECUTION_REVIEW_DEFAULT_GEOFENCE_M:150}
+    gps-gap-minutes: ${TMS_EXECUTION_REVIEW_GPS_GAP_MINUTES:10}
+    live-stopped-minutes: ${TMS_EXECUTION_REVIEW_LIVE_STOPPED_MINUTES:15}
+    job-enabled: ${TMS_EXECUTION_REVIEW_JOB_ENABLED:true}
+    job-interval: ${TMS_EXECUTION_REVIEW_JOB_INTERVAL:5m}
+    job-batch-size: ${TMS_EXECUTION_REVIEW_JOB_BATCH_SIZE:50}
+    job-lookback-days: ${TMS_EXECUTION_REVIEW_JOB_LOOKBACK_DAYS:7}
   live-fleet:
     # The live fleet map (ADR-033, GET /monitoring/live-fleet). Polled by the screen; no push
     # channel. A position older than stale-after is "sin señal"; an ETA this close to the window's

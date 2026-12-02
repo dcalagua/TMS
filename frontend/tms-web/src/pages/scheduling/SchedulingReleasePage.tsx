@@ -36,6 +36,9 @@ import { SchedulingDetailDrawer } from "./SchedulingDetailDrawer";
 import { askOverrideReason, reasonLabels, releaseWithOverride } from "./releaseFlow";
 import { ELIGIBILITY_COLOR, EligibilityChip, KpiStrip } from "./schedulingUi";
 import { SchedulingFilterBar } from "./SchedulingFilterBar";
+import { OrderAttemptChips } from "../orders/OrderAttemptChips";
+import { RescheduleDrawer, type RescheduleTarget } from "../orders/RescheduleDrawer";
+import { canReschedule } from "../orders/orderAttempts";
 import { R, T } from "../../theme";
 
 const PAGE_SIZE = 50;
@@ -49,7 +52,13 @@ type Panel =
   | { kind: "detail"; orderId: string }
   | { kind: "hold"; orderId: string; orderNumber: string; row: SchedulingRow }
   | { kind: "bulk"; result: BulkReleaseResult }
+  | { kind: "reschedule"; orders: RescheduleTarget[] }
   | null;
+
+/** Lo que el panel de reprogramación necesita de una fila del tablero. */
+function rescheduleTarget(row: SchedulingRow): RescheduleTarget {
+  return { id: row.orderId, orderNumber: row.orderNumber, serviceDate: row.scheduledDispatchDate, status: row.status };
+}
 
 /**
  * Programación y Liberación (ADR-014).
@@ -71,6 +80,7 @@ const SCHEDULING_URL_VALIDATORS: UrlFilterValidators<Record<keyof Filters, strin
   eligibility: oneOf(["", "ELIGIBLE", "WARNING", "BLOCKED"]),
   hold: oneOf(["", "with", "without"]),
   status: oneOf(["", "NOT_READY", "READY_FOR_PLANNING"]),
+  rescheduled: oneOf(["", "true"]),
 };
 
 export function SchedulingReleasePage() {
@@ -239,7 +249,8 @@ export function SchedulingReleasePage() {
         <Checkbox
           size="small"
           checked={selectedIds.has(row.orderId)}
-          disabled={!isReleasable(row)}
+          // Se selecciona para liberar o para reprogramar; cada acción descarta lo que no le toca.
+          disabled={!isReleasable(row) && !canReschedule(row.status)}
           onChange={() => toggle(row)}
           slotProps={{ input: { "aria-label": t("Seleccionar {{number}}", { number: row.orderNumber }) } }}
         />
@@ -262,6 +273,9 @@ export function SchedulingReleasePage() {
             <Typography noWrap sx={{ fontSize: T.micro + 0.5, color: "text.secondary", maxWidth: 200 }}>
               {row.customerName ?? row.customerReference ?? t("Sin cliente")}
             </Typography>
+          )}
+          {row.attempts && (row.attempts.rescheduleCount > 0 || row.attempts.redeliveryOf) && (
+            <Box sx={{ mt: 0.5 }}><OrderAttemptChips attempts={row.attempts} /></Box>
           )}
         </Box>
       ),
@@ -348,6 +362,12 @@ export function SchedulingReleasePage() {
             },
             ...(canRelease && isReleasable(row)
               ? [{ key: "release", label: t("Liberar"), icon: <CheckCircleRounded />, onSelect: () => void releaseOne(row) }]
+              : []),
+            ...(canRelease && canReschedule(row.status)
+              ? [{
+                  key: "reschedule", label: t("Reprogramar"), icon: <EventRepeatRounded />,
+                  onSelect: () => setPanel({ kind: "reschedule", orders: [rescheduleTarget(row)] }),
+                }]
               : []),
             ...(canManageHolds && row.status !== "CANCELLED" && row.status !== "DELIVERED"
               ? [{
@@ -455,6 +475,7 @@ export function SchedulingReleasePage() {
 
   const pageData = boardQuery.data;
   const releasableSelected = selectedRows.filter(isReleasable).length;
+  const reschedulableSelected = selectedRows.filter((row) => canReschedule(row.status));
   const setEligibility = (eligibility: Filters["eligibility"], hold: Filters["hold"] = filters.hold === "with" ? "" : filters.hold) =>
     setFilters({ ...filters, eligibility, hold });
 
@@ -569,6 +590,14 @@ export function SchedulingReleasePage() {
             )}
             <Box sx={{ flex: 1 }} />
             {selectedIds.size > 0 && (
+              <Button size="small" variant="outlined" color="inherit" startIcon={<EventRepeatRounded />}
+                sx={{ bgcolor: "background.paper", borderColor: "divider", whiteSpace: "nowrap" }}
+                disabled={busy || reschedulableSelected.length === 0}
+                onClick={() => setPanel({ kind: "reschedule", orders: reschedulableSelected.map(rescheduleTarget) })}>
+                {t("Reprogramar seleccionados")}
+              </Button>
+            )}
+            {selectedIds.size > 0 && (
               <Button size="small" variant="contained" startIcon={<PlaylistAddCheckRounded />}
                 disabled={busy || releasableSelected === 0} onClick={() => void releaseSelected()}>
                 {t("Liberar seleccionados")}
@@ -620,6 +649,14 @@ export function SchedulingReleasePage() {
         />
       )}
       {panel?.kind === "bulk" && <BulkReleaseResultDrawer result={panel.result} onClose={() => setPanel(null)} />}
+      {panel?.kind === "reschedule" && (
+        <RescheduleDrawer
+          companyId={companyId}
+          orders={panel.orders}
+          onClose={() => setPanel(null)}
+          onRescheduled={() => { setSelectedIds(new Set()); refresh(); }}
+        />
+      )}
     </>
   );
 }

@@ -87,6 +87,48 @@ public enum ProblemType {
             "Dispatch requires the warehouse's confirmation", HttpStatus.CONFLICT),
 
     /**
+     * The driver tried to start a trip and the company does not let drivers start trips
+     * ({@code company_settings.driver_can_start_trip}, ADR-044). The office dispatches it.
+     */
+    DRIVER_START_DISABLED("driver-start-disabled", "Drivers may not start trips in this company",
+            HttpStatus.CONFLICT),
+
+    /**
+     * The driver tried to reorder their stops and the company does not let drivers do it
+     * ({@code company_settings.driver_stop_reorder = DISABLED}, ADR-045). The office's order stands.
+     */
+    STOP_REORDER_DISABLED("stop-reorder-disabled", "Drivers may not reorder their stops in this company",
+            HttpStatus.CONFLICT),
+
+    /**
+     * The driver tried to reorder the stops of a trip that is not on the road (ADR-045). Before dispatch
+     * the plan, and the warehouse's loading order, belong to the office (ADR-013 section 9); after it is
+     * finished there is nothing left to reorder.
+     */
+    STOP_REORDER_NOT_ON_ROAD("stop-reorder-not-on-road", "Stops are reordered only while the trip is on the road",
+            HttpStatus.CONFLICT),
+
+    /**
+     * A new stop order was computed on a trip that has changed since: its version moved, or the set of
+     * pending stops is no longer the one sent - a stop was reached or closed meanwhile (ADR-037, ADR-045).
+     * Reload the route and decide again.
+     */
+    STOP_SEQUENCE_CHANGED("stop-sequence-changed", "The trip's stops changed since this order was computed",
+            HttpStatus.CONFLICT),
+
+    /** The office tried to approve or reject a driver's stop order proposal that is no longer pending (ADR-045). */
+    STOP_REORDER_PROPOSAL_CLOSED("stop-reorder-proposal-closed", "This stop order proposal is no longer pending",
+            HttpStatus.CONFLICT),
+
+    /**
+     * A cash-on-delivery action the company has not switched on (ADR-046): a collection on a failed
+     * delivery without {@code cod_collect_on_failed_delivery}, or a collection task without
+     * {@code cod_collect_without_delivery}. The app says so instead of retrying.
+     */
+    COD_FEATURE_DISABLED("cod-feature-disabled", "This cash-on-delivery option is off in this company",
+            HttpStatus.CONFLICT),
+
+    /**
      * A carrier's document names an issuer tax id other than the carrier's own (V66, ADR-024 part 2
      * item 3, ADR-027). Distinct from {@link #VALIDATION_FAILED} because the payload is well formed:
      * either the document belongs to another carrier or the carrier's master data is wrong, and a

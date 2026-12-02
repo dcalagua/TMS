@@ -22,6 +22,12 @@ public interface BusinessEventPublisher {
     /** A transport order was cancelled in TMS (WAREHOUSE_EXECUTION_V1 7.4). */
     String ORDER_CANCELLED = "ORDER_CANCELLED";
 
+    /**
+     * A redelivery order was created for a failed or partial delivery (V95, ADR-043). Published on the
+     * NEW order (its number is the reference); reading it names the original and carries the pending lines.
+     */
+    String ORDER_REDELIVERY_CREATED = "ORDER_REDELIVERY_CREATED";
+
     /** A carrier invoice, credit or debit note (V67, ADR-023 section 2); on the wire {@code "carrier-invoice"}. */
     String CARRIER_INVOICE = "CARRIER_INVOICE";
 

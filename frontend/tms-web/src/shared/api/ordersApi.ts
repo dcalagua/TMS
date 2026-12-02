@@ -126,6 +126,59 @@ export interface OrderView {
   zoneName?: string | null
   /** V94 (ADR-042): the order document type; null when the order named none. */
   orderTypeId?: string | null
+  /**
+   * Reprogramaciones y reediciones del pedido (`OrderAttempts`). El backend lo manda siempre; es
+   * opcional aquí para tolerar un backend anterior y fixtures viejos - léase con `?.`.
+   */
+  attempts?: OrderAttempts | null
+}
+
+/** Mirrors the backend's `RescheduleReasonCode`. `OTHER` exige una nota. */
+export type RescheduleReasonCode =
+  | 'CUSTOMER_REQUEST'
+  | 'CUSTOMER_ABSENT'
+  | 'NO_STOCK'
+  | 'ADDRESS_ISSUE'
+  | 'NO_CAPACITY'
+  | 'CREDIT_HOLD'
+  | 'WEATHER_OR_ROAD'
+  | 'OTHER'
+
+export const RESCHEDULE_REASON_CODES: RescheduleReasonCode[] = [
+  'CUSTOMER_REQUEST', 'CUSTOMER_ABSENT', 'NO_STOCK', 'ADDRESS_ISSUE', 'NO_CAPACITY', 'CREDIT_HOLD',
+  'WEATHER_OR_ROAD', 'OTHER',
+]
+
+/** Otro pedido de la cadena de reediciones. */
+export interface OrderLink {
+  id: string
+  orderNumber: string
+  status: OrderStatus
+}
+
+/** La última reprogramación del pedido. */
+export interface RescheduleSummary {
+  fromServiceDate: string
+  toServiceDate: string
+  reasonCode: RescheduleReasonCode
+  createdAt: string
+}
+
+/**
+ * Mirrors `OrderAttempts`: cuántas veces se movió la fecha del pedido y su lugar en la cadena de
+ * reediciones. «Reprogramado» no es un estado del pedido: es este contador, derivado.
+ */
+export interface OrderAttempts {
+  /** 0 si nunca se reprogramó. */
+  rescheduleCount: number
+  lastReschedule: RescheduleSummary | null
+  /** Este pedido ES la reedición de ese otro. */
+  redeliveryOf: OrderLink | null
+  rootOrderId: string | null
+  /** La n de `-R<n>`. */
+  redeliveryAttempt: number | null
+  /** La reedición no anulada que se creó a partir de este pedido. */
+  redeliveredBy: OrderLink | null
 }
 
 /** Mirrors `GeometryStatus` (`shared/geometry/GeometryStatus.java`). Null: la línea no trae bloque físico. */

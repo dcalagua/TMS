@@ -403,7 +403,7 @@ ADR-013 all seven are written:
 | `SHIPMENT_COMPLETED` | `TripExecutionService.complete` |
 | `SHIPMENT_CANCELLED` | `TripService.cancel`, for a trip that had already been confirmed |
 | `DELIVERY_RESULT_RECORDED` | `TripDeliveryService.record` (V28) |
-| `SHIPMENT_CHANGED` | `TripService.updateDriver`, when the driver of a `CONFIRMED` or `READY_FOR_DISPATCH` shipment really changes (ADR-013 §9; contract name `TRANSPORT_PLAN_UPDATED`) |
+| `SHIPMENT_CHANGED` | `TripService.updateDriver`, when the driver of a `CONFIRMED` or `READY_FOR_DISPATCH` shipment really changes (ADR-013 §9; contract name `TRANSPORT_PLAN_UPDATED`); since V95 also `OrderTripReleaseService`, when «Reprogramar» takes an order off a confirmed shipment with no warehouse dispatch (`change=ORDER_REMOVED`, ADR-043) |
 
 `DELIVERY_RESULT_RECORDED` is the first value that is **not** a trip-state change, and it is the
 reason this column was built as an event type rather than a status: a partner told a shipment is

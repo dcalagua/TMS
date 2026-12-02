@@ -118,11 +118,13 @@ public class DriverPushOutbox {
     }
 
     /**
-     * The live devices of a carrier's users in a company whose membership for that carrier is still active
-     * - a driver who left the carrier stops ringing even if they never logged out. Most recently seen
-     * first, capped.
+     * The live devices of the users who can see the trip (ADR-044): the carrier's operators (a carrier
+     * membership with no driver) and the user linked to the trip's assigned driver - never another driver
+     * of the same carrier. The membership must still be active - a driver who left the carrier stops
+     * ringing even if they never logged out. The trip's driver is read now, at send time, so a push queued
+     * before a reassignment rings the driver who has the trip. Most recently seen first, capped.
      */
-    public List<Target> liveDevices(UUID companyId, UUID carrierId, int limit) {
+    public List<Target> liveDevices(UUID companyId, UUID carrierId, UUID tripId, int limit) {
         return jdbc.sql("""
                         SELECT d.id, d.registration_token
                           FROM tms.push_device d
@@ -130,11 +132,14 @@ public class DriverPushOutbox {
                            AND EXISTS (SELECT 1 FROM tms.membership m
                                          JOIN tms.app_user u ON u.id = m.app_user_id
                                         WHERE m.app_user_id = d.app_user_id AND m.company_id = d.company_id
-                                          AND m.carrier_id = d.carrier_id AND m.active AND u.active)
+                                          AND m.carrier_id = d.carrier_id AND m.active AND u.active
+                                          AND (m.driver_id IS NULL
+                                               OR m.driver_id = (SELECT t.driver_id FROM tms.trip t
+                                                                  WHERE t.id = ? AND t.company_id = d.company_id)))
                          ORDER BY d.last_seen_at DESC, d.id
                          LIMIT ?
                         """)
-                .params(companyId, carrierId, limit)
+                .params(companyId, carrierId, tripId, limit)
                 .query((rs, row) -> new Target(rs.getObject("id", UUID.class), rs.getString("registration_token")))
                 .list();
     }

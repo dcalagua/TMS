@@ -111,5 +111,8 @@ public enum AuditAggregateType {
     GPS_PROVIDER_CONNECTION,
 
     /** A driver's cash hand-over for one trip and currency (V93, ADR-041). */
-    COD_HANDOVER
+    COD_HANDOVER,
+
+    /** A debt collected at a stop without a delivery (V98, ADR-046). */
+    COLLECTION_TASK
 }

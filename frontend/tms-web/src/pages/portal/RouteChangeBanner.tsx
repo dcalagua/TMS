@@ -36,7 +36,8 @@ export function RouteChangeBanner({ tripId, change, onOpenChat }: {
   onOpenChat: () => void;
 }) {
   const [dismissed, setDismissed] = useState<string | null>(() => seen(tripId));
-  if (!change || dismissed === change.changedAt) return null;
+  // ADR-045: un orden que eligió el propio conductor (o que la oficina le aprobó) no es una sorpresa que avisar.
+  if (!change || change.source === "DRIVER" || dismissed === change.changedAt) return null;
 
   function acknowledge() {
     if (!change) return;

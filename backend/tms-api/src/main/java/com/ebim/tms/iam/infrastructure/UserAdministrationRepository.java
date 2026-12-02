@@ -63,7 +63,8 @@ public class UserAdministrationRepository {
                    (m.company_id IS NULL)   AS organization_wide,
                    m.created_at             AS created_at,
                    m.carrier_id             AS carrier_id,
-                   (u.auth_user_id IS NOT NULL) AS account_linked
+                   (u.auth_user_id IS NOT NULL) AS account_linked,
+                   m.driver_id              AS driver_id
             FROM tms.membership m
             JOIN tms.app_user u ON u.id = m.app_user_id
             """;
@@ -148,7 +149,7 @@ public class UserAdministrationRepository {
             """;
 
     private static final String COMPANY_MEMBERSHIP_SQL = """
-            SELECT id, active, carrier_id
+            SELECT id, active, carrier_id, driver_id
             FROM tms.membership
             WHERE app_user_id = :appUserId
               AND organization_id = :organizationId
@@ -156,16 +157,20 @@ public class UserAdministrationRepository {
             """;
 
     private static final String INSERT_MEMBERSHIP_SQL = """
-            INSERT INTO tms.membership (app_user_id, organization_id, company_id, carrier_id, created_by,
-                                        updated_by)
-            VALUES (:appUserId, :organizationId, :companyId, :carrierId, :actorId, :actorId)
+            INSERT INTO tms.membership (app_user_id, organization_id, company_id, carrier_id, driver_id,
+                                        created_by, updated_by)
+            VALUES (:appUserId, :organizationId, :companyId, :carrierId, :driverId, :actorId, :actorId)
             RETURNING id
             """;
 
-    /** Rule 2 of the class comment, for the carrier a revoked membership comes back with. */
+    /**
+     * Rule 2 of the class comment, for the carrier a revoked membership comes back with and the driver a
+     * carrier membership is (ADR-044). Both in one statement: the composite FK checks the pair.
+     */
     private static final String SET_MEMBERSHIP_CARRIER_SQL = """
             UPDATE tms.membership
                SET carrier_id = :carrierId,
+                   driver_id = :driverId,
                    updated_by = :actorId
              WHERE id = :membershipId
                AND company_id = :companyId
@@ -352,27 +357,39 @@ public class UserAdministrationRepository {
                 .param("companyId", companyId)
                 .query((rs, rowNum) -> new ExistingMembership(
                         rs.getObject("id", UUID.class), rs.getBoolean("active"),
-                        rs.getObject("carrier_id", UUID.class)))
+                        rs.getObject("carrier_id", UUID.class), rs.getObject("driver_id", UUID.class)))
                 .optional();
     }
 
     public UUID insertMembership(UUID appUserId, UUID organizationId, UUID companyId, UUID carrierId,
             UUID actorId) {
+        return insertMembership(appUserId, organizationId, companyId, carrierId, null, actorId);
+    }
+
+    public UUID insertMembership(UUID appUserId, UUID organizationId, UUID companyId, UUID carrierId,
+            UUID driverId, UUID actorId) {
         return jdbcClient.sql(INSERT_MEMBERSHIP_SQL)
                 .param("appUserId", appUserId)
                 .param("organizationId", organizationId)
                 .param("companyId", companyId)
                 .param("carrierId", carrierId)
+                .param("driverId", driverId)
                 .param("actorId", actorId)
                 .query(UUID.class)
                 .single();
     }
 
     public int setMembershipCarrier(UUID membershipId, UUID companyId, UUID carrierId, UUID actorId) {
+        return setMembershipCarrier(membershipId, companyId, carrierId, null, actorId);
+    }
+
+    public int setMembershipCarrier(UUID membershipId, UUID companyId, UUID carrierId, UUID driverId,
+            UUID actorId) {
         return jdbcClient.sql(SET_MEMBERSHIP_CARRIER_SQL)
                 .param("membershipId", membershipId)
                 .param("companyId", companyId)
                 .param("carrierId", carrierId)
+                .param("driverId", driverId)
                 .param("actorId", actorId)
                 .update();
     }
@@ -467,7 +484,8 @@ public class UserAdministrationRepository {
             rs.getBoolean("organization_wide"),
             rs.getObject("created_at", OffsetDateTime.class),
             rs.getObject("carrier_id", UUID.class),
-            rs.getBoolean("account_linked"));
+            rs.getBoolean("account_linked"),
+            rs.getObject("driver_id", UUID.class));
 
     private static List<String> splitCodes(String aggregated) {
         if (aggregated == null || aggregated.isBlank()) {
@@ -483,9 +501,14 @@ public class UserAdministrationRepository {
             return RoleCatalogueRow.SCOPE_COMPANY.equals(scopeLevel);
         }
 
-        /** A role only a carrier membership may hold (ADR-018). */
+        /** A role only a carrier operator membership may hold (ADR-018). */
         public boolean carrierRole() {
             return RoleCatalogueRow.SCOPE_CARRIER.equals(scopeLevel);
+        }
+
+        /** A role only a driver membership may hold (ADR-044). */
+        public boolean driverRole() {
+            return RoleCatalogueRow.SCOPE_DRIVER.equals(scopeLevel);
         }
     }
 
@@ -494,5 +517,53 @@ public class UserAdministrationRepository {
     public record ExistingAppUser(UUID id, String email, String fullName, boolean active, UUID authUserId) {}
 
     /** An existing company-scoped membership, active or revoked. */
-    public record ExistingMembership(UUID id, boolean active, UUID carrierId) {}
+    public record ExistingMembership(UUID id, boolean active, UUID carrierId, UUID driverId) {}
+
+    /**
+     * The other active login of a fleet driver in this company, if any (ADR-044:
+     * {@code ux_membership_driver_active}), so the screen can name the conflict instead of failing on the
+     * index.
+     */
+    public java.util.Optional<String> activeLoginOfDriver(UUID companyId, UUID driverId, UUID exceptMembershipId) {
+        return jdbcClient.sql("""
+                SELECT u.email
+                FROM tms.membership m
+                JOIN tms.app_user u ON u.id = m.app_user_id
+                WHERE m.company_id = :companyId AND m.driver_id = :driverId AND m.active
+                  AND (CAST(:exceptId AS uuid) IS NULL OR m.id <> CAST(:exceptId AS uuid))
+                """)
+                .param("companyId", companyId)
+                .param("driverId", driverId)
+                .param("exceptId", exceptMembershipId)
+                .query(String.class)
+                .optional();
+    }
+
+    /** The app user linked to each of these fleet drivers in this company (ADR-044), for the drivers screen. */
+    public Map<UUID, LinkedDriverUser> linkedUsersOfDrivers(UUID companyId, Collection<UUID> driverIds) {
+        Map<UUID, LinkedDriverUser> byDriver = new LinkedHashMap<>();
+        if (driverIds.isEmpty()) {
+            return byDriver;
+        }
+        jdbcClient.sql("""
+                SELECT m.driver_id, m.id AS membership_id, u.id AS app_user_id, u.full_name, u.email,
+                       (m.active AND u.active) AS active
+                FROM tms.membership m
+                JOIN tms.app_user u ON u.id = m.app_user_id
+                WHERE m.company_id = :companyId AND m.driver_id IN (:driverIds)
+                ORDER BY m.active DESC, m.updated_at DESC
+                """)
+                .param("companyId", companyId)
+                .param("driverIds", driverIds)
+                .query((rs, rowNum) -> new LinkedDriverUser(rs.getObject("driver_id", UUID.class),
+                        rs.getObject("membership_id", UUID.class), rs.getObject("app_user_id", UUID.class),
+                        rs.getString("full_name"), rs.getString("email"), rs.getBoolean("active")))
+                .list()
+                .forEach(row -> byDriver.putIfAbsent(row.driverId(), row));
+        return byDriver;
+    }
+
+    /** One row of {@link #linkedUsersOfDrivers}. */
+    public record LinkedDriverUser(UUID driverId, UUID membershipId, UUID appUserId, String fullName, String email,
+            boolean active) {}
 }

@@ -7,17 +7,30 @@ import com.ebim.tms.shared.audit.AuditActorProvider;
 import com.ebim.tms.shared.audit.AuditAggregateType;
 import com.ebim.tms.shared.audit.AuditRecorder;
 import com.ebim.tms.shared.security.CompanyScope;
+import com.ebim.tms.shared.settings.DriverStopReorderMode;
 import com.ebim.tms.shared.settings.LoadCheckMode;
 import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** The driver-app settings of the selected company (V82): today, the load check mode. */
+/**
+ * The driver-app settings of the selected company: the load check mode (V82), whether drivers may start
+ * their trips (ADR-044) and whether they may reorder their pending stops (ADR-045).
+ */
 @Service
 public class DriverAppSettingsService {
 
     /** What the settings screen reads and writes. */
-    public record DriverAppSettingsView(LoadCheckMode loadCheckMode) {
+    public record DriverAppSettingsView(LoadCheckMode loadCheckMode, Boolean driverCanStartTrip,
+            DriverStopReorderMode driverStopReorder) {
+
+        public DriverAppSettingsView(LoadCheckMode loadCheckMode) {
+            this(loadCheckMode, null, null);
+        }
+
+        public DriverAppSettingsView(LoadCheckMode loadCheckMode, Boolean driverCanStartTrip) {
+            this(loadCheckMode, driverCanStartTrip, null);
+        }
     }
 
     private final JdbcDriverAppSettingsAdapter settings;
@@ -33,7 +46,8 @@ public class DriverAppSettingsService {
 
     @Transactional(readOnly = true)
     public DriverAppSettingsView current(CompanyScope scope) {
-        return new DriverAppSettingsView(settings.loadCheckMode(scope.companyId()));
+        return new DriverAppSettingsView(settings.loadCheckMode(scope.companyId()),
+                settings.driverCanStartTrip(scope.companyId()), settings.driverStopReorder(scope.companyId()));
     }
 
     @Transactional
@@ -42,10 +56,32 @@ public class DriverAppSettingsService {
             throw new InvalidRequestException("loadCheckMode is required: OFF, OPTIONAL or REQUIRED.");
         }
         LoadCheckMode before = settings.loadCheckMode(scope.companyId());
+        boolean startBefore = settings.driverCanStartTrip(scope.companyId());
         settings.saveLoadCheckMode(scope.companyId(), request.loadCheckMode(), actors.writerAppUserId());
+        // Optional on the request: a client that predates ADR-044 keeps the current value.
+        boolean startAfter = request.driverCanStartTrip() == null ? startBefore : request.driverCanStartTrip();
+        if (startAfter != startBefore) {
+            settings.saveDriverCanStartTrip(scope.companyId(), startAfter, actors.writerAppUserId());
+        }
+        // ADR-045: optional too; absent keeps the current mode.
+        DriverStopReorderMode reorderBefore = settings.driverStopReorder(scope.companyId());
+        DriverStopReorderMode reorderAfter = request.driverStopReorder() == null ? reorderBefore
+                : request.driverStopReorder();
+        if (reorderAfter != reorderBefore) {
+            settings.saveDriverStopReorder(scope.companyId(), reorderAfter, actors.writerAppUserId());
+        }
+        Map<String, Object> changes = new java.util.LinkedHashMap<>();
+        if (reorderAfter != reorderBefore) {
+            changes.put("driverStopReorder", reorderBefore + " -> " + reorderAfter);
+        }
         if (before != request.loadCheckMode()) {
-            audit.record(scope, AuditAggregateType.COMPANY, scope.companyId(), AuditAction.UPDATE,
-                    Map.of("loadCheckMode", before + " -> " + request.loadCheckMode()));
+            changes.put("loadCheckMode", before + " -> " + request.loadCheckMode());
+        }
+        if (startAfter != startBefore) {
+            changes.put("driverCanStartTrip", startBefore + " -> " + startAfter);
+        }
+        if (!changes.isEmpty()) {
+            audit.record(scope, AuditAggregateType.COMPANY, scope.companyId(), AuditAction.UPDATE, changes);
         }
         return current(scope);
     }

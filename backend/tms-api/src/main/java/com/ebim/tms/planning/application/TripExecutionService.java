@@ -28,7 +28,11 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.stream.Collectors;
+import com.ebim.tms.shared.security.SystemJobAuthentication;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -81,11 +85,27 @@ public class TripExecutionService {
     private final TripViewAssembler assembler;
     private final OrderExecutionPropagator orderExecution;
     private final AuditActorProvider auditActorProvider;
+    /**
+     * A read-only transaction of its own, for the office-view readiness check of a driver's start (ADR-044);
+     * null in unit tests built without one, where the check runs in the caller's transaction.
+     */
+    private final TransactionTemplate officeViewRead;
 
+    /** The label the office-view readiness read runs under (a machine context with no permission). */
+    static final String DRIVER_START_READINESS = "driver-start-readiness";
+
+    @SuppressWarnings("java:S107")
     public TripExecutionService(TripRepository tripRepository, DispatchReadiness readiness,
             CompanySettingsPort companySettings, AuditRecorder auditRecorder, ShipmentEventPublisher events, TripTenderService tenders,
             TripAlertPublisher alerts, TripViewAssembler assembler, OrderExecutionPropagator orderExecution,
-            AuditActorProvider auditActorProvider) {
+            AuditActorProvider auditActorProvider, PlatformTransactionManager transactionManager) {
+        if (transactionManager == null) {
+            this.officeViewRead = null;
+        } else {
+            this.officeViewRead = new TransactionTemplate(transactionManager);
+            this.officeViewRead.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+            this.officeViewRead.setReadOnly(true);
+        }
         this.tripRepository = tripRepository;
         this.readiness = readiness;
         this.companySettings = companySettings;
@@ -196,6 +216,87 @@ public class TripExecutionService {
         events.publish(scope, dispatched, ShipmentEventType.SHIPMENT_DISPATCHED, actualDispatchAt, metadata);
         announce(scope, dispatched, ShipmentEventType.SHIPMENT_DISPATCHED, actualDispatchAt);
         orderExecution.dispatched(scope, dispatched);
+    }
+
+    /**
+     * The trip's driver starts it from the portal or the app (ADR-044): the office's dispatch, attributed to
+     * the driver as {@link DispatchSource#DRIVER}. Runs inside the caller's transaction, on a trip the
+     * caller has already locked and found startable ({@link TripStartPolicy}: the mode, the company switch,
+     * a vehicle and a driver, the load check).
+     *
+     * <p><b>The same transitions and side effects as {@link #dispatch}</b>, not a second implementation:
+     * from {@code CONFIRMED} it takes the ready step and then the dispatch (two legal steps, as an external
+     * dispatch does; {@code CONFIRMED -> IN_TRANSIT} stays illegal), publishing {@code SHIPMENT_READY} and
+     * {@code SHIPMENT_DISPATCHED} to the outbox, the webhooks, the audit and the timeline; the departure
+     * alerts and with them the customer's «despachado» notice (ADR-032); an open tender is withdrawn; the
+     * orders move to execution. All of {@link DispatchReadiness}'s checks apply and refuse with the office's
+     * own sentence - read from the office's view, because a carrier session cannot see the fleet's
+     * compliance file and would pass a check it cannot read.
+     *
+     * @param startedAt when the driver tapped «Iniciar viaje» (the phone's time, kept through offline);
+     *     null means now; more than five minutes ahead of the server is refused, as for the office
+     * @param odometerKm the odometer the driver typed, or null
+     * @param position where the phone was, or null; kept on the timeline and the audit, never a lifecycle
+     */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void startByDriver(CompanyScope scope, Trip trip, OffsetDateTime startedAt, java.math.BigDecimal odometerKm,
+            com.ebim.tms.shared.reference.GeoPoint position) {
+        if (trip.status() != TripStatus.CONFIRMED && trip.status() != TripStatus.READY_FOR_DISPATCH) {
+            throw new ConflictException("Trip " + trip.tripNumber() + " is " + trip.status()
+                    + " and cannot be started.");
+        }
+        OffsetDateTime occurredAt = resolveOccurredAt(startedAt);
+        requireReadyAsOffice(scope, trip, occurredAt);
+        UUID actorId = auditActorProvider.requireAppUserId();
+
+        Map<String, Object> metadata = new java.util.LinkedHashMap<>();
+        metadata.put("tripNumber", trip.tripNumber());
+        metadata.put("planningDate", trip.planningDate().toString());
+        metadata.put("dispatchSource", DispatchSource.DRIVER.name());
+        if (odometerKm != null) {
+            metadata.put("startOdometerKm", odometerKm.toPlainString());
+        }
+        if (position != null) {
+            metadata.put("latitude", position.latitude());
+            metadata.put("longitude", position.longitude());
+        }
+        if (trip.status() == TripStatus.CONFIRMED) {
+            requireNotBefore(occurredAt, trip.confirmedAt(), "before the trip was confirmed");
+            trip.markReadyForDispatch(occurredAt, actorId);
+            Trip ready = save(trip);
+            events.publish(scope, ready, ShipmentEventType.SHIPMENT_READY, occurredAt, metadata);
+        } else {
+            requireNotBefore(occurredAt, trip.readyAt(), "before the trip was made ready");
+        }
+        trip.dispatch(occurredAt, actorId, DispatchSource.DRIVER);
+        trip.recordStartOdometer(odometerKm);
+        Trip dispatched = save(trip);
+        events.publish(scope, dispatched, ShipmentEventType.SHIPMENT_DISPATCHED, occurredAt, metadata);
+        announce(scope, dispatched, ShipmentEventType.SHIPMENT_DISPATCHED, occurredAt);
+        tenders.withdrawOpen(scope, dispatched, "Shipment " + dispatched.shipmentNumber()
+                + " departed before the carrier answered.");
+        orderExecution.dispatched(scope, dispatched);
+    }
+
+    /**
+     * {@link DispatchReadiness} for a driver's start, answered from the office's view of the company: in a
+     * read-only transaction of its own, as a machine context with the company and no carrier, no driver and
+     * no permission ({@link CompanyScope#withoutCarrier}), the pattern {@code JdbcAiUsageLedger} uses for its
+     * company-wide sum. Nothing is written there; the dispatch itself stays in the driver's transaction,
+     * under the driver's own Row Level Security.
+     */
+    private void requireReadyAsOffice(CompanyScope scope, Trip trip, OffsetDateTime at) {
+        List<DispatchReadiness.Blocker> blockers;
+        if (scope.isCarrierScoped() && officeViewRead != null) {
+            CompanyScope office = scope.withoutCarrier();
+            blockers = SystemJobAuthentication.runAs(office, DRIVER_START_READINESS,
+                    () -> officeViewRead.execute(status -> readiness.evaluate(office, trip, at, DispatchReadiness.ALL)));
+        } else {
+            blockers = readiness.evaluate(scope, trip, at, DispatchReadiness.ALL);
+        }
+        if (blockers != null && !blockers.isEmpty()) {
+            throw new ConflictException(blockers.get(0).message());
+        }
     }
 
     /**

@@ -15,6 +15,7 @@ import com.ebim.tms.planning.application.PortalPositionResult;
 import com.ebim.tms.planning.application.PortalPositionService;
 import com.ebim.tms.planning.application.PortalTripDetailView;
 import com.ebim.tms.planning.application.PortalTripService;
+import com.ebim.tms.planning.application.PortalTripStartRequest;
 import com.ebim.tms.planning.application.PortalTripSummaryView;
 import com.ebim.tms.planning.application.TripExceptionRequest;
 import com.ebim.tms.planning.application.TripStopExecutionRequest;
@@ -149,6 +150,30 @@ public class PortalTripController {
     public ResponseEntity<Resource> evidence(CompanyScope scope, @PathVariable UUID tripId,
             @PathVariable UUID documentId, @PathVariable UUID evidenceId) {
         return asAttachment(portal.download(scope, tripId, documentId, evidenceId));
+    }
+
+    // --- the driver starts the trip (ADR-044) ---------------------------------------------------
+
+    /**
+     * «Iniciar viaje»: the driver dispatches their trip - the office's dispatch, attributed to the driver
+     * ({@code dispatch_source = DRIVER}) - in a company whose dispatch mode is MANUAL or HYBRID and that lets
+     * drivers start trips. Requires {@code Idempotency-Key}; a replay, or a trip already on the road, answers
+     * with the current trip.
+     */
+    @PostMapping("/{tripId}/start")
+    @PreAuthorize("hasAuthority('portal.stop:execute')")
+    @Operation(summary = "Start (dispatch) my trip",
+            description = "Only for a CONFIRMED or READY_FOR_DISPATCH trip with vehicle and driver. 409 "
+                    + "dispatch-requires-external-confirmation in EXTERNAL_REQUIRED, 409 driver-start-disabled when "
+                    + "the company does not allow it, 409 conflict when the REQUIRED load check is missing or an "
+                    + "office dispatch check fails.")
+    @Parameter(name = "X-Company-Id", in = ParameterIn.HEADER, required = true,
+            description = "Id of a company the caller is a member of")
+    public PortalTripDetailView start(CompanyScope scope, @PathVariable UUID tripId,
+            @RequestHeader(name = ApiHeaders.IDEMPOTENCY_KEY, required = false) String idempotencyKey,
+            @Valid @RequestBody(required = false) PortalTripStartRequest request) {
+        return execution.start(scope, tripId, idempotencyKey,
+                request == null ? new PortalTripStartRequest(null, null, null, null) : request);
     }
 
     // --- stop execution and proof of delivery (V70) -------------------------------------------

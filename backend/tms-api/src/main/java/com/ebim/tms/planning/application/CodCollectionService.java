@@ -7,8 +7,11 @@ import com.ebim.tms.planning.domain.TripStatus;
 import com.ebim.tms.planning.infrastructure.CodCollectionStore;
 import com.ebim.tms.planning.infrastructure.CodCollectionStore.CollectionRow;
 import com.ebim.tms.planning.infrastructure.CodCollectionStore.HandoverRow;
+import com.ebim.tms.planning.infrastructure.CollectionTaskStore;
+import com.ebim.tms.planning.infrastructure.CollectionTaskStore.TaskRow;
 import com.ebim.tms.planning.infrastructure.OrderDeliveryRepository;
 import com.ebim.tms.planning.infrastructure.TripRepository;
+import com.ebim.tms.shared.api.CodFeatureDisabledException;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
@@ -20,6 +23,7 @@ import com.ebim.tms.shared.reference.CashOnDeliveryLookupPort;
 import com.ebim.tms.shared.reference.CashOnDeliveryLookupPort.CashOnDeliveryTerms;
 import com.ebim.tms.shared.reference.CashPaymentMethod;
 import com.ebim.tms.shared.security.CompanyScope;
+import com.ebim.tms.shared.settings.CashOnDeliverySettingsPort;
 import com.ebim.tms.shared.storage.EvidenceStoragePort;
 import com.ebim.tms.shared.storage.EvidenceStorageProperties;
 import com.ebim.tms.shared.storage.StoredObject;
@@ -54,16 +58,25 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>the order has cash-on-delivery terms, and the collection is in their currency, by one of their
  *       accepted methods, above zero, with at most two decimals;</li>
  *   <li>the order was handed over at that stop of that trip (DELIVERED or PARTIAL) - nothing is collected
- *       for goods the customer did not receive;</li>
- *   <li>the net covered for the order (every method, CREDIT included, corrections included, on any trip)
- *       never exceeds the terms: change given at the door is not a collection;</li>
+ *       for goods the customer did not receive - or, when the company switched on
+ *       {@code cod_collect_on_failed_delivery} (V98, ADR-046), its delivery there FAILED and the customer
+ *       paid anyway;</li>
+ *   <li>the net covered for the order (every method, CREDIT included, corrections included, on any trip,
+ *       by any carrier) never exceeds the terms: change given at the door is not a collection. Read as the
+ *       office sees it ({@link CodOwnerLedger}, E12), after locking the order's terms (E13);</li>
  *   <li>a photo of the voucher, when sent, is held to the evidence allow-list and size, and stored with
  *       the same port as every other evidence (ADR-006/ADR-020), never as a URL.</li>
  * </ul>
  *
  * <p>The caller locks the trip first ({@code FOR UPDATE}): the portal through
- * {@link PortalExecutionService}, the office here. Two collections for the same order therefore cannot
- * both pass the ceiling check.
+ * {@link PortalExecutionService}, the office here. The order's terms row (or the collection task's row) is
+ * locked next, so two collections for the same order - on the same trip or on two trips of two carriers -
+ * serialise and cannot both pass the ceiling check (V98, E13).
+ *
+ * <p><b>Collection tasks</b> (V98, ADR-046): a debt collected at a stop without a delivery - an earlier
+ * invoice. Same methods (CREDIT excepted), references, voucher and ceiling as an order, against the task's
+ * amount; only while the company switched on {@code cod_collect_without_delivery}, only at the stop of the
+ * trip the task is assigned to, and only once that stop was reached.
  */
 @Service
 public class CodCollectionService {
@@ -111,12 +124,18 @@ public class CodCollectionService {
     private final AuditRecorder audit;
     private final AuditActorProvider actors;
     private final Clock clock;
+    private final CashOnDeliverySettingsPort settings;
+    private final CodOwnerLedger ledger;
+    private final CollectionTaskStore tasks;
 
     @SuppressWarnings("java:S107")
     public CodCollectionService(CodCollectionStore store, CashOnDeliveryLookupPort terms,
             OrderDeliveryRepository deliveries, TripRepository trips, EvidenceStoragePort storage,
             EvidenceStorageProperties storageProperties, AuditRecorder audit, AuditActorProvider actors,
-            Clock clock) {
+            Clock clock, CashOnDeliverySettingsPort settings, CodOwnerLedger ledger, CollectionTaskStore tasks) {
+        this.settings = settings;
+        this.ledger = ledger;
+        this.tasks = tasks;
         this.store = store;
         this.terms = terms;
         this.deliveries = deliveries;
@@ -141,7 +160,10 @@ public class CodCollectionService {
         if (command == null || command.method() == null) {
             throw new InvalidRequestException("method is required: CASH, TRANSFER, YAPE_PLIN, CHECK or CREDIT.");
         }
-        CashOnDeliveryTerms orderTerms = requireTerms(companyId, orderId);
+        // E13: the terms row is locked first - a second collection of this order, on this trip or another,
+        // waits here until this one commits, and then sees it.
+        CashOnDeliveryTerms orderTerms = terms.lockTerms(orderId, companyId)
+                .orElseThrow(() -> new ConflictException("This order has nothing to collect on delivery."));
         String currency = command.currency() == null || command.currency().isBlank() ? orderTerms.currency()
                 : command.currency().trim().toUpperCase(Locale.ROOT);
         if (!currency.equals(orderTerms.currency())) {
@@ -161,11 +183,18 @@ public class CodCollectionService {
                 .orElseThrow(() -> new ConflictException("Record the delivery of this order first: nothing is"
                         + " collected for goods the customer has not received."));
         if (!HANDED_OVER.contains(delivery.result())) {
-            throw new ConflictException("The delivery of this order is " + delivery.result()
-                    + ": nothing is collected for goods the customer did not receive.");
+            if (delivery.result() != DeliveryResult.FAILED) {
+                throw new ConflictException("The delivery of this order is " + delivery.result()
+                        + ": nothing is collected for goods the customer did not receive.");
+            }
+            if (!settings.cashOnDeliverySettings(companyId).collectOnFailedDelivery()) {
+                throw new CodFeatureDisabledException("The delivery of this order FAILED, and this company does not"
+                        + " record collections on a failed delivery.");
+            }
         }
 
-        BigDecimal covered = coveredSoFar(companyId, orderId);
+        // E12: what was covered on EVERY trip, including another carrier's - not only what this session sees.
+        BigDecimal covered = ledger.coveredForOrder(scope, orderId, trip.id());
         if (covered.add(amount).compareTo(orderTerms.amount()) > 0) {
             throw new ConflictException("That is more than this order asks: " + orderTerms.currency() + " "
                     + orderTerms.amount().toPlainString() + ", of which " + covered.toPlainString()
@@ -189,8 +218,141 @@ public class CodCollectionService {
         detail.put("amount", amount.toPlainString());
         detail.put("source", source.name());
         detail.put("voucher", voucher != null);
+        detail.put("deliveryResult", delivery.result().name());
         audit.record(scope, AuditAggregateType.TRIP, trip.id(), AuditAction.COD_COLLECTED, detail);
         return saved;
+    }
+
+    /**
+     * Records one payment for a collection task at its stop (V98, ADR-046). Joins the caller's transaction;
+     * the caller has locked the trip and checked who may act on it. The task's row is locked next (two
+     * payments of the same task serialise), and every check runs before the voucher is stored.
+     */
+    @Transactional
+    public CollectionRow collectTask(CompanyScope scope, Trip trip, UUID stopId, UUID taskId,
+            CollectionCommand command, Source source) {
+        UUID companyId = scope.companyId();
+        requireTasksEnabled(companyId);
+        if (command == null || command.method() == null) {
+            throw new InvalidRequestException("method is required: CASH, TRANSFER, YAPE_PLIN or CHECK.");
+        }
+        TaskRow task = lockTask(companyId, taskId);
+        if (task.cancelled()) {
+            throw new ConflictException("Collection task " + task.documentNumber() + " was cancelled.");
+        }
+        if (!trip.id().equals(task.tripId()) || !stopId.equals(task.tripStopId())) {
+            throw new ResourceNotFoundException("That collection task is not on this stop of this trip.");
+        }
+        requireStopReached(trip, stopId);
+        String currency = command.currency() == null || command.currency().isBlank() ? task.currency()
+                : command.currency().trim().toUpperCase(Locale.ROOT);
+        if (!currency.equals(task.currency())) {
+            throw new InvalidRequestException("This task is collected in " + task.currency()
+                    + ". TMS converts no currency.");
+        }
+        if (!task.acceptedMethods().contains(command.method())) {
+            throw new InvalidRequestException("This task does not accept " + command.method() + ". Accepted: "
+                    + task.acceptedMethods() + ".");
+        }
+        BigDecimal amount = requireAmount(command.amount(), false);
+        String reference = optionalText("reference", command.reference(), MAX_REFERENCE);
+        String notes = optionalText("notes", command.notes(), MAX_NOTES);
+
+        BigDecimal covered = ledger.coveredForTask(scope, taskId, trip.id());
+        if (covered.add(amount).compareTo(task.amount()) > 0) {
+            throw new ConflictException("That is more than this task asks: " + task.currency() + " "
+                    + task.amount().toPlainString() + ", of which " + covered.toPlainString()
+                    + " is already recorded. Change given at the door is not a collection.");
+        }
+
+        OffsetDateTime collectedAt = command.collectedAt() == null ? now() : command.collectedAt();
+        StoredObject voucher = storeVoucher(companyId, command.voucher());
+        String voucherType = voucher == null ? null : normalisedType(command.voucher());
+        CollectionRow saved = store.insert(new CodCollectionStore.NewCollection(companyId, trip.id(), stopId, null,
+                "COLLECTION", command.method(), currency, amount, reference, notes, null, collectedAt,
+                source.name(), actors.requireAppUserId(), voucher == null ? null : voucher.storageKey(), voucherType,
+                voucher == null ? null : voucher.sizeBytes(), voucher == null ? null : voucher.checksumSha256(),
+                taskId));
+
+        Map<String, Object> detail = new LinkedHashMap<>();
+        detail.put("shipmentNumber", trip.shipmentNumber());
+        detail.put("collectionTaskId", taskId.toString());
+        detail.put("documentNumber", task.documentNumber());
+        detail.put("collectionId", saved.id().toString());
+        detail.put("method", command.method().name());
+        detail.put("currency", currency);
+        detail.put("amount", amount.toPlainString());
+        detail.put("source", source.name());
+        detail.put("voucher", voucher != null);
+        audit.record(scope, AuditAggregateType.TRIP, trip.id(), AuditAction.COD_COLLECTED, detail);
+        return saved;
+    }
+
+    /** The office's recording of a task payment the driver could not enter (V98). */
+    @Transactional
+    public UUID collectTaskInOffice(CompanyScope scope, UUID tripId, UUID taskId, CollectionCommand command) {
+        Trip trip = lockOfficeTrip(scope, tripId);
+        TaskRow task = tasks.find(scope.companyId(), taskId)
+                .orElseThrow(() -> new ResourceNotFoundException("Collection task not found."));
+        if (!tripId.equals(task.tripId())) {
+            throw new ConflictException("Collection task " + task.documentNumber() + " is not on this trip.");
+        }
+        return collectTask(scope, trip, task.tripStopId(), taskId, command, Source.OFFICE).id();
+    }
+
+    /**
+     * A signed correction of a task's payments, always the office's and always with a reason (V98). The
+     * task's net stays between zero and its amount. Allowed with the company switch off: a mistake is
+     * corrected whatever the company decides next.
+     */
+    @Transactional
+    public UUID adjustTask(CompanyScope scope, UUID tripId, UUID taskId, AdjustmentCommand command) {
+        Trip trip = lockOfficeTrip(scope, tripId);
+        UUID companyId = scope.companyId();
+        if (command == null || command.method() == null) {
+            throw new InvalidRequestException("method is required.");
+        }
+        BigDecimal amount = requireAmount(command.amount(), true);
+        String reason = optionalText("reason", command.reason(), MAX_NOTES);
+        if (reason == null) {
+            throw new InvalidRequestException("A correction needs its reason.");
+        }
+        String notes = optionalText("notes", command.notes(), MAX_NOTES);
+        TaskRow task = lockTask(companyId, taskId);
+        java.util.List<CollectionRow> onTrip = store.forTrip(companyId, tripId).stream()
+                .filter(row -> taskId.equals(row.collectionTaskId())).toList();
+        if (onTrip.isEmpty() && !tripId.equals(task.tripId())) {
+            throw new ResourceNotFoundException("This task has nothing collected or to collect on this trip.");
+        }
+        UUID stopId = onTrip.isEmpty() ? task.tripStopId() : onTrip.get(0).tripStopId();
+        BigDecimal after = ledger.coveredForTask(scope, taskId, null).add(amount);
+        if (after.signum() < 0) {
+            throw new ConflictException("The correction would leave less than nothing collected for this task.");
+        }
+        if (amount.signum() > 0 && after.compareTo(task.amount()) > 0) {
+            throw new ConflictException("The correction would collect more than the task asks ("
+                    + task.amount().toPlainString() + ").");
+        }
+        BigDecimal methodNet = onTrip.stream().filter(row -> row.method() == command.method())
+                .map(CollectionRow::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (methodNet.add(amount).signum() < 0) {
+            throw new ConflictException("Less than " + amount.negate().toPlainString() + " was recorded as "
+                    + command.method() + " on this trip.");
+        }
+        CollectionRow saved = store.insert(new CodCollectionStore.NewCollection(companyId, tripId, stopId, null,
+                "ADJUSTMENT", command.method(), task.currency(), amount, null, notes, reason, now(),
+                Source.OFFICE.name(), actors.requireAppUserId(), null, null, null, null, taskId));
+        Map<String, Object> detail = new LinkedHashMap<>();
+        detail.put("shipmentNumber", trip.shipmentNumber());
+        detail.put("collectionTaskId", taskId.toString());
+        detail.put("documentNumber", task.documentNumber());
+        detail.put("collectionId", saved.id().toString());
+        detail.put("method", command.method().name());
+        detail.put("currency", task.currency());
+        detail.put("amount", amount.toPlainString());
+        detail.put("reason", reason);
+        audit.record(scope, AuditAggregateType.TRIP, tripId, AuditAction.COD_ADJUSTED, detail);
+        return saved.id();
     }
 
     /** The office's recording of a payment the driver could not enter: the trip on the road or closed. */
@@ -219,7 +381,7 @@ public class CodCollectionService {
             throw new InvalidRequestException("A correction needs its reason.");
         }
         String notes = optionalText("notes", command.notes(), MAX_NOTES);
-        CashOnDeliveryTerms orderTerms = terms.termsOf(Set.of(orderId), companyId).get(orderId);
+        CashOnDeliveryTerms orderTerms = terms.lockTerms(orderId, companyId).orElse(null);
         java.util.List<CollectionRow> onTrip = store.forTrip(companyId, tripId).stream()
                 .filter(row -> row.orderId().equals(orderId)).toList();
         if (onTrip.isEmpty() && orderTerms == null) {
@@ -228,7 +390,7 @@ public class CodCollectionService {
         String currency = orderTerms != null ? orderTerms.currency() : onTrip.get(0).currency();
         UUID stopId = onTrip.isEmpty() ? stopOfOrder(companyId, tripId, orderId) : onTrip.get(0).tripStopId();
 
-        BigDecimal covered = coveredSoFar(companyId, orderId);
+        BigDecimal covered = ledger.coveredForOrder(scope, orderId, null);
         BigDecimal after = covered.add(amount);
         if (after.signum() < 0) {
             throw new ConflictException("The correction would leave less than nothing collected for this order.");
@@ -294,18 +456,25 @@ public class CodCollectionService {
         }
         handed = scaled(handed);
         String notes = optionalText("notes", command.notes(), MAX_NOTES);
-        if (store.liveHandover(companyId, tripId, currency).isPresent()) {
-            throw new ConflictException("This trip's " + currency + " hand-over is already recorded. Reject it to"
-                    + " count again.");
+        java.util.List<HandoverRow> live = store.liveHandovers(companyId, tripId, currency);
+        if (live.stream().anyMatch(row -> "PENDING".equals(row.status()))) {
+            throw new ConflictException("This trip's " + currency + " hand-over is already recorded and waits for"
+                    + " confirmation. Reject it to count again.");
         }
-        BigDecimal expected = store.handedInNet(companyId, tripId, currency);
-        if (expected.signum() < 0) {
-            expected = BigDecimal.ZERO;
+        // E11: with a confirmed count already there, this is a SUPPLEMENTARY count of what was collected after
+        // it - the net now less what the confirmed counts already expected.
+        BigDecimal counted = live.stream().map(HandoverRow::expectedAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal expected = store.handedInNet(companyId, tripId, currency).max(BigDecimal.ZERO).subtract(counted);
+        int supplement = live.stream().mapToInt(HandoverRow::supplementNumber).max().orElse(-1) + 1;
+        if (supplement > 0 && expected.signum() <= 0) {
+            throw new ConflictException("This trip's " + currency + " cash is already handed over: nothing was"
+                    + " collected in cash or cheques after the confirmed count.");
         }
+        expected = expected.max(BigDecimal.ZERO);
         HandoverRow saved;
         try {
             saved = store.insertHandover(companyId, tripId, trip.driverId(), currency, expected, handed, notes,
-                    actors.requireAppUserId(), now());
+                    actors.requireAppUserId(), now(), supplement);
         } catch (DuplicateKeyException raced) {
             throw new ConflictException("This trip's " + currency + " hand-over was just recorded by somebody else.");
         }
@@ -316,6 +485,7 @@ public class CodCollectionService {
         detail.put("expectedAmount", expected.toPlainString());
         detail.put("handedAmount", handed.toPlainString());
         detail.put("difference", saved.difference().toPlainString());
+        detail.put("supplementNumber", supplement);
         audit.record(scope, AuditAggregateType.COD_HANDOVER, saved.id(), AuditAction.COD_HANDOVER_RECORDED, detail);
         return saved.id();
     }
@@ -338,7 +508,11 @@ public class CodCollectionService {
                     + " Somebody else has to confirm this hand-over.");
         }
         requireVersion(handover, decision);
-        BigDecimal expectedNow = store.handedInNet(companyId, handover.tripId(), handover.currency()).max(BigDecimal.ZERO);
+        BigDecimal countedBefore = store.liveHandovers(companyId, handover.tripId(), handover.currency()).stream()
+                .filter(row -> "CONFIRMED".equals(row.status()) && !row.id().equals(handoverId))
+                .map(HandoverRow::expectedAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal expectedNow = store.handedInNet(companyId, handover.tripId(), handover.currency())
+                .max(BigDecimal.ZERO).subtract(countedBefore).max(BigDecimal.ZERO);
         if (expectedNow.compareTo(handover.expectedAmount()) != 0) {
             throw new ConflictException("Collections changed since the count (expected "
                     + handover.expectedAmount().toPlainString() + ", now " + expectedNow.toPlainString()
@@ -353,6 +527,7 @@ public class CodCollectionService {
         detail.put("expectedAmount", handover.expectedAmount().toPlainString());
         detail.put("handedAmount", handover.handedAmount().toPlainString());
         detail.put("difference", handover.difference().toPlainString());
+        detail.put("supplementNumber", handover.supplementNumber());
         audit.record(scope, AuditAggregateType.COD_HANDOVER, handoverId, AuditAction.COD_HANDOVER_CONFIRMED, detail);
         return handover.tripId();
     }
@@ -384,18 +559,47 @@ public class CodCollectionService {
 
     // --- helpers -------------------------------------------------------------------------
 
-    private CashOnDeliveryTerms requireTerms(UUID companyId, UUID orderId) {
-        CashOnDeliveryTerms found = terms.termsOf(Set.of(orderId), companyId).get(orderId);
-        if (found == null) {
-            throw new ConflictException("This order has nothing to collect on delivery.");
-        }
-        return found;
+    /**
+     * The net covered for the order on every trip, read by the office (owner scope): what the collection
+     * ceiling is checked against, and what «Reeditar» (V95, ADR-043) subtracts from the terms to carry
+     * the unpaid balance to a redelivery order - a payment on a failed delivery (V98) included.
+     */
+    @Transactional(readOnly = true)
+    public BigDecimal coveredFor(UUID companyId, UUID orderId) {
+        return store.coveredByOrders(companyId, Set.of(orderId), null).getOrDefault(orderId, BigDecimal.ZERO);
     }
 
-    /** The net covered for the order on every trip: money and credit, corrections included. */
-    private BigDecimal coveredSoFar(UUID companyId, UUID orderId) {
-        return store.forOrder(companyId, orderId).stream().map(CollectionRow::amount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    /** Whether anything was ever recorded for the order (V98, E14: its terms' currency is then fixed). */
+    @Transactional(readOnly = true)
+    public boolean anyCollectionFor(UUID companyId, UUID orderId) {
+        return store.existsForOrder(companyId, orderId);
+    }
+
+    private void requireTasksEnabled(UUID companyId) {
+        if (!settings.cashOnDeliverySettings(companyId).collectWithoutDelivery()) {
+            throw new CodFeatureDisabledException("This company does not record collection tasks (collections"
+                    + " without a delivery).");
+        }
+    }
+
+    private TaskRow lockTask(UUID companyId, UUID taskId) {
+        if (!tasks.lock(companyId, taskId)) {
+            throw new ResourceNotFoundException("Collection task not found.");
+        }
+        return tasks.find(companyId, taskId)
+                .orElseThrow(() -> new ResourceNotFoundException("Collection task not found."));
+    }
+
+    /** The driver is at the door: the stop of the trip was reached (arrived, in service or done). */
+    private static void requireStopReached(Trip trip, UUID stopId) {
+        com.ebim.tms.planning.domain.TripStop stop = trip.stops().stream()
+                .filter(candidate -> stopId.equals(candidate.id()))
+                .findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("Stop not found on this trip."));
+        if (stop.executionStatus() == com.ebim.tms.planning.domain.StopExecutionStatus.PENDING) {
+            throw new ConflictException("Stop " + stop.sequence() + " of trip " + trip.shipmentNumber()
+                    + " has not been reached yet: record the arrival first.");
+        }
     }
 
     private UUID stopOfOrder(UUID companyId, UUID tripId, UUID orderId) {

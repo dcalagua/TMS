@@ -156,9 +156,12 @@ public class TripLoadCheckService {
         if (settings.loadCheckMode(scope.companyId()) == LoadCheckMode.OFF) {
             throw new InvalidRequestException("This company does not use the load check.");
         }
-        if (trip.status() != TripStatus.IN_TRANSIT) {
+        // ADR-044: at the dock before «Iniciar viaje» (CONFIRMED / READY_FOR_DISPATCH), or on the road
+        // before the first stop. A REQUIRED check gates the driver's start, so it must be possible before it.
+        if (trip.status() != TripStatus.IN_TRANSIT && trip.status() != TripStatus.CONFIRMED
+                && trip.status() != TripStatus.READY_FOR_DISPATCH) {
             throw new ConflictException("Trip " + trip.shipmentNumber() + " is " + trip.status()
-                    + ": the load is checked while the trip is on the road, before its first stop.");
+                    + ": the load is checked before the trip starts or on the road, before its first stop.");
         }
         if (checks.forTrip(scope.companyId(), tripId).isPresent()) {
             throw new ConflictException("The load of trip " + trip.shipmentNumber()

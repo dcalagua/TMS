@@ -53,4 +53,19 @@ public class OrderNotificationContactIntake implements OrderNotificationContactP
         contacts.saveAndFlush(contact);
         return true;
     }
+
+    /** V95 (ADR-043): the redelivery order inherits its original's contact and opt-out, never overwriting one. */
+    @Override
+    @Transactional
+    public boolean copyContact(CompanyScope scope, UUID fromOrderId, UUID toOrderId, UUID actorId) {
+        OrderNotificationContact source = contacts.findByOrderIdAndCompanyId(fromOrderId, scope.companyId())
+                .orElse(null);
+        if (source == null || contacts.findByOrderIdAndCompanyId(toOrderId, scope.companyId()).isPresent()) {
+            return false;
+        }
+        OrderNotificationContact copy = new OrderNotificationContact(toOrderId, scope.companyId());
+        copy.update(source.phone(), source.contactEmail(), source.optedOut(), actorId, OffsetDateTime.now(clock));
+        contacts.saveAndFlush(copy);
+        return true;
+    }
 }

@@ -47,6 +47,12 @@ export interface CompanyAccessView {
   carrierId?: string | null;
   carrierName?: string | null;
   /**
+   * ADR-044: el conductor de la flota de una membresía `CARRIER_DRIVER`. Con él, el portal solo
+   * enseña los viajes de ese conductor. `null` (o ausente) para un operador o una membresía de oficina.
+   */
+  driverId?: string | null;
+  driverName?: string | null;
+  /**
    * ADR-021: el estado operativo de su organización. Opcional porque un backend anterior a V58 no
    * lo envía; su ausencia equivale a `ACTIVE`.
    */

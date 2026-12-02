@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { LiveVehicle } from "../../shared/api/liveFleetApi";
 import {
-  carriersOf, countByState, filterVehicles, formatAge, mappable, secondsSince, sortVehicles, sourceLabel, toMapRoute, toMapVehicles,
+  carriersOf, countByState, filterVehicles, formatAge, mappable, secondsSince, sortVehicles, sourceLabel, stoppedLabel, toMapRoute,
+  toMapVehicles,
 } from "./liveMap";
 
 function vehicle(patch: Partial<LiveVehicle>): LiveVehicle {
@@ -87,5 +88,14 @@ describe("liveMap", () => {
     expect(route?.stops).toEqual([expect.objectContaining({ id: "s1", done: true })]);
     expect(route?.track).toHaveLength(1);
     expect(toMapRoute(undefined)).toBeNull();
+  });
+});
+
+describe("stoppedLabel", () => {
+  it("dice cuánto lleva detenido solo cuando el servidor lo manda", () => {
+    expect(stoppedLabel(vehicle({ stoppedMinutes: 25 }))).toBe("Detenido 25 min");
+    expect(stoppedLabel(vehicle({ stoppedMinutes: 75 }))).toBe("Detenido 1 h 15 min");
+    expect(stoppedLabel(vehicle({ stoppedMinutes: null }))).toBeNull();
+    expect(stoppedLabel(vehicle({}))).toBeNull();
   });
 });

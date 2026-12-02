@@ -42,4 +42,30 @@ public interface OrderFulfillmentPort {
     default boolean hasLineResults(UUID orderId, UUID companyId) {
         return false;
     }
+
+    /**
+     * What every delivery of this order handed over, per order line (V75 line results, summed over all
+     * attempts) - what «Reeditar» (V95, ADR-043) subtracts from the ordered quantity to find what is still
+     * owed. Default {@link DeliveredLines#NONE}, for the same reason as {@link #hasLineResults}.
+     */
+    default DeliveredLines deliveredByLine(UUID orderId, UUID companyId) {
+        return DeliveredLines.NONE;
+    }
+
+    /**
+     * @param deliveredByLine the quantity delivered per order line id, in the line's unit; a line with no
+     *     result is absent
+     * @param anyDelivery whether any delivery row exists for the order at all
+     * @param handedOverWithoutLines whether some delivery handed goods over (delivered or partial) without
+     *     saying which products - then what is still owed per product cannot be known
+     */
+    record DeliveredLines(Map<UUID, java.math.BigDecimal> deliveredByLine, boolean anyDelivery,
+            boolean handedOverWithoutLines) {
+
+        public static final DeliveredLines NONE = new DeliveredLines(Map.of(), false, false);
+
+        public DeliveredLines {
+            deliveredByLine = Map.copyOf(deliveredByLine);
+        }
+    }
 }

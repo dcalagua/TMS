@@ -10,5 +10,10 @@ public enum DispatchSource {
     /** A warehouse system's dispatch document dispatched it; the credential is the actor. */
     INTEGRATION,
     /** A person dispatched it past a company that requires the warehouse to confirm, with a reason. */
-    OPERATOR_OVERRIDE
+    OPERATOR_OVERRIDE,
+    /**
+     * The trip's driver started it from the carrier portal or the driver app (ADR-044), in a company whose
+     * mode is {@code MANUAL} or {@code HYBRID}. A person: {@code dispatched_by} is the driver's app user.
+     */
+    DRIVER
 }

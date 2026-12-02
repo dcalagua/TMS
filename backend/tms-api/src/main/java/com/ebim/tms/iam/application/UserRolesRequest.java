@@ -17,5 +17,16 @@ import java.util.List;
  */
 public record UserRolesRequest(
         @NotEmpty(message = "at least one role is required")
-        List<@NotBlank(message = "must not be blank") String> roleCodes) {
+        List<@NotBlank(message = "must not be blank") String> roleCodes,
+
+        /**
+         * For a carrier user only (ADR-044): the fleet driver of their carrier they are, when the roles are
+         * DRIVER roles; null when they are CARRIER roles (an operator). Ignored for an office user, who may
+         * not hold either.
+         */
+        java.util.UUID driverId) {
+
+    public UserRolesRequest(List<String> roleCodes) {
+        this(roleCodes, null);
+    }
 }

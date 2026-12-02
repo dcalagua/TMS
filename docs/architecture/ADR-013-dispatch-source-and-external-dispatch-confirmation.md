@@ -6,6 +6,9 @@ Implementation: see `docs/implementation/TMS_EWM_IMPLEMENTATION_REPORT.md`.
 **Migrations:** **V52** (dispatch mode, machine-attributable dispatch, override permission) and **V53**
 (external dispatch document, scopes, warehouse event types). Section 12's prerequisites are closed.
 **Contract:** `docs/integrations/WAREHOUSE_EXECUTION_V1.md`
+**Amended by ADR-044 (V96, 2026-12-02):** a fourth dispatch source, `DRIVER` - the trip's driver starts it
+from the portal or the app in `MANUAL`/`HYBRID` (a person: `dispatched_by`), through the same transitions and
+events; in `HYBRID` the first dispatch wins and a later warehouse/ERP confirmation reconciles.
 **Constrained by:** ADR-001 (React -> Spring Boot -> PostgreSQL), ADR-003 (company scope), ADR-005
 (tenant RLS), ADR-007 (a feed informs and never moves a lifecycle, except as decided here),
 ADR-009 (order execution lifecycle)
@@ -255,6 +258,9 @@ This ADR changes no editing rule. The rules as they stand are the contract:
   trip when the office states its goods are already on board (not announced: the WMS ignores plan
   events once `SHIPPED`). `READY_FOR_DISPATCH` refuses it. The vehicle still never changes, and no
   order ever leaves a confirmed trip except by cancelling it.
+- **Amended by ADR-043 (2026-12-02).** «Reprogramar» may take an order off a `CONFIRMED` or
+  `READY_FOR_DISPATCH` trip for which no warehouse dispatch was received - never its last order - announced as
+  `SHIPMENT_CHANGED` with `change=ORDER_REMOVED`.
 
 ### 10. Cancellation across the boundary
 

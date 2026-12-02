@@ -37,6 +37,20 @@ export interface DriverView {
   active: boolean
   createdAt: string
   updatedAt: string
+  /**
+   * ADR-044: el usuario de la app ligado a este conductor (rol `CARRIER_DRIVER`), o null. Opcional
+   * para tolerar un backend anterior.
+   */
+  linkedUser?: DriverLinkedUser | null
+}
+
+/** Mirrors the backend's linked app user of a fleet driver (ADR-044). */
+export interface DriverLinkedUser {
+  membershipId: string
+  appUserId: string
+  fullName: string
+  email: string
+  active: boolean
 }
 
 /** Mirrors the backend's `DriverRequest` record - shared shape for create and update.

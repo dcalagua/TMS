@@ -82,6 +82,8 @@ export type AuditAction =
   | 'TENDER_REJECTED'
   | 'TENDER_EXPIRED'
   | 'TENDER_CANCELLED'
+  | 'ORDER_RESCHEDULED'
+  | 'ORDER_REDELIVERY_CREATED'
 
 export const AUDIT_ACTIONS: AuditAction[] = [
   'CREATE',
@@ -115,6 +117,8 @@ export const AUDIT_ACTIONS: AuditAction[] = [
   'TENDER_REJECTED',
   'TENDER_EXPIRED',
   'TENDER_CANCELLED',
+  'ORDER_RESCHEDULED',
+  'ORDER_REDELIVERY_CREATED',
 ]
 
 /**

@@ -70,6 +70,11 @@ public class TenantScopedDataSource extends DelegatingDataSource {
      * other caller - so a pooled connection can never carry a previous request's carrier.
      */
     static final String CARRIER_SETTING = "tms.carrier_id";
+    /**
+     * The fleet driver a driver-app user is (ADR-044), read by {@code tms.current_driver_id()} and the
+     * trip's carrier policy of V96. Always written, empty for everyone else, for the same reason.
+     */
+    static final String DRIVER_SETTING = "tms.driver_id";
 
     public TenantScopedDataSource(DataSource delegate) {
         super(delegate);
@@ -97,11 +102,14 @@ public class TenantScopedDataSource extends DelegatingDataSource {
             // not carry SQL anyway - but a setting written from request-derived data is not
             // the place to rely on that.
             try (PreparedStatement statement =
-                    connection.prepareStatement("SELECT set_config(?, ?, false), set_config(?, ?, false)")) {
+                    connection.prepareStatement(
+                            "SELECT set_config(?, ?, false), set_config(?, ?, false), set_config(?, ?, false)")) {
                 statement.setString(1, COMPANY_SETTING);
                 statement.setString(2, companyId);
                 statement.setString(3, CARRIER_SETTING);
                 statement.setString(4, scope.get().carrierId() == null ? "" : scope.get().carrierId().toString());
+                statement.setString(5, DRIVER_SETTING);
+                statement.setString(6, scope.get().driverId() == null ? "" : scope.get().driverId().toString());
                 statement.execute();
             }
             try (Statement statement = connection.createStatement()) {
@@ -159,7 +167,7 @@ public class TenantScopedDataSource extends DelegatingDataSource {
             try (Statement statement = delegate.createStatement()) {
                 statement.execute("RESET ROLE");
                 statement.execute("SELECT set_config('" + COMPANY_SETTING + "', '', false), set_config('"
-                        + CARRIER_SETTING + "', '', false)");
+                        + CARRIER_SETTING + "', '', false), set_config('" + DRIVER_SETTING + "', '', false)");
             } catch (SQLException resetFailure) {
                 // The pool is about to reuse this connection and we no longer know its role.
                 // Returning it would silently run the next request as tms_app with a stale

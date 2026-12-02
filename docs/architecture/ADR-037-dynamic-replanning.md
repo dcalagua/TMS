@@ -1,6 +1,7 @@
 # ADR-037 - Same-day replanning: re-optimising a trip on the road, and urgent orders
 
 **Status:** Accepted
+**Amended by:** ADR-045 (2026-12-02) - the trip's driver, a person, may reorder the pending stops of a trip on the road (FREE / APPROVAL / DISABLED per company), through the same en-route write path.
 **Date:** 2026-11-30
 **Migration:** none
 **Amends:** ADR-034 section 5 ("apply is legal only before the vehicle leaves"; "live re-optimisation of

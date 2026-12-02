@@ -100,6 +100,13 @@ export interface CodTripRow {
   difference: number
   toHandIn: number
   handover: CodHandoverSummary | null
+  /**
+   * V98: cobros «observados» del viaje — la entrega dejó de figurar como entregada después de cobrar.
+   * Opcional: un servidor anterior no lo trae.
+   */
+  flaggedCollections?: number
+  /** V98: efectivo y cheques aún no contados en ninguna liquidación del viaje. */
+  uncounted?: number
 }
 
 export interface CodTotal {
@@ -136,6 +143,10 @@ export interface CodCollection {
   collectedAt: string
   source: 'CARRIER_PORTAL' | 'OFFICE'
   hasVoucher: boolean
+  /** V98: la entrega ya no figura como entregada; hay que revisar este cobro. */
+  flagged?: boolean
+  /** V98: el cobro es de una tarea de cobro, no del pedido. */
+  collectionTaskId?: string | null
 }
 
 export interface CodOrder {
@@ -153,6 +164,33 @@ export interface CodOrder {
   credit: number
   difference: number | null
   collections: CodCollection[]
+  /**
+   * V98: lo que se debe cobrar en ESTE viaje (una reedición -R lleva el saldo que quedó del intento
+   * anterior). `null` cuando no hay nada que cobrar aquí.
+   */
+  dueOnTrip?: number | null
+  /** V98: cuántos de sus cobros están observados. */
+  flaggedCollections?: number
+}
+
+/** V98: una tarea de cobro sin entrega, vista desde un viaje. */
+export interface CodTripTask {
+  taskId: string
+  customerName: string
+  documentType: string
+  documentNumber: string
+  destinationName: string | null
+  stopId: string | null
+  stopSequence: number | null
+  currency: string
+  amount: number
+  collectedHere: number
+  collectedElsewhere: number
+  remaining: number
+  status: string
+  /** La tarea está asignada a este viaje (si no, se cobró aquí pero ahora va en otro). */
+  assignedHere: boolean
+  collections: CodCollection[]
 }
 
 export interface CodHandover {
@@ -169,6 +207,8 @@ export interface CodHandover {
   rejectedAt: string | null
   rejectionReason: string | null
   version: number
+  /** V98: 0 = el primer conteo; 1, 2… = rendiciones complementarias. Ausente en un servidor anterior. */
+  supplementNumber?: number
 }
 
 export interface CodHandIn {
@@ -176,6 +216,12 @@ export interface CodHandIn {
   expectedNow: number
   live: CodHandover | null
   history: CodHandover[]
+  /** V98: lo ya contado en liquidaciones confirmadas. */
+  counted?: number
+  /** V98: efectivo y cheques cobrados después del último conteo: lo que queda por rendir. */
+  uncounted?: number
+  /** V98: cada liquidación confirmada, de la más antigua a la más nueva. */
+  confirmed?: CodHandover[]
 }
 
 export interface CodTripDetail {
@@ -189,6 +235,8 @@ export interface CodTripDetail {
   carrierName: string | null
   orders: CodOrder[]
   handIn: CodHandIn[]
+  /** V98: las tareas de cobro sin entrega del viaje. Ausente en un servidor anterior. */
+  tasks?: CodTripTask[]
 }
 
 export interface CodReportParams {
@@ -235,6 +283,34 @@ export function recordCodAdjustment(companyId: string, tripId: string, orderId: 
   return apiRequest<CodTripDetail>(`/cash-on-delivery/trips/${tripId}/orders/${orderId}/adjustments`, {
     method: 'POST', companyId, body,
   })
+}
+
+/** V98, `settlement.payment:record`: un cobro de una tarea de cobro que el conductor no pudo registrar. */
+export function recordOfficeTaskCollection(companyId: string, tripId: string, taskId: string,
+  body: { method: CashPaymentMethod; amount: number; currency?: string | null; reference?: string | null;
+    notes?: string | null; collectedAt?: string | null }): Promise<CodTripDetail> {
+  return apiRequest<CodTripDetail>(`/cash-on-delivery/trips/${tripId}/collection-tasks/${taskId}/collections`, {
+    method: 'POST', companyId, body,
+  })
+}
+
+/** V98, `settlement.payment:record`: una corrección con signo y motivo sobre una tarea de cobro. */
+export function recordTaskAdjustment(companyId: string, tripId: string, taskId: string,
+  body: { method: CashPaymentMethod; amount: number; reason: string; notes?: string | null }): Promise<CodTripDetail> {
+  return apiRequest<CodTripDetail>(`/cash-on-delivery/trips/${tripId}/collection-tasks/${taskId}/adjustments`, {
+    method: 'POST', companyId, body,
+  })
+}
+
+/**
+ * V98: si se puede registrar una rendición complementaria — ya hay una confirmada, ninguna espera
+ * confirmación y quedan cobros en efectivo o cheque sin contar. El servidor decide igual: con una
+ * confirmada y `uncounted > 0`, `POST /handovers` registra la complementaria.
+ */
+export function canRecordSupplementary(handIn: CodHandIn): boolean {
+  if (handIn.live?.status === 'PENDING') return false
+  const confirmed = handIn.confirmed ?? (handIn.live?.status === 'CONFIRMED' ? [handIn.live] : [])
+  return confirmed.length > 0 && (handIn.uncounted ?? 0) > 0
 }
 
 /** `settlement.payment:record`: la liquidación de caja, primer par de ojos. */

@@ -250,7 +250,8 @@ class TenancyConstraintIntegrationTest {
         // contract: a permission that appears without a migration declaring it, or a grant that
         // widens a role silently, is the kind of change this test exists to make visible. The
         // named invariants below are the ones that carry meaning - the counts only anchor them.
-        assertThat(count("SELECT count(*) FROM tms.role")).isEqualTo(5);
+        // V96 (ADR-044) added CARRIER_DRIVER, the sixth role.
+        assertThat(count("SELECT count(*) FROM tms.role")).isEqualTo(6);
         assertThat(count("SELECT count(*) FROM tms.permission")).isEqualTo(90);
         assertThat(count("SELECT count(*) FROM tms.permission WHERE code = resource || ':' || action"))
                 .isEqualTo(90);
@@ -290,7 +291,8 @@ class TenancyConstraintIntegrationTest {
         // notification.customer_message:read to the four office roles (+6, ADR-032).
         // V77's intelligence.copilot:read goes to the four office roles and intelligence.settings:manage to
         // the two administrators (+6): switching AI on sends company facts to a provider and spends money.
-        assertThat(count("SELECT count(*) FROM tms.role_permission")).isEqualTo(245);
+        // V96's CARRIER_DRIVER holds the four portal execution permissions and not portal.invoice:read (+4).
+        assertThat(count("SELECT count(*) FROM tms.role_permission")).isEqualTo(249);
         assertThat(count("SELECT count(*) FROM tms.role_permission rp"
                 + " JOIN tms.role r ON r.id = rp.role_id WHERE r.code = 'ORGANIZATION_ADMIN'"))
                 .isEqualTo(85);
@@ -307,7 +309,13 @@ class TenancyConstraintIntegrationTest {
         assertThat(count("SELECT count(*) FROM tms.role_permission rp"
                 + " JOIN tms.role r ON r.id = rp.role_id"
                 + " JOIN tms.permission p ON p.id = rp.permission_id"
-                + " WHERE (r.scope_level = 'CARRIER') <> (p.resource LIKE 'portal.%')"))
+                + " WHERE (r.scope_level IN ('CARRIER', 'DRIVER')) <> (p.resource LIKE 'portal.%')"))
+                .isZero();
+        // ADR-044: a driver reads no invoices.
+        assertThat(count("SELECT count(*) FROM tms.role_permission rp"
+                + " JOIN tms.role r ON r.id = rp.role_id"
+                + " JOIN tms.permission p ON p.id = rp.permission_id"
+                + " WHERE r.code = 'CARRIER_DRIVER' AND p.code = 'portal.invoice:read'"))
                 .isZero();
         assertThat(count("SELECT count(*) FROM tms.role_permission rp"
                 + " JOIN tms.role r ON r.id = rp.role_id"

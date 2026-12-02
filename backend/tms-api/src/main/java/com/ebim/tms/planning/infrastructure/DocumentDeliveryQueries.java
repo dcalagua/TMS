@@ -34,15 +34,21 @@ import org.springframework.stereotype.Repository;
 public class DocumentDeliveryQueries {
 
     /**
-     * ADR-018 section 3, the one definition of "the carrier may see this trip": not draft or
-     * cancelled, and a current warehouse dispatch matched to it. Used as a fragment by every portal
-     * statement so the rule cannot be restated differently in two places.
+     * The one definition of "the carrier may see this trip" (ADR-044, amending ADR-018 section 3): the
+     * plan is binding - {@code CONFIRMED}, {@code READY_FOR_DISPATCH}, {@code IN_TRANSIT} or
+     * {@code COMPLETED} - whether or not a warehouse dispatch exists, so a company with no warehouse
+     * integration reaches its drivers too. Used as a fragment by every portal statement so the rule
+     * cannot be restated differently in two places.
      */
     private static final String VISIBLE_TRIP = """
-             (t.status NOT IN ('DRAFT', 'CANCELLED')
-              AND EXISTS (SELECT 1 FROM tms.external_dispatch xv
-                          WHERE xv.trip_id = t.id AND xv.company_id = t.company_id AND xv.superseded_at IS NULL))
+             (t.status IN ('CONFIRMED', 'READY_FOR_DISPATCH', 'IN_TRANSIT', 'COMPLETED'))
             """;
+
+    /**
+     * When the trip left (ADR-044): what the warehouse said, else the departure TMS recorded (an
+     * office dispatch, an override or the driver's own start). Null while it has not left.
+     */
+    private static final String DISPATCHED_AT = "COALESCE(x.actual_dispatch_at, t.actual_departure_at)";
 
     /** The trip's current dispatch document: what physically left, and when. */
     private static final String CURRENT_DISPATCH = """
@@ -174,12 +180,25 @@ public class DocumentDeliveryQueries {
     public record PortalTripRow(UUID tripId, String shipmentNumber, TripStatus status, LocalDate planningDate,
             UUID planningRunId, UUID vehicleId, UUID driverId, OffsetDateTime dispatchedAt, String dispatchPlate,
             String dispatchDriverName, int stopCount, int documentCount, int pendingCount, int deliveredCount,
-            int rejectedCount, int notDeliveredCount, int returnedCount, int orderCount, int recordedOrderCount) {
+            int rejectedCount, int notDeliveredCount, int returnedCount, int orderCount, int recordedOrderCount,
+            OffsetDateTime plannedDepartureAt) {
+
+        /** The shape before ADR-044, with no planned departure. */
+        @SuppressWarnings("java:S107")
+        public PortalTripRow(UUID tripId, String shipmentNumber, TripStatus status, LocalDate planningDate,
+                UUID planningRunId, UUID vehicleId, UUID driverId, OffsetDateTime dispatchedAt, String dispatchPlate,
+                String dispatchDriverName, int stopCount, int documentCount, int pendingCount, int deliveredCount,
+                int rejectedCount, int notDeliveredCount, int returnedCount, int orderCount, int recordedOrderCount) {
+            this(tripId, shipmentNumber, status, planningDate, planningRunId, vehicleId, driverId, dispatchedAt,
+                    dispatchPlate, dispatchDriverName, stopCount, documentCount, pendingCount, deliveredCount,
+                    rejectedCount, notDeliveredCount, returnedCount, orderCount, recordedOrderCount, null);
+        }
     }
 
     private static final String PORTAL_TRIP_COLUMNS = """
             SELECT t.id, t.shipment_number, t.status, t.planning_date, t.planning_run_id, t.vehicle_id, t.driver_id,
-                   x.actual_dispatch_at, x.vehicle_license_plate, x.driver_name,
+                   COALESCE(x.actual_dispatch_at, t.actual_departure_at) AS actual_dispatch_at,
+                   x.vehicle_license_plate, x.driver_name, t.planned_departure_at,
                    (SELECT count(*) FROM tms.trip_stop s WHERE s.trip_id = t.id AND s.company_id = t.company_id)
                        AS stop_count,
                    (SELECT count(DISTINCT a.order_id) FROM tms.trip_order_assignment a
@@ -204,7 +223,8 @@ public class DocumentDeliveryQueries {
 
     private static final String PORTAL_TRIP_GROUP = """
             GROUP BY t.id, t.shipment_number, t.status, t.planning_date, t.planning_run_id, t.vehicle_id,
-                     t.driver_id, x.actual_dispatch_at, x.vehicle_license_plate, x.driver_name
+                     t.driver_id, x.actual_dispatch_at, t.actual_departure_at, x.vehicle_license_plate, x.driver_name,
+                     t.planned_departure_at
             """;
 
     /**
@@ -223,32 +243,52 @@ public class DocumentDeliveryQueries {
             """;
 
     /**
-     * The carrier's visible trips dispatched since {@code since}, newest first. {@code pendingOnly}
-     * filters in the query, before the limit, so a pending trip is never cut by a busy carrier's
-     * newer finished ones.
+     * The carrier's visible trips (ADR-044): the ones not yet dispatched («Próximos») planned for
+     * {@code sinceDay} or later, and the ones dispatched since {@code since}. Upcoming trips first, then
+     * the newest departures. {@code pendingOnly} filters in the query, before the limit, so a pending
+     * trip is never cut by a busy carrier's newer finished ones.
+     *
+     * @param driverId the driver this caller is, or null for a carrier operator (all the carrier's trips)
      */
-    public List<PortalTripRow> carrierTrips(UUID companyId, UUID carrierId, OffsetDateTime since, boolean pendingOnly,
-            int limit) {
-        return jdbc.sql(PORTAL_TRIP_COLUMNS + """
-                WHERE t.company_id = :companyId AND t.carrier_id = :carrierId
-                  AND x.actual_dispatch_at >= :since
-                  AND """ + VISIBLE_TRIP + PORTAL_TRIP_GROUP
+    public List<PortalTripRow> carrierTrips(UUID companyId, UUID carrierId, UUID driverId, OffsetDateTime since,
+            LocalDate sinceDay, boolean pendingOnly, int limit) {
+        JdbcClient.StatementSpec statement = jdbc.sql(PORTAL_TRIP_COLUMNS
+                + " WHERE t.company_id = :companyId AND t.carrier_id = :carrierId"
+                + (driverId == null ? "" : " AND t.driver_id = :driverId")
+                + " AND ((t.status IN ('CONFIRMED', 'READY_FOR_DISPATCH') AND t.planning_date >= :sinceDay)"
+                + " OR " + DISPATCHED_AT + " >= :since)"
+                + " AND " + VISIBLE_TRIP + PORTAL_TRIP_GROUP
                 + (pendingOnly ? PENDING_TRIP : "")
-                + " ORDER BY x.actual_dispatch_at DESC, t.shipment_number LIMIT :limit")
+                + " ORDER BY " + DISPATCHED_AT + " DESC NULLS FIRST, t.planned_departure_at NULLS LAST,"
+                + " t.planning_date, t.shipment_number LIMIT :limit")
                 .param("companyId", companyId).param("carrierId", carrierId).param("since", since)
-                .param("limit", limit)
-                .query(DocumentDeliveryQueries::portalTrip)
-                .list();
+                .param("sinceDay", sinceDay).param("limit", limit);
+        if (driverId != null) {
+            statement = statement.param("driverId", driverId);
+        }
+        return statement.query(DocumentDeliveryQueries::portalTrip).list();
     }
 
-    /** One trip, only if this carrier may see it (ADR-018 section 3). */
+    /**
+     * One trip, only if this carrier - and, for a driver, this driver (ADR-044) - may see it.
+     *
+     * @param driverId the driver this caller is, or null for a carrier operator
+     */
+    public Optional<PortalTripRow> carrierTrip(UUID companyId, UUID carrierId, UUID driverId, UUID tripId) {
+        JdbcClient.StatementSpec statement = jdbc.sql(PORTAL_TRIP_COLUMNS
+                + " WHERE t.company_id = :companyId AND t.carrier_id = :carrierId AND t.id = :tripId"
+                + (driverId == null ? "" : " AND t.driver_id = :driverId")
+                + " AND " + VISIBLE_TRIP + PORTAL_TRIP_GROUP)
+                .param("companyId", companyId).param("carrierId", carrierId).param("tripId", tripId);
+        if (driverId != null) {
+            statement = statement.param("driverId", driverId);
+        }
+        return statement.query(DocumentDeliveryQueries::portalTrip).optional();
+    }
+
+    /** {@link #carrierTrip(UUID, UUID, UUID, UUID)} for the carrier as a whole (every user of the carrier). */
     public Optional<PortalTripRow> carrierTrip(UUID companyId, UUID carrierId, UUID tripId) {
-        return jdbc.sql(PORTAL_TRIP_COLUMNS + """
-                WHERE t.company_id = :companyId AND t.carrier_id = :carrierId AND t.id = :tripId
-                  AND """ + VISIBLE_TRIP + PORTAL_TRIP_GROUP)
-                .param("companyId", companyId).param("carrierId", carrierId).param("tripId", tripId)
-                .query(DocumentDeliveryQueries::portalTrip)
-                .optional();
+        return carrierTrip(companyId, carrierId, null, tripId);
     }
 
     private static PortalTripRow portalTrip(ResultSet rs, int row) throws SQLException {
@@ -259,7 +299,8 @@ public class DocumentDeliveryQueries {
                 rs.getString("vehicle_license_plate"), rs.getString("driver_name"), rs.getInt("stop_count"),
                 rs.getInt("document_count"), rs.getInt("pending_count"), rs.getInt("delivered_count"),
                 rs.getInt("rejected_count"), rs.getInt("not_delivered_count"), rs.getInt("returned_count"),
-                rs.getInt("order_count"), rs.getInt("recorded_order_count"));
+                rs.getInt("order_count"), rs.getInt("recorded_order_count"),
+                rs.getObject("planned_departure_at", OffsetDateTime.class));
     }
 
     // -----------------------------------------------------------------------------------------
@@ -302,7 +343,8 @@ public class DocumentDeliveryQueries {
         params.put("limit", limit);
         params.put("offset", offset);
         return jdbc.sql("""
-                SELECT dd.id, dd.trip_id, t.shipment_number, t.status AS trip_status, x.actual_dispatch_at,
+                SELECT dd.id, dd.trip_id, t.shipment_number, t.status AS trip_status,
+                       COALESCE(x.actual_dispatch_at, t.actual_departure_at) AS actual_dispatch_at,
                        t.carrier_id, t.vehicle_id, t.driver_id, x.vehicle_license_plate, x.driver_name,
                        dd.document_id, dd.document_type, dd.document_number, dd.status, dd.reason_code, dd.remark,
                        dd.reported_at, dd.recorded_at, dd.recorded_by_label, dd.returned_at, dd.returned_by_label,
@@ -310,7 +352,7 @@ public class DocumentDeliveryQueries {
                        (SELECT count(*) FROM tms.document_delivery_evidence e
                         WHERE e.document_delivery_id = dd.id AND e.company_id = dd.company_id) AS evidence_count,
                 """ + INCONSISTENCY + " AS inconsistency " + MONITOR_BASE + where + """
-                 ORDER BY x.actual_dispatch_at DESC NULLS LAST, t.shipment_number, dd.document_type, dd.document_number
+                 ORDER BY COALESCE(x.actual_dispatch_at, t.actual_departure_at) DESC NULLS LAST, t.shipment_number, dd.document_type, dd.document_number
                  LIMIT :limit OFFSET :offset
                 """)
                 .params(params)
@@ -362,11 +404,11 @@ public class DocumentDeliveryQueries {
             params.put("id", filter.id());
         }
         if (filter.dispatchedFrom() != null) {
-            where.append(" AND x.actual_dispatch_at >= :dispatchedFrom");
+            where.append(" AND " + DISPATCHED_AT + " >= :dispatchedFrom");
             params.put("dispatchedFrom", filter.dispatchedFrom());
         }
         if (filter.dispatchedBefore() != null) {
-            where.append(" AND x.actual_dispatch_at < :dispatchedBefore");
+            where.append(" AND " + DISPATCHED_AT + " < :dispatchedBefore");
             params.put("dispatchedBefore", filter.dispatchedBefore());
         }
         if (filter.carrierId() != null) {

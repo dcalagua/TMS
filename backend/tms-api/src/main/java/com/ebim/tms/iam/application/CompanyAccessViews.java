@@ -1,6 +1,8 @@
 package com.ebim.tms.iam.application;
 
 import com.ebim.tms.shared.reference.CarrierLookupPort;
+import com.ebim.tms.shared.reference.DriverLookupPort;
+import com.ebim.tms.shared.reference.DriverReference;
 import com.ebim.tms.shared.reference.MasterReference;
 import com.ebim.tms.shared.security.Capability;
 import com.ebim.tms.shared.security.CompanyScope;
@@ -16,10 +18,13 @@ final class CompanyAccessViews {
     private CompanyAccessViews() {}
 
     static CompanyAccessView from(CompanyScope scope, CarrierLookupPort carriers, OperationalStatusView status,
-            CompanySettingsPort settings) {
+            CompanySettingsPort settings, DriverLookupPort drivers) {
         String carrierName = scope.carrierId() == null || carriers == null ? null
                 : Optional.ofNullable(carriers.findAllInCompany(Set.of(scope.carrierId()),
                         scope.companyId()).get(scope.carrierId())).map(MasterReference::name).orElse(null);
+        String driverName = scope.driverId() == null || drivers == null ? null
+                : Optional.ofNullable(drivers.findAllInCompany(Set.of(scope.driverId()), scope.companyId())
+                        .get(scope.driverId())).map(DriverReference::fullName).orElse(null);
         return new CompanyAccessView(
                 scope.companyId(),
                 scope.companyCode(),
@@ -31,6 +36,8 @@ final class CompanyAccessViews {
                 Capability.from(scope.permissions()).stream().map(Enum::name).toList(),
                 scope.carrierId(),
                 carrierName,
+                scope.driverId(),
+                driverName,
                 status == null ? OperationalStatusView.ACTIVE : status);
     }
 

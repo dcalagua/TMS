@@ -210,6 +210,18 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 request);
     }
 
+    @ExceptionHandler(DriverStartDisabledException.class)
+    public ResponseEntity<ProblemDetail> handleDriverStartDisabled(DriverStartDisabledException failure,
+            WebRequest request) {
+        return respond(ApiProblems.of(ProblemType.DRIVER_START_DISABLED, failure.getMessage()), request);
+    }
+
+    @ExceptionHandler(CodFeatureDisabledException.class)
+    public ResponseEntity<ProblemDetail> handleCodFeatureDisabled(CodFeatureDisabledException failure,
+            WebRequest request) {
+        return respond(ApiProblems.of(ProblemType.COD_FEATURE_DISABLED, failure.getMessage()), request);
+    }
+
     @ExceptionHandler(IdempotencyConflictException.class)
     public ResponseEntity<ProblemDetail> handleIdempotencyConflict(
             IdempotencyConflictException failure, WebRequest request) {
