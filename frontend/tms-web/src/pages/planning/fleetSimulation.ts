@@ -2,7 +2,7 @@ import type {
   FleetScenarioRequest, FleetScenarioResult, FleetSimulationView,
 } from "../../shared/api/fleetSimulationApi";
 import { t } from "../../lib/i18n";
-import { fmtMoney } from "../../lib/locale";
+import { formatMoney } from "../../lib/locale";
 
 /** El tope del servidor (`tms.planning.fleet-simulation.max-scenarios`), la flota actual incluida. */
 export const MAX_SCENARIOS = 8;
@@ -122,9 +122,9 @@ export function headline(view: FleetSimulationView): string | null {
 
   if (best.kind !== "CURRENT_FLEET" && best.costDeltaVsBaseline !== null && best.currency) {
     if (best.costDeltaVsBaseline < 0) {
-      pieces.push(t("ahorro {{amount}}/día vs hoy", { amount: fmtMoney(-best.costDeltaVsBaseline, best.currency) }));
+      pieces.push(t("ahorro {{amount}}/día vs hoy", { amount: formatMoney(-best.costDeltaVsBaseline, best.currency) }));
     } else if (best.costDeltaVsBaseline > 0) {
-      pieces.push(t("{{amount}}/día más que hoy", { amount: fmtMoney(best.costDeltaVsBaseline, best.currency) }));
+      pieces.push(t("{{amount}}/día más que hoy", { amount: formatMoney(best.costDeltaVsBaseline, best.currency) }));
     }
   }
   return pieces.join("; ");

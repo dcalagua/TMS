@@ -112,7 +112,7 @@ describe("la factura abierta", () => {
 
     const block = await screen.findByRole("region", { name: "Pago" });
     expect(within(block).getByText("Pago parcial")).toBeInTheDocument();
-    expect(within(block).getByText(/500 PEN/)).toBeInTheDocument();
+    expect(within(block).getByText(/500,00 PEN/)).toBeInTheDocument();
   });
 
   it("una factura de Ecuador habla de IVA, del código del SRI y de la retención del IR (ADR-027)", async () => {

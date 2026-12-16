@@ -7,7 +7,7 @@ import type { ValueTrendPoint } from "../../shared/api/aiHubApi";
 import { datavizSeries } from "../../theme";
 import { EmptyState } from "../../shared/ui/components";
 import { t } from "../../lib/i18n";
-import { fmtDate, fmtMoney } from "../../lib/locale";
+import { fmtDate, formatMoney } from "../../lib/locale";
 import { WidgetBoundary } from "../../shared/errors/WidgetBoundary";
 import type { ComponentProps } from "react";
 
@@ -45,8 +45,8 @@ function ValueTrendChartView({ points, currency, height = 300 }: {
           <CartesianGrid vertical={false} stroke={theme.palette.divider} />
           <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={12} />
           <YAxis tickLine={false} axisLine={false} fontSize={12} width={72}
-            tickFormatter={(value: number) => fmtMoney(value, currency)} />
-          <Tooltip formatter={(value) => fmtMoney(Number(value), currency)} />
+            tickFormatter={(value: number) => formatMoney(value, currency)} />
+          <Tooltip formatter={(value) => formatMoney(Number(value), currency)} />
           <Legend />
           {series.map((entry, index) => (
             <Bar key={entry.key} dataKey={entry.key} name={entry.label} stackId="money" fill={colors[index % colors.length]}

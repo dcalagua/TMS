@@ -101,18 +101,83 @@ export function fmtPercent(value: number | null | undefined, fractionDigits = 0)
     .format(value / 100);
 }
 
+/** Lo que `formatMoney` deja ajustar. La moneda no está aquí: la pone siempre el dato. */
+export interface MoneyFormatOptions {
+  /** Signo explícito, para una diferencia o una corrección: «+5,00 PEN», «-20,00 PEN»; el cero va sin signo. */
+  signed?: boolean;
+  /** Más decimales que los de la moneda, para un costo unitario bajo el céntimo (el costo por kg). */
+  maximumFractionDigits?: number;
+}
+
+const ISO_CURRENCY = /^[A-Z]{3}$/;
+const DECIMAL_TEXT = /^[-+]?\d+(\.\d+)?$/;
+const MONEY_FORMATS = new Map<string, Intl.NumberFormat>();
+
+function moneyFormat(currency: string | null, options: MoneyFormatOptions): Intl.NumberFormat {
+  const locale = localeFor();
+  const maxDigits = options.maximumFractionDigits;
+  const key = `${locale}|${currency ?? ""}|${options.signed ? "signed" : ""}|${maxDigits ?? ""}`;
+  let format = MONEY_FORMATS.get(key);
+  if (!format) {
+    // "negative" y no "auto": lo que redondea a cero (-0,004, o un -0) no se pinta «-0,00».
+    const settings: Intl.NumberFormatOptions = { signDisplay: options.signed ? "exceptZero" : "negative" };
+    if (currency) {
+      // Los decimales por defecto son los de la moneda (ISO 4217): 2 en PEN y USD, 0 en CLP.
+      settings.style = "currency";
+      settings.currency = currency;
+      if (maxDigits !== undefined) settings.maximumFractionDigits = maxDigits;
+    } else {
+      // Sin moneda no hay decimales que heredar: los de un importe.
+      settings.maximumFractionDigits = maxDigits ?? 2;
+      settings.minimumFractionDigits = Math.min(2, settings.maximumFractionDigits);
+    }
+    try {
+      format = new Intl.NumberFormat(locale, settings);
+    } catch {
+      // Un motor anterior a Intl.NumberFormat v3 (Firefox < 116) no conoce "negative": el signo de siempre.
+      format = new Intl.NumberFormat(locale, { ...settings, signDisplay: options.signed ? "exceptZero" : "auto" });
+    }
+    MONEY_FORMATS.set(key, format);
+  }
+  return format;
+}
+
 /**
- * Importe con la moneda **del dato** (un tarifario, una factura, un costo llevan la suya). No hay
- * moneda por defecto: TMS opera en varios países (ADR-027) y suponer una pintaría soles en una
- * factura en dólares. Sin moneda conocida se pinta el número solo, nunca una moneda inventada.
+ * **El** formateador de dinero de la suite (lineamiento F-10): todo importe que se ve pasa por aquí,
+ * y ninguna pantalla arma el suyo con `toFixed` ni pega la moneda a mano.
+ *
+ * - **Moneda explícita, la del dato.** Un tarifario, una factura, un costo llevan la suya. No hay
+ *   moneda por defecto: TMS opera en varios países (ADR-027) y suponer una pintaría soles en una
+ *   factura en dólares. Sin moneda válida (tres letras ISO 4217) se pinta el número solo, nunca una
+ *   moneda inventada.
+ * - **`Intl.NumberFormat`.** Separadores, símbolo, posición y decimales de la moneda los decide el
+ *   navegador para el idioma de la interfaz.
+ * - **Sin cuentas en coma flotante.** Aquí no se redondea, ni se multiplica, ni se cambia el signo:
+ *   el valor se entrega tal cual a `Intl`. Un decimal en texto ("1234.50", el de un formulario o el
+ *   de `lib/decimal`) se pinta exacto, sin pasar por `number`. Los totales los calcula la base.
  */
-export function fmtMoney(value: number | null | undefined, currency: string | null | undefined): string {
-  if (value === null || value === undefined || Number.isNaN(value)) return EMPTY;
-  if (!currency || !/^[A-Za-z]{3}$/.test(currency)) return fmtDecimal(value);
+export function formatMoney(
+  value: number | string | null | undefined,
+  currency: string | null | undefined,
+  options: MoneyFormatOptions = {},
+): string {
+  if (value === null || value === undefined) return EMPTY;
+  let amount: number | `${number}`;
+  if (typeof value === "string") {
+    const text = value.trim();
+    if (!DECIMAL_TEXT.test(text)) return EMPTY;
+    amount = text as `${number}`;
+  } else {
+    if (!Number.isFinite(value)) return EMPTY;
+    amount = value;
+  }
+  const code = currency?.trim().toUpperCase() ?? "";
+  if (!ISO_CURRENCY.test(code)) return moneyFormat(null, options).format(amount);
   try {
-    return new Intl.NumberFormat(localeFor(), { style: "currency", currency }).format(value);
+    return moneyFormat(code, options).format(amount);
   } catch {
-    return `${currency} ${fmtDecimal(value)}`;
+    // Un código bien formado que el motor no reconoce: el número, y el código tal como vino.
+    return `${moneyFormat(null, options).format(amount)} ${code}`;
   }
 }
 

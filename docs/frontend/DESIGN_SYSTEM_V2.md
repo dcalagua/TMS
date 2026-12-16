@@ -71,6 +71,23 @@ Rules:
   micro 10. Weights: display 800, card titles/buttons 700, body 500.
 - Both families load from Google Fonts in `index.html`; no other font source.
 
+### Money (F-10, mandatory)
+
+- **One formatter:** every amount on screen goes through `formatMoney(value, currency, options?)` in
+  `src/lib/locale.ts`. It uses `Intl.NumberFormat` with the currency **of the data** (an explicit
+  argument, never a default). Without a valid ISO 4217 code it shows the bare number and never makes
+  up a currency. Options: `signed` (explicit `+`/`-`, for differences) and `maximumFractionDigits`
+  (unit costs below a cent, such as the cost per kg).
+- **Never** `toFixed`, `${fmtDecimal(x)} ${currency}` or a translated message with
+  `{{amount}} {{currency}}`: pass `formatMoney(...)` as `{{amount}}`. A decimal held as text
+  (`"1234.50"`) is formatted exactly, without going through `number`.
+- **Totals are computed by the database** (`numeric` columns). The few sums the browser still makes
+  (a line total shown beside a document, the tax proposed by «Calcular», the totals of rows the user
+  filtered, the driver's offline balance) use `src/lib/decimal.ts`: an exact `bigint` decimal with
+  `HALF_UP` rounding, never binary floating point.
+- `src/lib/formatMoney.test.ts` enforces these rules over the source and fails with the file and
+  line of whatever slips through.
+
 ## 3. Spacing, radius, elevation
 
 - Spacing base 4 (`S`): 4 · 8 · 12 · 16 · 20 · 24 · 32 · 40.

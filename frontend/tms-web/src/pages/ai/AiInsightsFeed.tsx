@@ -13,7 +13,7 @@ import { AI_ACCENT } from "../../shared/ui/AiInsightCard";
 import { askAi } from "../../shared/ui/askAiBus";
 import { EmptyState, LoadingState } from "../../shared/ui/components/states";
 import { t } from "../../lib/i18n";
-import { fmtMoney } from "../../lib/locale";
+import { formatMoney } from "../../lib/locale";
 import { insightQuestion, insightText, insightTitle } from "./aiHubText";
 import { WidgetBoundary } from "../../shared/errors/WidgetBoundary";
 import type { ComponentProps } from "react";
@@ -70,7 +70,7 @@ function AiInsightsFeedView({ limit = 12, dense = false }: { limit?: number; den
           <Chip
             size="small" color="success" variant="outlined"
             label={t("Recuperable: {{amount}}", {
-              amount: recoverable.map(([currency, amount]) => fmtMoney(amount, currency)).join(" · "),
+              amount: recoverable.map(([currency, amount]) => formatMoney(amount, currency)).join(" · "),
             })}
           />
         )}

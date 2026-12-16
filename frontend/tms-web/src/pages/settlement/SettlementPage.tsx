@@ -16,7 +16,7 @@ import { INVOICE_STATUS_TONE, MATCH_STATUS_TONE } from "../../shared/ui/statusTo
 import { ICON_TINTS } from "../../shared/ui/navConfig";
 import { enumLabel } from "../../lib/enums";
 import { t } from "../../lib/i18n";
-import { fmtDate, fmtDecimal } from "../../lib/locale";
+import { fmtDate, formatMoney } from "../../lib/locale";
 import { useCompany } from "../../shared/company/CompanyContext";
 import { InvoiceFormDrawer } from "./InvoiceFormDrawer";
 import { InvoiceWorkspaceDrawer } from "./InvoiceWorkspaceDrawer";
@@ -73,7 +73,7 @@ export function SettlementPage() {
 
   /** Un importe que puede no existir. El guion es la respuesta honesta; 0,00 sería una afirmación. */
   function amount(value: number | null, currency: string) {
-    return value === null ? "—" : `${fmtDecimal(value, 2)} ${currency}`;
+    return value === null ? "—" : formatMoney(value, currency);
   }
 
   const columns: DataTableColumn<CarrierInvoiceSummaryView>[] = [
@@ -105,11 +105,11 @@ export function SettlementPage() {
         return (
           <Box>
             <Typography variant="body2" component="span" sx={{ fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
-              {`${fmtDecimal(invoiced.amount, 2)} ${row.currency}`}
+              {formatMoney(invoiced.amount, row.currency)}
             </Typography>
             {invoiced.withTaxes !== null && (
               <Typography variant="caption" color="text.secondary" component="div" sx={{ fontVariantNumeric: "tabular-nums" }}>
-                {t("Total con impuestos {{amount}}", { amount: fmtDecimal(invoiced.withTaxes, 2) })}
+                {t("Total con impuestos {{amount}}", { amount: formatMoney(invoiced.withTaxes, row.currency) })}
               </Typography>
             )}
           </Box>
@@ -128,7 +128,7 @@ export function SettlementPage() {
             variant="body2" component="span"
             sx={{ fontWeight: 700, fontVariantNumeric: "tabular-nums", color: row.differenceAmount === 0 ? "text.secondary" : (over ? "error.main" : "warning.main") }}
           >
-            {over ? "+" : ""}{fmtDecimal(row.differenceAmount, 2)}
+            {formatMoney(row.differenceAmount, row.currency, { signed: true })}
           </Typography>
         );
       },

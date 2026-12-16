@@ -9,9 +9,10 @@ import {
 import type { ApiError } from "../../shared/api/httpClient";
 import { describeApiError } from "../../shared/api/problemMessages";
 import { LoadingState, SectionHeader } from "../../shared/ui/components";
+import { toDecimalInput } from "../../lib/decimal";
 import { enumLabel } from "../../lib/enums";
 import { t } from "../../lib/i18n";
-import { fmtDateTime, fmtMoney } from "../../lib/locale";
+import { fmtDateTime, formatMoney } from "../../lib/locale";
 import { confirmDialog, notifyError, notifySuccess } from "../../lib/ui";
 
 interface Props {
@@ -82,7 +83,7 @@ export function OrderCashOnDeliverySection({ companyId, orderId, canEdit }: Prop
           <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
             <PaymentsRounded aria-hidden color="success" sx={{ fontSize: 20 }} />
             <Typography sx={{ fontWeight: 800, fontSize: 18, fontVariantNumeric: "tabular-nums" }}>
-              {fmtMoney(terms.amount, terms.currency)}
+              {formatMoney(terms.amount, terms.currency)}
             </Typography>
             {terms.acceptedMethods.map((method) => (
               <Chip key={method} size="small" variant="outlined" label={enumLabel("cashPaymentMethod", method)} />
@@ -105,7 +106,7 @@ function TermsForm({ companyId, orderId, terms, onCancel, onSaved, onRemove }: {
   onCancel: () => void; onSaved: (saved: OrderCashOnDelivery) => void; onRemove?: () => void;
 }) {
   const [currency, setCurrency] = useState(terms?.currency ?? "PEN");
-  const [amount, setAmount] = useState(terms ? terms.amount.toFixed(2) : "");
+  const [amount, setAmount] = useState(terms ? toDecimalInput(terms.amount) : "");
   const [methods, setMethods] = useState<CashPaymentMethod[]>(terms?.acceptedMethods ?? ["CASH", "YAPE_PLIN"]);
   const [notes, setNotes] = useState(terms?.notes ?? "");
   const [error, setError] = useState<string | null>(null);

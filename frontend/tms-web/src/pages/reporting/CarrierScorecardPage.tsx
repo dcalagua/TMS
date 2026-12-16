@@ -26,7 +26,7 @@ import { lastDays } from "../../lib/dateRange";
 import { notifyError } from "../../lib/ui";
 import { t } from "../../lib/i18n";
 import { enumLabel } from "../../lib/enums";
-import { fmtDate, fmtDateTime, fmtDecimal, fmtMinutes, fmtMoney, fmtPercent, fmtQuantity } from "../../lib/locale";
+import { fmtDate, fmtDateTime, fmtDecimal, fmtMinutes, formatMoney, fmtPercent, fmtQuantity } from "../../lib/locale";
 
 /** El periodo más largo que se puede elegir, en días con los dos extremos. */
 const MAX_RANGE_DAYS = 30;
@@ -307,7 +307,7 @@ function ScorecardTable({ report, onDrill }: { report: CarrierScorecardView; onD
                         rule={TONE_RULES.discrepancy} higherIsBetter={false} />
                       {invoice.withDiscrepancy > 0 && (
                         <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
-                          {fmtMoney(invoice.amountObserved, invoice.currency)}
+                          {formatMoney(invoice.amountObserved, invoice.currency)}
                         </Typography>
                       )}
                     </Box>
@@ -318,7 +318,7 @@ function ScorecardTable({ report, onDrill }: { report: CarrierScorecardView; onD
                 <TableCell className="numeric-col">
                   <PerCurrency entries={(row.cost ?? []).map((cost) => (
                     <Typography key={cost.currency} variant="body2">
-                      {cost.costPerTrip === null ? t("sin datos") : fmtMoney(cost.costPerTrip, cost.currency)}
+                      {cost.costPerTrip === null ? t("sin datos") : formatMoney(cost.costPerTrip, cost.currency)}
                     </Typography>
                   ))} />
                 </TableCell>
@@ -327,7 +327,7 @@ function ScorecardTable({ report, onDrill }: { report: CarrierScorecardView; onD
                 <TableCell className="numeric-col">
                   <PerCurrency entries={(row.cost ?? []).map((cost) => (
                     <Typography key={cost.currency} variant="body2">
-                      {cost.costPerKg === null ? t("sin datos") : `${fmtDecimal(cost.costPerKg, 4)} ${cost.currency}`}
+                      {cost.costPerKg === null ? t("sin datos") : formatMoney(cost.costPerKg, cost.currency, { maximumFractionDigits: 4 })}
                     </Typography>
                   ))} />
                 </TableCell>

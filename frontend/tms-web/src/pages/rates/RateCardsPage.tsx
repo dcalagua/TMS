@@ -22,7 +22,7 @@ import {
 import { ICON_TINTS } from "../../shared/ui/navConfig";
 import { enumLabel } from "../../lib/enums";
 import { t } from "../../lib/i18n";
-import { fmtDate, fmtMoney } from "../../lib/locale";
+import { fmtDate, formatMoney } from "../../lib/locale";
 import { RateCardFormDrawer } from "./RateCardFormDrawer";
 
 const PAGE_SIZE = 25;
@@ -128,7 +128,7 @@ export function RateCardsPage() {
       key: "base",
       header: t("Importe base"),
       numeric: true,
-      render: (r) => r.baseAmount === null ? "-" : fmtMoney(r.baseAmount, r.currency),
+      render: (r) => r.baseAmount === null ? "-" : formatMoney(r.baseAmount, r.currency),
     },
     { key: "active", header: t("Estado"), render: (r) => <ActiveBadge active={r.active} /> },
   ];

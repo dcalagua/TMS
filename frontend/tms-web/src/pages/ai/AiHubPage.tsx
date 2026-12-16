@@ -20,7 +20,7 @@ import { askAi } from "../../shared/ui/askAiBus";
 import { ErrorState, LoadingState } from "../../shared/ui/components";
 import { notifyError, toast } from "../../lib/ui";
 import { t } from "../../lib/i18n";
-import { fmtDateTime, fmtMoney, fmtNumber, fmtPercent } from "../../lib/locale";
+import { fmtDateTime, formatMoney, fmtNumber, fmtPercent } from "../../lib/locale";
 import { R } from "../../theme";
 import { AiInsightsFeed } from "./AiInsightsFeed";
 import { AiValueSummaryCard } from "./AiValueSummaryCard";
@@ -245,7 +245,7 @@ function UsageCard({ hub }: { hub: AiHubView }) {
             <strong>{t("Costo estimado")}:</strong>{" "}
             {usage.costPerMillionTokens === null
               ? t("configure el precio por millón de tokens en los supuestos")
-              : t("{{today}} hoy · {{month}} este mes", { today: fmtMoney(usage.estimatedCostToday, usage.costCurrency), month: fmtMoney(usage.estimatedCostThisMonth, usage.costCurrency) })}
+              : t("{{today}} hoy · {{month}} este mes", { today: formatMoney(usage.estimatedCostToday, usage.costCurrency), month: formatMoney(usage.estimatedCostThisMonth, usage.costCurrency) })}
           </Typography>
         </Box>
         {usage.byFeatureThisMonth.length > 0 ? (

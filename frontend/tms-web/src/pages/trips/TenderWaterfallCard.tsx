@@ -17,7 +17,7 @@ import { describeApiError } from "../../shared/api/problemMessages";
 import { confirmDialog, notifyError, notifySuccess, promptDialog } from "../../lib/ui";
 import { enumLabel } from "../../lib/enums";
 import type { StatusTone } from "../../theme";
-import { fmtDateTime, fmtMoney } from "../../lib/locale";
+import { fmtDateTime, formatMoney } from "../../lib/locale";
 import { t } from "../../lib/i18n";
 
 interface TenderWaterfallCardProps {
@@ -184,7 +184,7 @@ export function TenderWaterfallCard({ companyId, tripId, canManage }: TenderWate
                           quedó al final de la lista y no al principio. */}
                       {candidate.quotedAmount === null
                         ? <Chip size="small" variant="outlined" label={t("Sin tarifa")} />
-                        : fmtMoney(candidate.quotedAmount, candidate.quotedCurrency)}
+                        : formatMoney(candidate.quotedAmount, candidate.quotedCurrency)}
                     </TableCell>
                     <TableCell>
                       <StatusChip

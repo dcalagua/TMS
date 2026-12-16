@@ -20,7 +20,7 @@ import {
 } from "../../shared/ui/components";
 import { enumLabel } from "../../lib/enums";
 import { t } from "../../lib/i18n";
-import { fmtDate, fmtMoney } from "../../lib/locale";
+import { fmtDate, formatMoney } from "../../lib/locale";
 import { confirmDialog, notifyError, notifySuccess, promptDialog } from "../../lib/ui";
 import { CollectionTaskAssignDrawer } from "./CollectionTaskAssignDrawer";
 import { CollectionTaskDrawer } from "./CollectionTaskDrawer";
@@ -195,8 +195,8 @@ export function CollectionTasksPage() {
                           {[task.destinationCode, task.destinationName].filter(Boolean).join(" · ")}
                         </Typography>
                       </TableCell>
-                      <TableCell className="numeric-col">{fmtMoney(task.amount, task.currency)}</TableCell>
-                      <TableCell className="numeric-col">{fmtMoney(task.remaining, task.currency)}</TableCell>
+                      <TableCell className="numeric-col">{formatMoney(task.amount, task.currency)}</TableCell>
+                      <TableCell className="numeric-col">{formatMoney(task.remaining, task.currency)}</TableCell>
                       <TableCell>
                         <StatusChip label={enumLabel("collectionTaskStatus", task.status)} tone={TASK_STATUS_TONE[task.status] ?? "neutral"} />
                       </TableCell>

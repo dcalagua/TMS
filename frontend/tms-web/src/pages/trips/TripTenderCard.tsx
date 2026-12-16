@@ -17,7 +17,7 @@ import { TENDER_STATUS_TONE } from "../../shared/ui/statusTones";
 import { confirmDialog, notifyError, notifySuccess, promptDialog } from "../../lib/ui";
 import { enumLabel } from "../../lib/enums";
 import { t } from "../../lib/i18n";
-import { fmtDateTime, fmtMoney } from "../../lib/locale";
+import { fmtDateTime, formatMoney } from "../../lib/locale";
 import { TenderDrawer } from "./TenderDrawer";
 
 interface TripTenderCardProps {
@@ -176,7 +176,7 @@ export function TripTenderCard({ companyId, tripId, carrierName, offerable, canM
                   <Box sx={{ flex: 1 }} />
                   {tender.offeredAmount !== null && (
                     <Typography variant="body2" sx={{ fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>
-                      {fmtMoney(tender.offeredAmount, tender.currency)}
+                      {formatMoney(tender.offeredAmount, tender.currency)}
                     </Typography>
                   )}
                 </Box>

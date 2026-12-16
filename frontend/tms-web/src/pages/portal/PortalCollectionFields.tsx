@@ -5,7 +5,8 @@ import type { PortalCashOnDelivery } from "../../shared/api/portalApi";
 import { PhotoPicker, type PickedPhoto } from "../../shared/ui/PhotoPicker";
 import { enumLabel } from "../../lib/enums";
 import { t } from "../../lib/i18n";
-import { fmtMoney } from "../../lib/locale";
+import { addMoney } from "../../lib/decimal";
+import { formatMoney } from "../../lib/locale";
 import { R } from "../../theme";
 import { takesReference, type CollectionErrors } from "./portalCollection";
 
@@ -43,11 +44,11 @@ export function PortalCollectionFields({ cod, value, onChange, errors, evidenceE
       <Box sx={{ border: "2px solid", borderColor: "success.main", borderRadius: `${R.md}px`, px: 1.5, py: 1 }}>
         <Typography color="text.secondary" sx={{ fontSize: 14 }}>{t("Por cobrar")}</Typography>
         <Typography sx={{ fontWeight: 800, fontSize: 26, fontVariantNumeric: "tabular-nums" }}>
-          {fmtMoney(cod.remaining, cod.currency)}
+          {formatMoney(cod.remaining, cod.currency)}
         </Typography>
         {(cod.paid > 0 || cod.onCredit > 0) && (
           <Typography color="text.secondary" sx={{ fontSize: 14, fontVariantNumeric: "tabular-nums" }}>
-            {t("Cobrado {{paid}} de {{amount}}", { paid: fmtMoney(cod.paid + cod.onCredit, cod.currency), amount: fmtMoney(cod.amount, cod.currency) })}
+            {t("Cobrado {{paid}} de {{amount}}", { paid: formatMoney(addMoney(cod.paid, cod.onCredit), cod.currency), amount: formatMoney(cod.amount, cod.currency) })}
           </Typography>
         )}
       </Box>

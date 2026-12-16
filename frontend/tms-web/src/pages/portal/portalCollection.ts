@@ -2,7 +2,9 @@ import { METHODS_WITH_REFERENCE, cents, parseMoney, type CashPaymentMethod } fro
 import type { DeliveryResult } from "../../shared/api/planningApi";
 import type { PortalCashOnDelivery, PortalCollectionTask } from "../../shared/api/portalApi";
 import { photoProblem } from "../../lib/images";
+import { subtractMoney, toDecimalInput } from "../../lib/decimal";
 import { t } from "../../lib/i18n";
+import { formatMoney } from "../../lib/locale";
 
 /**
  * El cobro contra entrega en la puerta (V93, ADR-041): las reglas del servidor
@@ -34,7 +36,7 @@ export type CollectionErrors = Partial<Record<"method" | "amount" | "voucher", s
 
 /** El importe inicial: lo que falta, con dos decimales y punto. */
 export function initialAmount(cod: PortalCashOnDelivery): string {
-  return cod.remaining > 0 ? cod.remaining.toFixed(2) : "";
+  return cod.remaining > 0 ? toDecimalInput(cod.remaining) : "";
 }
 
 /** El primer método aceptado, para que el caso más común sea un toque. */
@@ -76,7 +78,7 @@ export function taskAsCashOnDelivery(task: PortalCollectionTask): PortalCashOnDe
     currency: task.currency,
     amount: task.amount,
     acceptedMethods: task.acceptedMethods.filter((method) => method !== "CREDIT"),
-    paid: Math.max(0, Math.round((task.amount - task.remaining) * 100) / 100),
+    paid: Math.max(0, subtractMoney(task.amount, task.remaining)),
     onCredit: 0,
     remaining: task.remaining,
     collections: task.collections,
@@ -90,7 +92,7 @@ export function validateTaskCollection(values: CollectionFormValues, task: Porta
   const amount = parseMoney(values.amount);
   if (amount !== null && cents(amount) > cents(task.remaining)) {
     errors.amount = t("No se puede cobrar más de lo que falta del documento ({{remaining}}).",
-      { remaining: task.remaining.toFixed(2) });
+      { remaining: formatMoney(task.remaining, task.currency) });
   }
   return errors;
 }

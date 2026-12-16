@@ -45,7 +45,7 @@ function line(overrides: Partial<OwnFleetQuoteLine>): OwnFleetQuoteLine {
 
 describe('el total de flota propia', () => {
   it('muestra la cifra cuando está completa', () => {
-    expect(totalText(quote({ comparableTotal: 316.6, complete: true }))).toBe('PEN 316.60')
+    expect(totalText(quote({ comparableTotal: 316.6, complete: true }))).toBe('316,60\u00a0PEN')
     expect(totalCaveat(quote({ comparableTotal: 316.6, complete: true }))).toBeNull()
   })
 
@@ -60,7 +60,7 @@ describe('el total de flota propia', () => {
     // La cifra parcial aparece, y aparece dicha como lo que es. Si `totalText` devolviera
     // "PEN 205.00" este viaje le ganaría a uno de 316.60 que sí se pudo medir entero.
     expect(totalText(incomplete)).not.toContain('205')
-    expect(totalCaveat(incomplete)).toContain('205.00')
+    expect(totalCaveat(incomplete)).toContain('205,00\u00a0PEN')
     expect(totalCaveat(incomplete)).toContain('no para decidir')
   })
 
@@ -79,8 +79,8 @@ describe('el total de flota propia', () => {
 
 describe('las líneas del desglose', () => {
   it('conservan cantidad, tarifa e importe', () => {
-    expect(quantityText(line({}))).toBe('120 km × 0.65')
-    expect(amountText(line({}), 'PEN')).toBe('PEN 78.00')
+    expect(quantityText(line({}), 'PEN')).toBe('120 km × 0,65\u00a0PEN')
+    expect(amountText(line({}), 'PEN')).toBe('78,00\u00a0PEN')
   })
 
   it('muestran un guion, no 0.00, en una línea que no se pudo calcular', () => {
@@ -89,7 +89,7 @@ describe('las líneas del desglose', () => {
     // El backend manda `amount: 0` para que sumar las líneas sea una suma corriente. Imprimirlo
     // diría que el combustible costó cero, que es justo lo contrario de lo que pasó.
     expect(amountText(unknown, 'PEN')).toBe('—')
-    expect(quantityText(unknown)).toBeNull()
+    expect(quantityText(unknown, 'PEN')).toBeNull()
   })
 
   it('mantienen la tarifa aunque no haya cantidad, porque no es lo mismo que no cobrarla', () => {

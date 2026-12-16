@@ -4,6 +4,7 @@ import {
   amountText, componentLabel, quantityText, sourceLabel, totalCaveat, totalText,
 } from "./ownFleetCostText";
 import { t } from "../../lib/i18n";
+import { formatMoney } from "../../lib/locale";
 
 interface Props {
   quote: OwnFleetQuoteView;
@@ -53,7 +54,7 @@ export function OwnFleetCostBreakdown({ quote, carrierPrice = null }: Props) {
                 <TableRow key={line.component}>
                   <TableCell>{t(componentLabel(line.component))}</TableCell>
                   <TableCell>
-                    {quantityText(line) ?? (
+                    {quantityText(line, quote.currency) ?? (
                       <Typography variant="caption" color="text.secondary">
                         {line.status === "NOT_CALCULABLE"
                           ? t("sin cantidad medible")
@@ -89,8 +90,7 @@ export function OwnFleetCostBreakdown({ quote, carrierPrice = null }: Props) {
         <Alert severity="info" variant="outlined">
           <Typography variant="body2">
             {/* Los dos números, etiquetados. Nunca "la flota propia es más barata" a secas. */}
-            {t("Precio del transportista")} {carrierPrice.label}: {carrierPrice.currency}{" "}
-            {carrierPrice.amount.toFixed(2)} — {t("un precio comercial, con su margen dentro")}.
+            {t("Precio del transportista")} {carrierPrice.label}: {formatMoney(carrierPrice.amount, carrierPrice.currency)} — {t("un precio comercial, con su margen dentro")}.
             <br />
             {t("Costo interno estimado")}: {t(totalText(quote))} — {t("sin margen, y sólo tan bueno como las tarifas configuradas")}.
           </Typography>

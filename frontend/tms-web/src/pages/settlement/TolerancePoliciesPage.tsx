@@ -13,7 +13,7 @@ import { ICON_TINTS } from "../../shared/ui/navConfig";
 import { useCompany } from "../../shared/company/CompanyContext";
 import { confirmDialog, notifyError, notifySuccess } from "../../lib/ui";
 import { t } from "../../lib/i18n";
-import { fmtDateTime, fmtDecimal } from "../../lib/locale";
+import { fmtDateTime, fmtDecimal, formatMoney } from "../../lib/locale";
 import { TolerancePolicyFormDrawer } from "./TolerancePolicyFormDrawer";
 
 /** Abierto para crear (`null`) o para editar una política concreta. */
@@ -90,7 +90,7 @@ export function TolerancePoliciesPage() {
       key: "absoluteAmount",
       header: t("Importe absoluto"),
       numeric: true,
-      render: (row) => row.absoluteAmount === null ? "—" : `${fmtDecimal(row.absoluteAmount, 2)} ${row.currency ?? ""}`.trim(),
+      render: (row) => row.absoluteAmount === null ? "—" : formatMoney(row.absoluteAmount, row.currency),
     },
     {
       key: "percentage",

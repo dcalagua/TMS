@@ -25,7 +25,7 @@ import { T } from "../../theme";
 import { lastDays } from "../../lib/dateRange";
 import { notifyError } from "../../lib/ui";
 import { t } from "../../lib/i18n";
-import { fmtDate, fmtDateTime, fmtDecimal, fmtMoney, fmtPercent, fmtQuantity, fmtVolumeM3, fmtWeightKg } from "../../lib/locale";
+import { fmtDate, fmtDateTime, fmtDecimal, formatMoney, fmtPercent, fmtQuantity, fmtVolumeM3, fmtWeightKg } from "../../lib/locale";
 import { DailyColumnChart } from "./DailyColumnChart";
 import { CarbonFootprintSection } from "./CarbonFootprintSection";
 import { DeliverySatisfactionSection } from "./DeliverySatisfactionSection";
@@ -243,9 +243,9 @@ export function ReportsPage() {
                     <Typography variant="subtitle2">{entry.currency}</Typography>
                   </Box>
                   <ValueList rows={[
-                    [t("Estimado"), fmtMoney(entry.estimatedAmount, entry.currency)],
-                    [t("Real"), fmtMoney(entry.actualAmount, entry.currency)],
-                    [t("Diferencia"), entry.variance === null ? "-" : `${fmtMoney(entry.variance, entry.currency)} · ${pct(entry.variancePercent)}`],
+                    [t("Estimado"), formatMoney(entry.estimatedAmount, entry.currency)],
+                    [t("Real"), formatMoney(entry.actualAmount, entry.currency)],
+                    [t("Diferencia"), entry.variance === null ? "-" : `${formatMoney(entry.variance, entry.currency)} · ${pct(entry.variancePercent)}`],
                   ]} />
                 </Box>
               ))}
@@ -402,8 +402,8 @@ function SettlementSection({ settlement }: { settlement: KpiSettlementView }) {
                     <TableCell className="numeric-col">
                       {`${fmtQuantity(row.withDiscrepancy)} · ${pct(row.discrepancyRatePercent)}`}
                     </TableCell>
-                    <TableCell className="numeric-col">{fmtMoney(row.amountObserved, row.currency)}</TableCell>
-                    <TableCell className="numeric-col">{fmtMoney(row.amountSaved, row.currency)}</TableCell>
+                    <TableCell className="numeric-col">{formatMoney(row.amountObserved, row.currency)}</TableCell>
+                    <TableCell className="numeric-col">{formatMoney(row.amountSaved, row.currency)}</TableCell>
                     <TableCell className="numeric-col">{cycle(row.cycleMedianHours)}</TableCell>
                     <TableCell className="numeric-col">{cycle(row.cycleP90Hours)}</TableCell>
                   </TableRow>
@@ -461,16 +461,16 @@ function FinanceSection({ finance }: { finance: KpiFinanceView }) {
                   <TableRow key={row.currency} hover>
                     <TableCell sx={{ fontWeight: 600 }}>{row.currency}</TableCell>
                     <TableCell className="numeric-col">
-                      {`${fmtMoney(row.openAccrualBalance, row.currency)} · ${fmtQuantity(row.openAccruals)}`}
+                      {`${formatMoney(row.openAccrualBalance, row.currency)} · ${fmtQuantity(row.openAccruals)}`}
                     </TableCell>
-                    <TableCell className="numeric-col">{fmtMoney(row.accruedAmount, row.currency)}</TableCell>
-                    <TableCell className="numeric-col">{fmtMoney(row.invoicedAmount, row.currency)}</TableCell>
+                    <TableCell className="numeric-col">{formatMoney(row.accruedAmount, row.currency)}</TableCell>
+                    <TableCell className="numeric-col">{formatMoney(row.invoicedAmount, row.currency)}</TableCell>
                     <TableCell className="numeric-col">
-                      {`${fmtMoney(row.varianceAmount, row.currency)}${
+                      {`${formatMoney(row.varianceAmount, row.currency)}${
                         row.variancePercent === null ? "" : ` · ${fmtPercent(row.variancePercent, 1)}`}`}
                     </TableCell>
                     <TableCell className="numeric-col">
-                      {row.costPerKg === null ? "—" : `${fmtDecimal(row.costPerKg, 4)} ${row.currency}`}
+                      {row.costPerKg === null ? "—" : formatMoney(row.costPerKg, row.currency, { maximumFractionDigits: 4 })}
                     </TableCell>
                   </TableRow>
                 ))}

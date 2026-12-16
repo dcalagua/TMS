@@ -142,7 +142,7 @@ describe("ReportsPage", () => {
     expect(await screen.findByText("Finanzas de fletes")).toBeInTheDocument();
     expect(screen.getByText("12,5 d")).toBeInTheDocument();
     const row = screen.getByText("PEN", { selector: "td" }).closest("tr") as HTMLElement;
-    expect(within(row).getByText("0,5 PEN")).toBeInTheDocument();
+    expect(within(row).getByText("0,50 PEN")).toBeInTheDocument();
   });
 
   it("las finanzas dicen 'no disponible' sin permiso de provisiones (o con un backend anterior)", async () => {

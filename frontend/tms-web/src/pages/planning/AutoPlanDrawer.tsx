@@ -15,7 +15,7 @@ import { FormDrawer, OptionCard, dataTableSx } from "../../shared/ui/components"
 import { DetailSection, KeyFacts } from "../../shared/ui/components/DetailLayout";
 import { notifyError, notifySuccess } from "../../lib/ui";
 import { t } from "../../lib/i18n";
-import { fmtDecimal, fmtQuantity } from "../../lib/locale";
+import { fmtQuantity, formatMoney } from "../../lib/locale";
 import { EngineComparisonTable } from "./EngineComparisonTable";
 import { MultiRouteMap } from "../../shared/maps/MultiRouteMap";
 import { proposalRoutes } from "./autoPlanMap";
@@ -275,7 +275,7 @@ function AutoPlanBody({ plan }: { plan: AutoPlanView }) {
                   label: t("Coste estimado"),
                   value: (
                     <Typography component="span" sx={{ fontWeight: 800, fontSize: "1.25rem" }}>
-                      {fmtDecimal(plan.kpis.pricing.totalCost, 2)} {plan.kpis.pricing.currency}
+                      {formatMoney(plan.kpis.pricing.totalCost, plan.kpis.pricing.currency)}
                     </Typography>
                   ),
                   sub: t("Sobre los acuerdos vigentes de cada transportista, con las mismas reglas que la factura."),

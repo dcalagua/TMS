@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PortalCashSummary } from "../../shared/api/portalApi";
-import { fmtMoney } from "../../lib/locale";
+import { formatMoney } from "../../lib/locale";
 import { emulatePhoneViewport } from "../../test/phoneViewport";
 import { createMemoryStore } from "./offline/memoryStore";
 import { PortalOfflineProvider } from "./offline/PortalOfflineProvider";
@@ -20,7 +20,7 @@ import { PortalCashSummaryPage, localToday } from "./PortalCashSummaryPage";
  */
 
 /** El texto del nodo llega con los espacios normalizados; el importe formateado trae uno duro. */
-const money = (value: number) => fmtMoney(value, "PEN").replace(/\s/g, " ");
+const money = (value: number) => formatMoney(value, "PEN").replace(/\s/g, " ");
 
 const METHODS = { cash: 300, transfer: 0, yapePlin: 50, check: 0, credit: 0 };
 

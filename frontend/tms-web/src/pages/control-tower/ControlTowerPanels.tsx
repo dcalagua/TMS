@@ -14,7 +14,7 @@ import { FONT_DISPLAY, R, T } from "../../theme";
 import { STOP_EXECUTION_TONE, TRIP_STATUS_TONE } from "../../shared/ui/statusTones";
 import { enumLabel } from "../../lib/enums";
 import { t } from "../../lib/i18n";
-import { fmtDateTime, fmtMinutes, fmtPercent, fmtTime } from "../../lib/locale";
+import { fmtDateTime, fmtMinutes, fmtPercent, fmtTime, formatMoney } from "../../lib/locale";
 import { advisoryExplanation, advisoryKey, advisoryLabel, advisoryLink, isKnownAdvisory } from "./advisories";
 
 /** Un icono por tipo de aviso; un tipo nuevo del servidor cae al icono de información. */
@@ -384,7 +384,7 @@ export function AdvisoriesPanel({ items, total }: { items: ControlTowerAdvisoryV
                     comparar, y pintar "0.00" diría que la factura coincide — lo contrario. */}
                 {advisory.amount !== null && (
                   <Typography variant="caption" sx={{ fontWeight: 700 }}>
-                    {advisory.currency} {advisory.amount.toFixed(2)}
+                    {formatMoney(advisory.amount, advisory.currency)}
                   </Typography>
                 )}
               </Box>

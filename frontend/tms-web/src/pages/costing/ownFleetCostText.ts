@@ -2,6 +2,7 @@ import type {
   OwnFleetComponent, OwnFleetCostProfileView, OwnFleetCostReason, OwnFleetProfileState,
   OwnFleetQuantitySource, OwnFleetQuoteLine, OwnFleetQuoteUnavailable, OwnFleetQuoteView,
 } from '../../shared/api/ownFleetCostingApi'
+import { fmtDecimal, formatMoney } from '../../lib/locale'
 
 /**
  * Las frases que hacen honesta la pantalla de costo de flota propia (V48, JOB 22).
@@ -70,7 +71,7 @@ export function totalText(quote: OwnFleetQuoteView): string {
   if (quote.comparableTotal === null) {
     return 'Total no disponible'
   }
-  return `${quote.currency ?? ''} ${quote.comparableTotal.toFixed(2)}`.trim()
+  return formatMoney(quote.comparableTotal, quote.currency)
 }
 
 /** La advertencia bajo el total. Null cuando el total es completo y no hay nada que aclarar. */
@@ -84,18 +85,18 @@ export function totalCaveat(quote: OwnFleetQuoteView): string | null {
   const missing = quote.blockingReasons.map(blockingReasonText).join(' ')
   const subtotal = quote.partialSubtotal === null
     ? ''
-    : ` Lo que sí se pudo calcular suma ${quote.currency ?? ''} ${quote.partialSubtotal.toFixed(2)}, `
+    : ` Lo que sí se pudo calcular suma ${formatMoney(quote.partialSubtotal, quote.currency)}, `
       + 'y ese número sirve para diagnosticar, no para decidir.'
   return `${missing}${subtotal}`
 }
 
-/** `120 km × 0.65` o `3.5 h × 18.00`, y null para un cargo fijo o una línea sin cantidad. */
-export function quantityText(line: OwnFleetQuoteLine): string | null {
+/** `120 km × 0,65 PEN` o `3,5 h × 18,00 PEN`, y null para un cargo fijo o una línea sin cantidad. */
+export function quantityText(line: OwnFleetQuoteLine, currency: string | null): string | null {
   if (line.quantity === null || line.rate === null || line.unit === null) {
     return null
   }
   const unit = line.unit === 'KM' ? 'km' : 'h'
-  return `${line.quantity} ${unit} × ${line.rate}`
+  return `${fmtDecimal(line.quantity)} ${unit} × ${formatMoney(line.rate, currency, { maximumFractionDigits: 4 })}`
 }
 
 /**
@@ -109,7 +110,7 @@ export function amountText(line: OwnFleetQuoteLine, currency: string | null): st
   if (line.status === 'NOT_CALCULABLE') {
     return '—'
   }
-  return `${currency ?? ''} ${line.amount.toFixed(2)}`.trim()
+  return formatMoney(line.amount, currency)
 }
 
 export function stateLabel(state: OwnFleetProfileState): string {

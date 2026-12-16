@@ -5,7 +5,7 @@ import {
 } from "recharts";
 import type { FleetScenarioResult } from "../../shared/api/fleetSimulationApi";
 import { t } from "../../lib/i18n";
-import { fmtKm, fmtMoney, fmtQuantity } from "../../lib/locale";
+import { fmtKm, formatMoney, fmtQuantity } from "../../lib/locale";
 import { scenarioLabel } from "./fleetSimulation";
 import { WidgetBoundary } from "../../shared/errors/WidgetBoundary";
 import type { ComponentProps } from "react";
@@ -47,7 +47,7 @@ function FleetSimulationChartView({ scenarios, measure }: FleetSimulationChartPr
       ]
     : [{ key: "value", name: priced ? t("Costo por día") : t("Kilómetros"), color: theme.palette.primary.main }];
   const format = (value: number) => measure === "service" ? fmtQuantity(value)
-    : priced ? fmtMoney(value, currency) : fmtKm(value);
+    : priced ? formatMoney(value, currency) : fmtKm(value);
 
   if (measure === "service" && data.length > 0 && data.every((row) => row.late === 0 && row.unplanned === 0)) {
     return (
