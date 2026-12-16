@@ -1,6 +1,6 @@
 package com.ebim.tms.intelligence.application.documents;
 
-import com.ebim.tms.intelligence.application.AiTextGuard;
+import com.ebim.tms.intelligence.domain.AiTextGuard;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;

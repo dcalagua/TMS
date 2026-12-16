@@ -9,11 +9,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.ebim.tms.intelligence.application.AiAssistant;
-import com.ebim.tms.intelligence.application.AiAvailability;
-import com.ebim.tms.intelligence.application.AiContent;
-import com.ebim.tms.intelligence.application.AiNarrationStatus;
-import com.ebim.tms.intelligence.application.AiRequest;
-import com.ebim.tms.intelligence.application.AiResult;
+import com.ebim.tms.intelligence.domain.AiAvailability;
+import com.ebim.tms.intelligence.domain.AiContent;
+import com.ebim.tms.intelligence.domain.AiNarrationStatus;
+import com.ebim.tms.intelligence.domain.AiRequest;
+import com.ebim.tms.intelligence.domain.AiResult;
 import com.ebim.tms.planning.application.PortalStopView;
 import com.ebim.tms.planning.application.PortalTripDetailView;
 import com.ebim.tms.planning.application.PortalTripService;

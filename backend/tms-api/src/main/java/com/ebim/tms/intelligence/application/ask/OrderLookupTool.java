@@ -1,6 +1,6 @@
 package com.ebim.tms.intelligence.application.ask;
 
-import com.ebim.tms.intelligence.application.AiToolDefinition;
+import com.ebim.tms.intelligence.domain.AiToolDefinition;
 import com.ebim.tms.orders.application.OrderFilter;
 import com.ebim.tms.orders.application.OrderService;
 import com.ebim.tms.orders.application.OrderView;

@@ -11,7 +11,8 @@ import java.util.List;
 
 /**
  * Proposes the order in which a vehicle visits a set of stops (ADR-030). The route master's
- * "Optimizar paradas" asks it; {@code ai.infrastructure.AnthropicStopSequenceAdvisor} answers it.
+ * "Optimizar paradas" asks it; {@code ai.application.StopSequenceAdvisorService} answers it, through
+ * a model behind {@code ai.application.port.StopSequenceModelPort}.
  *
  * <p><b>Advice, never a decision.</b> The answer is shown to a planner next to the order they
  * already have, with both distances, and nothing changes until they apply it and save the route.
@@ -23,7 +24,7 @@ import java.util.List;
  * some points are and nothing about whose they are (ADR-030 section 3).
  *
  * <p><b>Two implementations, one in front of the other</b> (ADR-035, "Relation to ADR-030"). The
- * provider - {@code ai.infrastructure.AnthropicStopSequenceAdvisor}, registered under
+ * provider - {@code ai.application.StopSequenceAdvisorService}, registered under
  * {@link #PROVIDER_BEAN} - asks the model. In front of it, and the one callers receive
  * ({@code @Primary}), {@code intelligence.infrastructure.MeteredStopSequenceAdvisor} applies the
  * installation switch, the company switch and the daily token budget, and writes one
@@ -112,7 +113,7 @@ public interface StopSequenceAdvisorPort {
 
         private static final long serialVersionUID = 1L;
 
-        /** Why there is no answer; the names match {@code intelligence.application.AiOutcome}. */
+        /** Why there is no answer; the names match {@code intelligence.domain.AiOutcome}. */
         public enum Reason {
             /** The model declined (stop_reason {@code refusal}). */
             REFUSED,

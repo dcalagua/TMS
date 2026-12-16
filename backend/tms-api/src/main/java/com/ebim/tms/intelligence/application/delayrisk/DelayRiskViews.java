@@ -1,6 +1,9 @@
 package com.ebim.tms.intelligence.application.delayrisk;
 
 import com.ebim.tms.intelligence.application.delayrisk.DelayRiskPredictor.Factor;
+import com.ebim.tms.intelligence.domain.delayrisk.DelayRiskCalibration;
+import com.ebim.tms.intelligence.domain.delayrisk.RiskBand;
+import com.ebim.tms.intelligence.domain.delayrisk.RiskProvenance;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;

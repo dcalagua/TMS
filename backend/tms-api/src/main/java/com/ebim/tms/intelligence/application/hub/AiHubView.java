@@ -1,6 +1,6 @@
 package com.ebim.tms.intelligence.application.hub;
 
-import com.ebim.tms.intelligence.application.AiAvailability;
+import com.ebim.tms.intelligence.domain.AiAvailability;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.OffsetDateTime;

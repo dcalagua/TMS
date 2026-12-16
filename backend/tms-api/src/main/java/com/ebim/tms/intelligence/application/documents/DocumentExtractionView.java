@@ -1,6 +1,6 @@
 package com.ebim.tms.intelligence.application.documents;
 
-import com.ebim.tms.intelligence.application.AiNarrationStatus;
+import com.ebim.tms.intelligence.domain.AiNarrationStatus;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;

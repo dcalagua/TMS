@@ -2,7 +2,6 @@ package com.ebim.tms.routing.infrastructure;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.ebim.tms.routing.application.RoutingConfig;
 import com.ebim.tms.shared.geocoding.DisabledGeocodingAdapter;
 import com.ebim.tms.shared.geocoding.GeocodingConfig;
 import com.ebim.tms.shared.geocoding.GeocodingPort;

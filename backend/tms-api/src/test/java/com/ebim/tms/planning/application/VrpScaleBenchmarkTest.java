@@ -7,11 +7,11 @@ import static org.mockito.Mockito.mockingDetails;
 import com.ebim.tms.planning.application.optimization.PartitionedRouteSequenceOptimizer;
 import com.ebim.tms.planning.application.optimization.RouteOptimizationProperties;
 import com.ebim.tms.planning.infrastructure.JspritRouteSequenceOptimizer;
-import com.ebim.tms.routing.application.LocalGeodesicRoutingProvider;
 import com.ebim.tms.routing.application.RoutingProperties;
 import com.ebim.tms.routing.application.RoutingService;
-import com.ebim.tms.routing.infrastructure.TravelEstimateBulkStore;
-import com.ebim.tms.routing.infrastructure.TravelEstimateRepository;
+import com.ebim.tms.routing.application.port.TravelEstimateBulkCachePort;
+import com.ebim.tms.routing.application.port.TravelEstimateCachePort;
+import com.ebim.tms.routing.infrastructure.LocalGeodesicRoutingProvider;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.IOException;
 import java.lang.management.ManagementFactory;
@@ -128,8 +128,8 @@ class VrpScaleBenchmarkTest {
         // The production chain, with no road provider: RoutingService (bulk path) -> resolver.
         RoutingProperties routingProperties = new RoutingProperties(null, null, null, null, null, null, null, null);
         LocalGeodesicRoutingProvider geodesic = new LocalGeodesicRoutingProvider(routingProperties, Clock.systemUTC());
-        TravelEstimateRepository repository = mock(TravelEstimateRepository.class);
-        TravelEstimateBulkStore bulkStore = mock(TravelEstimateBulkStore.class);
+        TravelEstimateCachePort repository = mock(TravelEstimateCachePort.class);
+        TravelEstimateBulkCachePort bulkStore = mock(TravelEstimateBulkCachePort.class);
         RoutingService routing = new RoutingService(repository, bulkStore, List.of(geodesic), geodesic,
                 routingProperties, new SimpleMeterRegistry(), Clock.systemUTC());
         PlanningTravelResolver resolver = new PlanningTravelResolver(routing);

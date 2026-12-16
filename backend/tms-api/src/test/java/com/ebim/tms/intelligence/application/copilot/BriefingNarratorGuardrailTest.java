@@ -2,6 +2,10 @@ package com.ebim.tms.intelligence.application.copilot;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.ebim.tms.intelligence.domain.copilot.Finding;
+import com.ebim.tms.intelligence.domain.copilot.FindingCode;
+import com.ebim.tms.intelligence.domain.copilot.FindingItem;
+import com.ebim.tms.intelligence.domain.copilot.FindingSeverity;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;

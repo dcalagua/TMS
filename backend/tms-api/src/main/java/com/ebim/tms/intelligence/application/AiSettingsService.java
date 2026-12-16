@@ -1,5 +1,8 @@
 package com.ebim.tms.intelligence.application;
 
+import com.ebim.tms.intelligence.application.port.AiAssistPort;
+import com.ebim.tms.intelligence.application.port.AiCompanySwitch;
+import com.ebim.tms.intelligence.domain.AiAvailability;
 import com.ebim.tms.shared.audit.AuditAction;
 import com.ebim.tms.shared.audit.AuditActorProvider;
 import com.ebim.tms.shared.audit.AuditAggregateType;

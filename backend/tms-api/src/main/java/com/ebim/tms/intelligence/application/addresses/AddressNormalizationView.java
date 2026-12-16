@@ -1,6 +1,6 @@
 package com.ebim.tms.intelligence.application.addresses;
 
-import com.ebim.tms.intelligence.application.AiNarrationStatus;
+import com.ebim.tms.intelligence.domain.AiNarrationStatus;
 
 /**
  * IA-5's answer: the address split into the parts a geocoder and the location form understand.

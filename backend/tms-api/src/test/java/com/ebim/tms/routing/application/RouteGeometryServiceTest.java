@@ -2,7 +2,8 @@ package com.ebim.tms.routing.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.ebim.tms.routing.domain.RoutingProviderAdapter;
+import com.ebim.tms.routing.application.port.RoutingProviderPort;
+import com.ebim.tms.routing.infrastructure.LocalGeodesicRoutingProvider;
 import com.ebim.tms.shared.reference.GeoPoint;
 import com.ebim.tms.shared.reference.RouteGeometryPort.RouteGeometry;
 import com.ebim.tms.shared.reference.TravelEstimate;
@@ -26,7 +27,7 @@ class RouteGeometryServiceTest {
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-02T10:00:00Z"), ZoneOffset.UTC);
 
     /** A road adapter that counts how often it is asked. */
-    private static final class Road implements RoutingProviderAdapter {
+    private static final class Road implements RoutingProviderPort {
         final AtomicInteger calls = new AtomicInteger();
         boolean available = true;
 

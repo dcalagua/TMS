@@ -1,10 +1,12 @@
 package com.ebim.tms.intelligence.application.copilot;
 
-import com.ebim.tms.intelligence.application.AiFeatures;
-import com.ebim.tms.intelligence.application.AiRequest;
-import com.ebim.tms.intelligence.application.AiTextGuard;
-import com.ebim.tms.intelligence.application.ContextHash;
-import com.ebim.tms.intelligence.application.GroundedNumbers;
+import com.ebim.tms.intelligence.domain.AiFeatures;
+import com.ebim.tms.intelligence.domain.AiRequest;
+import com.ebim.tms.intelligence.domain.AiTextGuard;
+import com.ebim.tms.intelligence.domain.ContextHash;
+import com.ebim.tms.intelligence.domain.GroundedNumbers;
+import com.ebim.tms.intelligence.domain.copilot.Finding;
+import com.ebim.tms.intelligence.domain.copilot.FindingItem;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.time.LocalDate;
 import java.util.ArrayList;

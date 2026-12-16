@@ -1,6 +1,9 @@
 package com.ebim.tms.intelligence.application.copilot;
 
-import com.ebim.tms.intelligence.application.AiNarrationStatus;
+import com.ebim.tms.intelligence.domain.AiNarrationStatus;
+import com.ebim.tms.intelligence.domain.copilot.FindingCode;
+import com.ebim.tms.intelligence.domain.copilot.FindingItem;
+import com.ebim.tms.intelligence.domain.copilot.FindingSeverity;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;

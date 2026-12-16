@@ -1,5 +1,6 @@
 package com.ebim.tms.routing.infrastructure;
 
+import com.ebim.tms.routing.application.port.TravelEstimateBulkCachePort;
 import com.ebim.tms.shared.reference.GeoPoint;
 import com.ebim.tms.shared.reference.RoutingPort;
 import com.ebim.tms.shared.reference.RoutingSource;
@@ -41,7 +42,7 @@ import org.springframework.stereotype.Component;
  * PostgreSQL would). Every statement names the company; RLS (ADR-005) is the second line.
  */
 @Component
-public class TravelEstimateBulkStore {
+public class TravelEstimateBulkStore implements TravelEstimateBulkCachePort {
 
     /** Origins per lookup statement: bounds the array parameters and the rows one statement returns. */
     static final int ORIGINS_PER_QUERY = 100;
@@ -89,6 +90,7 @@ public class TravelEstimateBulkStore {
      * The fresh cached answers for {@code legs} under {@code provider}, keyed by the asked leg.
      * Legs with no fresh row are simply absent. Every answer is marked as served from the cache.
      */
+    @Override
     public Map<RoutingPort.Leg, TravelEstimate> findFresh(UUID companyId, String provider,
             Collection<RoutingPort.Leg> legs, OffsetDateTime now) {
         Map<GridLeg, List<RoutingPort.Leg>> wanted = new HashMap<>();
@@ -141,6 +143,7 @@ public class TravelEstimateBulkStore {
     }
 
     /** Stores (or refreshes) every answer in batches; a leg another instance stored first is refreshed. */
+    @Override
     public void upsert(UUID companyId, Map<RoutingPort.Leg, TravelEstimate> answers, OffsetDateTime expiresAt) {
         List<Object[]> rows = new ArrayList<>(Math.min(answers.size(), ROWS_PER_BATCH));
         for (Map.Entry<RoutingPort.Leg, TravelEstimate> entry : answers.entrySet()) {

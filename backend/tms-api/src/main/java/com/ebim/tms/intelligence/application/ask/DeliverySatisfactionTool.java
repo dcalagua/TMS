@@ -1,6 +1,6 @@
 package com.ebim.tms.intelligence.application.ask;
 
-import com.ebim.tms.intelligence.application.AiToolDefinition;
+import com.ebim.tms.intelligence.domain.AiToolDefinition;
 import com.ebim.tms.orders.application.DeliverySurveyReportService;
 import com.ebim.tms.orders.application.DeliverySurveySummaryView;
 import com.ebim.tms.shared.security.CompanyScope;

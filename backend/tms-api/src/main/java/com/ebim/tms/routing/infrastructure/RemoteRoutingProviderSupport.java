@@ -1,6 +1,6 @@
 package com.ebim.tms.routing.infrastructure;
 
-import com.ebim.tms.routing.domain.RoutingProviderAdapter;
+import com.ebim.tms.routing.application.port.RoutingProviderPort;
 import com.ebim.tms.shared.reference.GeoPoint;
 import com.ebim.tms.shared.reference.RouteGeometryPort.RouteGeometry;
 import com.ebim.tms.shared.reference.RoutingPort;
@@ -30,7 +30,7 @@ import org.slf4j.LoggerFactory;
  * <p>Deliberately not a library (Resilience4j): two fields and a clock are the whole requirement,
  * and a dependency for them would be the larger change.
  */
-public abstract class RemoteRoutingProviderSupport implements RoutingProviderAdapter {
+public abstract class RemoteRoutingProviderSupport implements RoutingProviderPort {
 
     private static final Logger log = LoggerFactory.getLogger(RemoteRoutingProviderSupport.class);
 

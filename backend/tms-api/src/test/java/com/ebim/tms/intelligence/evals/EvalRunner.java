@@ -1,6 +1,6 @@
 package com.ebim.tms.intelligence.evals;
 
-import com.ebim.tms.intelligence.application.AiAssistPort;
+import com.ebim.tms.intelligence.application.port.AiAssistPort;
 import com.ebim.tms.intelligence.evals.EvalResults.CaseResult;
 import com.ebim.tms.intelligence.evals.EvalResults.FeatureResult;
 import com.ebim.tms.intelligence.evals.EvalResults.JudgeVerdict;

@@ -1,10 +1,10 @@
 package com.ebim.tms.intelligence.evals;
 
-import com.ebim.tms.intelligence.application.AiAssistPort;
-import com.ebim.tms.intelligence.application.AiEffort;
-import com.ebim.tms.intelligence.application.AiFeatures;
-import com.ebim.tms.intelligence.application.AiRequest;
-import com.ebim.tms.intelligence.application.AiResult;
+import com.ebim.tms.intelligence.application.port.AiAssistPort;
+import com.ebim.tms.intelligence.domain.AiEffort;
+import com.ebim.tms.intelligence.domain.AiFeatures;
+import com.ebim.tms.intelligence.domain.AiRequest;
+import com.ebim.tms.intelligence.domain.AiResult;
 import com.ebim.tms.intelligence.evals.EvalResults.JudgeVerdict;
 import java.util.List;
 import java.util.Map;
@@ -71,7 +71,7 @@ public final class LlmJudge {
         String user = "FACTS:\n<<<FACTS\n" + judgeable.facts() + "\nFACTS>>>\n\nCANDIDATE:\n<<<CANDIDATE\n"
                 + judgeable.output() + "\nCANDIDATE>>>\n\nRUBRIC:\n" + rubric;
         AiResult result = judge.complete(new AiRequest(AiFeatures.CONTROL_TOWER_BRIEFING, SYSTEM_PROMPT,
-                List.of(com.ebim.tms.intelligence.application.AiContent.text(user)), SCHEMA, AiEffort.LOW, 2000, null));
+                List.of(com.ebim.tms.intelligence.domain.AiContent.text(user)), SCHEMA, AiEffort.LOW, 2000, null));
         if (!result.isOk()) {
             return new JudgeVerdict(judgeable.rubric(), false, "judge unavailable: " + result.outcome());
         }

@@ -3,7 +3,7 @@ package com.ebim.tms.intelligence.application.ask;
 import static org.mockito.Mockito.mock;
 
 import com.ebim.tms.fleet.application.FleetDocumentService;
-import com.ebim.tms.intelligence.application.GroundedNumbers;
+import com.ebim.tms.intelligence.domain.GroundedNumbers;
 import com.ebim.tms.intelligence.evals.Check;
 import com.ebim.tms.intelligence.evals.EvalContext;
 import com.ebim.tms.intelligence.evals.EvalDataset;
@@ -89,7 +89,7 @@ public class AskTmsEvalSubject implements EvalSubject {
         }
 
         @Override
-        public com.ebim.tms.intelligence.application.AiToolDefinition definition() {
+        public com.ebim.tms.intelligence.domain.AiToolDefinition definition() {
             return real.definition();
         }
 

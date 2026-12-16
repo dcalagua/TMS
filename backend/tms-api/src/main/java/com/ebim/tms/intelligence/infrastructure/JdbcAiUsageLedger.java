@@ -1,6 +1,6 @@
 package com.ebim.tms.intelligence.infrastructure;
 
-import com.ebim.tms.intelligence.application.AiUsageLedger;
+import com.ebim.tms.intelligence.application.port.AiUsageLedger;
 import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.security.CompanyScopedAuthentication;
 import com.ebim.tms.shared.security.SystemJobAuthentication;

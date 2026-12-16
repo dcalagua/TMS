@@ -1,5 +1,9 @@
 package com.ebim.tms.intelligence.application.copilot;
 
+import com.ebim.tms.intelligence.domain.copilot.Finding;
+import com.ebim.tms.intelligence.domain.copilot.FindingCode;
+import com.ebim.tms.intelligence.domain.copilot.FindingItem;
+import com.ebim.tms.intelligence.domain.copilot.FindingSeverity;
 import com.ebim.tms.planning.application.ControlTowerAdvisoryView;
 import com.ebim.tms.planning.application.ControlTowerAdvisoryView.AdvisoryType;
 import com.ebim.tms.planning.application.ControlTowerBlockerView;

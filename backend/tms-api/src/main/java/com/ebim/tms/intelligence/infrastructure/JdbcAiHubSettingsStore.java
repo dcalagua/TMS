@@ -1,8 +1,8 @@
 package com.ebim.tms.intelligence.infrastructure;
 
 import com.ebim.tms.intelligence.application.hub.AiHubSettings;
-import com.ebim.tms.intelligence.application.hub.AiHubSettingsStore;
 import com.ebim.tms.intelligence.application.hub.AiValueAssumptions;
+import com.ebim.tms.intelligence.application.port.AiHubSettingsStore;
 import java.util.List;
 import java.util.UUID;
 import org.slf4j.Logger;

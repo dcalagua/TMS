@@ -1,6 +1,6 @@
 package com.ebim.tms.intelligence.application.settlement;
 
-import com.ebim.tms.intelligence.application.AiNarrationStatus;
+import com.ebim.tms.intelligence.domain.AiNarrationStatus;
 import com.ebim.tms.settlement.domain.DiscrepancyType;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;

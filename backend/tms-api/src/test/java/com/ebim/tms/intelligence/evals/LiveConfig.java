@@ -1,9 +1,10 @@
 package com.ebim.tms.intelligence.evals;
 
+import com.ebim.tms.ai.application.StopSequenceAdvisorService;
 import com.ebim.tms.ai.infrastructure.AnthropicProperties;
-import com.ebim.tms.ai.infrastructure.AnthropicStopSequenceAdvisor;
-import com.ebim.tms.intelligence.application.AiAssistPort;
+import com.ebim.tms.ai.infrastructure.AnthropicStopSequenceModel;
 import com.ebim.tms.intelligence.application.AiProperties;
+import com.ebim.tms.intelligence.application.port.AiAssistPort;
 import com.ebim.tms.intelligence.infrastructure.AnthropicAiAssistAdapter;
 import com.ebim.tms.intelligence.infrastructure.AnthropicClientFactory;
 import com.ebim.tms.shared.reference.StopSequenceAdvisorPort;
@@ -21,7 +22,8 @@ import java.time.Duration;
  * and, in CI ({@code CI} set), {@code -Dtms.ai.evals.allow-ci=true} as well.
  *
  * <p>The adapters are the production ones ({@link AnthropicAiAssistAdapter}, {@link
- * AnthropicStopSequenceAdvisor}) with production settings: what is measured is what ships.
+ * AnthropicStopSequenceModel} behind {@link StopSequenceAdvisorService}) with production settings:
+ * what is measured is what ships.
  */
 public final class LiveConfig {
 
@@ -78,7 +80,8 @@ public final class LiveConfig {
 
     /** ADR-030's provider, as the route master's «Optimizar paradas» calls it. */
     public StopSequenceAdvisorPort routeProvider() {
-        return new AnthropicStopSequenceAdvisor(new AnthropicProperties(apiKey, model, null, null, null, null));
+        return new StopSequenceAdvisorService(
+                new AnthropicStopSequenceModel(new AnthropicProperties(apiKey, model, null, null, null, null)));
     }
 
     String judgeModel() {

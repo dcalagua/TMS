@@ -14,7 +14,7 @@ import static org.mockito.Mockito.when;
 import com.ebim.tms.fleet.application.FleetDocumentFilter;
 import com.ebim.tms.fleet.application.FleetDocumentService;
 import com.ebim.tms.fleet.application.FleetDocumentView;
-import com.ebim.tms.intelligence.application.AiToolCall;
+import com.ebim.tms.intelligence.domain.AiToolCall;
 import com.ebim.tms.orders.application.DeliverySurveyReportService;
 import com.ebim.tms.orders.application.DeliverySurveySummaryView;
 import com.ebim.tms.orders.application.OrderFilter;

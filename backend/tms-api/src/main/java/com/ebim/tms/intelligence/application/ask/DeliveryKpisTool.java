@@ -1,6 +1,6 @@
 package com.ebim.tms.intelligence.application.ask;
 
-import com.ebim.tms.intelligence.application.AiToolDefinition;
+import com.ebim.tms.intelligence.domain.AiToolDefinition;
 import com.ebim.tms.planning.application.KpiDailyRow;
 import com.ebim.tms.planning.application.KpiFilter;
 import com.ebim.tms.planning.application.KpiReportView;

@@ -1,9 +1,10 @@
 package com.ebim.tms.routing.application;
 
-import com.ebim.tms.routing.domain.RoutingProviderAdapter;
+import com.ebim.tms.routing.application.port.FallbackRoutingProviderPort;
+import com.ebim.tms.routing.application.port.RoutingProviderPort;
+import com.ebim.tms.routing.application.port.TravelEstimateBulkCachePort;
+import com.ebim.tms.routing.application.port.TravelEstimateCachePort;
 import com.ebim.tms.routing.domain.TravelEstimateRow;
-import com.ebim.tms.routing.infrastructure.TravelEstimateBulkStore;
-import com.ebim.tms.routing.infrastructure.TravelEstimateRepository;
 import com.ebim.tms.shared.reference.GeoPoint;
 import com.ebim.tms.shared.reference.RoutingPort;
 import com.ebim.tms.shared.reference.RoutingSource;
@@ -56,7 +57,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  *
  * <p><b>A large matrix takes a bulk path</b> (ADR-034 scale addendum): above
  * {@code tms.routing.matrix-bulk-threshold} legs the cache is read and written in whole blocks
- * ({@link TravelEstimateBulkStore}), the provider is asked in blocks of origins, and - with no road
+ * ({@link TravelEstimateBulkCachePort}), the provider is asked in blocks of origins, and - with no road
  * provider configured - nothing touches the database at all, because the local estimate is cheaper
  * to compute than to read back. See {@link #resolveInBulk}.
  *
@@ -76,16 +77,16 @@ public class RoutingService implements RoutingPort {
     private static final String MATRIX_TIMER = "tms.routing.matrix.duration";
     private static final String MATRIX_PROVIDER_TIMER = "tms.routing.provider.matrix.duration";
 
-    private final TravelEstimateRepository cache;
-    private final TravelEstimateBulkStore bulkStore;
-    private final List<RoutingProviderAdapter> adapters;
-    private final LocalGeodesicRoutingProvider fallback;
+    private final TravelEstimateCachePort cache;
+    private final TravelEstimateBulkCachePort bulkStore;
+    private final List<RoutingProviderPort> adapters;
+    private final FallbackRoutingProviderPort fallback;
     private final RoutingProperties properties;
     private final MeterRegistry meterRegistry;
     private final Clock clock;
 
-    public RoutingService(TravelEstimateRepository cache, TravelEstimateBulkStore bulkStore,
-            List<RoutingProviderAdapter> adapters, LocalGeodesicRoutingProvider fallback, RoutingProperties properties,
+    public RoutingService(TravelEstimateCachePort cache, TravelEstimateBulkCachePort bulkStore,
+            List<RoutingProviderPort> adapters, FallbackRoutingProviderPort fallback, RoutingProperties properties,
             MeterRegistry meterRegistry, Clock clock) {
         this.cache = cache;
         this.bulkStore = bulkStore;
@@ -131,7 +132,7 @@ public class RoutingService implements RoutingPort {
         if (legs.isEmpty()) {
             return answers;
         }
-        RoutingProviderAdapter provider = firstAvailableAdapter();
+        RoutingProviderPort provider = firstAvailableAdapter();
         String providerName = provider == null ? fallback.name() : provider.name();
         OffsetDateTime now = now();
         List<Leg> distinct = new ArrayList<>(new LinkedHashSet<>(legs));
@@ -257,7 +258,7 @@ public class RoutingService implements RoutingPort {
      * no provider configured nothing changes: every miss is the local estimate, as before.
      */
     private Map<Leg, TravelEstimate> resolveAll(UUID companyId, List<Leg> asked) {
-        RoutingProviderAdapter provider = firstAvailableAdapter();
+        RoutingProviderPort provider = firstAvailableAdapter();
         String providerName = provider == null ? fallback.name() : provider.name();
         OffsetDateTime now = now();
 
@@ -322,7 +323,7 @@ public class RoutingService implements RoutingPort {
      */
     private Map<Leg, TravelEstimate> resolveInBulk(UUID companyId, List<Leg> asked) {
         Map<Leg, TravelEstimate> answers = new LinkedHashMap<>(Math.max(16, asked.size() * 4 / 3 + 1));
-        RoutingProviderAdapter provider = firstAvailableAdapter();
+        RoutingProviderPort provider = firstAvailableAdapter();
         if (provider == null) {
             OffsetDateTime stamp = now();
             for (Leg leg : asked) {
@@ -396,7 +397,7 @@ public class RoutingService implements RoutingPort {
      * the legs that were asked for; anything the provider could not measure is absent. Never throws
      * - the same broad catch as {@link #compute}, for the same reason.
      */
-    private Map<Leg, TravelEstimate> askMatrix(RoutingProviderAdapter provider, Set<Leg> legs) {
+    private Map<Leg, TravelEstimate> askMatrix(RoutingProviderPort provider, Set<Leg> legs) {
         Set<GeoPoint> origins = new LinkedHashSet<>();
         Set<GeoPoint> destinations = new LinkedHashSet<>();
         for (Leg leg : legs) {
@@ -432,7 +433,7 @@ public class RoutingService implements RoutingPort {
 
     /** Cache, then provider, then local estimate. */
     private TravelEstimate resolve(UUID companyId, GeoPoint origin, GeoPoint destination) {
-        RoutingProviderAdapter provider = firstAvailableAdapter();
+        RoutingProviderPort provider = firstAvailableAdapter();
         String providerName = provider == null ? fallback.name() : provider.name();
 
         Optional<TravelEstimateRow> cached =
@@ -460,7 +461,7 @@ public class RoutingService implements RoutingPort {
      * degrade this call to an estimate rather than fail a planning run. Counted and logged at warn,
      * never silently.
      */
-    private TravelEstimate compute(RoutingProviderAdapter provider, GeoPoint origin, GeoPoint destination) {
+    private TravelEstimate compute(RoutingProviderPort provider, GeoPoint origin, GeoPoint destination) {
         if (provider == null) {
             return localEstimate(origin, destination);
         }
@@ -501,7 +502,7 @@ public class RoutingService implements RoutingPort {
     /**
      * The answer as it will read back from the cache, so a miss and the hit after it agree.
      *
-     * <p>{@link LocalGeodesicRoutingProvider} already stamps at stored precision; this is the net
+     * <p>The fallback ({@code LocalGeodesicRoutingProvider}) already stamps at stored precision; this is the net
      * for an adapter that does not. A vendor adapter is the part of routing most likely to be
      * written elsewhere, and its {@code calculatedAt} arriving in nanoseconds must not reintroduce a
      * {@code calculatedAt} that changes between the first read and the second. Returns the same
@@ -620,8 +621,8 @@ public class RoutingService implements RoutingPort {
     }
 
     /** The first configured adapter that says it can answer, or {@code null} for none. */
-    private RoutingProviderAdapter firstAvailableAdapter() {
-        for (RoutingProviderAdapter adapter : adapters) {
+    private RoutingProviderPort firstAvailableAdapter() {
+        for (RoutingProviderPort adapter : adapters) {
             if (adapter.isAvailable()) {
                 return adapter;
             }
@@ -660,7 +661,7 @@ public class RoutingService implements RoutingPort {
 
     /** The provider that would answer right now, for diagnostics. */
     public String activeProviderName() {
-        RoutingProviderAdapter adapter = firstAvailableAdapter();
+        RoutingProviderPort adapter = firstAvailableAdapter();
         return adapter == null ? fallback.name() : adapter.name();
     }
 }

@@ -1,10 +1,10 @@
 package com.ebim.tms.intelligence.infrastructure;
 
 import com.ebim.tms.intelligence.application.AiAssistant;
-import com.ebim.tms.intelligence.application.AiAvailability;
-import com.ebim.tms.intelligence.application.AiFeatures;
-import com.ebim.tms.intelligence.application.AiOutcome;
-import com.ebim.tms.intelligence.application.AiTextGuard;
+import com.ebim.tms.intelligence.domain.AiAvailability;
+import com.ebim.tms.intelligence.domain.AiFeatures;
+import com.ebim.tms.intelligence.domain.AiOutcome;
+import com.ebim.tms.intelligence.domain.AiTextGuard;
 import com.ebim.tms.shared.api.FeatureNotConfiguredException;
 import com.ebim.tms.shared.reference.StopSequenceAdvisorPort;
 import com.ebim.tms.shared.security.CompanyScope;

@@ -1,6 +1,6 @@
 package com.ebim.tms.intelligence.evals;
 
-import com.ebim.tms.intelligence.application.GroundedNumbers;
+import com.ebim.tms.intelligence.domain.GroundedNumbers;
 import java.math.BigDecimal;
 import java.text.Normalizer;
 import java.util.ArrayList;

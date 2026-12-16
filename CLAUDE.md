@@ -381,6 +381,14 @@ Authoritative documents live under `docs/architecture/`:
   locations` (`monitoring.transport:read`; recompute `planning.trip:execute`); the location report suggests a
   corrected point (median of «Llegué» presses) for a person to apply. Live map: `stoppedSince`/`stoppedMinutes`
   («Detenido N min»). Page `/reporting/execution-feedback`. Route deviation needs OSRM (phase 2).
+- `ADR-048-pragmatic-hexagonal-module-layout.md` - company guidelines J-01/J-02 ("hexagonal pragmática"): four
+  layers per module (`api`, `application` with `application/port`, `domain`, `infrastructure`); the application
+  depends on ports, their implementations live in `infrastructure`; domain may carry `jakarta.persistence`
+  mapping annotations but no Spring, Spring Data, Lombok, `api` or `infrastructure` class. `ai`, `intelligence`
+  and `routing` follow it (`RoutingProviderAdapter` is now `application.port.RoutingProviderPort`;
+  `AnthropicStopSequenceAdvisor` is `ai.application.StopSequenceAdvisorService` + `ai.infrastructure.
+  AnthropicStopSequenceModel`) and are held to it by `architecture/HexagonalLayersTest`; the domain rules hold
+  for every module. Other modules' J-02 debt is listed in the ADR; a master-data CRUD needs no ports.
 - `ADR-033-live-fleet-map.md` - the live fleet map (V81) lifted from "Deferred" for a prospect migrating
   from Drivin: `GET /api/v1/monitoring/live-fleet[/{tripId}]` (`monitoring.transport:read`) lists the
   `IN_TRANSIT` trips with last position, signal, next stop, ETA (`StopScheduleEngine` over the uncached

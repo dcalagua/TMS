@@ -34,9 +34,10 @@ link, a phone echoed back, APPROVE on a duplicate) to prove a product guardrail 
 them - those are marked `"modes": ["mock"]` when the bad answer is the point of the case.
 
 **Live** (real Anthropic API, costs money). The same cases, the model writes its own answers through
-the production adapters (`AnthropicAiAssistAdapter`, `AnthropicStopSequenceAdvisor`) with production
-settings. Mock-only cases are skipped. Locked three ways: `--live`, a key in the environment, and an
-explicit "y" after the cost estimate (or `--yes`). Never in CI unless `--allow-ci`.
+the production adapters (`AnthropicAiAssistAdapter`, `AnthropicStopSequenceModel` behind
+`StopSequenceAdvisorService`) with production settings. Mock-only cases are skipped. Locked three
+ways: `--live`, a key in the environment, and an explicit "y" after the cost estimate (or `--yes`).
+Never in CI unless `--allow-ci`.
 
 ## How to run
 

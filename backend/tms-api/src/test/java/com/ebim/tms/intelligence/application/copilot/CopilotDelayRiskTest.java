@@ -6,11 +6,15 @@ import static com.ebim.tms.intelligence.application.copilot.CopilotFixtures.quie
 import static com.ebim.tms.intelligence.application.copilot.CopilotFixtures.tower;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.ebim.tms.intelligence.application.delayrisk.DelayRiskFeature;
 import com.ebim.tms.intelligence.application.delayrisk.DelayRiskPredictor.Factor;
 import com.ebim.tms.intelligence.application.delayrisk.DelayRiskViews;
-import com.ebim.tms.intelligence.application.delayrisk.RiskBand;
-import com.ebim.tms.intelligence.application.delayrisk.RiskProvenance;
+import com.ebim.tms.intelligence.domain.copilot.Finding;
+import com.ebim.tms.intelligence.domain.copilot.FindingCode;
+import com.ebim.tms.intelligence.domain.copilot.FindingItem;
+import com.ebim.tms.intelligence.domain.copilot.FindingSeverity;
+import com.ebim.tms.intelligence.domain.delayrisk.DelayRiskFeature;
+import com.ebim.tms.intelligence.domain.delayrisk.RiskBand;
+import com.ebim.tms.intelligence.domain.delayrisk.RiskProvenance;
 import com.ebim.tms.planning.application.ControlTowerAdvisoryView;
 import com.ebim.tms.planning.application.ControlTowerAdvisoryView.AdvisoryType;
 import java.time.LocalTime;

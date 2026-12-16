@@ -1,11 +1,11 @@
 package com.ebim.tms.intelligence.evals;
 
 import com.ebim.tms.intelligence.application.AiAssistant;
-import com.ebim.tms.intelligence.application.AiCompanySwitch;
 import com.ebim.tms.intelligence.application.AiFeatureSwitches;
 import com.ebim.tms.intelligence.application.AiProperties;
 import com.ebim.tms.intelligence.application.AiResponseCache;
-import com.ebim.tms.intelligence.application.AiUsageLedger;
+import com.ebim.tms.intelligence.application.port.AiCompanySwitch;
+import com.ebim.tms.intelligence.application.port.AiUsageLedger;
 import com.ebim.tms.shared.audit.AuditActorProvider;
 import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.security.Permission;
