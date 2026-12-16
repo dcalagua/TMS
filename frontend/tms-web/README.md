@@ -19,7 +19,7 @@ npm run dev                    # http://localhost:5173
 |---|---|
 | `npm run dev` | Servidor de desarrollo con HMR |
 | `npm run build` | `tsc -b` + build de producción a `dist/` |
-| `npm run typecheck` | Solo la comprobación de tipos |
+| `npm run typecheck` | Solo la comprobación de tipos, en modo `strict`: `src/`, `vite.config.ts`, `e2e/` y las configuraciones de Playwright |
 | `npm run lint` | oxlint |
 | `npm run test` | Vitest (la capa está configurada; los tests se escriben según haga falta) |
 
