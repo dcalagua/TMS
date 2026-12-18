@@ -22,6 +22,8 @@ npm run dev                    # http://localhost:5173
 | `npm run typecheck` | Solo la comprobación de tipos, en modo `strict`: `src/`, `vite.config.ts`, `e2e/` y las configuraciones de Playwright |
 | `npm run lint` | oxlint |
 | `npm run test` | Vitest (la capa está configurada; los tests se escriben según haga falta) |
+| `npm run api:types` / `npm run api:check` | Genera / comprueba `src/shared/api/api.gen.ts` desde `../../openapi/tms-api.json` (F-02, ADR-049) |
+| `npm run api:spec` / `npm run api:spec:check` | Versiona / comprueba el contrato que dejó `OpenApiContractIntegrationTest` en el backend |
 
 ### La versión de Node no es opcional
 
@@ -55,7 +57,11 @@ servidor: solo las variables `VITE_*` llegan al bundle del navegador y son públ
 
 ### Contrato con el backend
 
-Vive entero en [`src/shared/api/httpClient.ts`](src/shared/api/httpClient.ts):
+Vive entero en [`src/shared/api/httpClient.ts`](src/shared/api/httpClient.ts), y las formas de las respuestas
+salen del OpenAPI del backend: [`src/shared/api/api.gen.ts`](src/shared/api/api.gen.ts) se genera, nunca se
+edita, y un tipo que refleja un record es un alias (`export type ZoneView = Schemas['ZoneView']`). Ver
+[`docs/frontend/API_TYPES.md`](../../docs/frontend/API_TYPES.md).
+
 
 - **`X-Company-Id`** en cada endpoint con ámbito de empresa, y **`X-Correlation-Id`** en todas.
 - Errores **RFC 9457 (`application/problem+json`)**: se ramifica siempre por el `code` estable,

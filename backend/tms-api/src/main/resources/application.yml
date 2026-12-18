@@ -142,6 +142,9 @@ management:
         http.server.requests: 100ms,250ms,500ms,1s,2s,5s,10s
 
 springdoc:
+  # Schemas named by their qualified class, which shared.openapi.UniqueSchemaNamesCustomizer turns back into
+  # readable names: with simple names, 88 classes shared 33 names and one of each won in silence.
+  use-fqn: true
   api-docs:
     path: /v3/api-docs
   swagger-ui:

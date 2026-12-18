@@ -26,6 +26,7 @@ display, hint at, or reinforce it, but they never replace the primary owner.
 | Concurrency on assignment | No | Primary owner | Locking / unique constraints |
 | Pagination, filtering, sorting | Requests it | Primary owner (server-side) | Indexes |
 | Validation | UX validation | Primary owner | Hard invariants |
+| API types (response shapes) | Generated from the contract (`api.gen.ts`), never written by hand (ADR-049) | Primary owner: the records and the OpenAPI contract | No |
 | OR-Tools (future) | No | Primary owner | Inputs/results persisted |
 | Background jobs | No | Primary owner | Optional queue primitives |
 | Files / documents (future) | UI | Authorization + signing | Storage |

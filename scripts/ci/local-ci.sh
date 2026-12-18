@@ -81,6 +81,7 @@ stage "ops: promtool rules + tests, dashboard queries" bash "$REPO_ROOT/scripts/
 
 # --- job: frontend ----------------------------------------------------------------------------
 stage "frontend: npm ci" in_frontend npm ci --no-audit --no-fund
+stage "frontend: generated API types match the contract" in_frontend npm run api:check
 stage "frontend: typecheck" in_frontend npm run typecheck
 stage "frontend: lint" in_frontend npm run lint
 stage "frontend: unit tests (vitest, junit report)" in_frontend npx vitest run --reporter=default \
@@ -154,6 +155,7 @@ else
   stage "backend: docker reachable for Testcontainers" docker info --format '{{.ServerVersion}}'
   stage "backend: ./mvnw -B -ntp verify (full suite)" bash -c "cd '$BACKEND' && ./mvnw -B -ntp verify"
   stage "backend: integration tests actually ran" integration_tests_ran
+  stage "backend: OpenAPI contract matches openapi/tms-api.json" in_frontend npm run api:spec:check
   BACKEND_TOTALS="$(backend_summary 2>/dev/null || true)"
 fi
 

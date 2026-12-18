@@ -1,23 +1,12 @@
 import { apiRequest } from './httpClient'
 import type { PageResponse } from './pageResponse'
+import type { Schemas } from './schemas'
 
-/** Mirrors the backend's `CarrierView` record. */
-export interface CarrierView {
-  id: string
-  code: string
-  businessName: string
-  taxIdType: string
-  taxIdValue: string
-  contactName: string | null
-  phone: string | null
-  email: string | null
-  externalReference: string | null
-  /** Fase 65: plazo de pago en días (0-365). Null = el de la empresa (30). Ausente en un servidor anterior. */
-  paymentTermsDays?: number | null
-  active: boolean
-  createdAt: string
-  updatedAt: string
-}
+/**
+ * The backend's `CarrierView` record, generated from its contract. `paymentTermsDays` (Fase 65): plazo de pago
+ * en días (0-365); null = el de la empresa (30).
+ */
+export type CarrierView = Schemas['CarrierView']
 
 /** Mirrors the backend's `CarrierRequest` record - shared shape for create and update. */
 export interface CarrierRequest {

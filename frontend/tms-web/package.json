@@ -12,6 +12,10 @@
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
     "lint": "oxlint",
+    "api:spec": "node scripts/openapi-types.mjs snapshot",
+    "api:spec:check": "node scripts/openapi-types.mjs snapshot --check",
+    "api:types": "node scripts/openapi-types.mjs types",
+    "api:check": "node scripts/openapi-types.mjs types --check",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -53,10 +57,16 @@
     "@vitejs/plugin-react": "^6.0.2",
     "axe-core": "^4.13.0",
     "jsdom": "^29.1.1",
+    "openapi-typescript": "^7.13.0",
     "oxlint": "^1.69.0",
     "typescript": "~6.0.2",
     "vite": "^8.1.0",
     "vitest": "^4.1.11",
     "vitest-axe": "^0.1.0"
+  },
+  "overrides": {
+    "openapi-typescript": {
+      "typescript": "$typescript"
+    }
   }
 }

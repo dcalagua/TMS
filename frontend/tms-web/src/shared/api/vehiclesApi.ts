@@ -1,40 +1,20 @@
 import { apiRequest } from './httpClient'
 import type { PageResponse } from './pageResponse'
+import type { Schemas } from './schemas'
 
-/** Mirrors the backend's `VehicleAvailabilityStatus` enum (`fleet/domain/VehicleAvailabilityStatus.java`). */
-export type VehicleAvailabilityStatus = 'AVAILABLE' | 'IN_MAINTENANCE' | 'OUT_OF_SERVICE'
+/** The backend's `VehicleAvailabilityStatus` enum, as `VehicleView` publishes it. */
+export type VehicleAvailabilityStatus = Schemas['VehicleView']['availabilityStatus']
 
 export const VEHICLE_AVAILABILITY_STATUSES: VehicleAvailabilityStatus[] = [
   'AVAILABLE', 'IN_MAINTENANCE', 'OUT_OF_SERVICE',
 ]
 
 /**
- * Mirrors the backend's `VehicleView` record. `effective*` fields are already resolved
- * server-side by `EffectiveCapacityResolver` (vehicle override first, otherwise the vehicle
- * type's default) - the frontend never re-implements that rule.
+ * The backend's `VehicleView` record, generated from its contract. `effective*` fields are already resolved
+ * server-side by `EffectiveCapacityResolver` (vehicle override first, otherwise the vehicle type's default) -
+ * the frontend never re-implements that rule.
  */
-export interface VehicleView {
-  id: string
-  code: string
-  licensePlate: string
-  carrierId: string | null
-  carrierCode: string | null
-  carrierBusinessName: string | null
-  vehicleTypeId: string
-  vehicleTypeCode: string | null
-  vehicleTypeName: string | null
-  maxWeightOverrideKg: number | null
-  maxVolumeOverrideM3: number | null
-  maxPalletsOverride: number | null
-  effectiveMaxWeightKg: number
-  effectiveMaxVolumeM3: number
-  effectiveMaxPallets: number
-  availabilityStatus: VehicleAvailabilityStatus
-  externalReference: string | null
-  active: boolean
-  createdAt: string
-  updatedAt: string
-}
+export type VehicleView = Schemas['VehicleView']
 
 /** Mirrors the backend's `VehicleRequest` record - shared shape for create and update. */
 export interface VehicleRequest {
