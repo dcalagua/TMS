@@ -35,8 +35,7 @@ vi.mock("../../shared/api/httpClient", async (importOriginal) => ({
   saveDownloadedFile: (...args: unknown[]) => saveDownloadedFile(...args),
 }));
 
-import { CashOnDeliveryPage, signedMoney, totalsOf } from "./CashOnDeliveryPage";
-import { fmtMoney } from "../../lib/locale";
+import { CashOnDeliveryPage, totalsOf } from "./CashOnDeliveryPage";
 
 const TRIP = "22222222-2222-4222-8222-222222222222";
 
@@ -129,7 +128,7 @@ describe("CashOnDeliveryPage", () => {
     expect(screen.getByText(/mueve dinero/)).toBeInTheDocument();
     expect(screen.getAllByText("Esperado").length).toBeGreaterThan(0);
     const row = screen.getByText("SH-00000042").closest("tr") as HTMLElement;
-    expect(within(row).getByText(/^−.*50.* · Faltante$/)).toBeInTheDocument();
+    expect(within(row).getByText("-50,00 PEN · Faltante")).toBeInTheDocument();
     expect(within(row).getByText("Por confirmar")).toBeInTheDocument();
   });
 
@@ -187,10 +186,13 @@ describe("CashOnDeliveryPage", () => {
 });
 
 describe("las cuentas de la pantalla", () => {
-  it("el signo es explícito", () => {
-    expect(signedMoney(-50, "PEN")).toBe(`−${fmtMoney(50, "PEN")}`);
-    expect(signedMoney(5, "PEN")).toBe(`+${fmtMoney(5, "PEN")}`);
-    expect(signedMoney(0, "PEN")).toBe(fmtMoney(0, "PEN"));
+  it("los totales filtrados suman en decimal exacto, no en coma flotante (F-10)", () => {
+    const [total] = totalsOf([
+      { ...ROW, due: 0.1, paid: 0.1, difference: 0 },
+      { ...ROW, tripId: "t-2", due: 0.2, paid: 0.2, difference: 0 },
+    ]);
+    expect(total.due).toBe(0.3);
+    expect(total.paid).toBe(0.3);
   });
 
   it("los totales de las filas filtradas suman como el servidor", () => {

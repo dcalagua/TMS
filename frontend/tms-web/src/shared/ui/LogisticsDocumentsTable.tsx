@@ -3,7 +3,7 @@ import { Collapse, IconButton, Table, TableBody, TableCell, TableContainer, Tabl
 import { KeyboardArrowDownRounded, KeyboardArrowRightRounded } from "@mui/icons-material";
 import type { LogisticsDocumentView } from "../api/logisticsDocumentsApi";
 import { t } from "../../lib/i18n";
-import { fmtDate, fmtMoney } from "../../lib/locale";
+import { fmtDate, formatMoney } from "../../lib/locale";
 import { LogisticsDocumentFiscalDetail } from "./LogisticsDocumentFiscalDetail";
 import { hasFiscalDetail, logisticsDocumentLabel } from "./logisticsDocumentLabel";
 
@@ -111,7 +111,7 @@ export function LogisticsDocumentsTable({ documents, showOrder, maxHeight }: {
                     {transport && <Typography component="span" sx={{ ...SECONDARY_SX, maxWidth: TEXT_MAX_WIDTH, overflow: "hidden", textOverflow: "ellipsis" }}>{transport}</Typography>}
                   </TableCell>
                   <TableCell sx={cellSx} align="right">
-                    {document.amount === null ? "-" : fmtMoney(document.amount, document.currency)}
+                    {document.amount === null ? "-" : formatMoney(document.amount, document.currency)}
                   </TableCell>
                   <TableCell sx={cellSx}>{document.externalStatus ?? "-"}</TableCell>
                 </TableRow>

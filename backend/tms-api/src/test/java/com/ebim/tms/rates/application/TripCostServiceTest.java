@@ -10,6 +10,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.ebim.tms.rates.application.port.RateCardStorePort;
+import com.ebim.tms.rates.application.port.TripCostStorePort;
 import com.ebim.tms.rates.domain.CostComponentReason;
 import com.ebim.tms.rates.domain.CostComponentStatus;
 import com.ebim.tms.rates.domain.CostInputs;
@@ -19,8 +21,6 @@ import com.ebim.tms.rates.domain.RateComponent;
 import com.ebim.tms.rates.domain.RateComponents;
 import com.ebim.tms.rates.domain.TripCost;
 import com.ebim.tms.rates.domain.TripCostCalculator;
-import com.ebim.tms.rates.infrastructure.RateCardRepository;
-import com.ebim.tms.rates.infrastructure.TripCostRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
@@ -65,8 +65,8 @@ class TripCostServiceTest {
     private static final CompanyScope SCOPE = new CompanyScope(COMPANY, "CO-A", "Company A", "America/Lima",
             UUID.randomUUID(), "ORG", "Organization", Set.of());
 
-    private TripCostRepository tripCostRepository;
-    private RateCardRepository rateCardRepository;
+    private TripCostStorePort tripCostStore;
+    private RateCardStorePort rateCardStore;
     private TripCostingLookupPort trips;
     private RouteTemplateLookupPort routes;
     private AuditRecorder auditRecorder;
@@ -74,20 +74,20 @@ class TripCostServiceTest {
 
     @BeforeEach
     void setUp() {
-        tripCostRepository = mock(TripCostRepository.class);
-        rateCardRepository = mock(RateCardRepository.class);
+        tripCostStore = mock(TripCostStorePort.class);
+        rateCardStore = mock(RateCardStorePort.class);
         trips = mock(TripCostingLookupPort.class);
         routes = mock(RouteTemplateLookupPort.class);
         auditRecorder = mock(AuditRecorder.class);
         AuditActorProvider actors = mock(AuditActorProvider.class);
         when(actors.requireAppUserId()).thenReturn(ACTOR);
 
-        service = new TripCostService(tripCostRepository, rateCardRepository, trips, routes, actors, auditRecorder);
-        when(tripCostRepository.saveAndFlush(any(TripCost.class))).thenAnswer(call -> call.getArgument(0));
-        when(tripCostRepository.findByTripIdAndCompanyId(TRIP, COMPANY)).thenReturn(Optional.empty());
+        service = new TripCostService(tripCostStore, rateCardStore, trips, routes, actors, auditRecorder);
+        when(tripCostStore.saveAndFlush(any(TripCost.class))).thenAnswer(call -> call.getArgument(0));
+        when(tripCostStore.findByTripIdAndCompanyId(TRIP, COMPANY)).thenReturn(Optional.empty());
         when(trips.findCostableTrip(TRIP, COMPANY)).thenReturn(Optional.of(trip(true, CARRIER, ROUTE)));
         when(routes.findReferenceDistanceKm(ROUTE, COMPANY)).thenReturn(Optional.of(new BigDecimal("40.5")));
-        when(rateCardRepository.findByCompanyIdAndCarrierIdAndActiveTrue(COMPANY, CARRIER))
+        when(rateCardStore.findByCompanyIdAndCarrierIdAndActiveTrue(COMPANY, CARRIER))
                 .thenReturn(List.of(card()));
     }
 
@@ -188,7 +188,7 @@ class TripCostServiceTest {
         @Test
         @DisplayName("no card covering the shipment is refused out loud on the on-demand path")
         void noCardOnDemand() {
-            when(rateCardRepository.findByCompanyIdAndCarrierIdAndActiveTrue(COMPANY, CARRIER))
+            when(rateCardStore.findByCompanyIdAndCarrierIdAndActiveTrue(COMPANY, CARRIER))
                     .thenReturn(List.of());
 
             assertThatExceptionOfType(ConflictException.class)
@@ -200,7 +200,7 @@ class TripCostServiceTest {
         @DisplayName("re-estimating rewrites the same row rather than adding a second one")
         void reEstimateInPlace() {
             TripCost existing = new TripCost(COMPANY, TRIP, PLANNING_DATE, "PEN", ACTOR);
-            when(tripCostRepository.findByTripIdAndCompanyId(TRIP, COMPANY)).thenReturn(Optional.of(existing));
+            when(tripCostStore.findByTripIdAndCompanyId(TRIP, COMPANY)).thenReturn(Optional.of(existing));
 
             service.estimate(SCOPE, TRIP);
             service.estimate(SCOPE, TRIP);
@@ -217,12 +217,12 @@ class TripCostServiceTest {
         @Test
         @DisplayName("stays silent when no card covers the shipment, so the plan still confirms")
         void silentWithoutACard() {
-            when(rateCardRepository.findByCompanyIdAndCarrierIdAndActiveTrue(COMPANY, CARRIER))
+            when(rateCardStore.findByCompanyIdAndCarrierIdAndActiveTrue(COMPANY, CARRIER))
                     .thenReturn(List.of());
 
             service.estimateOnConfirmation(SCOPE, TRIP, ACTOR);
 
-            verify(tripCostRepository, never()).saveAndFlush(any(TripCost.class));
+            verify(tripCostStore, never()).saveAndFlush(any(TripCost.class));
         }
 
         @Test
@@ -232,7 +232,7 @@ class TripCostServiceTest {
 
             service.estimateOnConfirmation(SCOPE, TRIP, ACTOR);
 
-            verify(tripCostRepository, never()).saveAndFlush(any(TripCost.class));
+            verify(tripCostStore, never()).saveAndFlush(any(TripCost.class));
         }
 
         @Test
@@ -241,12 +241,12 @@ class TripCostServiceTest {
             TripCost closed = new TripCost(COMPANY, TRIP, PLANNING_DATE, "PEN", ACTOR);
             closed.recordActual(new BigDecimal("300.00"), null, null, ACTOR);
             closed.close(ACTOR);
-            when(tripCostRepository.findByTripIdAndCompanyId(TRIP, COMPANY)).thenReturn(Optional.of(closed));
+            when(tripCostStore.findByTripIdAndCompanyId(TRIP, COMPANY)).thenReturn(Optional.of(closed));
 
             service.estimateOnConfirmation(SCOPE, TRIP, ACTOR);
 
             assertThat(closed.hasEstimate()).isFalse();
-            verify(tripCostRepository, never()).saveAndFlush(any(TripCost.class));
+            verify(tripCostStore, never()).saveAndFlush(any(TripCost.class));
         }
 
         @Test
@@ -254,7 +254,7 @@ class TripCostServiceTest {
         void sameFigureAsOnDemand() {
             service.estimateOnConfirmation(SCOPE, TRIP, ACTOR);
 
-            verify(tripCostRepository).saveAndFlush(any(TripCost.class));
+            verify(tripCostStore).saveAndFlush(any(TripCost.class));
             verify(auditRecorder).record(eq(SCOPE), eq(AuditAggregateType.TRIP_COST), any(),
                     eq(AuditAction.COST_ESTIMATED), anyMap());
         }
@@ -276,7 +276,7 @@ class TripCostServiceTest {
         @Test
         @DisplayName("an amount in another currency is refused, never converted")
         void currencyMismatch() {
-            when(tripCostRepository.findByTripIdAndCompanyId(TRIP, COMPANY))
+            when(tripCostStore.findByTripIdAndCompanyId(TRIP, COMPANY))
                     .thenReturn(Optional.of(new TripCost(COMPANY, TRIP, PLANNING_DATE, "PEN", ACTOR)));
 
             assertThatExceptionOfType(ConflictException.class)
@@ -289,7 +289,7 @@ class TripCostServiceTest {
         @DisplayName("recording it leaves the estimate untouched and reports the variance")
         void variance() {
             TripCost cost = estimated();
-            when(tripCostRepository.findByTripIdAndCompanyId(TRIP, COMPANY)).thenReturn(Optional.of(cost));
+            when(tripCostStore.findByTripIdAndCompanyId(TRIP, COMPANY)).thenReturn(Optional.of(cost));
 
             TripCostView view = service.recordActual(SCOPE, TRIP,
                     new ActualCostRequest(new BigDecimal("180.00"), "pen", "F001-4471", "Two hours waiting"));
@@ -305,7 +305,7 @@ class TripCostServiceTest {
         @Test
         @DisplayName("a cost with no actual cannot be closed")
         void closeNeedsAnActual() {
-            when(tripCostRepository.findByTripIdAndCompanyId(TRIP, COMPANY)).thenReturn(Optional.of(estimated()));
+            when(tripCostStore.findByTripIdAndCompanyId(TRIP, COMPANY)).thenReturn(Optional.of(estimated()));
 
             assertThatExceptionOfType(ConflictException.class)
                     .isThrownBy(() -> service.close(SCOPE, TRIP))
@@ -317,7 +317,7 @@ class TripCostServiceTest {
         void closedIsFrozen() {
             TripCost cost = estimated();
             cost.recordActual(new BigDecimal("180.00"), null, null, ACTOR);
-            when(tripCostRepository.findByTripIdAndCompanyId(TRIP, COMPANY)).thenReturn(Optional.of(cost));
+            when(tripCostStore.findByTripIdAndCompanyId(TRIP, COMPANY)).thenReturn(Optional.of(cost));
 
             assertThat(service.close(SCOPE, TRIP).closed()).isTrue();
             assertThatExceptionOfType(ConflictException.class)
@@ -336,7 +336,7 @@ class TripCostServiceTest {
         @Test
         @DisplayName("reopening something that is not closed is refused")
         void reopenOpen() {
-            when(tripCostRepository.findByTripIdAndCompanyId(TRIP, COMPANY)).thenReturn(Optional.of(estimated()));
+            when(tripCostStore.findByTripIdAndCompanyId(TRIP, COMPANY)).thenReturn(Optional.of(estimated()));
 
             assertThatExceptionOfType(ConflictException.class)
                     .isThrownBy(() -> service.reopen(SCOPE, TRIP))

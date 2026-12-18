@@ -1,5 +1,8 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.port.TransportEventStorePort;
+import com.ebim.tms.planning.application.port.TripExceptionStorePort;
+import com.ebim.tms.planning.application.port.TripStorePort;
 import com.ebim.tms.planning.domain.TransportEvent;
 import com.ebim.tms.planning.domain.TransportEventType;
 import com.ebim.tms.planning.domain.Trip;
@@ -7,9 +10,6 @@ import com.ebim.tms.planning.domain.TripException;
 import com.ebim.tms.planning.domain.TripExceptionStatus;
 import com.ebim.tms.planning.domain.TripExceptionType;
 import com.ebim.tms.planning.domain.TripStop;
-import com.ebim.tms.planning.infrastructure.TransportEventRepository;
-import com.ebim.tms.planning.infrastructure.TripExceptionRepository;
-import com.ebim.tms.planning.infrastructure.TripRepository;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ProblemTimes;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
@@ -55,20 +55,20 @@ public class TripExceptionService {
     /** The tolerance the rest of the execution module uses, and for the same reason: browser clocks. */
     private static final Duration CLOCK_SKEW_TOLERANCE = Duration.ofMinutes(5);
 
-    private final TripRepository tripRepository;
-    private final TripExceptionRepository exceptionRepository;
-    private final TransportEventRepository transportEventRepository;
+    private final TripStorePort tripStore;
+    private final TripExceptionStorePort exceptionStore;
+    private final TransportEventStorePort transportEventStore;
     private final TransportEventRecorder transportEvents;
     private final TripAlertPublisher alerts;
     private final TripViewAssembler assembler;
     private final AuditActorProvider auditActorProvider;
 
-    public TripExceptionService(TripRepository tripRepository, TripExceptionRepository exceptionRepository,
-            TransportEventRepository transportEventRepository, TransportEventRecorder transportEvents,
+    public TripExceptionService(TripStorePort tripStore, TripExceptionStorePort exceptionStore,
+            TransportEventStorePort transportEventStore, TransportEventRecorder transportEvents,
             TripAlertPublisher alerts, TripViewAssembler assembler, AuditActorProvider auditActorProvider) {
-        this.tripRepository = tripRepository;
-        this.exceptionRepository = exceptionRepository;
-        this.transportEventRepository = transportEventRepository;
+        this.tripStore = tripStore;
+        this.exceptionStore = exceptionStore;
+        this.transportEventStore = transportEventStore;
         this.transportEvents = transportEvents;
         this.alerts = alerts;
         this.assembler = assembler;
@@ -79,7 +79,7 @@ public class TripExceptionService {
     @Transactional(readOnly = true)
     public List<TransportEventView> events(CompanyScope scope, UUID tripId) {
         Trip trip = find(scope, tripId);
-        List<TransportEvent> events = transportEventRepository
+        List<TransportEvent> events = transportEventStore
                 .findByCompanyIdAndTripIdOrderByEventTimeAscRecordedAtAsc(scope.companyId(), tripId);
         return assembler.toEventViews(trip, events, scope.companyId());
     }
@@ -94,7 +94,7 @@ public class TripExceptionService {
      */
     @Transactional
     public TripDetailView report(CompanyScope scope, UUID tripId, TripExceptionRequest request) {
-        Trip trip = tripRepository.findByIdAndCompanyIdForUpdate(tripId, scope.companyId())
+        Trip trip = tripStore.findByIdAndCompanyIdForUpdate(tripId, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Trip not found."));
         requireOperated(trip);
 
@@ -122,7 +122,7 @@ public class TripExceptionService {
         }
 
         UUID actorId = auditActorProvider.requireAppUserId();
-        TripException reported = exceptionRepository.saveAndFlush(new TripException(scope.companyId(), trip.id(),
+        TripException reported = exceptionStore.saveAndFlush(new TripException(scope.companyId(), trip.id(),
                 stop == null ? null : stop.id(), type, occurredAt, actorId, notes));
 
         transportEvents.record(scope, trip.id(), stop == null ? null : stop.id(),
@@ -144,9 +144,9 @@ public class TripExceptionService {
     @Transactional
     public TripDetailView resolve(CompanyScope scope, UUID tripId, UUID exceptionId,
             TripExceptionResolutionRequest request) {
-        Trip trip = tripRepository.findByIdAndCompanyIdForUpdate(tripId, scope.companyId())
+        Trip trip = tripStore.findByIdAndCompanyIdForUpdate(tripId, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Trip not found."));
-        TripException exception = exceptionRepository.findByIdAndCompanyId(exceptionId, scope.companyId())
+        TripException exception = exceptionStore.findByIdAndCompanyId(exceptionId, scope.companyId())
                 // Checked against the trip in the path too, not only against the company: an
                 // exception id from another of this company's trips must not be resolvable through
                 // this one's URL, or the audit trail would name the wrong shipment.
@@ -164,7 +164,7 @@ public class TripExceptionService {
         }
 
         exception.resolve(occurredAt, auditActorProvider.requireAppUserId(), request.notes().trim());
-        exceptionRepository.saveAndFlush(exception);
+        exceptionStore.saveAndFlush(exception);
 
         TripStop stop = resolveStop(trip, exception.tripStopId());
         transportEvents.record(scope, trip.id(), exception.tripStopId(), TransportEventType.EXCEPTION_RESOLVED,
@@ -180,12 +180,12 @@ public class TripExceptionService {
      *
      * <p>The lookup is narrowed in SQL to this trip, this type and the open rows only, and the stop
      * and the sentence are matched in memory - see
-     * {@code TripExceptionRepository.findByCompanyIdAndTripIdAndExceptionTypeAndStatus} for why the
+     * {@code TripExceptionStorePort.findByCompanyIdAndTripIdAndExceptionTypeAndStatus} for why the
      * stop cannot be part of the query.
      */
     private Optional<TripException> findOpenRestatementOf(CompanyScope scope, Trip trip, TripStop stop,
             TripExceptionType type, String notes) {
-        return exceptionRepository
+        return exceptionStore
                 .findByCompanyIdAndTripIdAndExceptionTypeAndStatus(scope.companyId(), trip.id(), type,
                         TripExceptionStatus.OPEN)
                 .stream()
@@ -237,7 +237,7 @@ public class TripExceptionService {
     }
 
     private Trip find(CompanyScope scope, UUID tripId) {
-        return tripRepository.findByIdAndCompanyId(tripId, scope.companyId())
+        return tripStore.findByIdAndCompanyId(tripId, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Trip not found."));
     }
 

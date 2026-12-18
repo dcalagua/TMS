@@ -1,11 +1,11 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.port.TripOrderAssignmentStorePort;
+import com.ebim.tms.planning.application.port.TripStorePort;
 import com.ebim.tms.planning.domain.AssignmentStatus;
 import com.ebim.tms.planning.domain.Trip;
 import com.ebim.tms.planning.domain.TripOrderAssignment;
 import com.ebim.tms.planning.domain.TripStatus;
-import com.ebim.tms.planning.infrastructure.TripOrderAssignmentRepository;
-import com.ebim.tms.planning.infrastructure.TripRepository;
 import com.ebim.tms.shared.reference.TripEmissionSourcePort;
 import com.ebim.tms.shared.reference.TripSettlementLookupPort.TripLoad;
 import com.ebim.tms.shared.reference.VehicleCapacityReference;
@@ -19,7 +19,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,16 +36,16 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class TripEmissionSourceService implements TripEmissionSourcePort {
 
-    private final TripRepository tripRepository;
-    private final TripOrderAssignmentRepository assignmentRepository;
+    private final TripStorePort tripStore;
+    private final TripOrderAssignmentStorePort assignmentStore;
     private final TripViewAssembler assembler;
     private final VehicleLookupPort vehicleLookupPort;
 
-    public TripEmissionSourceService(TripRepository tripRepository,
-            TripOrderAssignmentRepository assignmentRepository, TripViewAssembler assembler,
+    public TripEmissionSourceService(TripStorePort tripStore,
+            TripOrderAssignmentStorePort assignmentStore, TripViewAssembler assembler,
             VehicleLookupPort vehicleLookupPort) {
-        this.tripRepository = tripRepository;
-        this.assignmentRepository = assignmentRepository;
+        this.tripStore = tripStore;
+        this.assignmentStore = assignmentStore;
         this.assembler = assembler;
         this.vehicleLookupPort = vehicleLookupPort;
     }
@@ -54,15 +53,15 @@ public class TripEmissionSourceService implements TripEmissionSourcePort {
     @Override
     @Transactional(readOnly = true)
     public Optional<TripEmissionSource> findSource(UUID tripId, UUID companyId) {
-        return tripRepository.findByIdAndCompanyId(tripId, companyId)
+        return tripStore.findByIdAndCompanyId(tripId, companyId)
                 .map(trip -> sourcesOf(List.of(trip), companyId).get(0));
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<TripEmissionSource> findInPeriod(UUID companyId, LocalDate from, LocalDate to, int limit) {
-        List<Trip> trips = tripRepository.findByCompanyIdAndPlanningDateBetweenAndStatusNotOrderByPlanningDateAscIdAsc(
-                companyId, from, to, TripStatus.CANCELLED, PageRequest.of(0, limit));
+        List<Trip> trips = tripStore.findByCompanyIdAndPlanningDateBetweenAndStatusNotOrderByPlanningDateAscIdAsc(
+                companyId, from, to, TripStatus.CANCELLED, limit);
         return trips.isEmpty() ? List.of() : sourcesOf(trips, companyId);
     }
 
@@ -72,7 +71,7 @@ public class TripEmissionSourceService implements TripEmissionSourcePort {
         Set<UUID> vehicleIds = trips.stream().map(Trip::vehicleId).filter(Objects::nonNull).collect(Collectors.toSet());
         Map<UUID, VehicleCapacityReference> vehicles = vehicleIds.isEmpty() ? Map.of()
                 : vehicleLookupPort.findAllInCompany(vehicleIds, companyId);
-        Map<UUID, List<TripOrderAssignment>> assignments = assignmentRepository
+        Map<UUID, List<TripOrderAssignment>> assignments = assignmentStore
                 .findByCompanyIdAndTripIdInAndStatus(companyId,
                         trips.stream().map(Trip::id).toList(), AssignmentStatus.ACTIVE)
                 .stream()

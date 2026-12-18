@@ -1,6 +1,6 @@
 package com.ebim.tms.settlement.infrastructure;
 
-import java.math.BigDecimal;
+import com.ebim.tms.settlement.application.port.FreightClaimQueriesPort;
 import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
@@ -15,7 +15,7 @@ import org.springframework.stereotype.Repository;
  * <p>Settlement's own tables only. Company-scoped in SQL and again by RLS for {@code tms_app}.
  */
 @Repository
-public class FreightClaimQueries {
+public class FreightClaimQueries implements FreightClaimQueriesPort {
 
     private final JdbcClient jdbc;
 
@@ -23,12 +23,8 @@ public class FreightClaimQueries {
         this.jdbc = jdbc;
     }
 
-    /** One status and currency of the company's claims: how many, how much, since when. */
-    public record StatusTotals(String status, String currency, long count, BigDecimal claimedAmount,
-            BigDecimal acceptedAmount, OffsetDateTime oldestOpenedAt) {
-    }
-
     /** Everything not yet closed or cancelled, grouped - a company holds tens of claims, not thousands. */
+    @Override
     public List<StatusTotals> activeTotals(UUID companyId) {
         return jdbc.sql("""
                 SELECT status, currency, count(*) AS claims, sum(claimed_amount) AS claimed,
@@ -46,6 +42,7 @@ public class FreightClaimQueries {
     }
 
     /** The opening time of every active claim, for the ageing buckets. */
+    @Override
     public List<OffsetDateTime> activeOpenedAt(UUID companyId) {
         return jdbc.sql("""
                 SELECT opened_at FROM tms.freight_claim
@@ -57,18 +54,10 @@ public class FreightClaimQueries {
     }
 
     /**
-     * A penalty line that recovers a claim, on a carrier document that has not been rejected.
-     *
-     * @param lineAmount negative: a penalty is a deduction (V66)
-     */
-    public record PenaltyApplication(UUID claimId, UUID invoiceId, String invoiceNumber, String invoiceStatus,
-            UUID lineId, BigDecimal lineAmount) {
-    }
-
-    /**
      * The live penalty lines referencing these claims. A rejected document recovered nothing, so its
      * lines are left out and the claim can be proposed again on the next one.
      */
+    @Override
     public List<PenaltyApplication> penaltyApplications(UUID companyId, Collection<UUID> claimIds) {
         if (claimIds.isEmpty()) {
             return List.of();

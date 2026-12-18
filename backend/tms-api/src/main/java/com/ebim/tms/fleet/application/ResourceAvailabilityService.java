@@ -1,23 +1,23 @@
 package com.ebim.tms.fleet.application;
 
+import com.ebim.tms.fleet.application.port.DriverShiftStorePort;
+import com.ebim.tms.fleet.application.port.DriverStorePort;
+import com.ebim.tms.fleet.application.port.ResourceUnavailabilityStorePort;
+import com.ebim.tms.fleet.application.port.VehicleStorePort;
 import com.ebim.tms.fleet.domain.Driver;
 import com.ebim.tms.fleet.domain.DriverShift;
 import com.ebim.tms.fleet.domain.ResourceUnavailability;
 import com.ebim.tms.fleet.domain.UnavailabilityReason;
 import com.ebim.tms.fleet.domain.Vehicle;
-import com.ebim.tms.fleet.infrastructure.DriverRepository;
-import com.ebim.tms.fleet.infrastructure.DriverShiftRepository;
-import com.ebim.tms.fleet.infrastructure.ResourceUnavailabilityRepository;
-import com.ebim.tms.fleet.infrastructure.VehicleRepository;
-import com.ebim.tms.shared.audit.AuditAction;
-import com.ebim.tms.shared.audit.AuditAggregateType;
-import com.ebim.tms.shared.audit.AuditRecorder;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
+import com.ebim.tms.shared.audit.AuditAction;
 import com.ebim.tms.shared.audit.AuditActorProvider;
-import com.ebim.tms.shared.security.CompanyScope;
+import com.ebim.tms.shared.audit.AuditAggregateType;
+import com.ebim.tms.shared.audit.AuditRecorder;
 import com.ebim.tms.shared.reference.ResourceAvailabilityPort;
 import com.ebim.tms.shared.reference.ResourceBlock;
+import com.ebim.tms.shared.security.CompanyScope;
 import java.time.DayOfWeek;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
@@ -51,20 +51,20 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ResourceAvailabilityService implements ResourceAvailabilityPort {
 
-    private final ResourceUnavailabilityRepository unavailabilityRepository;
-    private final DriverShiftRepository shiftRepository;
-    private final VehicleRepository vehicleRepository;
-    private final DriverRepository driverRepository;
+    private final ResourceUnavailabilityStorePort unavailabilityStore;
+    private final DriverShiftStorePort shiftStore;
+    private final VehicleStorePort vehicleStore;
+    private final DriverStorePort driverStore;
     private final AuditActorProvider auditActorProvider;
     private final AuditRecorder auditRecorder;
 
-    public ResourceAvailabilityService(ResourceUnavailabilityRepository unavailabilityRepository,
-            DriverShiftRepository shiftRepository, VehicleRepository vehicleRepository,
-            DriverRepository driverRepository, AuditActorProvider auditActorProvider, AuditRecorder auditRecorder) {
-        this.unavailabilityRepository = unavailabilityRepository;
-        this.shiftRepository = shiftRepository;
-        this.vehicleRepository = vehicleRepository;
-        this.driverRepository = driverRepository;
+    public ResourceAvailabilityService(ResourceUnavailabilityStorePort unavailabilityStore,
+            DriverShiftStorePort shiftStore, VehicleStorePort vehicleStore,
+            DriverStorePort driverStore, AuditActorProvider auditActorProvider, AuditRecorder auditRecorder) {
+        this.unavailabilityStore = unavailabilityStore;
+        this.shiftStore = shiftStore;
+        this.vehicleStore = vehicleStore;
+        this.driverStore = driverStore;
         this.auditActorProvider = auditActorProvider;
         this.auditRecorder = auditRecorder;
     }
@@ -77,7 +77,7 @@ public class ResourceAvailabilityService implements ResourceAvailabilityPort {
         if (vehicleId == null && driverId == null) {
             return Optional.empty();
         }
-        return unavailabilityRepository.findCovering(companyId, vehicleId, driverId, at).stream()
+        return unavailabilityStore.findCovering(companyId, vehicleId, driverId, at).stream()
                 .findFirst()
                 .map(block -> new ResourceBlock(block.isVehicleBlock() ? "vehicle" : "driver",
                         block.reason().name(), block.endsAt()));
@@ -113,7 +113,7 @@ public class ResourceAvailabilityService implements ResourceAvailabilityPort {
         }
         // An IN list may not be empty; an id no row can carry keeps the predicate valid.
         UUID none = new UUID(0L, 0L);
-        List<ResourceUnavailability> rows = unavailabilityRepository.findOverlappingAny(companyId,
+        List<ResourceUnavailability> rows = unavailabilityStore.findOverlappingAny(companyId,
                 vehicles.isEmpty() ? Set.of(none) : vehicles, drivers.isEmpty() ? Set.of(none) : drivers, from, until);
         Map<UUID, ResourceBlock> blocks = new LinkedHashMap<>();
         for (ResourceAvailabilityPort.ResourceCheck check : asked) {
@@ -133,13 +133,13 @@ public class ResourceAvailabilityService implements ResourceAvailabilityPort {
     @Transactional(readOnly = true)
     public List<ResourceUnavailability> listForVehicle(CompanyScope scope, UUID vehicleId) {
         requireVehicle(scope, vehicleId);
-        return unavailabilityRepository.findByCompanyIdAndVehicleIdOrderByStartsAtDesc(scope.companyId(), vehicleId);
+        return unavailabilityStore.findByCompanyIdAndVehicleIdOrderByStartsAtDesc(scope.companyId(), vehicleId);
     }
 
     @Transactional(readOnly = true)
     public List<ResourceUnavailability> listForDriver(CompanyScope scope, UUID driverId) {
         requireDriver(scope, driverId);
-        return unavailabilityRepository.findByCompanyIdAndDriverIdOrderByStartsAtDesc(scope.companyId(), driverId);
+        return unavailabilityStore.findByCompanyIdAndDriverIdOrderByStartsAtDesc(scope.companyId(), driverId);
     }
 
     @Transactional
@@ -203,7 +203,7 @@ public class ResourceAvailabilityService implements ResourceAvailabilityPort {
      */
     private ResourceUnavailability requireBlockOn(CompanyScope scope, UUID blockId, UUID resourceId,
             boolean vehicle) {
-        ResourceUnavailability block = unavailabilityRepository.findByIdAndCompanyId(blockId, scope.companyId())
+        ResourceUnavailability block = unavailabilityStore.findByIdAndCompanyId(blockId, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Unavailability " + blockId + " was not found."));
         UUID actual = vehicle ? block.vehicleId() : block.driverId();
         if (!resourceId.equals(actual)) {
@@ -214,7 +214,7 @@ public class ResourceAvailabilityService implements ResourceAvailabilityPort {
 
     private void release(CompanyScope scope, ResourceUnavailability block, AuditAggregateType type, UUID resourceId) {
         auditActorProvider.requireAppUserId();
-        unavailabilityRepository.delete(block);
+        unavailabilityStore.delete(block);
         auditRecorder.record(scope, type, resourceId, AuditAction.RESOURCE_RELEASED,
                 Map.of("reason", block.reason().name(), "startsAt", block.startsAt().toString(),
                         "endsAt", block.endsAt().toString()));
@@ -225,7 +225,7 @@ public class ResourceAvailabilityService implements ResourceAvailabilityPort {
     @Transactional(readOnly = true)
     public List<DriverShift> listShifts(CompanyScope scope, UUID driverId) {
         requireDriver(scope, driverId);
-        return shiftRepository.findByCompanyIdAndDriverIdOrderByDayOfWeekAsc(scope.companyId(), driverId);
+        return shiftStore.findByCompanyIdAndDriverIdOrderByDayOfWeekAsc(scope.companyId(), driverId);
     }
 
     /**
@@ -240,22 +240,22 @@ public class ResourceAvailabilityService implements ResourceAvailabilityPort {
             LocalTime endsAt) {
         requireDriver(scope, driverId);
         auditActorProvider.requireAppUserId();
-        return shiftRepository.findByCompanyIdAndDriverIdAndDayOfWeek(scope.companyId(), driverId, day.getValue())
+        return shiftStore.findByCompanyIdAndDriverIdAndDayOfWeek(scope.companyId(), driverId, day.getValue())
                 .map(existing -> {
                     existing.moveTo(startsAt, endsAt);
-                    return shiftRepository.save(existing);
+                    return shiftStore.save(existing);
                 })
-                .orElseGet(() -> shiftRepository.save(
+                .orElseGet(() -> shiftStore.save(
                         new DriverShift(scope.companyId(), driverId, day, startsAt, endsAt)));
     }
 
     @Transactional
     public void clearShift(CompanyScope scope, UUID driverId, UUID shiftId) {
-        DriverShift shift = shiftRepository.findByIdAndCompanyId(shiftId, scope.companyId())
+        DriverShift shift = shiftStore.findByIdAndCompanyId(shiftId, scope.companyId())
                 .filter(found -> found.driverId().equals(driverId))
                 .orElseThrow(() -> new ResourceNotFoundException("Shift " + shiftId + " was not found."));
         auditActorProvider.requireAppUserId();
-        shiftRepository.delete(shift);
+        shiftStore.delete(shift);
     }
 
     // ------------------------------------------------------------ internals
@@ -265,7 +265,7 @@ public class ResourceAvailabilityService implements ResourceAvailabilityPort {
         if (!endsAt.isAfter(startsAt)) {
             throw new ConflictException("An unavailability window must end after it starts.");
         }
-        unavailabilityRepository.findOverlapping(scope.companyId(), vehicleId, driverId, startsAt, endsAt).stream()
+        unavailabilityStore.findOverlapping(scope.companyId(), vehicleId, driverId, startsAt, endsAt).stream()
                 .findFirst()
                 .ifPresent(clash -> {
                     throw new ConflictException(who + " is already unavailable (" + clash.reason()
@@ -280,7 +280,7 @@ public class ResourceAvailabilityService implements ResourceAvailabilityPort {
      */
     private ResourceUnavailability saveWithOverlapBackstop(ResourceUnavailability block, String who) {
         try {
-            return unavailabilityRepository.saveAndFlush(block);
+            return unavailabilityStore.saveAndFlush(block);
         } catch (DataIntegrityViolationException e) {
             String message = String.valueOf(e.getMostSpecificCause().getMessage());
             if (message.contains("unavailability_no_overlap")) {
@@ -292,12 +292,12 @@ public class ResourceAvailabilityService implements ResourceAvailabilityPort {
     }
 
     private Vehicle requireVehicle(CompanyScope scope, UUID vehicleId) {
-        return vehicleRepository.findByIdAndCompanyId(vehicleId, scope.companyId())
+        return vehicleStore.findByIdAndCompanyId(vehicleId, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Vehicle " + vehicleId + " was not found."));
     }
 
     private Driver requireDriver(CompanyScope scope, UUID driverId) {
-        return driverRepository.findByIdAndCompanyId(driverId, scope.companyId())
+        return driverStore.findByIdAndCompanyId(driverId, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Driver " + driverId + " was not found."));
     }
 

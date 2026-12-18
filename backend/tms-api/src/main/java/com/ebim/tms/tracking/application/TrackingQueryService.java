@@ -5,15 +5,14 @@ import com.ebim.tms.shared.reference.TrackedTrip;
 import com.ebim.tms.shared.reference.TrackingReport;
 import com.ebim.tms.shared.reference.TripTrackingLookupPort;
 import com.ebim.tms.shared.security.CompanyScope;
+import com.ebim.tms.tracking.application.port.TrackingPositionStorePort;
+import com.ebim.tms.tracking.application.port.TrackingProviderPort;
 import com.ebim.tms.tracking.domain.TrackingPosition;
-import com.ebim.tms.tracking.domain.TrackingProviderPort;
-import com.ebim.tms.tracking.infrastructure.TrackingPositionRepository;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,14 +33,14 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class TrackingQueryService {
 
-    private final TrackingPositionRepository positionRepository;
+    private final TrackingPositionStorePort positionStore;
     private final TripTrackingLookupPort tripLookup;
     private final TrackingProviderPort provider;
     private final TrackingProperties properties;
 
-    public TrackingQueryService(TrackingPositionRepository positionRepository, TripTrackingLookupPort tripLookup,
+    public TrackingQueryService(TrackingPositionStorePort positionStore, TripTrackingLookupPort tripLookup,
             TrackingProviderPort provider, TrackingProperties properties) {
-        this.positionRepository = positionRepository;
+        this.positionStore = positionStore;
         this.tripLookup = tripLookup;
         this.provider = provider;
         this.properties = properties;
@@ -61,8 +60,8 @@ public class TrackingQueryService {
         TrackedTrip trip = tripLookup.findById(scope.companyId(), tripId)
                 .orElseThrow(() -> new ResourceNotFoundException("Trip " + tripId + " was not found."));
 
-        List<TrackingPosition> recent = positionRepository.findByCompanyIdAndTripIdOrderByOccurredAtDesc(
-                scope.companyId(), tripId, Limit.of(properties.trackLimit()));
+        List<TrackingPosition> recent = positionStore.findLatestForTrip(scope.companyId(), tripId,
+                properties.trackLimit());
 
         // Newest first from the index, reversed once here so every caller draws a trail in the
         // direction the vehicle travelled instead of each deciding for itself.

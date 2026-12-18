@@ -1,8 +1,7 @@
 package com.ebim.tms.masterdata.application;
 
+import com.ebim.tms.masterdata.application.port.ZoneStorePort;
 import com.ebim.tms.masterdata.domain.Zone;
-import com.ebim.tms.masterdata.infrastructure.ZoneRepository;
-import com.ebim.tms.masterdata.infrastructure.ZoneSpecifications;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.PageQuery;
 import com.ebim.tms.shared.api.PageResponse;
@@ -14,10 +13,6 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,21 +22,20 @@ public class ZoneService {
 
     private static final Set<String> SORTABLE_PROPERTIES = Set.of("code", "name", "active", "createdAt", "updatedAt");
 
-    private final ZoneRepository zoneRepository;
+    private final ZoneStorePort zoneStore;
     private final AuditActorProvider auditActorProvider;
 
-    public ZoneService(ZoneRepository zoneRepository, AuditActorProvider auditActorProvider) {
-        this.zoneRepository = zoneRepository;
+    public ZoneService(ZoneStorePort zoneStore, AuditActorProvider auditActorProvider) {
+        this.zoneStore = zoneStore;
         this.auditActorProvider = auditActorProvider;
     }
 
     @Transactional(readOnly = true)
     public PageResponse<ZoneView> list(CompanyScope scope, ZoneFilter filter, PageQuery pageQuery) {
-        var specification =
-                ZoneSpecifications.matching(scope.companyId(), filter.code(), filter.name(), filter.active());
-        Page<Zone> page = zoneRepository.findAll(specification, toPageable(pageQuery));
-        List<ZoneView> content = page.getContent().stream().map(ZoneView::from).toList();
-        return new PageResponse<>(content, pageQuery.pageNumber(), pageQuery.pageSize(), page.getTotalElements());
+        PageResponse<Zone> page = zoneStore.findPage(scope.companyId(), filter, order(pageQuery),
+                pageQuery.pageNumber(), pageQuery.pageSize());
+        List<ZoneView> content = page.content().stream().map(ZoneView::from).toList();
+        return new PageResponse<>(content, pageQuery.pageNumber(), pageQuery.pageSize(), page.totalElements());
     }
 
     @Transactional(readOnly = true)
@@ -52,7 +46,7 @@ public class ZoneService {
     @Transactional
     public ZoneView create(CompanyScope scope, ZoneRequest request) {
         String code = normalizeCode(request.code());
-        if (zoneRepository.existsByCompanyIdAndCode(scope.companyId(), code)) {
+        if (zoneStore.existsByCompanyIdAndCode(scope.companyId(), code)) {
             throw duplicateCode(code);
         }
 
@@ -66,7 +60,7 @@ public class ZoneService {
     public ZoneView update(CompanyScope scope, UUID id, ZoneRequest request) {
         Zone zone = find(scope, id);
         String code = normalizeCode(request.code());
-        if (zoneRepository.existsByCompanyIdAndCodeAndIdNot(scope.companyId(), code, id)) {
+        if (zoneStore.existsByCompanyIdAndCodeAndIdNot(scope.companyId(), code, id)) {
             throw duplicateCode(code);
         }
 
@@ -79,24 +73,24 @@ public class ZoneService {
     public ZoneView activate(CompanyScope scope, UUID id) {
         Zone zone = find(scope, id);
         zone.activate(auditActorProvider.requireAppUserId());
-        return ZoneView.from(zoneRepository.save(zone));
+        return ZoneView.from(zoneStore.save(zone));
     }
 
     @Transactional
     public ZoneView deactivate(CompanyScope scope, UUID id) {
         Zone zone = find(scope, id);
         zone.deactivate(auditActorProvider.requireAppUserId());
-        return ZoneView.from(zoneRepository.save(zone));
+        return ZoneView.from(zoneStore.save(zone));
     }
 
     private Zone find(CompanyScope scope, UUID id) {
-        return zoneRepository.findByIdAndCompanyId(id, scope.companyId())
+        return zoneStore.findByIdAndCompanyId(id, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Zone not found."));
     }
 
     private Zone saveOrConflict(Zone zone, String code) {
         try {
-            return zoneRepository.saveAndFlush(zone);
+            return zoneStore.saveAndFlush(zone);
         } catch (DataIntegrityViolationException raced) {
             throw duplicateCode(code);
         }
@@ -114,14 +108,9 @@ public class ZoneService {
         return (value == null || value.isBlank()) ? null : value.trim();
     }
 
-    private static Pageable toPageable(PageQuery pageQuery) {
+    /** The requested order (sortable properties only); by code when none was asked for. */
+    private static List<PageQuery.SortTerm> order(PageQuery pageQuery) {
         List<PageQuery.SortTerm> terms = pageQuery.sortTerms(SORTABLE_PROPERTIES);
-        Sort sort = terms.isEmpty()
-                ? Sort.by(Sort.Direction.ASC, "code")
-                : Sort.by(terms.stream()
-                        .map(term -> new Sort.Order(
-                                term.descending() ? Sort.Direction.DESC : Sort.Direction.ASC, term.property()))
-                        .toList());
-        return PageRequest.of(pageQuery.pageNumber(), pageQuery.pageSize(), sort);
+        return terms.isEmpty() ? List.of(new PageQuery.SortTerm("code", false)) : terms;
     }
 }

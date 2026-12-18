@@ -1,6 +1,6 @@
 package com.ebim.tms.planning.application;
 
-import com.ebim.tms.planning.infrastructure.OriginShipmentNumberingStore;
+import com.ebim.tms.planning.application.port.OriginShipmentNumberingStorePort;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
@@ -23,12 +23,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class OriginShipmentNumberingService {
 
-    private final OriginShipmentNumberingStore store;
+    private final OriginShipmentNumberingStorePort store;
     private final OriginLookupPort origins;
     private final CompanySettingsPort companySettings;
     private final AuditActorProvider auditActorProvider;
 
-    public OriginShipmentNumberingService(OriginShipmentNumberingStore store, OriginLookupPort origins,
+    public OriginShipmentNumberingService(OriginShipmentNumberingStorePort store, OriginLookupPort origins,
             CompanySettingsPort companySettings, AuditActorProvider auditActorProvider) {
         this.store = store;
         this.origins = origins;
@@ -88,7 +88,7 @@ public class OriginShipmentNumberingService {
         return prefix + String.format(Locale.ROOT, "%08d", value);
     }
 
-    private static OriginShipmentNumberingView toView(OriginShipmentNumberingStore.Numbering numbering) {
+    private static OriginShipmentNumberingView toView(OriginShipmentNumberingStorePort.Numbering numbering) {
         return new OriginShipmentNumberingView(numbering.originLocationId(), numbering.prefix(), numbering.lastValue(),
                 format(numbering.prefix(), numbering.lastValue() + 1));
     }

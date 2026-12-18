@@ -10,20 +10,20 @@ import static org.mockito.Mockito.when;
 
 import com.ebim.tms.planning.application.CarrierScorecardView.CarrierRow;
 import com.ebim.tms.planning.application.CarrierScorecardView.CostFigures;
-import com.ebim.tms.planning.infrastructure.CarrierScorecardQueries;
-import com.ebim.tms.planning.infrastructure.CarrierScorecardQueries.DeliveryTotals;
-import com.ebim.tms.planning.infrastructure.CarrierScorecardQueries.DocumentTotals;
-import com.ebim.tms.planning.infrastructure.CarrierScorecardQueries.ExceptionTotals;
-import com.ebim.tms.planning.infrastructure.CarrierScorecardQueries.StopTotals;
-import com.ebim.tms.planning.infrastructure.CarrierScorecardQueries.TenderTotals;
-import com.ebim.tms.planning.infrastructure.CarrierScorecardQueries.TripTotals;
-import com.ebim.tms.planning.infrastructure.CarrierScorecardQueries.TripWeight;
+import com.ebim.tms.planning.application.port.CarrierScorecardQueriesPort.DeliveryTotals;
+import com.ebim.tms.planning.application.port.CarrierScorecardQueriesPort.DocumentTotals;
+import com.ebim.tms.planning.application.port.CarrierScorecardQueriesPort.ExceptionTotals;
+import com.ebim.tms.planning.application.port.CarrierScorecardQueriesPort.StopTotals;
+import com.ebim.tms.planning.application.port.CarrierScorecardQueriesPort.TenderTotals;
+import com.ebim.tms.planning.application.port.CarrierScorecardQueriesPort.TripTotals;
+import com.ebim.tms.planning.application.port.CarrierScorecardQueriesPort.TripWeight;
+import com.ebim.tms.planning.application.port.CarrierScorecardQueriesPort;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.reference.CarrierLookupPort;
 import com.ebim.tms.shared.reference.MasterReference;
-import com.ebim.tms.shared.reference.SettlementKpiPort;
 import com.ebim.tms.shared.reference.SettlementKpiPort.CarrierSettlementTotals;
 import com.ebim.tms.shared.reference.SettlementKpiPort.SettlementKpiTotals;
+import com.ebim.tms.shared.reference.SettlementKpiPort;
 import com.ebim.tms.shared.reference.TripCostAnalyticsPort;
 import com.ebim.tms.shared.reference.TripCostFigure;
 import com.ebim.tms.shared.security.CompanyScope;
@@ -54,10 +54,10 @@ class CarrierScorecardServiceTest {
     private static final UUID CARRIER_B = UUID.nameUUIDFromBytes("scorecard-b".getBytes());
     private static final String A = CARRIER_A.toString();
     private static final String B = CARRIER_B.toString();
-    private static final String OWN = CarrierScorecardQueries.OWN_FLEET;
+    private static final String OWN = CarrierScorecardQueriesPort.OWN_FLEET;
     private static final KpiFilter FILTER = new KpiFilter(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 20));
 
-    private CarrierScorecardQueries queries;
+    private CarrierScorecardQueriesPort queries;
     private CarrierLookupPort carriers;
     private SettlementKpiPort settlement;
     private TripCostAnalyticsPort cost;
@@ -65,7 +65,7 @@ class CarrierScorecardServiceTest {
 
     @BeforeEach
     void setUp() {
-        queries = mock(CarrierScorecardQueries.class);
+        queries = mock(CarrierScorecardQueriesPort.class);
         carriers = mock(CarrierLookupPort.class);
         settlement = mock(SettlementKpiPort.class);
         cost = mock(TripCostAnalyticsPort.class);

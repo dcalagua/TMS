@@ -1,8 +1,8 @@
 package com.ebim.tms.planning.infrastructure;
 
+import com.ebim.tms.planning.application.port.TripOrderAssignmentStorePort;
 import com.ebim.tms.planning.domain.AssignmentStatus;
 import com.ebim.tms.planning.domain.TripOrderAssignment;
-import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -82,7 +82,8 @@ public interface TripOrderAssignmentRepository extends JpaRepository<TripOrderAs
             + "MAX(a.assignedStackHeightM) AS maxStackHeightM, "
             + "COUNT(a) AS orderCount "
             + "FROM TripOrderAssignment a WHERE a.tripId = :tripId AND a.status = :status")
-    TripLoad loadByTripId(@Param("tripId") UUID tripId, @Param("status") AssignmentStatus status);
+    TripOrderAssignmentStorePort.TripLoad loadByTripId(@Param("tripId") UUID tripId,
+            @Param("status") AssignmentStatus status);
 
     /** The same aggregate for a whole board, in one grouped query instead of one query per trip. */
     @Query("SELECT a.tripId AS tripId, "
@@ -93,39 +94,13 @@ public interface TripOrderAssignmentRepository extends JpaRepository<TripOrderAs
             + "MAX(a.assignedStackHeightM) AS maxStackHeightM, "
             + "COUNT(a) AS orderCount "
             + "FROM TripOrderAssignment a WHERE a.tripId IN :tripIds AND a.status = :status GROUP BY a.tripId")
-    List<TripLoadRow> loadByTripIds(
+    List<TripOrderAssignmentStorePort.TripLoadRow> loadByTripIds(
             @Param("tripIds") Collection<UUID> tripIds, @Param("status") AssignmentStatus status);
 
     /** Assigned-order counts for a page of planning runs, in one query. */
     @Query("SELECT t.planningRunId AS runId, COUNT(a) AS orderCount FROM TripOrderAssignment a "
             + "JOIN Trip t ON t.id = a.tripId "
             + "WHERE t.planningRunId IN :runIds AND a.status = :status GROUP BY t.planningRunId")
-    List<RunOrderCount> countByPlanningRunIds(
+    List<TripOrderAssignmentStorePort.RunOrderCount> countByPlanningRunIds(
             @Param("runIds") Collection<UUID> runIds, @Param("status") AssignmentStatus status);
-
-    interface TripLoad {
-        BigDecimal getWeightKg();
-
-        BigDecimal getVolumeM3();
-
-        BigDecimal getPallets();
-
-        /** Square metres of floor (V62); zero when nothing on the trip was measured. */
-        BigDecimal getFloorAreaM2();
-
-        /** The tallest stack on the trip (V62) - a MAX, never a sum; null when none was measured. */
-        BigDecimal getMaxStackHeightM();
-
-        long getOrderCount();
-    }
-
-    interface TripLoadRow extends TripLoad {
-        UUID getTripId();
-    }
-
-    interface RunOrderCount {
-        UUID getRunId();
-
-        long getOrderCount();
-    }
 }

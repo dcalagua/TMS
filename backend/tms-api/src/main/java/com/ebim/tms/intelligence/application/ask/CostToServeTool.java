@@ -1,6 +1,6 @@
 package com.ebim.tms.intelligence.application.ask;
 
-import com.ebim.tms.intelligence.application.AiToolDefinition;
+import com.ebim.tms.intelligence.domain.AiToolDefinition;
 import com.ebim.tms.settlement.application.CostToServeReportService;
 import com.ebim.tms.settlement.application.CostToServeView;
 import com.ebim.tms.shared.security.CompanyScope;

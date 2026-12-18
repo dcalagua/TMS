@@ -1,6 +1,6 @@
 package com.ebim.tms.settlement.infrastructure;
 
-import java.math.BigDecimal;
+import com.ebim.tms.settlement.application.port.CostToServeQueriesPort;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -13,36 +13,7 @@ import org.springframework.stereotype.Repository;
  * was copied onto the run and its rows when they were computed.
  */
 @Repository
-public class CostToServeQueries {
-
-    /** What the report groups by. Each maps to two fixed SQL expressions, never caller text. */
-    public enum GroupBy {
-        CUSTOMER("a.customer_label", "a.customer_label"),
-        DESTINATION("a.destination_id::text", "a.destination_label"),
-        ROUTE("r.route_id::text", "r.route_label");
-
-        private final String key;
-        private final String label;
-
-        GroupBy(String key, String label) {
-            this.key = key;
-            this.label = label;
-        }
-    }
-
-    /**
-     * One group in one currency. Weight and volume are those of the rows that received cost, so a
-     * cost per kg divides money by the kilograms that money was spread over.
-     */
-    public record GroupRow(String key, String label, String currency, long trips, long orders,
-            long unallocatedOrders, BigDecimal cost, BigDecimal weightKg, BigDecimal volumeM3) {
-    }
-
-    /** The range in one currency, over runs - so trips with no order, or none measurable, are here too. */
-    public record TotalsRow(String currency, long trips, BigDecimal cost, BigDecimal allocated,
-            long tripsNotAllocated, long unallocatedOrders, long invoiced, long actual, long estimated,
-            BigDecimal weightKg) {
-    }
+public class CostToServeQueries implements CostToServeQueriesPort {
 
     private final JdbcClient jdbcClient;
 
@@ -50,8 +21,9 @@ public class CostToServeQueries {
         this.jdbcClient = jdbcClient;
     }
 
+    @Override
     public List<GroupRow> groups(UUID companyId, LocalDate from, LocalDate to, GroupBy groupBy) {
-        String sql = "SELECT " + groupBy.key + " AS group_key, max(" + groupBy.label + ") AS group_label,"
+        String sql = "SELECT " + keyOf(groupBy) + " AS group_key, max(" + labelOf(groupBy) + ") AS group_label,"
                 + " r.currency,"
                 + " count(DISTINCT r.id) AS trips,"
                 + " count(DISTINCT a.order_id) FILTER (WHERE a.allocated_amount IS NOT NULL) AS orders,"
@@ -63,7 +35,7 @@ public class CostToServeQueries {
                 + " JOIN tms.trip_cost_allocation a ON a.run_id = r.id AND a.company_id = r.company_id"
                 + " WHERE r.company_id = :companyId AND r.superseded_at IS NULL"
                 + " AND r.service_date BETWEEN :from AND :to"
-                + " GROUP BY " + groupBy.key + ", r.currency"
+                + " GROUP BY " + keyOf(groupBy) + ", r.currency"
                 + " ORDER BY r.currency, cost DESC, group_label NULLS LAST";
         return jdbcClient.sql(sql)
                 .param("companyId", companyId)
@@ -76,6 +48,7 @@ public class CostToServeQueries {
                 .list();
     }
 
+    @Override
     public List<TotalsRow> totals(UUID companyId, LocalDate from, LocalDate to) {
         return jdbcClient.sql("""
                         SELECT r.currency,
@@ -108,5 +81,23 @@ public class CostToServeQueries {
                         rs.getLong("unallocated_orders"), rs.getLong("invoiced"), rs.getLong("actual"),
                         rs.getLong("estimated"), rs.getBigDecimal("weight_kg")))
                 .list();
+    }
+
+    /** The grouping's key, as a fixed SQL expression - never caller text. */
+    private static String keyOf(GroupBy groupBy) {
+        return switch (groupBy) {
+            case CUSTOMER -> "a.customer_label";
+            case DESTINATION -> "a.destination_id::text";
+            case ROUTE -> "r.route_id::text";
+        };
+    }
+
+    /** The grouping's label, as a fixed SQL expression. */
+    private static String labelOf(GroupBy groupBy) {
+        return switch (groupBy) {
+            case CUSTOMER -> "a.customer_label";
+            case DESTINATION -> "a.destination_label";
+            case ROUTE -> "r.route_label";
+        };
     }
 }

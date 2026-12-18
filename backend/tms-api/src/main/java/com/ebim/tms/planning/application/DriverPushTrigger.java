@@ -1,8 +1,8 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.port.DocumentDeliveryQueriesPort;
 import com.ebim.tms.planning.domain.Trip;
 import com.ebim.tms.planning.domain.TripStop;
-import com.ebim.tms.planning.infrastructure.DocumentDeliveryQueries;
 import com.ebim.tms.shared.notification.DriverPush;
 import com.ebim.tms.shared.notification.DriverPushPublisher;
 import com.ebim.tms.shared.security.CompanyScope;
@@ -29,9 +29,9 @@ import org.springframework.stereotype.Component;
 public class DriverPushTrigger {
 
     private final DriverPushPublisher publisher;
-    private final DocumentDeliveryQueries portalTrips;
+    private final DocumentDeliveryQueriesPort portalTrips;
 
-    public DriverPushTrigger(DriverPushPublisher publisher, DocumentDeliveryQueries portalTrips) {
+    public DriverPushTrigger(DriverPushPublisher publisher, DocumentDeliveryQueriesPort portalTrips) {
         this.publisher = publisher;
         this.portalTrips = portalTrips;
     }

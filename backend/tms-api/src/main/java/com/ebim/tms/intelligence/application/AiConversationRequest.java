@@ -1,5 +1,9 @@
 package com.ebim.tms.intelligence.application;
 
+import com.ebim.tms.intelligence.domain.AiEffort;
+import com.ebim.tms.intelligence.domain.AiFeatures;
+import com.ebim.tms.intelligence.domain.AiMessage;
+import com.ebim.tms.intelligence.domain.AiToolDefinition;
 import java.util.List;
 import java.util.Objects;
 

@@ -1,6 +1,6 @@
 package com.ebim.tms.settlement.infrastructure;
 
-import java.math.BigDecimal;
+import com.ebim.tms.settlement.application.port.AccrualReportQueriesPort;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -13,7 +13,7 @@ import org.springframework.stereotype.Repository;
  * settlement's own tables only, company predicate first.
  */
 @Repository
-public class AccrualReportQueries {
+public class AccrualReportQueries implements AccrualReportQueriesPort {
 
     /**
      * The balance of each accrual at the cut-off is the sum of its movements effective before it - the
@@ -53,6 +53,7 @@ public class AccrualReportQueries {
         this.jdbcClient = jdbcClient;
     }
 
+    @Override
     public List<AgingRow> aging(UUID companyId, LocalDate asOf, OffsetDateTime cutoff) {
         return jdbcClient.sql(AGING_SQL)
                 .param("companyId", companyId)
@@ -70,7 +71,4 @@ public class AccrualReportQueries {
                 .list();
     }
 
-    public record AgingRow(UUID carrierId, String currency, long accruals, BigDecimal days0To30,
-            BigDecimal days31To60, BigDecimal days61To90, BigDecimal over90, BigDecimal total) {
-    }
 }

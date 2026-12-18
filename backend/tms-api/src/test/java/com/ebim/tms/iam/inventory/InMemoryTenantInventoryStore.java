@@ -1,9 +1,9 @@
 package com.ebim.tms.iam.inventory;
 
-import com.ebim.tms.iam.inventory.application.TenantInventoryStore;
-import com.ebim.tms.iam.provisioning.domain.ProvisioningAuditEntry;
-import com.ebim.tms.iam.provisioning.domain.ProvisioningMetadata;
-import com.ebim.tms.iam.provisioning.infrastructure.InMemoryPlatformProvisioningRepository;
+import com.ebim.tms.iam.application.port.TenantInventoryStore;
+import com.ebim.tms.iam.domain.provisioning.ProvisioningAuditEntry;
+import com.ebim.tms.iam.domain.provisioning.ProvisioningMetadata;
+import com.ebim.tms.iam.infrastructure.provisioning.InMemoryPlatformProvisioningRepository;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;

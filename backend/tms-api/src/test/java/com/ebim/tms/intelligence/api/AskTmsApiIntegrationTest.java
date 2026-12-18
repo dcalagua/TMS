@@ -8,14 +8,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.ebim.tms.database.DockerAvailability;
 import com.ebim.tms.database.PostgresTestDatabase;
-import com.ebim.tms.intelligence.application.AiAssistPort;
-import com.ebim.tms.intelligence.application.AiAvailability;
 import com.ebim.tms.intelligence.application.AiConversationRequest;
-import com.ebim.tms.intelligence.application.AiMessage;
-import com.ebim.tms.intelligence.application.AiRequest;
-import com.ebim.tms.intelligence.application.AiResult;
-import com.ebim.tms.intelligence.application.AiToolCall;
-import com.ebim.tms.intelligence.application.AiTurn;
+import com.ebim.tms.intelligence.application.port.AiAssistPort;
+import com.ebim.tms.intelligence.domain.AiAvailability;
+import com.ebim.tms.intelligence.domain.AiMessage;
+import com.ebim.tms.intelligence.domain.AiRequest;
+import com.ebim.tms.intelligence.domain.AiResult;
+import com.ebim.tms.intelligence.domain.AiToolCall;
+import com.ebim.tms.intelligence.domain.AiTurn;
 import com.ebim.tms.shared.api.ApiHeaders;
 import com.ebim.tms.shared.security.TestJwts;
 import java.sql.Connection;

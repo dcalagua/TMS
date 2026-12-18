@@ -1,10 +1,9 @@
 package com.ebim.tms.fleet.application;
 
+import com.ebim.tms.fleet.application.port.CarrierStorePort;
+import com.ebim.tms.fleet.application.port.DriverStorePort;
 import com.ebim.tms.fleet.domain.Carrier;
 import com.ebim.tms.fleet.domain.Driver;
-import com.ebim.tms.fleet.infrastructure.CarrierRepository;
-import com.ebim.tms.fleet.infrastructure.DriverRepository;
-import com.ebim.tms.fleet.infrastructure.DriverSpecifications;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.PageQuery;
@@ -26,10 +25,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -52,18 +47,18 @@ public class DriverService {
     private static final Set<String> SORTABLE_PROPERTIES =
             Set.of("code", "firstName", "lastName", "licenseExpiresOn", "active", "createdAt", "updatedAt");
 
-    private final DriverRepository driverRepository;
-    private final CarrierRepository carrierRepository;
+    private final DriverStorePort driverStore;
+    private final CarrierStorePort carrierStore;
     private final AuditActorProvider auditActorProvider;
     private final AuditRecorder auditRecorder;
     /** The app login of each driver (ADR-044), answered by iam; null in a unit test built without it. */
     private final DriverLoginPort logins;
 
-    public DriverService(DriverRepository driverRepository, CarrierRepository carrierRepository,
+    public DriverService(DriverStorePort driverStore, CarrierStorePort carrierStore,
             AuditActorProvider auditActorProvider, AuditRecorder auditRecorder, DriverLoginPort logins) {
         this.logins = logins;
-        this.driverRepository = driverRepository;
-        this.carrierRepository = carrierRepository;
+        this.driverStore = driverStore;
+        this.carrierStore = carrierStore;
         this.auditActorProvider = auditActorProvider;
         this.auditRecorder = auditRecorder;
     }
@@ -71,10 +66,9 @@ public class DriverService {
     @Transactional(readOnly = true)
     public PageResponse<DriverView> list(CompanyScope scope, DriverFilter filter, PageQuery pageQuery) {
         LocalDate today = scope.today();
-        var specification = DriverSpecifications.matching(scope.companyId(), filter.code(), filter.name(),
-                filter.carrierId(), filter.licenseStatus(), today, filter.active());
-        Page<Driver> page = driverRepository.findAll(specification, toPageable(pageQuery));
-        List<Driver> drivers = page.getContent();
+        PageResponse<Driver> page = driverStore.findPage(scope.companyId(), filter, today, order(pageQuery),
+                pageQuery.pageNumber(), pageQuery.pageSize());
+        List<Driver> drivers = page.content();
 
         Map<UUID, Carrier> carriersById = carriersOf(drivers, scope);
         Map<UUID, DriverLoginPort.DriverLogin> loginsById = loginsOf(scope, drivers.stream().map(Driver::id).toList());
@@ -82,7 +76,7 @@ public class DriverService {
                 .map(driver -> DriverView.from(driver, carriersById.get(driver.carrierId()), today,
                         loginsById.get(driver.id())))
                 .toList();
-        return new PageResponse<>(content, pageQuery.pageNumber(), pageQuery.pageSize(), page.getTotalElements());
+        return new PageResponse<>(content, pageQuery.pageNumber(), pageQuery.pageSize(), page.totalElements());
     }
 
     @Transactional(readOnly = true)
@@ -137,7 +131,7 @@ public class DriverService {
     public DriverView activate(CompanyScope scope, UUID id) {
         Driver driver = find(scope, id);
         driver.activate(auditActorProvider.requireAppUserId());
-        Driver saved = driverRepository.save(driver);
+        Driver saved = driverStore.save(driver);
         auditRecorder.record(scope, AuditAggregateType.DRIVER, saved.id(), AuditAction.ACTIVATE,
                 Map.of("code", saved.code()));
         return toView(scope, saved, resolveCarrier(scope, saved.carrierId()));
@@ -154,7 +148,7 @@ public class DriverService {
     public DriverView deactivate(CompanyScope scope, UUID id) {
         Driver driver = find(scope, id);
         driver.deactivate(auditActorProvider.requireAppUserId());
-        Driver saved = driverRepository.save(driver);
+        Driver saved = driverStore.save(driver);
         auditRecorder.record(scope, AuditAggregateType.DRIVER, saved.id(), AuditAction.DEACTIVATE,
                 Map.of("code", saved.code()));
         return toView(scope, saved, resolveCarrier(scope, saved.carrierId()));
@@ -177,7 +171,7 @@ public class DriverService {
     }
 
     private Driver find(CompanyScope scope, UUID id) {
-        return driverRepository.findByIdAndCompanyId(id, scope.companyId())
+        return driverStore.findByIdAndCompanyId(id, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Driver not found."));
     }
 
@@ -186,14 +180,14 @@ public class DriverService {
         if (carrierId == null) {
             return null;
         }
-        return carrierRepository.findByIdAndCompanyId(carrierId, scope.companyId())
+        return carrierStore.findByIdAndCompanyId(carrierId, scope.companyId())
                 .orElseThrow(() -> new InvalidRequestException("carrierId does not reference a carrier in this company."));
     }
 
     private Carrier resolveCarrier(CompanyScope scope, UUID carrierId) {
         return carrierId == null
                 ? null
-                : carrierRepository.findByIdAndCompanyId(carrierId, scope.companyId()).orElse(null);
+                : carrierStore.findByIdAndCompanyId(carrierId, scope.companyId()).orElse(null);
     }
 
     /** One batched lookup per page - see {@code VehicleService.loadByIds} for the same rule. */
@@ -206,7 +200,7 @@ public class DriverService {
         if (carrierIds.isEmpty()) {
             return byId;
         }
-        for (Carrier carrier : carrierRepository.findByIdInAndCompanyId(carrierIds, scope.companyId())) {
+        for (Carrier carrier : carrierStore.findByIdInAndCompanyId(carrierIds, scope.companyId())) {
             byId.put(carrier.id(), carrier);
         }
         return byId;
@@ -231,22 +225,22 @@ public class DriverService {
 
     private boolean duplicateCode(CompanyScope scope, String code, UUID excludedId) {
         return excludedId == null
-                ? driverRepository.existsByCompanyIdAndCode(scope.companyId(), code)
-                : driverRepository.existsByCompanyIdAndCodeAndIdNot(scope.companyId(), code, excludedId);
+                ? driverStore.existsByCompanyIdAndCode(scope.companyId(), code)
+                : driverStore.existsByCompanyIdAndCodeAndIdNot(scope.companyId(), code, excludedId);
     }
 
     private boolean duplicateDocument(CompanyScope scope, Normalized values, UUID excludedId) {
         return excludedId == null
-                ? driverRepository.existsByCompanyIdAndDocumentTypeAndDocumentNumber(
+                ? driverStore.existsByCompanyIdAndDocumentTypeAndDocumentNumber(
                         scope.companyId(), values.documentType(), values.documentNumber())
-                : driverRepository.existsByCompanyIdAndDocumentTypeAndDocumentNumberAndIdNot(
+                : driverStore.existsByCompanyIdAndDocumentTypeAndDocumentNumberAndIdNot(
                         scope.companyId(), values.documentType(), values.documentNumber(), excludedId);
     }
 
     private boolean duplicateLicense(CompanyScope scope, String licenseNumber, UUID excludedId) {
         return excludedId == null
-                ? driverRepository.existsByCompanyIdAndLicenseNumber(scope.companyId(), licenseNumber)
-                : driverRepository.existsByCompanyIdAndLicenseNumberAndIdNot(
+                ? driverStore.existsByCompanyIdAndLicenseNumber(scope.companyId(), licenseNumber)
+                : driverStore.existsByCompanyIdAndLicenseNumberAndIdNot(
                         scope.companyId(), licenseNumber, excludedId);
     }
 
@@ -257,7 +251,7 @@ public class DriverService {
      */
     private Driver saveOrConflict(CompanyScope scope, Driver driver, Normalized values) {
         try {
-            return driverRepository.saveAndFlush(driver);
+            return driverStore.saveAndFlush(driver);
         } catch (DataIntegrityViolationException raced) {
             UUID id = driver.id();
             if (duplicateCode(scope, values.code(), id)) {
@@ -307,14 +301,13 @@ public class DriverService {
     }
 
     /** Surname first by default: a driver list is read the way a manifest is. */
-    private static Pageable toPageable(PageQuery pageQuery) {
+    /** The requested order (sortable properties only); by lastName, firstName when none was asked for. */
+    private static List<PageQuery.SortTerm> order(PageQuery pageQuery) {
         List<PageQuery.SortTerm> terms = pageQuery.sortTerms(SORTABLE_PROPERTIES);
-        Sort sort = terms.isEmpty()
-                ? Sort.by(Sort.Order.asc("lastName"), Sort.Order.asc("firstName"))
-                : Sort.by(terms.stream()
-                        .map(term -> new Sort.Order(
-                                term.descending() ? Sort.Direction.DESC : Sort.Direction.ASC, term.property()))
-                        .toList());
-        return PageRequest.of(pageQuery.pageNumber(), pageQuery.pageSize(), sort);
+        return terms.isEmpty()
+                ? List.of(
+                        new PageQuery.SortTerm("lastName", false),
+                        new PageQuery.SortTerm("firstName", false))
+                : terms;
     }
 }

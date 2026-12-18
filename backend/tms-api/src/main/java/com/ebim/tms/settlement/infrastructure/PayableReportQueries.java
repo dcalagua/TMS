@@ -1,6 +1,6 @@
 package com.ebim.tms.settlement.infrastructure;
 
-import java.math.BigDecimal;
+import com.ebim.tms.settlement.application.port.PayableReportQueriesPort;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -21,7 +21,7 @@ import org.springframework.stereotype.Repository;
  * them through {@code CarrierLookupPort}.
  */
 @Repository
-public class PayableReportQueries {
+public class PayableReportQueries implements PayableReportQueriesPort {
 
     /** Every status an authorised document can be in ({@code InvoiceStatus.AUTHORISED}). */
     private static final String AUTHORISED = "('APPROVED', 'EXPORTED', 'SCHEDULED', 'PARTIALLY_PAID', 'PAID', 'ON_HOLD')";
@@ -91,24 +91,13 @@ public class PayableReportQueries {
              ORDER BY currency
             """;
 
-    public record AgingRow(UUID carrierId, String currency, String bucket, BigDecimal amount, long invoices) {
-    }
-
-    public record DueRow(UUID invoiceId, String invoiceNumber, UUID carrierId, String currency, String status,
-            LocalDate invoiceDate, LocalDate dueDate, BigDecimal paidAmount, BigDecimal payableAmount,
-            BigDecimal openBalance) {
-    }
-
-    public record SummaryRow(String currency, long overdueCount, BigDecimal overdueAmount, long dueSoonCount,
-            BigDecimal dueSoonAmount) {
-    }
-
     private final JdbcClient jdbcClient;
 
     public PayableReportQueries(JdbcClient jdbcClient) {
         this.jdbcClient = jdbcClient;
     }
 
+    @Override
     public List<AgingRow> aging(UUID companyId, LocalDate asOf) {
         return jdbcClient.sql(AGING_SQL)
                 .param("companyId", companyId)
@@ -118,6 +107,7 @@ public class PayableReportQueries {
                 .list();
     }
 
+    @Override
     public List<DueRow> due(UUID companyId, LocalDate until, UUID carrierId, int limit) {
         return jdbcClient.sql(DUE_SQL)
                 .param("companyId", companyId)
@@ -132,6 +122,7 @@ public class PayableReportQueries {
                 .list();
     }
 
+    @Override
     public List<SummaryRow> summary(UUID companyId, LocalDate today, LocalDate until) {
         return jdbcClient.sql(SUMMARY_SQL)
                 .param("companyId", companyId)

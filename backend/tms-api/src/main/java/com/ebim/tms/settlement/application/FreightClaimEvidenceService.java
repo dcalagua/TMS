@@ -1,10 +1,10 @@
 package com.ebim.tms.settlement.application;
 
 import com.ebim.tms.settlement.application.FreightClaimViews.ClaimDetail;
+import com.ebim.tms.settlement.application.port.FreightClaimEvidenceStorePort;
+import com.ebim.tms.settlement.application.port.FreightClaimStorePort;
 import com.ebim.tms.settlement.domain.FreightClaim;
 import com.ebim.tms.settlement.domain.FreightClaimEvidence;
-import com.ebim.tms.settlement.infrastructure.FreightClaimEvidenceRepository;
-import com.ebim.tms.settlement.infrastructure.FreightClaimRepository;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
 import com.ebim.tms.shared.audit.AuditAction;
@@ -36,20 +36,20 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class FreightClaimEvidenceService {
 
-    private final FreightClaimRepository claimRepository;
-    private final FreightClaimEvidenceRepository evidenceRepository;
+    private final FreightClaimStorePort claimStore;
+    private final FreightClaimEvidenceStorePort evidenceStore;
     private final FreightClaimService claimService;
     private final EvidenceStoragePort storage;
     private final EvidenceStorageProperties properties;
     private final AuditActorProvider auditActorProvider;
     private final AuditRecorder auditRecorder;
 
-    public FreightClaimEvidenceService(FreightClaimRepository claimRepository,
-            FreightClaimEvidenceRepository evidenceRepository, FreightClaimService claimService,
+    public FreightClaimEvidenceService(FreightClaimStorePort claimStore,
+            FreightClaimEvidenceStorePort evidenceStore, FreightClaimService claimService,
             EvidenceStoragePort storage, EvidenceStorageProperties properties, AuditActorProvider auditActorProvider,
             AuditRecorder auditRecorder) {
-        this.claimRepository = claimRepository;
-        this.evidenceRepository = evidenceRepository;
+        this.claimStore = claimStore;
+        this.evidenceStore = evidenceStore;
         this.claimService = claimService;
         this.storage = storage;
         this.properties = properties;
@@ -60,7 +60,7 @@ public class FreightClaimEvidenceService {
     @Transactional
     public ClaimDetail attach(CompanyScope scope, UUID claimId, String description, ClaimEvidenceFile upload) {
         UUID actor = auditActorProvider.requireAppUserId();
-        FreightClaim claim = claimRepository.findByIdAndCompanyId(claimId, scope.companyId())
+        FreightClaim claim = claimStore.findByIdAndCompanyId(claimId, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Claim not found."));
         claim.requireAcceptsEvidence();
         String contentType = requireAcceptedType(upload);
@@ -75,7 +75,7 @@ public class FreightClaimEvidenceService {
         } catch (IOException unreadable) {
             throw new InvalidRequestException("The uploaded file could not be read. Try uploading it again.");
         }
-        FreightClaimEvidence evidence = evidenceRepository.saveAndFlush(new FreightClaimEvidence(scope.companyId(),
+        FreightClaimEvidence evidence = evidenceStore.saveAndFlush(new FreightClaimEvidence(scope.companyId(),
                 claim.id(), stored.storageKey(), contentType, stored.sizeBytes(), stored.checksumSha256(),
                 upload.fileName(), caption, actor));
 
@@ -93,7 +93,7 @@ public class FreightClaimEvidenceService {
     @Transactional(readOnly = true)
     public ClaimEvidenceFile download(CompanyScope scope, UUID claimId, UUID evidenceId) {
         FreightClaim claim = claimService.find(scope, claimId);
-        FreightClaimEvidence evidence = evidenceRepository.findByIdAndCompanyId(evidenceId, scope.companyId())
+        FreightClaimEvidence evidence = evidenceStore.findByIdAndCompanyId(evidenceId, scope.companyId())
                 .filter(found -> found.freightClaimId().equals(claim.id()))
                 .orElseThrow(() -> new ResourceNotFoundException("Evidence not found on this claim."));
         StoredObjectContent content = storage.open(scope.companyId(), evidence.storageKey());

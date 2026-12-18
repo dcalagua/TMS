@@ -1,13 +1,13 @@
 package com.ebim.tms.settlement.application;
 
+import com.ebim.tms.settlement.application.port.GlAccountMappingStorePort;
 import com.ebim.tms.settlement.domain.GlAccountMapping;
 import com.ebim.tms.settlement.domain.GlScopeType;
-import com.ebim.tms.settlement.infrastructure.GlAccountMappingRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
-import com.ebim.tms.shared.audit.AuditActorProvider;
 import com.ebim.tms.shared.audit.AuditAction;
+import com.ebim.tms.shared.audit.AuditActorProvider;
 import com.ebim.tms.shared.audit.AuditAggregateType;
 import com.ebim.tms.shared.audit.AuditRecorder;
 import com.ebim.tms.shared.reference.MasterReference;
@@ -34,16 +34,16 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class GlAccountMappingService {
 
-    private final GlAccountMappingRepository repository;
+    private final GlAccountMappingStorePort mappingStore;
     private final OriginLookupPort originLookupPort;
     private final RouteTemplateLookupPort routeLookupPort;
     private final AuditActorProvider auditActorProvider;
     private final AuditRecorder auditRecorder;
 
-    public GlAccountMappingService(GlAccountMappingRepository repository, OriginLookupPort originLookupPort,
+    public GlAccountMappingService(GlAccountMappingStorePort mappingStore, OriginLookupPort originLookupPort,
             RouteTemplateLookupPort routeLookupPort, AuditActorProvider auditActorProvider,
             AuditRecorder auditRecorder) {
-        this.repository = repository;
+        this.mappingStore = mappingStore;
         this.originLookupPort = originLookupPort;
         this.routeLookupPort = routeLookupPort;
         this.auditActorProvider = auditActorProvider;
@@ -52,7 +52,7 @@ public class GlAccountMappingService {
 
     @Transactional(readOnly = true)
     public List<GlAccountMappingView> list(CompanyScope scope, boolean includeInactive) {
-        List<GlAccountMapping> mappings = repository.findByCompanyIdOrderByConceptAscScopeTypeAscCreatedAtAsc(
+        List<GlAccountMapping> mappings = mappingStore.findByCompanyIdOrderByConceptAscScopeTypeAscCreatedAtAsc(
                 scope.companyId()).stream().filter(mapping -> includeInactive || mapping.active()).toList();
         Map<UUID, String> names = scopeNames(scope, mappings);
         return mappings.stream().map(mapping -> GlAccountMappingView.of(mapping, names.get(mapping.scopeId()))).toList();
@@ -73,7 +73,7 @@ public class GlAccountMappingService {
                 scopeType,
                 request.scopeId(), request.accountCode().trim(), blankToNull(request.costCenterCode()), actorId);
         try {
-            mapping = repository.saveAndFlush(mapping);
+            mapping = mappingStore.saveAndFlush(mapping);
         } catch (DataIntegrityViolationException e) {
             if (String.valueOf(e.getMostSpecificCause().getMessage()).contains("uq_gl_account_mapping_active_scope")) {
                 throw new ConflictException("There is already an active " + request.concept()
@@ -101,7 +101,7 @@ public class GlAccountMappingService {
         }
         String before = mapping.accountCode() + "/" + Objects.toString(mapping.costCenterCode(), "");
         mapping.change(request.accountCode().trim(), blankToNull(request.costCenterCode()), actorId);
-        mapping = repository.saveAndFlush(mapping);
+        mapping = mappingStore.saveAndFlush(mapping);
         audit(scope, mapping, "changed", before);
         return view(scope, mapping);
     }
@@ -112,7 +112,7 @@ public class GlAccountMappingService {
         GlAccountMapping mapping = load(scope, id);
         if (mapping.active()) {
             mapping.deactivate(actorId);
-            mapping = repository.saveAndFlush(mapping);
+            mapping = mappingStore.saveAndFlush(mapping);
             audit(scope, mapping, "retired", null);
         }
         return view(scope, mapping);
@@ -131,7 +131,7 @@ public class GlAccountMappingService {
     }
 
     private GlAccountMapping load(CompanyScope scope, UUID id) {
-        return repository.findByIdAndCompanyId(id, scope.companyId())
+        return mappingStore.findByIdAndCompanyId(id, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("GL account mapping not found."));
     }
 

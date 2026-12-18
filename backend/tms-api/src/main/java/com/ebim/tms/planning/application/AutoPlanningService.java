@@ -3,10 +3,10 @@ package com.ebim.tms.planning.application;
 import com.ebim.tms.planning.application.PlanningProposal.ProposedTrip;
 import com.ebim.tms.planning.application.PlanningProposal.UnplannedOrder;
 import com.ebim.tms.planning.application.PlanningProposal.UnplannedReason;
+import com.ebim.tms.planning.application.port.PlanningRunStorePort;
+import com.ebim.tms.planning.application.port.TripStorePort;
 import com.ebim.tms.planning.domain.PlanningRun;
 import com.ebim.tms.planning.domain.TripStatus;
-import com.ebim.tms.planning.infrastructure.PlanningRunRepository;
-import com.ebim.tms.planning.infrastructure.TripRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.PageQuery;
@@ -17,21 +17,21 @@ import com.ebim.tms.shared.audit.AuditActorProvider;
 import com.ebim.tms.shared.audit.AuditAggregateType;
 import com.ebim.tms.shared.audit.AuditRecorder;
 import com.ebim.tms.shared.reference.DestinationLookupPort;
+import com.ebim.tms.shared.reference.FleetCompliancePort;
 import com.ebim.tms.shared.reference.GeoPoint;
 import com.ebim.tms.shared.reference.MasterReference;
-import com.ebim.tms.shared.reference.RoutingPort;
+import com.ebim.tms.shared.reference.OrderGeometryProfile;
 import com.ebim.tms.shared.reference.OrderPlanningPort;
 import com.ebim.tms.shared.reference.OriginLookupPort;
-import com.ebim.tms.shared.reference.OrderGeometryProfile;
 import com.ebim.tms.shared.reference.PlannableOrder;
-import com.ebim.tms.shared.reference.StopServicePort;
 import com.ebim.tms.shared.reference.PlannableOrderQuery;
 import com.ebim.tms.shared.reference.RouteTemplate;
 import com.ebim.tms.shared.reference.RouteTemplateLookupPort;
+import com.ebim.tms.shared.reference.RoutingPort;
 import com.ebim.tms.shared.reference.ServiceCalendarPort;
+import com.ebim.tms.shared.reference.StopServicePort;
 import com.ebim.tms.shared.reference.VehicleCapacityReference;
 import com.ebim.tms.shared.reference.VehicleLookupPort;
-import com.ebim.tms.shared.reference.FleetCompliancePort;
 import com.ebim.tms.shared.security.CompanyScope;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -80,8 +80,8 @@ public class AutoPlanningService {
      */
     static final int MAX_ORDERS_PER_RUN = 1000;
 
-    private final PlanningRunRepository planningRunRepository;
-    private final TripRepository tripRepository;
+    private final PlanningRunStorePort planningRunStore;
+    private final TripStorePort tripStore;
     private final TripService tripService;
     private final PlanningEngines engines;
     private final PlanningTravelResolver travelResolver;
@@ -99,7 +99,7 @@ public class AutoPlanningService {
     /** Each destination's service time: what a stop costs the shift besides the drive to it. */
     private final StopServicePort stopServicePort;
 
-    public AutoPlanningService(PlanningRunRepository planningRunRepository, TripRepository tripRepository,
+    public AutoPlanningService(PlanningRunStorePort planningRunStore, TripStorePort tripStore,
             TripService tripService, PlanningEngines engines, RoutingPort routingPort,
             DestinationLookupPort destinationLookupPort, OriginLookupPort originLookupPort,
             OrderPlanningPort orderPlanningPort,
@@ -110,8 +110,8 @@ public class AutoPlanningService {
         this.fleetCompliancePort = fleetCompliancePort;
         this.stopServicePort = stopServicePort;
         this.proposalPricer = proposalPricer;
-        this.planningRunRepository = planningRunRepository;
-        this.tripRepository = tripRepository;
+        this.planningRunStore = planningRunStore;
+        this.tripStore = tripStore;
         this.tripService = tripService;
         this.engines = engines;
         // One resolver for automatic planning, the engine comparison and the fleet simulator, so the
@@ -472,7 +472,7 @@ public class AutoPlanningService {
      */
     private List<VehicleCapacityReference> loadFreeVehicles(CompanyScope scope, PlanningRun run) {
         return vehicleLookupPort.findAssignableInCompany(scope.companyId()).stream()
-                .filter(vehicle -> !tripRepository.existsByCompanyIdAndVehicleIdAndPlanningDateAndStatusNot(
+                .filter(vehicle -> !tripStore.existsByCompanyIdAndVehicleIdAndPlanningDateAndStatusNot(
                         scope.companyId(), vehicle.id(), run.planningDate(), TripStatus.CANCELLED))
                 // V72: a truck whose blocking paper has expired by the planning date would be refused by
                 // TripService when the proposal is applied - so it is not offered to the engine at all.
@@ -482,7 +482,7 @@ public class AutoPlanningService {
     }
 
     private PlanningRun requireDraftRun(CompanyScope scope, UUID runId) {
-        PlanningRun run = planningRunRepository.findByIdAndCompanyId(runId, scope.companyId())
+        PlanningRun run = planningRunStore.findByIdAndCompanyId(runId, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Planning run not found."));
         if (!run.isDraft()) {
             throw new ConflictException("Only a draft planning run can be planned automatically.");

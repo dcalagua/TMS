@@ -3,7 +3,6 @@ package com.ebim.tms.intelligence.application.hub;
 import com.ebim.tms.costing.application.OwnFleetCostProfileService;
 import com.ebim.tms.costing.application.OwnFleetCostProfileView;
 import com.ebim.tms.costing.application.OwnFleetProfileState;
-import com.ebim.tms.intelligence.application.AiFeatures;
 import com.ebim.tms.intelligence.application.hub.AiValueCalculator.AiReadDay;
 import com.ebim.tms.intelligence.application.hub.AiValueCalculator.OptimizationDay;
 import com.ebim.tms.intelligence.application.hub.AiValueCalculator.RecoveryBucket;
@@ -12,6 +11,9 @@ import com.ebim.tms.intelligence.application.hub.AiValueCalculator.SatisfactionT
 import com.ebim.tms.intelligence.application.hub.AiValueViews.CostPerKmSource;
 import com.ebim.tms.intelligence.application.hub.AiValueViews.CostPerKmView;
 import com.ebim.tms.intelligence.application.hub.AiValueViews.ValueReportView;
+import com.ebim.tms.intelligence.application.port.AiHubSettingsStore;
+import com.ebim.tms.intelligence.application.port.AiUsageStatistics;
+import com.ebim.tms.intelligence.domain.AiFeatures;
 import com.ebim.tms.orders.application.DeliverySurveyReportService;
 import com.ebim.tms.orders.application.DeliverySurveySummaryView;
 import com.ebim.tms.planning.application.SequenceSavingsService;

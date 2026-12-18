@@ -1,7 +1,7 @@
 package com.ebim.tms.intelligence.infrastructure;
 
-import com.ebim.tms.intelligence.application.delayrisk.DelayRiskModel;
-import com.ebim.tms.intelligence.application.delayrisk.DelayRiskModelStore;
+import com.ebim.tms.intelligence.application.port.DelayRiskModelStore;
+import com.ebim.tms.intelligence.domain.delayrisk.DelayRiskModel;
 import java.sql.Timestamp;
 import java.util.List;
 import java.util.Optional;

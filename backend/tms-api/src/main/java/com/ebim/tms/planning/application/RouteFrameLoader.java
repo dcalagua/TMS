@@ -1,11 +1,11 @@
 package com.ebim.tms.planning.application;
 
 import com.ebim.tms.planning.application.EnRoutePlanner.StopState;
+import com.ebim.tms.planning.application.port.PlanningRunStorePort;
 import com.ebim.tms.planning.domain.PlanningRun;
 import com.ebim.tms.planning.domain.Trip;
 import com.ebim.tms.planning.domain.TripStatus;
 import com.ebim.tms.planning.domain.TripStop;
-import com.ebim.tms.planning.infrastructure.PlanningRunRepository;
 import com.ebim.tms.shared.reference.DestinationLookupPort;
 import com.ebim.tms.shared.reference.GeoPoint;
 import com.ebim.tms.shared.reference.LatestPositionPort;
@@ -44,7 +44,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class RouteFrameLoader {
 
-    private final PlanningRunRepository planningRunRepository;
+    private final PlanningRunStorePort planningRunStore;
     private final RoutingPort routingPort;
     private final StopServicePort stopServicePort;
     private final LocationTimeZonePort timeZonePort;
@@ -55,11 +55,11 @@ public class RouteFrameLoader {
     private final Clock clock;
 
     @SuppressWarnings("java:S107")
-    public RouteFrameLoader(PlanningRunRepository planningRunRepository, RoutingPort routingPort,
+    public RouteFrameLoader(PlanningRunStorePort planningRunStore, RoutingPort routingPort,
             StopServicePort stopServicePort, LocationTimeZonePort timeZonePort, OriginLookupPort originLookupPort,
             DestinationLookupPort destinationLookupPort, LatestPositionPort positions,
             DynamicPlanningProperties properties, Clock clock) {
-        this.planningRunRepository = planningRunRepository;
+        this.planningRunStore = planningRunStore;
         this.routingPort = routingPort;
         this.stopServicePort = stopServicePort;
         this.timeZonePort = timeZonePort;
@@ -85,7 +85,7 @@ public class RouteFrameLoader {
 
     /** The run's origin, or null for a run that has none. */
     MasterReference originOf(CompanyScope scope, Trip trip) {
-        UUID originId = planningRunRepository.findByIdAndCompanyId(trip.planningRunId(), scope.companyId())
+        UUID originId = planningRunStore.findByIdAndCompanyId(trip.planningRunId(), scope.companyId())
                 .map(PlanningRun::originId).orElse(null);
         return originId == null ? null
                 : originLookupPort.findAllInCompany(Set.of(originId), scope.companyId()).get(originId);

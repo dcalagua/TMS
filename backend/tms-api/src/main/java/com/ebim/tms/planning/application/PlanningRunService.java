@@ -1,5 +1,8 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.port.PlanningRunStorePort;
+import com.ebim.tms.planning.application.port.TripOrderAssignmentStorePort;
+import com.ebim.tms.planning.application.port.TripStorePort;
 import com.ebim.tms.planning.domain.AssignmentStatus;
 import com.ebim.tms.planning.domain.PlanningRun;
 import com.ebim.tms.planning.domain.PlanningRunStatus;
@@ -7,10 +10,6 @@ import com.ebim.tms.planning.domain.ShipmentEventType;
 import com.ebim.tms.planning.domain.Trip;
 import com.ebim.tms.planning.domain.TripOrderAssignment;
 import com.ebim.tms.planning.domain.TripStatus;
-import com.ebim.tms.planning.infrastructure.PlanningRunRepository;
-import com.ebim.tms.planning.infrastructure.PlanningRunSpecifications;
-import com.ebim.tms.planning.infrastructure.TripOrderAssignmentRepository;
-import com.ebim.tms.planning.infrastructure.TripRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.PageQuery;
@@ -41,10 +40,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -66,9 +61,9 @@ public class PlanningRunService {
             Set.of("planNumber", "planningDate", "status", "createdAt", "updatedAt");
 
     private final Clock clock;
-    private final PlanningRunRepository planningRunRepository;
-    private final TripRepository tripRepository;
-    private final TripOrderAssignmentRepository assignmentRepository;
+    private final PlanningRunStorePort planningRunStore;
+    private final TripStorePort tripStore;
+    private final TripOrderAssignmentStorePort assignmentStore;
     private final ShipmentEventPublisher events;
     private final TripAssignmentService assignments;
     private final OriginLookupPort originLookupPort;
@@ -84,8 +79,8 @@ public class PlanningRunService {
     /** V98 (ADR-046): a confirmed trip takes the open collection tasks of its stops. */
     private final CollectionTaskService collectionTasks;
 
-    public PlanningRunService(PlanningRunRepository planningRunRepository, TripRepository tripRepository,
-            TripOrderAssignmentRepository assignmentRepository, ShipmentEventPublisher events,
+    public PlanningRunService(PlanningRunStorePort planningRunStore, TripStorePort tripStore,
+            TripOrderAssignmentStorePort assignmentStore, ShipmentEventPublisher events,
             TripAssignmentService assignments, OriginLookupPort originLookupPort,
             DestinationLookupPort destinationLookupPort, OrderPlanningPort orderPlanningPort,
             VehicleLookupPort vehicleLookupPort, PlanningCapacityService capacityService,
@@ -94,9 +89,9 @@ public class PlanningRunService {
             CollectionTaskService collectionTasks) {
         this.collectionTasks = collectionTasks;
         this.clock = clock;
-        this.planningRunRepository = planningRunRepository;
-        this.tripRepository = tripRepository;
-        this.assignmentRepository = assignmentRepository;
+        this.planningRunStore = planningRunStore;
+        this.tripStore = tripStore;
+        this.assignmentStore = assignmentStore;
         this.events = events;
         this.assignments = assignments;
         this.originLookupPort = originLookupPort;
@@ -133,10 +128,9 @@ public class PlanningRunService {
 
     @Transactional(readOnly = true)
     public PageResponse<PlanningRunView> list(CompanyScope scope, PlanningRunFilter filter, PageQuery pageQuery) {
-        var specification = PlanningRunSpecifications.matching(scope.companyId(), filter.planNumber(),
-                filter.originId(), filter.planningDateFrom(), filter.planningDateTo(), filter.status());
-        Page<PlanningRun> page = planningRunRepository.findAll(specification, toPageable(pageQuery));
-        List<PlanningRun> runs = page.getContent();
+        PageResponse<PlanningRun> page = planningRunStore.findPage(scope.companyId(), filter, order(pageQuery),
+                pageQuery.pageNumber(), pageQuery.pageSize());
+        List<PlanningRun> runs = page.content();
 
         Map<UUID, MasterReference> origins = originLookupPort.findAllInCompany(
                 runs.stream().map(PlanningRun::originId).collect(Collectors.toSet()), scope.companyId());
@@ -148,7 +142,7 @@ public class PlanningRunService {
                 .map(run -> PlanningRunView.from(run, origins.get(run.originId()),
                         tripCounts.getOrDefault(run.id(), 0L), orderCounts.getOrDefault(run.id(), 0L)))
                 .toList();
-        return new PageResponse<>(content, pageQuery.pageNumber(), pageQuery.pageSize(), page.getTotalElements());
+        return new PageResponse<>(content, pageQuery.pageNumber(), pageQuery.pageSize(), page.totalElements());
     }
 
     @Transactional(readOnly = true)
@@ -161,7 +155,7 @@ public class PlanningRunService {
         MasterReference origin = originLookupPort.findActiveInCompany(request.originId(), scope.companyId())
                 .orElseThrow(() -> new InvalidRequestException(
                         "originId does not reference an active origin in this company."));
-        if (planningRunRepository.existsByCompanyIdAndOriginIdAndPlanningDateAndStatus(
+        if (planningRunStore.existsByCompanyIdAndOriginIdAndPlanningDateAndStatus(
                 scope.companyId(), request.originId(), request.planningDate(), PlanningRunStatus.DRAFT)) {
             throw openRunConflict(origin, request);
         }
@@ -186,7 +180,7 @@ public class PlanningRunService {
         PlanningRun run = requireDraft(find(scope, id));
         requireCurrentVersion(run, request.version());
 
-        List<Trip> plannedTrips = tripRepository.findByPlanningRunIdOrderByTripNumberAsc(run.id()).stream()
+        List<Trip> plannedTrips = tripStore.findByPlanningRunIdOrderByTripNumberAsc(run.id()).stream()
                 .filter(trip -> trip.status() != TripStatus.CANCELLED)
                 .toList();
         if (plannedTrips.isEmpty()) {
@@ -222,7 +216,7 @@ public class PlanningRunService {
 
         UUID actorId = auditActorProvider.requireAppUserId();
         String reason = blankToNull(request.reason());
-        List<Trip> openTrips = tripRepository.findByPlanningRunIdOrderByTripNumberAsc(run.id()).stream()
+        List<Trip> openTrips = tripStore.findByPlanningRunIdOrderByTripNumberAsc(run.id()).stream()
                 .filter(trip -> trip.status() != TripStatus.CANCELLED)
                 .toList();
         Map<UUID, Trip> locked = lockTrips(scope, openTrips);
@@ -230,7 +224,7 @@ public class PlanningRunService {
             Trip trip = locked.get(unlocked.id());
             assignments.releaseAll(trip, reason == null ? "Planning run cancelled" : reason, actorId);
             trip.cancel(reason, actorId);
-            tripRepository.saveAndFlush(trip);
+            tripStore.saveAndFlush(trip);
         }
 
         run.cancel(reason, actorId);
@@ -246,7 +240,7 @@ public class PlanningRunService {
      * <p>The order is the contract, not an implementation detail: {@code TripService.moveOrder}
      * locks its two trips by id for the same reason, and a run-wide operation that locked by trip
      * number instead would produce the classic ABBA deadlock against a concurrent move between
-     * the same two trips. See {@code TripRepository.findByIdAndCompanyIdForUpdate} and
+     * the same two trips. See {@code TripStorePort.findByIdAndCompanyIdForUpdate} and
      * {@code docs/domain/PLANNING_MANUAL_V1.md}, "Concurrency".
      *
      * @return the locked, managed trips by id, so callers can still iterate in whatever order
@@ -255,7 +249,7 @@ public class PlanningRunService {
     private Map<UUID, Trip> lockTrips(CompanyScope scope, List<Trip> trips) {
         Map<UUID, Trip> locked = new LinkedHashMap<>();
         trips.stream().map(Trip::id).sorted().forEach(tripId ->
-                locked.put(tripId, tripRepository.findByIdAndCompanyIdForUpdate(tripId, scope.companyId())
+                locked.put(tripId, tripStore.findByIdAndCompanyIdForUpdate(tripId, scope.companyId())
                         .orElseThrow(() -> new ResourceNotFoundException("Trip not found."))));
         return locked;
     }
@@ -294,7 +288,7 @@ public class PlanningRunService {
         assignments.refreshStops(trip, scope.companyId(), actorId);
         trip.confirm(vehicle.maxWeightKg(), vehicle.maxVolumeM3(), vehicle.maxPallets(), CapacityLimits.floorOf(vehicle),
                 vehicle.heightM(), vehicle.widthM(), OffsetDateTime.now(clock), actorId);
-        tripRepository.saveAndFlush(trip);
+        tripStore.saveAndFlush(trip);
 
         // Written in THIS transaction, not after commit - the whole point of a transactional
         // outbox is that the event and the state change it describes share one atomic unit, so a
@@ -349,7 +343,7 @@ public class PlanningRunService {
     }
 
     private PlanningRunDetailView toDetail(CompanyScope scope, PlanningRun run) {
-        List<Trip> trips = tripRepository.findByPlanningRunIdOrderByTripNumberAsc(run.id());
+        List<Trip> trips = tripStore.findByPlanningRunIdOrderByTripNumberAsc(run.id());
         List<TripView> tripViews = assembler.toViews(trips, scope.companyId());
         MasterReference origin = originLookupPort.findAllInCompany(Set.of(run.originId()), scope.companyId())
                 .get(run.originId());
@@ -366,7 +360,7 @@ public class PlanningRunService {
         if (runIds.isEmpty()) {
             return counts;
         }
-        for (TripRepository.TripCount count : tripRepository.countByPlanningRunIds(runIds, TripStatus.CANCELLED)) {
+        for (TripStorePort.TripCount count : tripStore.countByPlanningRunIds(runIds, TripStatus.CANCELLED)) {
             counts.put(count.getRunId(), count.getTripCount());
         }
         return counts;
@@ -377,15 +371,15 @@ public class PlanningRunService {
         if (runIds.isEmpty()) {
             return counts;
         }
-        for (TripOrderAssignmentRepository.RunOrderCount count
-                : assignmentRepository.countByPlanningRunIds(runIds, AssignmentStatus.ACTIVE)) {
+        for (TripOrderAssignmentStorePort.RunOrderCount count
+                : assignmentStore.countByPlanningRunIds(runIds, AssignmentStatus.ACTIVE)) {
             counts.put(count.getRunId(), count.getOrderCount());
         }
         return counts;
     }
 
     private PlanningRun find(CompanyScope scope, UUID id) {
-        return planningRunRepository.findByIdAndCompanyId(id, scope.companyId())
+        return planningRunStore.findByIdAndCompanyId(id, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Planning run not found."));
     }
 
@@ -408,12 +402,12 @@ public class PlanningRunService {
     }
 
     private String generatePlanNumber() {
-        return "PL-" + String.format(Locale.ROOT, "%08d", planningRunRepository.nextPlanNumberValue());
+        return "PL-" + String.format(Locale.ROOT, "%08d", planningRunStore.nextPlanNumberValue());
     }
 
     private PlanningRun saveOrConflict(PlanningRun run, MasterReference origin, PlanningRunRequest request) {
         try {
-            return planningRunRepository.saveAndFlush(run);
+            return planningRunStore.saveAndFlush(run);
         } catch (DataIntegrityViolationException raced) {
             // uq_planning_run_open_scope: another planner opened the same origin/date first.
             throw openRunConflict(origin, request);
@@ -422,7 +416,7 @@ public class PlanningRunService {
 
     private PlanningRun save(PlanningRun run) {
         try {
-            return planningRunRepository.saveAndFlush(run);
+            return planningRunStore.saveAndFlush(run);
         } catch (ObjectOptimisticLockingFailureException raced) {
             throw new ConflictException(
                     "This planning run was changed by someone else since it was loaded. Reload and try again.");
@@ -439,14 +433,9 @@ public class PlanningRunService {
         return (value == null || value.isBlank()) ? null : value.trim();
     }
 
-    private static Pageable toPageable(PageQuery pageQuery) {
+    /** The requested order, from the sortable properties only; by planningDate desc when none was asked for. */
+    private static List<PageQuery.SortTerm> order(PageQuery pageQuery) {
         List<PageQuery.SortTerm> terms = pageQuery.sortTerms(SORTABLE_PROPERTIES);
-        Sort sort = terms.isEmpty()
-                ? Sort.by(Sort.Direction.DESC, "planningDate")
-                : Sort.by(terms.stream()
-                        .map(term -> new Sort.Order(
-                                term.descending() ? Sort.Direction.DESC : Sort.Direction.ASC, term.property()))
-                        .toList());
-        return PageRequest.of(pageQuery.pageNumber(), pageQuery.pageSize(), sort);
+        return terms.isEmpty() ? List.of(new PageQuery.SortTerm("planningDate", true)) : terms;
     }
 }

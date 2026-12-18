@@ -1,13 +1,13 @@
 package com.ebim.tms.orders.application;
 
+import com.ebim.tms.orders.application.port.OrderAttemptsQueriesPort;
+import com.ebim.tms.orders.application.port.TransportOrderStorePort;
 import com.ebim.tms.orders.domain.DeclaredTotals;
 import com.ebim.tms.orders.domain.OrderLineInput;
 import com.ebim.tms.orders.domain.OrderStatus;
 import com.ebim.tms.orders.domain.SchedulingAssessment;
 import com.ebim.tms.orders.domain.TransportOrder;
 import com.ebim.tms.orders.domain.TransportOrderLine;
-import com.ebim.tms.orders.infrastructure.OrderAttemptsQueries;
-import com.ebim.tms.orders.infrastructure.TransportOrderRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
@@ -71,9 +71,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class OrderRedeliveryService {
 
-    private final TransportOrderRepository transportOrderRepository;
+    private final TransportOrderStorePort transportOrderStore;
     private final OrderAttemptsReader attemptsReader;
-    private final OrderAttemptsQueries attemptsQueries;
+    private final OrderAttemptsQueriesPort attemptsQueries;
     private final OrderFulfillmentPort fulfillmentPort;
     private final CashOnDeliveryService cashOnDeliveryService;
     private final CashCollectionLookupPort collections;
@@ -90,8 +90,8 @@ public class OrderRedeliveryService {
     private final OrderRedeliverySettingsPort redeliverySettings;
 
     @SuppressWarnings("java:S107")
-    public OrderRedeliveryService(TransportOrderRepository transportOrderRepository,
-            OrderAttemptsReader attemptsReader, OrderAttemptsQueries attemptsQueries,
+    public OrderRedeliveryService(TransportOrderStorePort transportOrderStore,
+            OrderAttemptsReader attemptsReader, OrderAttemptsQueriesPort attemptsQueries,
             OrderFulfillmentPort fulfillmentPort, CashOnDeliveryService cashOnDeliveryService,
             CashCollectionLookupPort collections, OriginLookupPort originLookupPort,
             DestinationLookupPort destinationLookupPort, OrderLinePhysicalResolver physicalResolver,
@@ -100,7 +100,7 @@ public class OrderRedeliveryService {
             OrderService orderService, AuditActorProvider auditActorProvider, AuditRecorder auditRecorder,
             OrderRedeliverySettingsPort redeliverySettings) {
         this.redeliverySettings = redeliverySettings;
-        this.transportOrderRepository = transportOrderRepository;
+        this.transportOrderStore = transportOrderStore;
         this.attemptsReader = attemptsReader;
         this.attemptsQueries = attemptsQueries;
         this.fulfillmentPort = fulfillmentPort;
@@ -154,7 +154,7 @@ public class OrderRedeliveryService {
 
     @Transactional(readOnly = true)
     public RedeliveryPreview preview(CompanyScope scope, UUID orderId) {
-        TransportOrder order = transportOrderRepository.findByIdAndCompanyId(orderId, scope.companyId())
+        TransportOrder order = transportOrderStore.findByIdAndCompanyId(orderId, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found."));
         Plan plan = plan(scope, order);
         MasterReference origin = originLookupPort.findAllInCompany(Set.of(order.originId()), scope.companyId())
@@ -169,7 +169,7 @@ public class OrderRedeliveryService {
         RescheduleRequests.Reason reason = RescheduleRequests.reason(request.reasonCode(), request.note());
         RescheduleRequests.requireNotPast(request.serviceDate(), scope.today());
         // The original's row lock: two «Reeditar» of one order serialise, and the second sees the first's child.
-        TransportOrder original = transportOrderRepository.findByIdAndCompanyIdForUpdate(orderId, scope.companyId())
+        TransportOrder original = transportOrderStore.findByIdAndCompanyIdForUpdate(orderId, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found."));
         Plan plan = plan(scope, original);
         if (plan.refusal() != null) {
@@ -198,7 +198,7 @@ public class OrderRedeliveryService {
         child.markReadyForPlanning(actorId);
         TransportOrder saved;
         try {
-            saved = transportOrderRepository.saveAndFlush(child);
+            saved = transportOrderStore.saveAndFlush(child);
         } catch (DataIntegrityViolationException raced) {
             throw new ConflictException("Order " + original.orderNumber() + " was redelivered by someone else a moment"
                     + " ago. Reload and try again.");
@@ -353,7 +353,7 @@ public class OrderRedeliveryService {
         if (rootId.equals(order.id())) {
             return order.orderNumber();
         }
-        OrderAttemptsQueries.ChainRow root = attemptsQueries.byIds(companyId, Set.of(rootId)).get(rootId);
+        OrderAttemptsQueriesPort.ChainRow root = attemptsQueries.byIds(companyId, Set.of(rootId)).get(rootId);
         return root == null ? order.orderNumber() : root.orderNumber();
     }
 

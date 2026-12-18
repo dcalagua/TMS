@@ -14,8 +14,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.ebim.tms.orders.api.OrderController;
 import com.ebim.tms.orders.application.OrderService;
-import com.ebim.tms.orders.infrastructure.TransportOrderLineRepository;
-import com.ebim.tms.orders.infrastructure.TransportOrderRepository;
+import com.ebim.tms.orders.application.port.TransportOrderLineStorePort;
+import com.ebim.tms.orders.application.port.TransportOrderStorePort;
 import com.ebim.tms.planning.api.TripController;
 import com.ebim.tms.planning.application.StopEtaService;
 import com.ebim.tms.planning.application.TripExceptionService;
@@ -118,9 +118,9 @@ class CrossTenantAttackTest {
 
     // OrderService is real; everything behind it is a mock that records what it was asked.
     @MockitoBean
-    private TransportOrderRepository transportOrderRepository;
+    private TransportOrderStorePort transportOrderStore;
     @MockitoBean
-    private TransportOrderLineRepository transportOrderLineRepository;
+    private TransportOrderLineStorePort transportOrderLineStore;
     @MockitoBean
     private OriginLookupPort originLookupPort;
     @MockitoBean
@@ -183,7 +183,7 @@ class CrossTenantAttackTest {
                     .andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.code").value("company-scope-forbidden"));
 
-            verifyNoInteractions(transportOrderRepository);
+            verifyNoInteractions(transportOrderStore);
         }
 
         @Test
@@ -194,7 +194,7 @@ class CrossTenantAttackTest {
                     .andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.code").value("company-scope-forbidden"));
 
-            verifyNoInteractions(transportOrderRepository);
+            verifyNoInteractions(transportOrderStore);
         }
 
         @Test
@@ -205,7 +205,7 @@ class CrossTenantAttackTest {
                     .andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.code").value("company-scope-forbidden"));
 
-            verifyNoInteractions(transportOrderRepository);
+            verifyNoInteractions(transportOrderStore);
         }
 
         @Test
@@ -223,7 +223,7 @@ class CrossTenantAttackTest {
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value("company-scope-required"));
 
-            verifyNoInteractions(transportOrderRepository);
+            verifyNoInteractions(transportOrderStore);
         }
     }
 
@@ -239,7 +239,7 @@ class CrossTenantAttackTest {
 
             ArgumentCaptor<UUID> id = ArgumentCaptor.forClass(UUID.class);
             ArgumentCaptor<UUID> company = ArgumentCaptor.forClass(UUID.class);
-            verify(transportOrderRepository).findByIdAndCompanyId(id.capture(), company.capture());
+            verify(transportOrderStore).findByIdAndCompanyId(id.capture(), company.capture());
 
             assertThat(id.getValue())
                     .as("the id the attacker supplied is passed through - it is not the defence")
@@ -274,8 +274,8 @@ class CrossTenantAttackTest {
                             .content(orderBody()))
                     .andExpect(status().isNotFound());
 
-            verify(transportOrderRepository).findByIdAndCompanyId(eq(FOREIGN_ROW), eq(TestPrincipals.NORTH_LIMA));
-            verify(transportOrderRepository, never()).save(any());
+            verify(transportOrderStore).findByIdAndCompanyId(eq(FOREIGN_ROW), eq(TestPrincipals.NORTH_LIMA));
+            verify(transportOrderStore, never()).saveAndFlush(any());
             verifyNoInteractions(auditRecorder);
         }
 
@@ -285,8 +285,8 @@ class CrossTenantAttackTest {
             mockMvc.perform(as(planner(), post(ORDERS + "/" + FOREIGN_ROW + "/cancel"), TestPrincipals.NORTH_LIMA))
                     .andExpect(status().isNotFound());
 
-            verify(transportOrderRepository).findByIdAndCompanyId(eq(FOREIGN_ROW), eq(TestPrincipals.NORTH_LIMA));
-            verify(transportOrderRepository, never()).save(any());
+            verify(transportOrderStore).findByIdAndCompanyId(eq(FOREIGN_ROW), eq(TestPrincipals.NORTH_LIMA));
+            verify(transportOrderStore, never()).saveAndFlush(any());
         }
 
         @Test
@@ -340,7 +340,7 @@ class CrossTenantAttackTest {
                     .as("the master-data lookup that decides whether this order may exist is scoped "
                             + "by the resolved membership, not by the company named in the payload")
                     .isEqualTo(TestPrincipals.NORTH_LIMA);
-            verify(transportOrderRepository, never()).save(any());
+            verify(transportOrderStore, never()).saveAndFlush(any());
         }
     }
 
@@ -358,7 +358,7 @@ class CrossTenantAttackTest {
                     .andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.code").value("company-scope-forbidden"));
 
-            verifyNoInteractions(transportOrderRepository);
+            verifyNoInteractions(transportOrderStore);
         }
 
         @Test
@@ -376,7 +376,7 @@ class CrossTenantAttackTest {
                     .andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.code").value("access-denied"));
 
-            verifyNoInteractions(transportOrderRepository);
+            verifyNoInteractions(transportOrderStore);
         }
 
         @Test
@@ -390,7 +390,7 @@ class CrossTenantAttackTest {
             mockMvc.perform(as(hostile, get(ORDERS + "/" + FOREIGN_ROW), TestPrincipals.NORTH_LIMA))
                     .andExpect(status().isNotFound());
 
-            verify(transportOrderRepository).findByIdAndCompanyId(eq(FOREIGN_ROW), eq(TestPrincipals.NORTH_LIMA));
+            verify(transportOrderStore).findByIdAndCompanyId(eq(FOREIGN_ROW), eq(TestPrincipals.NORTH_LIMA));
         }
     }
 
@@ -408,7 +408,7 @@ class CrossTenantAttackTest {
                     .andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.code").value("access-denied"));
 
-            verifyNoInteractions(transportOrderRepository);
+            verifyNoInteractions(transportOrderStore);
         }
 
         @Test

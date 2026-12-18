@@ -1,16 +1,18 @@
 package com.ebim.tms.intelligence.application.hub;
 
-import com.ebim.tms.intelligence.application.AiAvailability;
 import com.ebim.tms.intelligence.application.AiFeatureSwitches;
-import com.ebim.tms.intelligence.application.AiFeatures;
 import com.ebim.tms.intelligence.application.AiSettingsService;
 import com.ebim.tms.intelligence.application.AiSettingsView;
-import com.ebim.tms.intelligence.application.delayrisk.DelayRiskModel;
-import com.ebim.tms.intelligence.application.delayrisk.DelayRiskModelStore;
 import com.ebim.tms.intelligence.application.delayrisk.DelayRiskPredictor;
 import com.ebim.tms.intelligence.application.delayrisk.DelayRiskProperties;
 import com.ebim.tms.intelligence.application.hub.AiHubView.Capability;
 import com.ebim.tms.intelligence.application.hub.AiHubView.FeatureUsage;
+import com.ebim.tms.intelligence.application.port.AiHubSettingsStore;
+import com.ebim.tms.intelligence.application.port.AiUsageStatistics;
+import com.ebim.tms.intelligence.application.port.DelayRiskModelStore;
+import com.ebim.tms.intelligence.domain.AiAvailability;
+import com.ebim.tms.intelligence.domain.AiFeatures;
+import com.ebim.tms.intelligence.domain.delayrisk.DelayRiskModel;
 import com.ebim.tms.planning.application.SequenceSavingsService;
 import com.ebim.tms.planning.application.SequenceSavingsService.SequenceSaving;
 import com.ebim.tms.shared.security.CompanyScope;

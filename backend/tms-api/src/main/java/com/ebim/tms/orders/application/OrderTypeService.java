@@ -1,7 +1,7 @@
 package com.ebim.tms.orders.application;
 
+import com.ebim.tms.orders.application.port.OrderTypeStorePort;
 import com.ebim.tms.orders.domain.OrderType;
-import com.ebim.tms.orders.infrastructure.OrderTypeRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
@@ -25,23 +25,24 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class OrderTypeService {
 
-    private final OrderTypeRepository repository;
+    private final OrderTypeStorePort orderTypeStore;
     private final AuditActorProvider auditActorProvider;
 
-    public OrderTypeService(OrderTypeRepository repository, AuditActorProvider auditActorProvider) {
-        this.repository = repository;
+    public OrderTypeService(OrderTypeStorePort orderTypeStore, AuditActorProvider auditActorProvider) {
+        this.orderTypeStore = orderTypeStore;
         this.auditActorProvider = auditActorProvider;
     }
 
     @Transactional(readOnly = true)
     public List<OrderTypeView> list(CompanyScope scope) {
-        return repository.findByCompanyIdOrderByCodeAsc(scope.companyId()).stream().map(OrderTypeView::from).toList();
+        return orderTypeStore.findByCompanyIdOrderByCodeAsc(scope.companyId()).stream().map(OrderTypeView::from)
+                .toList();
     }
 
     @Transactional
     public OrderTypeView create(CompanyScope scope, OrderTypeRequest request) {
         String code = normalize(request.code());
-        if (repository.existsByCompanyIdAndCode(scope.companyId(), code)) {
+        if (orderTypeStore.existsByCompanyIdAndCode(scope.companyId(), code)) {
             throw duplicate(code);
         }
         OrderType type = new OrderType(scope.companyId(), code, request.name().trim(), normalize(request.numberPrefix()),
@@ -51,10 +52,10 @@ public class OrderTypeService {
 
     @Transactional
     public OrderTypeView update(CompanyScope scope, UUID id, OrderTypeRequest request) {
-        OrderType type = repository.findByIdAndCompanyId(id, scope.companyId())
+        OrderType type = orderTypeStore.findByIdAndCompanyId(id, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Order type not found."));
         String code = normalize(request.code());
-        if (repository.existsByCompanyIdAndCodeAndIdNot(scope.companyId(), code, id)) {
+        if (orderTypeStore.existsByCompanyIdAndCodeAndIdNot(scope.companyId(), code, id)) {
             throw duplicate(code);
         }
         type.applyChanges(code, request.name().trim(), normalize(request.numberPrefix()),
@@ -73,7 +74,7 @@ public class OrderTypeService {
             return null;
         }
         String normalized = normalize(code);
-        OrderType type = repository.findByCompanyIdAndCode(companyId, normalized)
+        OrderType type = orderTypeStore.findByCompanyIdAndCode(companyId, normalized)
                 .orElseThrow(() -> new InvalidRequestException("Order type '" + normalized
                         + "' is not configured in this company (Maestros > Tipos de pedido)."));
         if (!type.active()) {
@@ -87,13 +88,13 @@ public class OrderTypeService {
         if (ids.isEmpty()) {
             return Map.of();
         }
-        return repository.findByCompanyIdAndIdIn(companyId, ids).stream()
+        return orderTypeStore.findByCompanyIdAndIdIn(companyId, ids).stream()
                 .collect(Collectors.toMap(OrderType::id, Function.identity()));
     }
 
     private OrderType saveOrConflict(OrderType type, String code) {
         try {
-            return repository.saveAndFlush(type);
+            return orderTypeStore.saveAndFlush(type);
         } catch (DataIntegrityViolationException raced) {
             throw duplicate(code);
         }

@@ -21,7 +21,7 @@ import { useCompany } from "../../shared/company/CompanyContext";
 import { AppCard, EmptyState, KpiCard, PageHeader, dataTableSx } from "../../shared/ui/components";
 import { ICON_TINTS } from "../../shared/ui/navConfig";
 import { t } from "../../lib/i18n";
-import { fmtCo2e, fmtDate, fmtKm, fmtMinutes, fmtMoney, fmtNumber, fmtQuantity, toIsoDate } from "../../lib/locale";
+import { fmtCo2e, fmtDate, fmtKm, fmtMinutes, formatMoney, fmtNumber, fmtQuantity, toIsoDate } from "../../lib/locale";
 import { FleetSimulationChart } from "./FleetSimulationChart";
 import {
   MAX_SCENARIOS, buildScenarios, costUnavailableLabel, defaultForm, headline, invalidReasonLabel, scenarioCount,
@@ -244,9 +244,9 @@ export function FleetSimulationResults({ view, sentence, best }: { view: FleetSi
             sub={delta(best.distanceDeltaKmVsBaseline, baseline, (v) => fmtKm(v))} />
           <KpiCard title={t("Horas de ruta")} icon={<ScheduleRounded />} value={fmtMinutes(best.totalDurationMinutes)} />
           <KpiCard title={t("Costo por día")} icon={<SavingsRounded />}
-            value={best.estimatedCost === null ? "—" : fmtMoney(best.estimatedCost, best.currency)}
+            value={best.estimatedCost === null ? "—" : formatMoney(best.estimatedCost, best.currency)}
             sub={best.estimatedCost === null ? costUnavailableLabel(best.costUnavailable)
-              : delta(best.costDeltaVsBaseline, baseline, (v) => fmtMoney(v, best.currency))} />
+              : delta(best.costDeltaVsBaseline, baseline, (v) => formatMoney(v, best.currency))} />
           <KpiCard title={t("CO₂ estimado")} icon={<Co2Rounded />} value={fmtCo2e(best.co2Kg)}
             sub={best.co2Kg === null ? t("Falta factor de emisión") : undefined} />
         </Box>
@@ -316,13 +316,13 @@ export function FleetSimulationResults({ view, sentence, best }: { view: FleetSi
                     <TableCell className="numeric-col">
                       {s.estimatedCost === null
                         ? <Tooltip title={costUnavailableLabel(s.costUnavailable)}><span>—</span></Tooltip>
-                        : fmtMoney(s.estimatedCost, s.currency)}
+                        : formatMoney(s.estimatedCost, s.currency)}
                     </TableCell>
                     <TableCell className="numeric-col" sx={{
                       fontWeight: 700,
                       color: (s.costDeltaVsBaseline ?? 0) < 0 ? "success.main" : (s.costDeltaVsBaseline ?? 0) > 0 ? "error.main" : undefined,
                     }}>
-                      {s.id === view.baselineId || s.costDeltaVsBaseline === null ? "—" : signed(s.costDeltaVsBaseline, s.currency)}
+                      {s.id === view.baselineId || s.costDeltaVsBaseline === null ? "—" : formatMoney(s.costDeltaVsBaseline, s.currency, { signed: true })}
                     </TableCell>
                     <TableCell className="numeric-col">{fmtCo2e(s.co2Kg)}</TableCell>
                   </>
@@ -350,10 +350,6 @@ export function FleetSimulationResults({ view, sentence, best }: { view: FleetSi
 function delta(value: number | null, baseline: FleetScenarioResult | undefined, format: (v: number) => string): string | undefined {
   if (value === null || value === 0 || !baseline) return value === 0 ? t("igual que hoy") : undefined;
   return value < 0 ? t("{{v}} menos que hoy", { v: format(-value) }) : t("{{v}} más que hoy", { v: format(value) });
-}
-
-function signed(value: number, currency: string | null): string {
-  return (value > 0 ? "+" : value < 0 ? "−" : "") + fmtMoney(Math.abs(value), currency);
 }
 
 function clamp(value: number, min: number, max: number): number {

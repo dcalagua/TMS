@@ -1,9 +1,9 @@
 package com.ebim.tms.intelligence.infrastructure;
 
-import com.ebim.tms.intelligence.application.AiAssistPort;
-import com.ebim.tms.intelligence.application.AiAvailability;
-import com.ebim.tms.intelligence.application.AiRequest;
-import com.ebim.tms.intelligence.application.AiResult;
+import com.ebim.tms.intelligence.application.port.AiAssistPort;
+import com.ebim.tms.intelligence.domain.AiAvailability;
+import com.ebim.tms.intelligence.domain.AiRequest;
+import com.ebim.tms.intelligence.domain.AiResult;
 import org.springframework.stereotype.Component;
 
 /**

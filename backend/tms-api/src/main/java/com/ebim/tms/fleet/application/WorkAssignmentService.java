@@ -1,16 +1,16 @@
 package com.ebim.tms.fleet.application;
 
+import com.ebim.tms.fleet.application.port.DriverShiftStorePort;
+import com.ebim.tms.fleet.application.port.DriverStorePort;
+import com.ebim.tms.fleet.application.port.ResourceUnavailabilityStorePort;
+import com.ebim.tms.fleet.application.port.VehicleStorePort;
+import com.ebim.tms.fleet.application.port.WorkAssignmentStorePort;
 import com.ebim.tms.fleet.domain.DriverShift;
 import com.ebim.tms.fleet.domain.WorkAssignment;
 import com.ebim.tms.fleet.domain.WorkAssignmentTrip;
 import com.ebim.tms.fleet.domain.WorkSequenceValidator;
 import com.ebim.tms.fleet.domain.WorkSequenceValidator.ResourceWindow;
 import com.ebim.tms.fleet.domain.WorkSequenceValidator.ScheduledTrip;
-import com.ebim.tms.fleet.infrastructure.DriverRepository;
-import com.ebim.tms.fleet.infrastructure.DriverShiftRepository;
-import com.ebim.tms.fleet.infrastructure.ResourceUnavailabilityRepository;
-import com.ebim.tms.fleet.infrastructure.VehicleRepository;
-import com.ebim.tms.fleet.infrastructure.WorkAssignmentRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
@@ -64,29 +64,29 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class WorkAssignmentService {
 
-    private final WorkAssignmentRepository assignmentRepository;
-    private final VehicleRepository vehicleRepository;
-    private final DriverRepository driverRepository;
-    private final DriverShiftRepository shiftRepository;
-    private final ResourceUnavailabilityRepository unavailabilityRepository;
+    private final WorkAssignmentStorePort assignmentStore;
+    private final VehicleStorePort vehicleStore;
+    private final DriverStorePort driverStore;
+    private final DriverShiftStorePort shiftStore;
+    private final ResourceUnavailabilityStorePort unavailabilityStore;
     private final TripSchedulingPort tripSchedulingPort;
     private final RoutingPort routingPort;
     private final OriginLookupPort originLookupPort;
     private final AuditActorProvider auditActorProvider;
     private final FleetComplianceService complianceService;
 
-    public WorkAssignmentService(WorkAssignmentRepository assignmentRepository,
-            VehicleRepository vehicleRepository, DriverRepository driverRepository,
-            DriverShiftRepository shiftRepository, ResourceUnavailabilityRepository unavailabilityRepository,
+    public WorkAssignmentService(WorkAssignmentStorePort assignmentStore,
+            VehicleStorePort vehicleStore, DriverStorePort driverStore,
+            DriverShiftStorePort shiftStore, ResourceUnavailabilityStorePort unavailabilityStore,
             TripSchedulingPort tripSchedulingPort, RoutingPort routingPort,
             OriginLookupPort originLookupPort, AuditActorProvider auditActorProvider,
             FleetComplianceService complianceService) {
         this.complianceService = complianceService;
-        this.assignmentRepository = assignmentRepository;
-        this.vehicleRepository = vehicleRepository;
-        this.driverRepository = driverRepository;
-        this.shiftRepository = shiftRepository;
-        this.unavailabilityRepository = unavailabilityRepository;
+        this.assignmentStore = assignmentStore;
+        this.vehicleStore = vehicleStore;
+        this.driverStore = driverStore;
+        this.shiftStore = shiftStore;
+        this.unavailabilityStore = unavailabilityStore;
         this.tripSchedulingPort = tripSchedulingPort;
         this.routingPort = routingPort;
         this.originLookupPort = originLookupPort;
@@ -175,7 +175,7 @@ public class WorkAssignmentService {
                             .collect(Collectors.joining(" ")));
         }
         assignment.confirm(actorId);
-        return toView(scope, assignmentRepository.save(assignment), conflicts);
+        return toView(scope, assignmentStore.save(assignment), conflicts);
     }
 
     @Transactional
@@ -183,12 +183,12 @@ public class WorkAssignmentService {
         UUID actorId = auditActorProvider.requireAppUserId();
         WorkAssignment assignment = lockedAssignment(scope, assignmentId);
         assignment.cancel(actorId);
-        return toView(scope, assignmentRepository.save(assignment), List.of());
+        return toView(scope, assignmentStore.save(assignment), List.of());
     }
 
     @Transactional(readOnly = true)
     public List<WorkAssignmentView> listForDay(CompanyScope scope, LocalDate date) {
-        return assignmentRepository
+        return assignmentStore
                 .findByCompanyIdAndOperationalDateOrderByCreatedAtAsc(scope.companyId(), date).stream()
                 .map(assignment -> toView(scope, assignment, validate(scope, assignment)))
                 .toList();
@@ -196,7 +196,7 @@ public class WorkAssignmentService {
 
     @Transactional(readOnly = true)
     public WorkAssignmentView get(CompanyScope scope, UUID assignmentId) {
-        WorkAssignment assignment = assignmentRepository
+        WorkAssignment assignment = assignmentStore
                 .findByIdAndCompanyId(assignmentId, scope.companyId())
                 .orElseThrow(WorkAssignmentService::notFound);
         return toView(scope, assignment, validate(scope, assignment));
@@ -288,7 +288,7 @@ public class WorkAssignmentService {
         Map<UUID, TripSchedulingPort.TripSchedule> schedules =
                 tripSchedulingPort.findSchedules(tripIds, scope.companyId());
 
-        UUID vehicleCarrierId = vehicleRepository
+        UUID vehicleCarrierId = vehicleStore
                 .findByIdAndCompanyId(assignment.vehicleId(), scope.companyId())
                 .map(vehicle -> vehicle.carrierId())
                 .orElse(null);
@@ -326,25 +326,25 @@ public class WorkAssignmentService {
                 scope.timeZone() == null ? "UTC" : scope.timeZone())).toOffsetDateTime();
         OffsetDateTime dayEnd = dayStart.plusDays(1);
 
-        DriverShift shift = assignment.driverId() == null ? null : shiftRepository
+        DriverShift shift = assignment.driverId() == null ? null : shiftStore
                 .findByCompanyIdAndDriverIdAndDayOfWeek(scope.companyId(), assignment.driverId(),
                         date.getDayOfWeek().getValue())
                 .orElse(null);
 
-        boolean licenseValid = assignment.driverId() == null || driverRepository
+        boolean licenseValid = assignment.driverId() == null || driverStore
                 .findByIdAndCompanyId(assignment.driverId(), scope.companyId())
                 .map(driver -> driver.licenseExpiresOn() == null || !driver.licenseExpiresOn().isBefore(date))
                 .orElse(false);
 
         List<ResourceWindow.Block> blocks = new ArrayList<>();
-        unavailabilityRepository.findOverlapping(scope.companyId(), assignment.vehicleId(), null,
+        unavailabilityStore.findOverlapping(scope.companyId(), assignment.vehicleId(), null,
                         dayStart, dayEnd)
                 .forEach(block -> blocks.add(new ResourceWindow.Block(block.startsAt(), block.endsAt(),
                         isMaintenance(block.reason())
                                 ? ResourceRejectionReason.MAINTENANCE_BLOCK
                                 : ResourceRejectionReason.VEHICLE_UNAVAILABLE)));
         if (assignment.driverId() != null) {
-            unavailabilityRepository.findOverlapping(scope.companyId(), null, assignment.driverId(),
+            unavailabilityStore.findOverlapping(scope.companyId(), null, assignment.driverId(),
                             dayStart, dayEnd)
                     .forEach(block -> blocks.add(new ResourceWindow.Block(block.startsAt(), block.endsAt(),
                             ResourceRejectionReason.DRIVER_UNAVAILABLE)));
@@ -382,7 +382,7 @@ public class WorkAssignmentService {
      */
     private WorkAssignment saveWithResourceBackstop(WorkAssignment assignment) {
         try {
-            return assignmentRepository.saveAndFlush(assignment);
+            return assignmentStore.saveAndFlush(assignment);
         } catch (DataIntegrityViolationException e) {
             String message = String.valueOf(e.getMostSpecificCause().getMessage());
             if (message.contains("uq_work_assignment_vehicle_day")) {
@@ -410,10 +410,10 @@ public class WorkAssignmentService {
                         row.sequence(), row.plannedStart(), row.plannedEnd(), row.repositionMinutes()))
                 .toList();
 
-        String vehicleCode = vehicleRepository.findByIdAndCompanyId(assignment.vehicleId(), scope.companyId())
+        String vehicleCode = vehicleStore.findByIdAndCompanyId(assignment.vehicleId(), scope.companyId())
                 .map(vehicle -> vehicle.code()).orElse(null);
         String driverName = assignment.driverId() == null ? null
-                : driverRepository.findByIdAndCompanyId(assignment.driverId(), scope.companyId())
+                : driverStore.findByIdAndCompanyId(assignment.driverId(), scope.companyId())
                         .map(driver -> driver.code()).orElse(null);
 
         return new WorkAssignmentView(assignment.id(), assignment.operationalDate(), assignment.vehicleId(),
@@ -423,7 +423,7 @@ public class WorkAssignmentService {
     }
 
     private WorkAssignment lockedAssignment(CompanyScope scope, UUID assignmentId) {
-        return assignmentRepository.findByIdAndCompanyIdForUpdate(assignmentId, scope.companyId())
+        return assignmentStore.findByIdAndCompanyIdForUpdate(assignmentId, scope.companyId())
                 .orElseThrow(WorkAssignmentService::notFound);
     }
 
@@ -432,12 +432,12 @@ public class WorkAssignmentService {
     }
 
     private void requireVehicle(CompanyScope scope, UUID vehicleId) {
-        vehicleRepository.findByIdAndCompanyId(vehicleId, scope.companyId())
+        vehicleStore.findByIdAndCompanyId(vehicleId, scope.companyId())
                 .orElseThrow(() -> new InvalidRequestException("That vehicle does not belong to this company."));
     }
 
     private void requireDriver(CompanyScope scope, UUID driverId) {
-        driverRepository.findByIdAndCompanyId(driverId, scope.companyId())
+        driverStore.findByIdAndCompanyId(driverId, scope.companyId())
                 .orElseThrow(() -> new InvalidRequestException("That driver does not belong to this company."));
     }
 

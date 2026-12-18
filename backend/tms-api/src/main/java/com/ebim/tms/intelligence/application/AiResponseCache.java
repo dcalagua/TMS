@@ -1,5 +1,6 @@
 package com.ebim.tms.intelligence.application;
 
+import com.ebim.tms.intelligence.domain.AiResult;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;

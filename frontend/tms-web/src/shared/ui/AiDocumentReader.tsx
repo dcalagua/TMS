@@ -11,7 +11,7 @@ import {
 } from "../api/intelligenceApi";
 import { downscalePhoto } from "../../lib/images";
 import { t } from "../../lib/i18n";
-import { fmtDecimal } from "../../lib/locale";
+import { formatMoney } from "../../lib/locale";
 import { AI_ACCENT, AiDisclaimer, AiInsightCard, aiAlpha } from "./AiInsightCard";
 import { FormDrawer } from "./components";
 import {
@@ -206,7 +206,7 @@ export function ExtractionPanel({ loading, view, errorMessage }: {
                         <TableCell>{line.description ?? "-"}</TableCell>
                         <TableCell>{line.shipmentNumber ?? line.shipmentReference ?? ""}</TableCell>
                         <TableCell align="right" sx={{ fontVariantNumeric: "tabular-nums" }}>
-                          {line.lineAmount === null ? "-" : fmtDecimal(line.lineAmount, 2)}
+                          {line.lineAmount === null ? "-" : formatMoney(line.lineAmount, view.fields.currency?.value)}
                         </TableCell>
                       </TableRow>
                     ))}

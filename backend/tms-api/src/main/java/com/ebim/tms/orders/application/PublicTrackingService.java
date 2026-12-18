@@ -1,7 +1,7 @@
 package com.ebim.tms.orders.application;
 
+import com.ebim.tms.orders.application.port.TrackingTokenDirectoryPort;
 import com.ebim.tms.orders.domain.TrackingToken;
-import com.ebim.tms.orders.infrastructure.TrackingTokenDirectory;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
 import com.ebim.tms.shared.security.CommercialAccessGate;
 import com.ebim.tms.shared.security.CompanyScope;
@@ -15,7 +15,7 @@ import org.springframework.stereotype.Service;
  * The anonymous read of a customer tracking link (ADR-029 decision 3), in two steps on two connections:
  *
  * <ol>
- *   <li><b>Resolve</b> - the token's hash to {@code (link, company)} through {@link TrackingTokenDirectory},
+ *   <li><b>Resolve</b> - the token's hash to {@code (link, company)} through {@link TrackingTokenDirectoryPort},
  *       the one statement on the owner connection; then the company's scope through
  *       {@link CompanyScopeLoader} (empty for an inactive company or organization).</li>
  *   <li><b>Project</b> - under {@link PublicTrackingAuthentication}, so {@link PublicTrackingProjector}'s
@@ -35,13 +35,13 @@ public class PublicTrackingService {
 
     static final String NOT_FOUND = "This tracking link does not exist or is no longer available.";
 
-    private final TrackingTokenDirectory directory;
+    private final TrackingTokenDirectoryPort directory;
     private final CompanyScopeLoader companyScopeLoader;
     private final ObjectProvider<CommercialAccessGate> commercialAccessGate;
     private final PublicTrackingProjector projector;
     private final ObjectProvider<TenantOperationGate> tenantOperationGate;
 
-    public PublicTrackingService(TrackingTokenDirectory directory, CompanyScopeLoader companyScopeLoader,
+    public PublicTrackingService(TrackingTokenDirectoryPort directory, CompanyScopeLoader companyScopeLoader,
             ObjectProvider<CommercialAccessGate> commercialAccessGate, PublicTrackingProjector projector,
             ObjectProvider<TenantOperationGate> tenantOperationGate) {
         this.directory = directory;
@@ -114,7 +114,7 @@ public class PublicTrackingService {
         if (!TrackingToken.isWellFormed(rawToken)) {
             throw notFound();
         }
-        TrackingTokenDirectory.ResolvedLink resolved = directory.resolve(TrackingToken.hashOf(rawToken))
+        TrackingTokenDirectoryPort.ResolvedLink resolved = directory.resolve(TrackingToken.hashOf(rawToken))
                 .orElseThrow(PublicTrackingService::notFound);
         CompanyScope scope = companyScopeLoader.loadActiveCompanyScope(resolved.companyId())
                 .orElseThrow(PublicTrackingService::notFound);

@@ -1,10 +1,10 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.port.TripOrderAssignmentStorePort;
 import com.ebim.tms.planning.domain.AssignmentStatus;
 import com.ebim.tms.planning.domain.Trip;
 import com.ebim.tms.planning.domain.TripOrderAssignment;
 import com.ebim.tms.planning.domain.TripStatus;
-import com.ebim.tms.planning.infrastructure.TripOrderAssignmentRepository;
 import com.ebim.tms.shared.reference.OrderFulfillmentPort;
 import com.ebim.tms.shared.reference.OrderFulfillmentStatus;
 import com.ebim.tms.shared.reference.OrderPlanningPort;
@@ -41,11 +41,11 @@ public class OrderExecutionPropagator {
     private static final Set<TripStatus> OPEN_CARRIER_STATES = EnumSet.of(
             TripStatus.DRAFT, TripStatus.CONFIRMED, TripStatus.READY_FOR_DISPATCH, TripStatus.IN_TRANSIT);
 
-    private final TripOrderAssignmentRepository assignments;
+    private final TripOrderAssignmentStorePort assignments;
     private final OrderPlanningPort orderPlanningPort;
     private final OrderFulfillmentPort orderFulfillmentPort;
 
-    public OrderExecutionPropagator(TripOrderAssignmentRepository assignments, OrderPlanningPort orderPlanningPort,
+    public OrderExecutionPropagator(TripOrderAssignmentStorePort assignments, OrderPlanningPort orderPlanningPort,
             OrderFulfillmentPort orderFulfillmentPort) {
         this.assignments = assignments;
         this.orderPlanningPort = orderPlanningPort;

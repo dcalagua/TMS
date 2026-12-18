@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ebim.tms.database.DockerAvailability;
 import com.ebim.tms.database.PostgresTestDatabase;
+import com.ebim.tms.routing.infrastructure.LocalGeodesicRoutingProvider;
 import com.ebim.tms.routing.infrastructure.TravelEstimateRepository;
 import com.ebim.tms.shared.reference.GeoPoint;
 import com.ebim.tms.shared.reference.RoutingPort;

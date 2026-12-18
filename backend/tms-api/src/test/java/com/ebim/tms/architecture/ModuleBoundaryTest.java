@@ -129,13 +129,15 @@ class ModuleBoundaryTest {
     /**
      * The Anthropic SDK is a vendor detail of the AI module (ADR-030), the way Apache POI is a
      * file-format detail of the import. Everything else asks a port in {@code shared.reference}; so
-     * changing the model, the vendor or the SDK version is a change to {@code com.ebim.tms.ai} and the
-     * ADR-035 adapter package {@code intelligence.infrastructure} alone.
+     * changing the model, the vendor or the SDK version is a change to {@code ai.infrastructure} and the
+     * ADR-035 adapter package {@code intelligence.infrastructure} alone. Since ADR-048 not even the ai
+     * module's own application and domain see the SDK: they talk to {@code StopSequenceModelPort}.
      */
     @ArchTest
     static final ArchRule anthropic_sdk_stays_inside_the_ai_module =
             noClasses()
-                    .that().resideOutsideOfPackages(ROOT + ".ai..", ROOT + ".intelligence.infrastructure..")
+                    .that().resideOutsideOfPackages(
+                            ROOT + ".ai.infrastructure..", ROOT + ".intelligence.infrastructure..")
                     .should().dependOnClassesThat().resideInAnyPackage("com.anthropic..")
                     .because("the AI provider's SDK is a vendor detail of the ai module, reached "
                             + "through ports in shared.reference");

@@ -2,11 +2,11 @@ package com.ebim.tms.iam.entitlements;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.ebim.tms.iam.entitlements.application.CommercialAccessGateAdapter;
-import com.ebim.tms.iam.entitlements.application.CommercialEntitlementService;
-import com.ebim.tms.iam.entitlements.application.EntitlementStore.AccessFacts;
-import com.ebim.tms.iam.entitlements.application.ReceiverProfile;
-import com.ebim.tms.iam.entitlements.domain.EnforcementMode;
+import com.ebim.tms.iam.application.entitlements.CommercialAccessGateAdapter;
+import com.ebim.tms.iam.application.entitlements.CommercialEntitlementService;
+import com.ebim.tms.iam.application.entitlements.ReceiverProfile;
+import com.ebim.tms.iam.application.port.EntitlementStore.AccessFacts;
+import com.ebim.tms.iam.domain.entitlements.EnforcementMode;
 import com.ebim.tms.shared.security.CommercialAccessGate;
 import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.security.TestPrincipals;

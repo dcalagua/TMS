@@ -1,11 +1,11 @@
 package com.ebim.tms.fleet.application.imports;
 
+import com.ebim.tms.fleet.application.port.CarrierStorePort;
+import com.ebim.tms.fleet.application.port.VehicleStorePort;
+import com.ebim.tms.fleet.application.port.VehicleTypeStorePort;
 import com.ebim.tms.fleet.domain.Carrier;
 import com.ebim.tms.fleet.domain.Vehicle;
 import com.ebim.tms.fleet.domain.VehicleType;
-import com.ebim.tms.fleet.infrastructure.CarrierRepository;
-import com.ebim.tms.fleet.infrastructure.VehicleRepository;
-import com.ebim.tms.fleet.infrastructure.VehicleTypeRepository;
 import com.ebim.tms.shared.audit.AuditAction;
 import com.ebim.tms.shared.audit.AuditActorProvider;
 import com.ebim.tms.shared.audit.AuditAggregateType;
@@ -39,8 +39,8 @@ import org.springframework.transaction.annotation.Transactional;
  * code or an existing plate is skipped, matching {@code VehicleService}'s own two independent
  * unique constraints ({@code uq_vehicle_company_code}, {@code uq_vehicle_company_license_plate}).
  *
- * <p>{@code carrierCode}/{@code vehicleTypeCode} are resolved against {@code CarrierRepository}/
- * {@code VehicleTypeRepository} directly, exactly as {@code VehicleService.create} resolves
+ * <p>{@code carrierCode}/{@code vehicleTypeCode} are resolved against {@code CarrierStorePort}/
+ * {@code VehicleTypeStorePort} directly, exactly as {@code VehicleService.create} resolves
  * {@code carrierId}/{@code vehicleTypeId} - Carrier, VehicleType and Vehicle all live in the same
  * {@code fleet} module, so no cross-module lookup port is needed here.
  */
@@ -48,21 +48,21 @@ import org.springframework.transaction.annotation.Transactional;
 public class VehicleImportService {
 
     private final VehicleImportParser parser;
-    private final VehicleRepository vehicleRepository;
-    private final CarrierRepository carrierRepository;
-    private final VehicleTypeRepository vehicleTypeRepository;
+    private final VehicleStorePort vehicleStore;
+    private final CarrierStorePort carrierStore;
+    private final VehicleTypeStorePort vehicleTypeStore;
     private final ImportBatchRepository importBatchRepository;
     private final AuditActorProvider auditActorProvider;
     private final AuditRecorder auditRecorder;
 
-    public VehicleImportService(VehicleImportParser parser, VehicleRepository vehicleRepository,
-            CarrierRepository carrierRepository, VehicleTypeRepository vehicleTypeRepository,
+    public VehicleImportService(VehicleImportParser parser, VehicleStorePort vehicleStore,
+            CarrierStorePort carrierStore, VehicleTypeStorePort vehicleTypeStore,
             ImportBatchRepository importBatchRepository, AuditActorProvider auditActorProvider,
             AuditRecorder auditRecorder) {
         this.parser = parser;
-        this.vehicleRepository = vehicleRepository;
-        this.carrierRepository = carrierRepository;
-        this.vehicleTypeRepository = vehicleTypeRepository;
+        this.vehicleStore = vehicleStore;
+        this.carrierStore = carrierStore;
+        this.vehicleTypeStore = vehicleTypeStore;
         this.importBatchRepository = importBatchRepository;
         this.auditActorProvider = auditActorProvider;
         this.auditRecorder = auditRecorder;
@@ -123,7 +123,7 @@ public class VehicleImportService {
         if (codes.isEmpty()) {
             return Map.of();
         }
-        return carrierRepository.findByCompanyIdAndCodeIn(scope.companyId(), codes).stream()
+        return carrierStore.findByCompanyIdAndCodeIn(scope.companyId(), codes).stream()
                 .collect(Collectors.toUnmodifiableMap(carrier -> carrier.code().toUpperCase(Locale.ROOT), Carrier::id));
     }
 
@@ -131,7 +131,7 @@ public class VehicleImportService {
         if (codes.isEmpty()) {
             return Map.of();
         }
-        return vehicleTypeRepository.findByCompanyIdAndCodeIn(scope.companyId(), codes).stream()
+        return vehicleTypeStore.findByCompanyIdAndCodeIn(scope.companyId(), codes).stream()
                 .collect(Collectors.toUnmodifiableMap(type -> type.code().toUpperCase(Locale.ROOT), VehicleType::id));
     }
 
@@ -146,7 +146,7 @@ public class VehicleImportService {
         if (referenced.isEmpty()) {
             return Set.of();
         }
-        return vehicleRepository.findByCompanyIdAndCodeIn(scope.companyId(), referenced).stream()
+        return vehicleStore.findByCompanyIdAndCodeIn(scope.companyId(), referenced).stream()
                 .map(Vehicle::code)
                 .collect(Collectors.toUnmodifiableSet());
     }
@@ -162,7 +162,7 @@ public class VehicleImportService {
         if (referenced.isEmpty()) {
             return Set.of();
         }
-        return vehicleRepository.findByCompanyIdAndLicensePlateIn(scope.companyId(), referenced).stream()
+        return vehicleStore.findByCompanyIdAndLicensePlateIn(scope.companyId(), referenced).stream()
                 .map(Vehicle::licensePlate)
                 .collect(Collectors.toUnmodifiableSet());
     }
@@ -178,8 +178,8 @@ public class VehicleImportService {
                     candidate.maxVolumeOverrideM3(), candidate.maxPalletsOverride(), candidate.availabilityStatus(),
                     candidate.externalReference(), actorId));
         }
-        vehicleRepository.saveAll(vehicles);
-        vehicleRepository.flush();
+        vehicleStore.saveAll(vehicles);
+        vehicleStore.flush();
     }
 
     private ImportReport<VehicleImportPreview> report(

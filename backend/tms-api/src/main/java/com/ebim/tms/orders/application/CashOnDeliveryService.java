@@ -1,9 +1,9 @@
 package com.ebim.tms.orders.application;
 
+import com.ebim.tms.orders.application.port.OrderCashOnDeliveryStorePort;
+import com.ebim.tms.orders.application.port.TransportOrderStorePort;
 import com.ebim.tms.orders.domain.OrderStatus;
 import com.ebim.tms.orders.domain.TransportOrder;
-import com.ebim.tms.orders.infrastructure.OrderCashOnDeliveryStore;
-import com.ebim.tms.orders.infrastructure.TransportOrderRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
@@ -48,15 +48,16 @@ public class CashOnDeliveryService {
     /** Twelve integer digits and two decimals: {@code numeric(14,2)}. */
     static final BigDecimal MAX_AMOUNT = new BigDecimal("999999999999.99");
 
-    private final OrderCashOnDeliveryStore store;
-    private final TransportOrderRepository orders;
+    private final OrderCashOnDeliveryStorePort store;
+    private final TransportOrderStorePort orders;
     private final AuditRecorder audit;
     private final AuditActorProvider actors;
     /** V98 (E14): whether the order already has collections, which fixes the terms' currency. */
     private final org.springframework.beans.factory.ObjectProvider<CashCollectionLookupPort> collections;
 
-    public CashOnDeliveryService(OrderCashOnDeliveryStore store, TransportOrderRepository orders, AuditRecorder audit,
-            AuditActorProvider actors, org.springframework.beans.factory.ObjectProvider<CashCollectionLookupPort> collections) {
+    public CashOnDeliveryService(OrderCashOnDeliveryStorePort store, TransportOrderStorePort orders,
+            AuditRecorder audit, AuditActorProvider actors,
+            org.springframework.beans.factory.ObjectProvider<CashCollectionLookupPort> collections) {
         this.store = store;
         this.orders = orders;
         this.audit = audit;
@@ -115,7 +116,7 @@ public class CashOnDeliveryService {
             throw new ConflictException("Order " + order.orderNumber() + " is cancelled: there is nothing to collect.");
         }
         Terms terms = validate(request);
-        Optional<OrderCashOnDeliveryStore.Row> previous = store.find(scope.companyId(), orderId);
+        Optional<OrderCashOnDeliveryStorePort.Row> previous = store.find(scope.companyId(), orderId);
         if (previous.isPresent() && same(previous.get(), terms)) {
             return new Applied(toView(previous.get()), false);
         }
@@ -124,8 +125,8 @@ public class CashOnDeliveryService {
             throw new ConflictException("Order " + order.orderNumber() + " already has collections in "
                     + previous.get().currency() + ": its currency cannot change. TMS converts no currency.");
         }
-        OrderCashOnDeliveryStore.Row saved = store.upsert(scope.companyId(), orderId, terms.currency(), terms.amount(),
-                terms.methods(), source.name(), terms.notes(), actors.writerAppUserId());
+        OrderCashOnDeliveryStorePort.Row saved = store.upsert(scope.companyId(), orderId, terms.currency(),
+                terms.amount(), terms.methods(), source.name(), terms.notes(), actors.writerAppUserId());
 
         Map<String, Object> detail = new LinkedHashMap<>();
         detail.put("orderNumber", order.orderNumber());
@@ -145,7 +146,7 @@ public class CashOnDeliveryService {
     @Transactional
     public void remove(CompanyScope scope, UUID orderId) {
         TransportOrder order = requireOrder(scope, orderId);
-        Optional<OrderCashOnDeliveryStore.Row> previous = store.find(scope.companyId(), orderId);
+        Optional<OrderCashOnDeliveryStorePort.Row> previous = store.find(scope.companyId(), orderId);
         if (previous.isEmpty()) {
             return;
         }
@@ -213,13 +214,13 @@ public class CashOnDeliveryService {
         return new Terms(currency, amount, new ArrayList<>(methods), notes);
     }
 
-    private static boolean same(OrderCashOnDeliveryStore.Row row, Terms terms) {
+    private static boolean same(OrderCashOnDeliveryStorePort.Row row, Terms terms) {
         return row.currency().equals(terms.currency()) && row.amount().compareTo(terms.amount()) == 0
                 && row.acceptedMethods().equals(terms.methods())
                 && java.util.Objects.equals(row.notes(), terms.notes());
     }
 
-    static CashOnDeliveryView toView(OrderCashOnDeliveryStore.Row row) {
+    static CashOnDeliveryView toView(OrderCashOnDeliveryStorePort.Row row) {
         return new CashOnDeliveryView(row.orderId(), row.currency(), row.amount(), row.acceptedMethods(), row.source(),
                 row.notes(), row.version(), row.updatedAt());
     }

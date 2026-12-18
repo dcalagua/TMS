@@ -1,13 +1,13 @@
 package com.ebim.tms.intelligence.application.driver;
 
 import com.ebim.tms.intelligence.application.AiAssistant;
-import com.ebim.tms.intelligence.application.AiAvailability;
-import com.ebim.tms.intelligence.application.AiContent;
-import com.ebim.tms.intelligence.application.AiFeatures;
-import com.ebim.tms.intelligence.application.AiNarrationStatus;
-import com.ebim.tms.intelligence.application.AiRequest;
-import com.ebim.tms.intelligence.application.AiResult;
-import com.ebim.tms.intelligence.application.AiTextGuard;
+import com.ebim.tms.intelligence.domain.AiAvailability;
+import com.ebim.tms.intelligence.domain.AiContent;
+import com.ebim.tms.intelligence.domain.AiFeatures;
+import com.ebim.tms.intelligence.domain.AiNarrationStatus;
+import com.ebim.tms.intelligence.domain.AiRequest;
+import com.ebim.tms.intelligence.domain.AiResult;
+import com.ebim.tms.intelligence.domain.AiTextGuard;
 import com.ebim.tms.planning.application.PortalTripDetailView;
 import com.ebim.tms.planning.application.PortalTripService;
 import com.ebim.tms.planning.domain.DeliveryResult;

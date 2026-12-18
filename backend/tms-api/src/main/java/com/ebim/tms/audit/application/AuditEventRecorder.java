@@ -1,7 +1,7 @@
 package com.ebim.tms.audit.application;
 
+import com.ebim.tms.audit.application.port.AuditEventStorePort;
 import com.ebim.tms.audit.domain.AuditEvent;
-import com.ebim.tms.audit.infrastructure.AuditEventRepository;
 import com.ebim.tms.shared.audit.AuditAction;
 import com.ebim.tms.shared.audit.AuditActor;
 import com.ebim.tms.shared.audit.AuditActorProvider;
@@ -39,14 +39,14 @@ public class AuditEventRecorder implements AuditRecorder {
 
     private static final String EVENTS_METRIC = "tms.audit.events";
 
-    private final AuditEventRepository repository;
+    private final AuditEventStorePort eventStore;
     private final AuditActorProvider auditActorProvider;
     private final ObjectMapper objectMapper;
     private final MeterRegistry meterRegistry;
 
-    public AuditEventRecorder(AuditEventRepository repository, AuditActorProvider auditActorProvider,
+    public AuditEventRecorder(AuditEventStorePort eventStore, AuditActorProvider auditActorProvider,
             ObjectMapper objectMapper, MeterRegistry meterRegistry) {
-        this.repository = repository;
+        this.eventStore = eventStore;
         this.auditActorProvider = auditActorProvider;
         this.objectMapper = objectMapper;
         this.meterRegistry = meterRegistry;
@@ -57,7 +57,7 @@ public class AuditEventRecorder implements AuditRecorder {
             Map<String, Object> metadata) {
         AuditActor actor = auditActorProvider.current().orElseThrow(() -> new IllegalStateException(
                 "no authenticated actor: an audit event must be recorded inside an authenticated request"));
-        repository.save(new AuditEvent(scope.companyId(), actor.appUserId(), actor.email(),
+        eventStore.save(new AuditEvent(scope.companyId(), actor.appUserId(), actor.email(),
                 actor.machineActorLabel(), aggregateType, aggregateId, action, actor.correlationId(),
                 writeMetadata(aggregateType, metadata)));
         Counter.builder(EVENTS_METRIC)

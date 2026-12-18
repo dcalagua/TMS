@@ -16,8 +16,8 @@ import com.ebim.tms.shared.reference.TrackingIntakeResult;
 import com.ebim.tms.shared.reference.TrackingReport;
 import com.ebim.tms.shared.reference.TripTrackingLookupPort;
 import com.ebim.tms.shared.security.CompanyScope;
+import com.ebim.tms.tracking.application.port.TrackingPositionStorePort;
 import com.ebim.tms.tracking.domain.TrackingPosition;
-import com.ebim.tms.tracking.infrastructure.TrackingPositionRepository;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -63,22 +63,22 @@ class TrackingIngestionServiceTest {
     private static final CompanyScope SCOPE = new CompanyScope(COMPANY, "CO-A", "Company A", "America/Lima",
             UUID.randomUUID(), "ORG", "Organization", Set.of());
 
-    private TrackingPositionRepository positionRepository;
+    private TrackingPositionStorePort positionStore;
     private TripTrackingLookupPort tripLookup;
     private TrackingIngestionService service;
 
     @BeforeEach
     void setUp() {
-        positionRepository = mock(TrackingPositionRepository.class);
+        positionStore = mock(TrackingPositionStorePort.class);
         tripLookup = mock(TripTrackingLookupPort.class);
-        service = new TrackingIngestionService(positionRepository, tripLookup,
+        service = new TrackingIngestionService(positionStore, tripLookup,
                 new TrackingProperties(Duration.ofSeconds(60), Duration.ofHours(24), Duration.ofMinutes(5), 200),
                 new SimpleMeterRegistry(), CLOCK);
 
         // Nothing stored yet unless a test says otherwise, and saveAll hands back what it was
         // given - the ids are Hibernate's job, and this service only has to keep them in order.
-        when(positionRepository.findWatermarks(eq(COMPANY), any(), anyString())).thenReturn(List.of());
-        when(positionRepository.saveAll(anyList())).thenAnswer(invocation -> {
+        when(positionStore.findWatermarks(eq(COMPANY), any(), anyString())).thenReturn(List.of());
+        when(positionStore.saveAll(anyList())).thenAnswer(invocation -> {
             Collection<TrackingPosition> submitted = invocation.getArgument(0);
             return new ArrayList<>(submitted);
         });
@@ -110,7 +110,7 @@ class TrackingIngestionServiceTest {
         @Test
         void stores_a_late_backlog_older_than_the_newest_point_instead_of_calling_it_stale() {
             // A live point was stored at NOW-1m; the backlog of the tunnel before it arrives after.
-            when(positionRepository.findInstantsBetween(eq(COMPANY), eq(TRIP), eq(PROVIDER), any(), any()))
+            when(positionStore.findInstantsBetween(eq(COMPANY), eq(TRIP), eq(PROVIDER), any(), any()))
                     .thenReturn(List.of(NOW.minusMinutes(1)));
 
             List<TrackingIntakeOutcome> outcomes = tolerantOutcomesOf(List.of(
@@ -126,7 +126,7 @@ class TrackingIngestionServiceTest {
 
         @Test
         void a_replayed_point_is_a_duplicate_and_one_next_to_a_stored_point_is_thinned() {
-            when(positionRepository.findInstantsBetween(eq(COMPANY), eq(TRIP), eq(PROVIDER), any(), any()))
+            when(positionStore.findInstantsBetween(eq(COMPANY), eq(TRIP), eq(PROVIDER), any(), any()))
                     .thenReturn(List.of(NOW.minusMinutes(5)));
 
             List<TrackingIntakeOutcome> outcomes = tolerantOutcomesOf(List.of(
@@ -183,7 +183,7 @@ class TrackingIngestionServiceTest {
 
         @Test
         void continues_from_what_is_already_stored_rather_than_restarting_per_delivery() {
-            when(positionRepository.findWatermarks(eq(COMPANY), any(), eq(PROVIDER)))
+            when(positionStore.findWatermarks(eq(COMPANY), any(), eq(PROVIDER)))
                     .thenReturn(List.of(watermark(TRIP, PROVIDER, NOW.minusMinutes(1))));
 
             // Measured from the stored watermark, not from the start of this batch: 30s after it
@@ -197,7 +197,7 @@ class TrackingIngestionServiceTest {
 
         @Test
         void treats_a_replay_of_the_same_instant_as_a_duplicate_and_an_older_one_as_stale() {
-            when(positionRepository.findWatermarks(eq(COMPANY), any(), eq(PROVIDER)))
+            when(positionStore.findWatermarks(eq(COMPANY), any(), eq(PROVIDER)))
                     .thenReturn(List.of(watermark(TRIP, PROVIDER, NOW.minusMinutes(10))));
 
             // The two together are why an at-least-once sender needs no cursor: re-sending an hour
@@ -320,7 +320,7 @@ class TrackingIngestionServiceTest {
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<TrackingPosition>> captor = ArgumentCaptor.forClass(List.class);
-        verify(positionRepository).saveAll(captor.capture());
+        verify(positionStore).saveAll(captor.capture());
 
         TrackingPosition stored = captor.getValue().get(0);
         assertThat(stored.companyId()).isEqualTo(COMPANY);
@@ -338,7 +338,7 @@ class TrackingIngestionServiceTest {
     void does_nothing_at_all_for_an_empty_run() {
         assertThat(service.record(SCOPE, List.of())).isEmpty();
         verify(tripLookup, never()).findByShipmentNumbers(any(), any());
-        verify(positionRepository, never()).saveAll(anyList());
+        verify(positionStore, never()).saveAll(anyList());
     }
 
     private static TrackingIntakeOutcome outcomeAt(List<TrackingIntakeResult> results, int index) {
@@ -349,24 +349,8 @@ class TrackingIngestionServiceTest {
                 .orElseThrow();
     }
 
-    /** The projection the repository returns, as a plain value - it is an interface, not a record. */
-    private static TrackingPositionRepository.FeedWatermark watermark(UUID tripId, String provider,
+    private static TrackingPositionStorePort.FeedWatermark watermark(UUID tripId, String provider,
             OffsetDateTime latest) {
-        return new TrackingPositionRepository.FeedWatermark() {
-            @Override
-            public UUID getTripId() {
-                return tripId;
-            }
-
-            @Override
-            public String getProvider() {
-                return provider;
-            }
-
-            @Override
-            public OffsetDateTime getLatest() {
-                return latest;
-            }
-        };
+        return new TrackingPositionStorePort.FeedWatermark(tripId, provider, latest);
     }
 }

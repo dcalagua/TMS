@@ -1,23 +1,19 @@
 package com.ebim.tms.audit.application;
 
+import com.ebim.tms.audit.application.port.AuditEventStorePort;
 import com.ebim.tms.audit.domain.AuditEvent;
-import com.ebim.tms.audit.infrastructure.AuditEventRepository;
-import com.ebim.tms.audit.infrastructure.AuditEventSpecifications;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.PageQuery;
-import com.ebim.tms.shared.api.PageResponse;
 import com.ebim.tms.shared.api.PageQuery.SortTerm;
+import com.ebim.tms.shared.api.PageResponse;
 import com.ebim.tms.shared.security.CompanyScope;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.JacksonException;
@@ -35,7 +31,7 @@ import tools.jackson.databind.ObjectMapper;
  * answers a different question from the one an auditor is asking.
  *
  * <p><b>The tenant comes from the scope, never from the caller.</b> {@code AuditFilter} has no
- * {@code companyId} field and {@link AuditEventSpecifications#matching} takes it as a separate
+ * {@code companyId} field and {@link AuditEventStorePort#findPage} takes it as a separate
  * argument, so the company predicate cannot be left off by forgetting to set something. RLS
  * (ADR-005) is the second line behind that, not the first.
  */
@@ -52,11 +48,11 @@ public class AuditQueryService {
     private static final Set<String> SORTABLE_PROPERTIES =
             Set.of("occurredAt", "aggregateType", "action", "actorEmail");
 
-    private final AuditEventRepository auditEventRepository;
+    private final AuditEventStorePort eventStore;
     private final ObjectMapper objectMapper;
 
-    public AuditQueryService(AuditEventRepository auditEventRepository, ObjectMapper objectMapper) {
-        this.auditEventRepository = auditEventRepository;
+    public AuditQueryService(AuditEventStorePort eventStore, ObjectMapper objectMapper) {
+        this.eventStore = eventStore;
         this.objectMapper = objectMapper;
     }
 
@@ -71,13 +67,13 @@ public class AuditQueryService {
     public PageResponse<AuditEventView> list(CompanyScope scope, AuditFilter filter, PageQuery pageQuery) {
         requireOrderedRange(filter);
 
-        Page<AuditEvent> page = auditEventRepository.findAll(
-                AuditEventSpecifications.matching(scope.companyId(), filter), toPageable(pageQuery));
+        PageResponse<AuditEvent> page = eventStore.findPage(scope.companyId(), filter, order(pageQuery),
+                pageQuery.pageNumber(), pageQuery.pageSize());
 
-        List<AuditEventView> content = page.getContent().stream()
+        List<AuditEventView> content = page.content().stream()
                 .map(event -> AuditEventView.from(event, readMetadata(event)))
                 .toList();
-        return new PageResponse<>(content, pageQuery.pageNumber(), pageQuery.pageSize(), page.getTotalElements());
+        return new PageResponse<>(content, page.page(), page.size(), page.totalElements());
     }
 
     /**
@@ -90,20 +86,14 @@ public class AuditQueryService {
         }
     }
 
-    private Pageable toPageable(PageQuery pageQuery) {
+    private static List<SortTerm> order(PageQuery pageQuery) {
         List<SortTerm> terms = pageQuery.sortTerms(SORTABLE_PROPERTIES);
-        Sort sort = terms.isEmpty()
-                ? Sort.by(Sort.Order.desc("occurredAt"), Sort.Order.desc("id"))
-                : Sort.by(terms.stream()
-                        .map(term -> term.descending()
-                                ? Sort.Order.desc(term.property())
-                                : Sort.Order.asc(term.property()))
-                        .toList())
-                // `id` after whatever was asked for: two entries written in the same millisecond
-                // would otherwise page in an arbitrary order, and an audit trail that shows the
-                // same row on pages 2 and 3 is not one anybody can work from.
-                .and(Sort.by(Sort.Order.desc("id")));
-        return PageRequest.of(pageQuery.pageNumber(), pageQuery.pageSize(), sort);
+        List<SortTerm> order = new ArrayList<>(terms.isEmpty() ? List.of(new SortTerm("occurredAt", true)) : terms);
+        // `id` after whatever was asked for: two entries written in the same millisecond would
+        // otherwise page in an arbitrary order, and an audit trail that shows the same row on
+        // pages 2 and 3 is not one anybody can work from.
+        order.add(new SortTerm("id", true));
+        return List.copyOf(order);
     }
 
     /**

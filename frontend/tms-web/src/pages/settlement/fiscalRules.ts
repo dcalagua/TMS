@@ -1,6 +1,10 @@
 import type {
   DocumentKind, TaxIdRule, TaxRegimeView, WithholdingBase, WithholdingKind, WithholdingRuleView,
 } from "../../shared/api/settlementApi";
+import {
+  absDecimal, addDecimal, compareDecimal, decimalToNumber, decimalToString, parseDecimal, percentOf,
+  roundDecimalHalfUp, subtractDecimal, type Decimal,
+} from "../../lib/decimal";
 
 /**
  * Las reglas fiscales que el formulario adelanta (ADR-027). Son las mismas que aplica el servidor
@@ -98,22 +102,46 @@ export function documentCodeOf(regime: TaxRegimeView | undefined, kind: Document
 
 // ---------------------------------------------------------------- importes
 
-/** Redondeo a `decimals` lejos del cero en el medio, como `HALF_UP` en Java, sin errores de coma flotante. */
+// Todas las cuentas de importes van en decimal exacto (`lib/decimal`, F-10): un `number` entra por su
+// texto decimal y nada se suma ni se multiplica en coma flotante.
+
+/** Redondeo a `decimals` lejos del cero en el medio, como `HALF_UP` en Java. */
 export function roundHalfUp(value: number, decimals: number): number {
-  const factor = 10 ** decimals;
-  const scaled = Math.abs(value) * factor;
-  const rounded = Math.round(Number(scaled.toFixed(6)));
-  return (Math.sign(value) * rounded) / factor;
+  const parsed = parseDecimal(value);
+  return parsed ? decimalToNumber(roundDecimalHalfUp(parsed, decimals)) : value;
+}
+
+/** El impuesto de un subtotal a una tasa, al céntimo, como decimal exacto. */
+function taxDecimal(subtotal: Decimal, rate: Decimal): Decimal {
+  return roundDecimalHalfUp(percentOf(subtotal, rate), 2);
 }
 
 /** El impuesto que pide un subtotal a una tasa, al céntimo. */
 export function taxOf(subtotal: number, rate: number): number {
-  return roundHalfUp((subtotal * rate) / 100, 2);
+  const base = parseDecimal(subtotal);
+  const percent = parseDecimal(rate);
+  return base && percent ? decimalToNumber(taxDecimal(base, percent)) : Number.NaN;
+}
+
+/**
+ * Lo que propone el botón «Calcular»: el impuesto del subtotal a la tasa y el total, en el texto
+ * canónico que va a los campos. Una tasa vacía es 0. `null` si el subtotal no es un número.
+ */
+export function breakdownOf(subtotalText: string, rateText: string): { tax: string; total: string } | null {
+  const subtotal = parseDecimal(subtotalText);
+  const rate = parseDecimal(rateText.trim() === "" ? "0" : rateText);
+  if (!subtotal || !rate) return null;
+  const tax = taxDecimal(subtotal, rate);
+  const total = addDecimal(subtotal, tax);
+  return { tax: decimalToString(tax), total: decimalToString(total) };
 }
 
 /** Si subtotal + impuesto coinciden con el total dentro de la tolerancia de redondeo. */
 export function breakdownAddsUp(subtotal: number, tax: number, total: number, tolerance: number): boolean {
-  return Math.abs(roundHalfUp(subtotal + tax - total, 2)) <= tolerance + 1e-9;
+  const [base, vat, declared, allowed] = [subtotal, tax, total, tolerance].map(parseDecimal);
+  if (!base || !vat || !declared || !allowed) return false;
+  const gap = roundDecimalHalfUp(subtractDecimal(addDecimal(base, vat), declared), 2);
+  return compareDecimal(absDecimal(gap), allowed) <= 0;
 }
 
 /** Si la tasa declarada es una de las del régimen; sin lista, cualquiera entre 0 y 100. */
@@ -160,6 +188,13 @@ export interface DocumentAmounts {
   subtotal: number | null;
   tax: number | null;
   total: number | null;
+}
+
+/** Importe = base × tasa / 100, HALF_UP a la escala de la regla, en decimal exacto. */
+function withholdingAmount(base: number, rate: number, scale: number): number {
+  const amount = parseDecimal(base);
+  const percent = parseDecimal(rate);
+  return amount && percent ? decimalToNumber(roundDecimalHalfUp(percentOf(amount, percent), scale)) : Number.NaN;
 }
 
 function baseAmountOf(base: WithholdingBase, amounts: DocumentAmounts): number | null {
@@ -214,7 +249,7 @@ export function previewWithholdings(
     }
     items.push({
       kind: rule.kind, label: rule.label, code: rule.code, rate: rule.rate, base: rule.base, baseAmount,
-      amount: roundHalfUp((baseAmount * rule.rate) / 100, rule.scale),
+      amount: withholdingAmount(baseAmount, rule.rate, rule.scale),
     });
   }
   return { status: "computed", items, skipped };

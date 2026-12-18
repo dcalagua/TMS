@@ -1,5 +1,7 @@
 package com.ebim.tms.intelligence.application.delayrisk;
 
+import com.ebim.tms.intelligence.domain.delayrisk.DelayRiskFeature;
+import com.ebim.tms.intelligence.domain.delayrisk.DelayRiskModel;
 import com.ebim.tms.planning.application.StopPunctualityService.PunctualityStop;
 import java.time.Duration;
 import java.time.LocalTime;

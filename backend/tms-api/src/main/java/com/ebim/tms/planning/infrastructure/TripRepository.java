@@ -1,5 +1,6 @@
 package com.ebim.tms.planning.infrastructure;
 
+import com.ebim.tms.planning.application.port.TripStorePort;
 import com.ebim.tms.planning.domain.Trip;
 import com.ebim.tms.planning.domain.TripStatus;
 import jakarta.persistence.LockModeType;
@@ -35,14 +36,7 @@ public interface TripRepository extends JpaRepository<Trip, UUID>, JpaSpecificat
      */
     @Query("SELECT t.status AS status, t.shipmentNumber AS shipmentNumber FROM Trip t "
             + "WHERE t.id = :id AND t.companyId = :companyId")
-    Optional<TripStatusRow> findStatusRow(@Param("id") UUID id, @Param("companyId") UUID companyId);
-
-    /** See {@link #findStatusRow}. */
-    interface TripStatusRow {
-        TripStatus getStatus();
-
-        String getShipmentNumber();
-    }
+    Optional<TripStorePort.TripStatusRow> findStatusRow(@Param("id") UUID id, @Param("companyId") UUID companyId);
 
     /**
      * The serialization point of the whole module: every mutation that changes what a trip
@@ -170,12 +164,12 @@ public interface TripRepository extends JpaRepository<Trip, UUID>, JpaSpecificat
      * nothing", and a reader has to reconstruct the argument that no random UUID can collide
      * before they can believe the line. The question is different, so the method is.
      */
-    boolean existsByCompanyIdAndVehicleIdAndPlanningDateAndStatusNot(
-            UUID companyId, UUID vehicleId, LocalDate planningDate, TripStatus excludedStatus);
+    boolean existsByCompanyIdAndVehicleIdAndPlanningDateAndStatusNot(UUID companyId, UUID vehicleId,
+            LocalDate planningDate, TripStatus excludedStatus);
 
     /** The same question asked from an existing trip, which must not collide with itself. */
-    boolean existsByCompanyIdAndVehicleIdAndPlanningDateAndStatusNotAndIdNot(
-            UUID companyId, UUID vehicleId, LocalDate planningDate, TripStatus excludedStatus, UUID excludedTripId);
+    boolean existsByCompanyIdAndVehicleIdAndPlanningDateAndStatusNotAndIdNot(UUID companyId, UUID vehicleId,
+            LocalDate planningDate, TripStatus excludedStatus, UUID excludedTripId);
 
     /**
      * The same pre-check for the driver ({@code TripService.requireDriverNotDoubleBooked}), backed
@@ -184,8 +178,8 @@ public interface TripRepository extends JpaRepository<Trip, UUID>, JpaSpecificat
      * it mirrors legible, and the two rules can diverge (a truck could be re-crewed; a person
      * cannot be in two cabs).
      */
-    boolean existsByCompanyIdAndDriverIdAndPlanningDateAndStatusNotAndIdNot(
-            UUID companyId, UUID driverId, LocalDate planningDate, TripStatus excludedStatus, UUID excludedTripId);
+    boolean existsByCompanyIdAndDriverIdAndPlanningDateAndStatusNotAndIdNot(UUID companyId, UUID driverId,
+            LocalDate planningDate, TripStatus excludedStatus, UUID excludedTripId);
 
     /**
      * Trip counts for a whole page of planning runs in one grouped query - never one count per
@@ -193,14 +187,8 @@ public interface TripRepository extends JpaRepository<Trip, UUID>, JpaSpecificat
      */
     @Query("SELECT t.planningRunId AS runId, COUNT(t) AS tripCount FROM Trip t "
             + "WHERE t.planningRunId IN :runIds AND t.status <> :excludedStatus GROUP BY t.planningRunId")
-    List<TripCount> countByPlanningRunIds(
+    List<TripStorePort.TripCount> countByPlanningRunIds(
             @Param("runIds") Collection<UUID> runIds, @Param("excludedStatus") TripStatus excludedStatus);
-
-    interface TripCount {
-        UUID getRunId();
-
-        long getTripCount();
-    }
 
     // --- control tower (read-only aggregates over one operating day) ----------------------
     //
@@ -221,7 +209,8 @@ public interface TripRepository extends JpaRepository<Trip, UUID>, JpaSpecificat
      */
     @Query("SELECT t.status AS status, COUNT(t) AS tripCount FROM Trip t "
             + "WHERE t.companyId = :companyId AND t.planningDate = :date GROUP BY t.status")
-    List<TripStatusCount> countByStatusForDay(@Param("companyId") UUID companyId, @Param("date") LocalDate date);
+    List<TripStorePort.TripStatusCount> countByStatusForDay(@Param("companyId") UUID companyId,
+            @Param("date") LocalDate date);
 
     /**
      * Trips that left after the plan said they would - the measured half of "which ones are late"
@@ -288,8 +277,8 @@ public interface TripRepository extends JpaRepository<Trip, UUID>, JpaSpecificat
      * cap is what keeps that honest - the set is bounded by the fleet in normal use (one trip per
      * vehicle per day, migration V16), and the cap is the backstop for a day that is not normal.
      */
-    List<Trip> findByCompanyIdAndPlanningDateAndStatusIn(
-            UUID companyId, LocalDate planningDate, Collection<TripStatus> statuses, Pageable pageable);
+    List<Trip> findByCompanyIdAndPlanningDateAndStatusIn(UUID companyId, LocalDate planningDate,
+            Collection<TripStatus> statuses, Pageable pageable);
 
     /**
      * Resolves a set of trips inside the company, for a panel that starts from something else -
@@ -303,8 +292,8 @@ public interface TripRepository extends JpaRepository<Trip, UUID>, JpaSpecificat
      * The trips of a period by planning date, for the carbon footprint report (V73): every status but
      * {@code excluded}, oldest first, capped by {@code pageable}.
      */
-    List<Trip> findByCompanyIdAndPlanningDateBetweenAndStatusNotOrderByPlanningDateAscIdAsc(
-            UUID companyId, LocalDate from, LocalDate to, TripStatus excluded, Pageable pageable);
+    List<Trip> findByCompanyIdAndPlanningDateBetweenAndStatusNotOrderByPlanningDateAscIdAsc(UUID companyId,
+            LocalDate from, LocalDate to, TripStatus excluded, Pageable pageable);
 
     /**
      * What route sequence optimisation saved (V78, ADR-034) over a range of planning dates, per day
@@ -328,29 +317,8 @@ public interface TripRepository extends JpaRepository<Trip, UUID>, JpaSpecificat
              group by t.planningDate, t.vehicleId
              order by t.planningDate
             """)
-    List<SequenceSavingRow> sequenceSavings(@Param("companyId") UUID companyId, @Param("fromDate") LocalDate from,
-            @Param("toDate") LocalDate to, @Param("excluded") TripStatus excluded);
-
-    /** The projection behind {@link #sequenceSavings}. */
-    interface SequenceSavingRow {
-        LocalDate getPlanningDate();
-
-        UUID getVehicleId();
-
-        long getTrips();
-
-        BigDecimal getBaselineKm();
-
-        BigDecimal getResultKm();
-
-        BigDecimal getSavedKm();
-    }
-
-    interface TripStatusCount {
-        TripStatus getStatus();
-
-        long getTripCount();
-    }
+    List<TripStorePort.SequenceSavingRow> sequenceSavings(@Param("companyId") UUID companyId,
+            @Param("fromDate") LocalDate from, @Param("toDate") LocalDate to, @Param("excluded") TripStatus excluded);
 
     // --- KPI report (read-only aggregates over a range of operating days) -----------------
     //
@@ -395,20 +363,8 @@ public interface TripRepository extends JpaRepository<Trip, UUID>, JpaSpecificat
              GROUP BY t.planningDate, t.status
              ORDER BY t.planningDate
             """)
-    List<TripDailyStatusCount> countDailyByStatusForRange(@Param("companyId") UUID companyId,
+    List<TripStorePort.TripDailyStatusCount> countDailyByStatusForRange(@Param("companyId") UUID companyId,
             @Param("from") LocalDate from, @Param("to") LocalDate to);
-
-    interface TripDailyStatusCount {
-        LocalDate getPlanningDate();
-
-        TripStatus getStatus();
-
-        long getTripCount();
-
-        long getDeparturesMeasured();
-
-        long getDeparturesLate();
-    }
 
     /**
      * How full the range's shipments actually ran, in one statement: the assigned load and the
@@ -434,8 +390,7 @@ public interface TripRepository extends JpaRepository<Trip, UUID>, JpaSpecificat
      * <p>Returns one row always, with zeros and a zero trip count when the range holds nothing.
      */
     @Query(value = """
-            WITH scoped AS (
-                SELECT t.id,
+            WITH scoped AS (SELECT t.id,
                        t.snapshot_max_weight_kg,
                        t.snapshot_max_volume_m3,
                        t.snapshot_max_pallets
@@ -444,8 +399,7 @@ public interface TripRepository extends JpaRepository<Trip, UUID>, JpaSpecificat
                    AND t.planning_date BETWEEN :from AND :to
                    AND t.status <> 'CANCELLED'
                    AND t.capacity_snapshot_at IS NOT NULL
-            ), trip_load AS (
-                SELECT a.trip_id,
+            ), trip_load AS (SELECT a.trip_id,
                        SUM(a.assigned_weight_kg) AS weight_kg,
                        SUM(a.assigned_volume_m3) AS volume_m3,
                        SUM(a.assigned_pallets)   AS pallets
@@ -471,27 +425,6 @@ public interface TripRepository extends JpaRepository<Trip, UUID>, JpaSpecificat
               FROM scoped s
               LEFT JOIN trip_load l ON l.trip_id = s.id
             """, nativeQuery = true)
-    TripUtilizationTotals utilizationForRange(@Param("companyId") UUID companyId,
+    TripStorePort.TripUtilizationTotals utilizationForRange(@Param("companyId") UUID companyId,
             @Param("from") LocalDate from, @Param("to") LocalDate to);
-
-    /**
-     * The projection behind {@link #utilizationForRange}. The aliases in that query are quoted so
-     * PostgreSQL preserves their case and each one matches a getter here exactly - an unquoted
-     * alias is folded to lower case and would arrive as {@code weightcapacity}.
-     */
-    interface TripUtilizationTotals {
-        long getTrips();
-
-        BigDecimal getWeightCapacity();
-
-        BigDecimal getWeightUsed();
-
-        BigDecimal getVolumeCapacity();
-
-        BigDecimal getVolumeUsed();
-
-        BigDecimal getPalletCapacity();
-
-        BigDecimal getPalletsUsed();
-    }
 }

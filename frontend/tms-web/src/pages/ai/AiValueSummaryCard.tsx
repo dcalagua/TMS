@@ -7,7 +7,7 @@ import { useCompany } from "../../shared/company/CompanyContext";
 import { AI_ACCENT } from "../../shared/ui/AiInsightCard";
 import { lastDays } from "../../lib/dateRange";
 import { t } from "../../lib/i18n";
-import { fmtDecimal, fmtKm, fmtMoney } from "../../lib/locale";
+import { fmtDecimal, fmtKm, formatMoney } from "../../lib/locale";
 
 function metricValue(report: ValueReport | undefined, code: string): number | null {
   const metric = report?.metrics.find((entry) => entry.code === code);
@@ -44,7 +44,7 @@ export function AiValueSummaryCard({ days = 30 }: { days?: number }) {
         <Box>
           <Typography variant="caption" color="text.secondary">{t("Ahorro estimado")}</Typography>
           <Typography data-testid="ai-value-total" sx={{ fontSize: 32, fontWeight: 800, lineHeight: 1.1, fontVariantNumeric: "tabular-nums" }}>
-            {report ? fmtMoney(report.totalMoney, report.currency) : <Skeleton width={160} />}
+            {report ? formatMoney(report.totalMoney, report.currency) : <Skeleton width={160} />}
           </Typography>
         </Box>
         <Box sx={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 1 }}>

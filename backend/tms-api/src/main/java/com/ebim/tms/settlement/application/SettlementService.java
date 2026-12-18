@@ -1,39 +1,41 @@
 package com.ebim.tms.settlement.application;
 
+import com.ebim.tms.settlement.application.port.CarrierInvoiceStorePort;
+import com.ebim.tms.settlement.application.port.FiscalDocumentValidationPort;
+import com.ebim.tms.settlement.application.port.FreightDiscrepancyStorePort;
+import com.ebim.tms.settlement.application.port.FreightMatchStorePort;
+import com.ebim.tms.settlement.application.port.GlAccountMappingStorePort;
+import com.ebim.tms.settlement.application.port.PayableExportPort;
+import com.ebim.tms.settlement.application.port.PayableExportStorePort;
+import com.ebim.tms.settlement.application.port.SettlementApprovalStorePort;
+import com.ebim.tms.settlement.application.port.TolerancePolicyStorePort;
 import com.ebim.tms.settlement.domain.CarrierInvoice;
-import com.ebim.tms.settlement.domain.tax.DocumentKind;
-import com.ebim.tms.settlement.domain.GlAccountResolver;
-import com.ebim.tms.settlement.domain.GlConcept;
-import com.ebim.tms.settlement.domain.NoteMatcher;
-import com.ebim.tms.settlement.domain.tax.TaxCalculator;
-import com.ebim.tms.settlement.domain.tax.TaxRegime;
-import com.ebim.tms.settlement.domain.tax.TaxRules;
-import com.ebim.tms.settlement.domain.CarrierInvoiceWithholding;
-import com.ebim.tms.settlement.infrastructure.GlAccountMappingRepository;
-import com.ebim.tms.shared.api.ProblemType;
-import com.ebim.tms.shared.api.ProblemTypedException;
 import com.ebim.tms.settlement.domain.CarrierInvoiceLine;
+import com.ebim.tms.settlement.domain.CarrierInvoiceWithholding;
 import com.ebim.tms.settlement.domain.DiscrepancyType;
 import com.ebim.tms.settlement.domain.FreightDiscrepancy;
 import com.ebim.tms.settlement.domain.FreightMatch;
 import com.ebim.tms.settlement.domain.FreightMatchResult;
 import com.ebim.tms.settlement.domain.FreightMatcher;
+import com.ebim.tms.settlement.domain.GlAccountResolver;
+import com.ebim.tms.settlement.domain.GlConcept;
 import com.ebim.tms.settlement.domain.InvoiceStatus;
 import com.ebim.tms.settlement.domain.MatchStatus;
+import com.ebim.tms.settlement.domain.NoteMatcher;
 import com.ebim.tms.settlement.domain.PayableExport;
 import com.ebim.tms.settlement.domain.SettlementApproval;
 import com.ebim.tms.settlement.domain.Tolerance;
 import com.ebim.tms.settlement.domain.TolerancePolicy;
-import com.ebim.tms.settlement.infrastructure.CarrierInvoiceRepository;
-import com.ebim.tms.settlement.infrastructure.FreightDiscrepancyRepository;
-import com.ebim.tms.settlement.infrastructure.FreightMatchRepository;
-import com.ebim.tms.settlement.infrastructure.PayableExportRepository;
-import com.ebim.tms.settlement.infrastructure.SettlementApprovalRepository;
-import com.ebim.tms.settlement.infrastructure.TolerancePolicyRepository;
+import com.ebim.tms.settlement.domain.tax.DocumentKind;
+import com.ebim.tms.settlement.domain.tax.TaxCalculator;
+import com.ebim.tms.settlement.domain.tax.TaxRegime;
+import com.ebim.tms.settlement.domain.tax.TaxRules;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.PageQuery;
 import com.ebim.tms.shared.api.PageResponse;
+import com.ebim.tms.shared.api.ProblemType;
+import com.ebim.tms.shared.api.ProblemTypedException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
 import com.ebim.tms.shared.audit.AuditAction;
 import com.ebim.tms.shared.audit.AuditActorProvider;
@@ -53,9 +55,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -108,14 +107,19 @@ public class SettlementService {
      */
     private static final String DECISION_METRIC = "tms.settlement.decisions";
 
+    /** The invoice list's order: newest first, the id as tie-breaker so a page boundary is stable. */
+    private static final List<PageQuery.SortTerm> NEWEST_INVOICE_FIRST = List.of(
+            new PageQuery.SortTerm("invoiceDate", true), new PageQuery.SortTerm("createdAt", true),
+            new PageQuery.SortTerm("id", true));
+
     private final io.micrometer.core.instrument.MeterRegistry meterRegistry;
 
-    private final CarrierInvoiceRepository invoiceRepository;
-    private final FreightMatchRepository matchRepository;
-    private final FreightDiscrepancyRepository discrepancyRepository;
-    private final SettlementApprovalRepository approvalRepository;
-    private final PayableExportRepository exportRepository;
-    private final TolerancePolicyRepository tolerancePolicyRepository;
+    private final CarrierInvoiceStorePort invoiceStore;
+    private final FreightMatchStorePort matchStore;
+    private final FreightDiscrepancyStorePort discrepancyStore;
+    private final SettlementApprovalStorePort approvalStore;
+    private final PayableExportStorePort exportStore;
+    private final TolerancePolicyStorePort tolerancePolicyStore;
     private final TripCostLookupPort tripCostLookupPort;
     private final TripSettlementLookupPort tripSettlementLookupPort;
     private final CarrierLookupPort carrierLookupPort;
@@ -125,30 +129,30 @@ public class SettlementService {
     private final AccrualService accrualService;
     private final FiscalSettingsResolver fiscalSettingsResolver;
     private final FiscalDocumentValidationPort fiscalDocumentValidationPort;
-    private final GlAccountMappingRepository glAccountMappingRepository;
+    private final GlAccountMappingStorePort glAccountMappingStore;
     private final PaymentTermsResolver paymentTermsResolver;
     private final com.ebim.tms.shared.reference.BusinessEventPublisher businessEventPublisher;
     private final java.time.Clock clock;
     private final CostAllocationService costAllocationService;
     private final FreightClaimService freightClaimService;
 
-    public SettlementService(CarrierInvoiceRepository invoiceRepository, FreightMatchRepository matchRepository,
-            FreightDiscrepancyRepository discrepancyRepository, SettlementApprovalRepository approvalRepository,
-            PayableExportRepository exportRepository, TolerancePolicyRepository tolerancePolicyRepository,
+    public SettlementService(CarrierInvoiceStorePort invoiceStore, FreightMatchStorePort matchStore,
+            FreightDiscrepancyStorePort discrepancyStore, SettlementApprovalStorePort approvalStore,
+            PayableExportStorePort exportStore, TolerancePolicyStorePort tolerancePolicyStore,
             TripCostLookupPort tripCostLookupPort, TripSettlementLookupPort tripSettlementLookupPort,
             CarrierLookupPort carrierLookupPort, List<PayableExportPort> payableExportPorts,
             AuditActorProvider auditActorProvider, AuditRecorder auditRecorder,
             io.micrometer.core.instrument.MeterRegistry meterRegistry, AccrualService accrualService,
             FiscalSettingsResolver fiscalSettingsResolver, FiscalDocumentValidationPort fiscalDocumentValidationPort,
-            GlAccountMappingRepository glAccountMappingRepository, PaymentTermsResolver paymentTermsResolver,
+            GlAccountMappingStorePort glAccountMappingStore, PaymentTermsResolver paymentTermsResolver,
             com.ebim.tms.shared.reference.BusinessEventPublisher businessEventPublisher, java.time.Clock clock,
             CostAllocationService costAllocationService, FreightClaimService freightClaimService) {
-        this.invoiceRepository = invoiceRepository;
-        this.matchRepository = matchRepository;
-        this.discrepancyRepository = discrepancyRepository;
-        this.approvalRepository = approvalRepository;
-        this.exportRepository = exportRepository;
-        this.tolerancePolicyRepository = tolerancePolicyRepository;
+        this.invoiceStore = invoiceStore;
+        this.matchStore = matchStore;
+        this.discrepancyStore = discrepancyStore;
+        this.approvalStore = approvalStore;
+        this.exportStore = exportStore;
+        this.tolerancePolicyStore = tolerancePolicyStore;
         this.tripCostLookupPort = tripCostLookupPort;
         this.tripSettlementLookupPort = tripSettlementLookupPort;
         this.carrierLookupPort = carrierLookupPort;
@@ -159,7 +163,7 @@ public class SettlementService {
         this.accrualService = accrualService;
         this.fiscalSettingsResolver = fiscalSettingsResolver;
         this.fiscalDocumentValidationPort = fiscalDocumentValidationPort;
-        this.glAccountMappingRepository = glAccountMappingRepository;
+        this.glAccountMappingStore = glAccountMappingStore;
         this.paymentTermsResolver = paymentTermsResolver;
         this.businessEventPublisher = businessEventPublisher;
         this.clock = clock;
@@ -188,7 +192,7 @@ public class SettlementService {
 
         // The duplicate guard, checked here so the message names the number, and backed by
         // uq_carrier_invoice_number for the race this check cannot close.
-        if (invoiceRepository.existsByCompanyIdAndCarrierIdAndInvoiceNumber(
+        if (invoiceStore.existsByCompanyIdAndCarrierIdAndInvoiceNumber(
                 scope.companyId(), request.carrierId(), invoiceNumber)) {
             throw new ConflictException("This carrier has already billed invoice " + invoiceNumber + ".");
         }
@@ -288,7 +292,7 @@ public class SettlementService {
                                 + regime.taxIdLabel() + " is " + carrierTaxId + ".");
                     }
                 });
-        if (invoiceRepository.existsByCompanyIdAndFiscalCountryAndIssuerTaxIdAndDocumentKindAndFiscalDocumentNumber(
+        if (invoiceStore.existsByCompanyIdAndFiscalCountryAndIssuerTaxIdAndDocumentKindAndFiscalDocumentNumber(
                 scope.companyId(), rules.country(), issuer, kind, number)) {
             throw new ConflictException(regime.taxIdLabel() + " " + issuer + " has already sent "
                     + kind.label().toLowerCase(java.util.Locale.ROOT) + " " + number + ".");
@@ -314,7 +318,7 @@ public class SettlementService {
         if (request.referencedInvoiceId() == null) {
             throw new InvalidRequestException("A credit or debit note names the invoice it corrects.");
         }
-        CarrierInvoice referenced = invoiceRepository
+        CarrierInvoice referenced = invoiceStore
                 .findByIdAndCompanyId(request.referencedInvoiceId(), scope.companyId())
                 .filter(found -> found.carrierId().equals(request.carrierId()))
                 .orElseThrow(() -> new InvalidRequestException(
@@ -497,7 +501,7 @@ public class SettlementService {
                 ? InvoiceStatus.MATCHED
                 : InvoiceStatus.DISCREPANCY;
         invoice.transitionTo(next, actorId);
-        invoiceRepository.save(invoice);
+        invoiceStore.save(invoice);
 
         auditRecorder.record(scope, AuditAggregateType.CARRIER_INVOICE, invoice.id(), AuditAction.INVOICE_MATCHED,
                 Map.of("matchStatus", result.status().name(),
@@ -511,10 +515,10 @@ public class SettlementService {
      * notes) and what it billed per shipment.
      */
     private NoteMatcher.ReferencedInvoice referencedForMatch(CompanyScope scope, CarrierInvoice note) {
-        CarrierInvoice referenced = invoiceRepository.findByIdAndCompanyId(note.referencedInvoiceId(), scope.companyId())
+        CarrierInvoice referenced = invoiceStore.findByIdAndCompanyId(note.referencedInvoiceId(), scope.companyId())
                 .orElseThrow(SettlementService::invoiceNotFound);
         BigDecimal remaining = referenced.comparableAmount();
-        for (CarrierInvoice other : invoiceRepository.findByCompanyIdAndReferencedInvoiceIdOrderByCreatedAtAsc(
+        for (CarrierInvoice other : invoiceStore.findByCompanyIdAndReferencedInvoiceIdOrderByCreatedAtAsc(
                 scope.companyId(), referenced.id())) {
             if (other.id().equals(note.id()) || other.status() == InvoiceStatus.REJECTED) {
                 continue;
@@ -543,7 +547,7 @@ public class SettlementService {
             return null;
         }
         BigDecimal net = invoice.totalAmount();
-        for (CarrierInvoice note : invoiceRepository.findByCompanyIdAndReferencedInvoiceIdOrderByCreatedAtAsc(
+        for (CarrierInvoice note : invoiceStore.findByCompanyIdAndReferencedInvoiceIdOrderByCreatedAtAsc(
                 scope.companyId(), invoice.id())) {
             if (AccrualService.CONSUMING_STATUSES.contains(note.status())) {
                 net = net.add(note.totalAmount().multiply(BigDecimal.valueOf(note.effectiveSign())));
@@ -572,7 +576,7 @@ public class SettlementService {
         }
         // Since V64 at the grain of (shipment, charge): a toll billed on one invoice and the freight
         // on another are two halves of one bill, not the shipment paid twice.
-        return Set.copyOf(invoiceRepository.findTripChargesBilledOnOtherInvoices(
+        return Set.copyOf(invoiceStore.findTripChargesBilledOnOtherInvoices(
                 scope.companyId(), tripIds, invoice.id()));
     }
 
@@ -627,8 +631,8 @@ public class SettlementService {
             Tolerance tolerance, UUID actorId) {
         // Re-matching replaces the verdict and its discrepancies. What was claimed before lives in
         // the audit trail, which is append-only - the same argument V28 makes for corrections.
-        discrepancyRepository.deleteByCompanyIdAndCarrierInvoiceId(scope.companyId(), invoice.id());
-        FreightMatch match = matchRepository
+        discrepancyStore.deleteByCompanyIdAndCarrierInvoiceId(scope.companyId(), invoice.id());
+        FreightMatch match = matchStore
                 .findByCompanyIdAndCarrierInvoiceId(scope.companyId(), invoice.id())
                 .orElse(null);
         if (match == null) {
@@ -637,12 +641,12 @@ public class SettlementService {
         } else {
             match.apply(result);
         }
-        matchRepository.save(match);
+        matchStore.save(match);
 
         for (FreightMatchResult.Discrepancy discrepancy : result.discrepancies()) {
             // The line it is about, since V64 (ADR-024): V46 carried the id into the matcher and
             // dropped it here, so a difference could not say which line made it.
-            discrepancyRepository.save(new FreightDiscrepancy(scope.companyId(), invoice.id(), discrepancy.lineId(),
+            discrepancyStore.save(new FreightDiscrepancy(scope.companyId(), invoice.id(), discrepancy.lineId(),
                     discrepancy.type(), discrepancy.expectedAmount(), discrepancy.invoicedAmount(),
                     discrepancy.differenceAmount(), invoice.currency(), discrepancy.detail()));
         }
@@ -657,9 +661,9 @@ public class SettlementService {
      * through on an assumption nobody made.
      */
     private Tolerance toleranceFor(CompanyScope scope, UUID carrierId, String invoiceCurrency) {
-        return tolerancePolicyRepository
+        return tolerancePolicyStore
                 .findByCompanyIdAndCarrierIdAndActiveTrue(scope.companyId(), carrierId)
-                .or(() -> tolerancePolicyRepository.findByCompanyIdAndCarrierIdIsNullAndActiveTrue(
+                .or(() -> tolerancePolicyStore.findByCompanyIdAndCarrierIdIsNullAndActiveTrue(
                         scope.companyId()))
                 // V64: an absolute bound in another currency does not apply (TolerancePolicy#toleranceFor).
                 .map(policy -> policy.toleranceFor(invoiceCurrency))
@@ -673,7 +677,7 @@ public class SettlementService {
         UUID actorId = auditActorProvider.requireAppUserId();
         CarrierInvoice invoice = lockedInvoice(scope, invoiceId);
         invoice.transitionTo(InvoiceStatus.UNDER_REVIEW, actorId);
-        return toView(scope, invoiceRepository.save(invoice));
+        return toView(scope, invoiceStore.save(invoice));
     }
 
     /**
@@ -712,10 +716,10 @@ public class SettlementService {
             invoice.fixDueDate(paymentTermsResolver.termsDaysFor(scope.companyId(), invoice.carrierId()));
         }
 
-        approvalRepository.save(new SettlementApproval(scope.companyId(), invoice.id(),
+        approvalStore.save(new SettlementApproval(scope.companyId(), invoice.id(),
                 SettlementApproval.Decision.APPROVED, actorId, blankToNull(comment)));
         countDecision("approved");
-        invoiceRepository.save(invoice);
+        invoiceStore.save(invoice);
         auditRecorder.record(scope, AuditAggregateType.CARRIER_INVOICE, invoice.id(), AuditAction.INVOICE_APPROVED,
                 Map.of("invoiceNumber", invoice.invoiceNumber(),
                         "totalAmount", invoice.totalAmount().toPlainString()));
@@ -762,7 +766,7 @@ public class SettlementService {
      * state somebody could click through.
      */
     private void requireNoOpenDiscrepancies(CompanyScope scope, CarrierInvoice invoice) {
-        long open = discrepancyRepository
+        long open = discrepancyStore
                 .findByCompanyIdAndCarrierInvoiceIdOrderByCreatedAtAsc(scope.companyId(), invoice.id()).stream()
                 .filter(discrepancy -> discrepancy.status() == FreightDiscrepancy.Status.OPEN)
                 .count();
@@ -785,10 +789,10 @@ public class SettlementService {
         }
         invoice.transitionTo(InvoiceStatus.REJECTED, actorId);
 
-        approvalRepository.save(new SettlementApproval(scope.companyId(), invoice.id(),
+        approvalStore.save(new SettlementApproval(scope.companyId(), invoice.id(),
                 SettlementApproval.Decision.REJECTED, actorId, comment.trim()));
         countDecision("rejected");
-        invoiceRepository.save(invoice);
+        invoiceStore.save(invoice);
         auditRecorder.record(scope, AuditAggregateType.CARRIER_INVOICE, invoice.id(), AuditAction.INVOICE_REJECTED,
                 Map.of("invoiceNumber", invoice.invoiceNumber(), "reason", comment.trim()));
         return toView(scope, invoice);
@@ -798,7 +802,7 @@ public class SettlementService {
     public FreightDiscrepancyView resolveDiscrepancy(CompanyScope scope, UUID invoiceId, UUID discrepancyId,
             FreightDiscrepancy.Status decision, String notes) {
         UUID actorId = auditActorProvider.requireAppUserId();
-        FreightDiscrepancy discrepancy = discrepancyRepository
+        FreightDiscrepancy discrepancy = discrepancyStore
                 .findByIdAndCompanyId(discrepancyId, scope.companyId())
                 .filter(found -> found.carrierInvoiceId().equals(invoiceId))
                 .orElseThrow(() -> new ResourceNotFoundException("Difference not found on this invoice."));
@@ -814,7 +818,7 @@ public class SettlementService {
             auditRecorder.record(scope, AuditAggregateType.CARRIER_INVOICE, invoiceId, AuditAction.PENALTY_ACCEPTED,
                     details);
         }
-        return FreightDiscrepancyView.of(discrepancyRepository.save(discrepancy));
+        return FreightDiscrepancyView.of(discrepancyStore.save(discrepancy));
     }
 
     // ------------------------------------------------------------------ export
@@ -845,7 +849,7 @@ public class SettlementService {
         CarrierInvoice invoice = lockedInvoice(scope, invoiceId);
 
         Optional<PayableExport> existing =
-                exportRepository.findByCompanyIdAndCarrierInvoiceId(scope.companyId(), invoice.id());
+                exportStore.findByCompanyIdAndCarrierInvoiceId(scope.companyId(), invoice.id());
         if (existing.isPresent()) {
             // Not an error. The obligation was already handed over, and saying so is more useful
             // than refusing a click somebody made because the first response was slow.
@@ -860,7 +864,7 @@ public class SettlementService {
         String carrierName = carrierLookupPort.findAllInCompany(Set.of(invoice.carrierId()), scope.companyId())
                 .values().stream().findFirst().map(reference -> reference.name()).orElse(null);
         CarrierInvoice referenced = invoice.referencedInvoiceId() == null ? null
-                : invoiceRepository.findByIdAndCompanyId(invoice.referencedInvoiceId(), scope.companyId()).orElse(null);
+                : invoiceStore.findByIdAndCompanyId(invoice.referencedInvoiceId(), scope.companyId()).orElse(null);
         PayableExportPort.PayableDocument document = exporterFor(format).render(
                 new PayableExportPort.PayableInvoice(invoice.id(), invoice.invoiceNumber(), invoice.invoiceDate(),
                         invoice.carrierId(), carrierName, invoice.currency(), invoice.totalAmount(),
@@ -873,10 +877,10 @@ public class SettlementService {
                         PayableExportPort.FiscalDetail.of(invoice, referenced, netAmountOf(scope, invoice),
                                 companyGlAccounts(scope))));
 
-        PayableExport export = exportRepository.save(new PayableExport(scope.companyId(), invoice.id(),
+        PayableExport export = exportStore.save(new PayableExport(scope.companyId(), invoice.id(),
                 document.reference(), document.format(), document.payload(), actorId));
         invoice.transitionTo(InvoiceStatus.EXPORTED, actorId);
-        invoiceRepository.save(invoice);
+        invoiceStore.save(invoice);
 
         auditRecorder.record(scope, AuditAggregateType.CARRIER_INVOICE, invoice.id(), AuditAction.INVOICE_EXPORTED,
                 Map.of("invoiceNumber", invoice.invoiceNumber(), "exportReference", export.exportReference()));
@@ -910,7 +914,7 @@ public class SettlementService {
     private java.util.function.BiFunction<GlConcept, com.ebim.tms.settlement.domain.tax.WithholdingKind, String>
             companyGlAccounts(CompanyScope scope) {
         GlAccountResolver resolver = new GlAccountResolver(
-                glAccountMappingRepository.findByCompanyIdAndActiveTrue(scope.companyId()));
+                glAccountMappingStore.findByCompanyIdAndActiveTrue(scope.companyId()));
         return (concept, kind) -> resolver.resolve(concept, kind, null, null)
                 .map(com.ebim.tms.settlement.domain.GlAccountMapping::accountCode)
                 .orElse(null);
@@ -918,7 +922,7 @@ public class SettlementService {
 
     /** What the approved figure was compared against, carried into the export (ADR-024 item 4). */
     private String expectedBasisOf(CompanyScope scope, CarrierInvoice invoice) {
-        return matchRepository.findByCompanyIdAndCarrierInvoiceId(scope.companyId(), invoice.id())
+        return matchStore.findByCompanyIdAndCarrierInvoiceId(scope.companyId(), invoice.id())
                 .map(FreightMatch::expectedBasis)
                 .map(Enum::name)
                 .orElse(null);
@@ -933,45 +937,34 @@ public class SettlementService {
         // nullable parameters, and a request without ?page= used to end in a 500 (workstream E2).
         // Newest first, with the id as a tiebreak, so a page boundary is stable: without an ORDER BY
         // the database returns whatever order the plan happens to produce.
-        PageRequest pageRequest = PageRequest.of(pageQuery.pageNumber(), pageQuery.pageSize(),
-                Sort.by(Sort.Order.desc("invoiceDate"), Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
-        Page<CarrierInvoice> page;
-        if (carrierId != null && statuses != null && !statuses.isEmpty()) {
-            page = invoiceRepository.findByCompanyIdAndCarrierIdAndStatusIn(scope.companyId(), carrierId, statuses,
-                    pageRequest);
-        } else if (carrierId != null) {
-            page = invoiceRepository.findByCompanyIdAndCarrierId(scope.companyId(), carrierId, pageRequest);
-        } else if (statuses != null && !statuses.isEmpty()) {
-            page = invoiceRepository.findByCompanyIdAndStatusIn(scope.companyId(), statuses, pageRequest);
-        } else {
-            page = invoiceRepository.findByCompanyId(scope.companyId(), pageRequest);
-        }
+        PageResponse<CarrierInvoice> page = invoiceStore.findPage(scope.companyId(), carrierId, statuses,
+                NEWEST_INVOICE_FIRST, pageQuery.pageNumber(), pageQuery.pageSize());
 
         // One query for every verdict on the page, never one per row.
-        Map<UUID, FreightMatch> matches = matchRepository
+        Map<UUID, FreightMatch> matches = matchStore
                 .findByCompanyIdAndCarrierInvoiceIdIn(scope.companyId(),
-                        page.getContent().stream().map(CarrierInvoice::id).toList())
+                        page.content().stream().map(CarrierInvoice::id).toList())
                 .stream()
                 .collect(Collectors.toMap(FreightMatch::carrierInvoiceId, match -> match));
-        Map<UUID, String> carriers = carrierNames(scope, page.getContent());
+        Map<UUID, String> carriers = carrierNames(scope, page.content());
 
-        List<CarrierInvoiceSummaryView> content = page.getContent().stream()
+        List<CarrierInvoiceSummaryView> content = page.content().stream()
                 .map(invoice -> CarrierInvoiceSummaryView.of(invoice, matches.get(invoice.id()),
                         carriers.get(invoice.carrierId())))
                 .toList();
-        return new PageResponse<>(content, pageQuery.pageNumber(), pageQuery.pageSize(), page.getTotalElements());
+        return new PageResponse<>(content, pageQuery.pageNumber(), pageQuery.pageSize(), page.totalElements());
     }
 
     @Transactional(readOnly = true)
     public CarrierInvoiceView get(CompanyScope scope, UUID invoiceId) {
-        return toView(scope, invoiceRepository.findByIdAndCompanyId(invoiceId, scope.companyId())
+        return toView(scope, invoiceStore.findByIdAndCompanyId(invoiceId, scope.companyId())
                 .orElseThrow(SettlementService::invoiceNotFound));
     }
 
     // ------------------------------------------------------------------ internals
 
     private CarrierInvoice lockedInvoice(CompanyScope scope, UUID invoiceId) {
-        return invoiceRepository.findByIdAndCompanyIdForUpdate(invoiceId, scope.companyId())
+        return invoiceStore.findByIdAndCompanyIdForUpdate(invoiceId, scope.companyId())
                 .orElseThrow(SettlementService::invoiceNotFound);
     }
 
@@ -995,13 +988,13 @@ public class SettlementService {
     }
 
     private CarrierInvoiceView toView(CompanyScope scope, CarrierInvoice invoice) {
-        FreightMatch match = matchRepository
+        FreightMatch match = matchStore
                 .findByCompanyIdAndCarrierInvoiceId(scope.companyId(), invoice.id()).orElse(null);
-        List<FreightDiscrepancy> discrepancies = discrepancyRepository
+        List<FreightDiscrepancy> discrepancies = discrepancyStore
                 .findByCompanyIdAndCarrierInvoiceIdOrderByCreatedAtAsc(scope.companyId(), invoice.id());
-        List<SettlementApproval> approvals = approvalRepository
+        List<SettlementApproval> approvals = approvalStore
                 .findByCompanyIdAndCarrierInvoiceIdOrderByDecidedAtAsc(scope.companyId(), invoice.id());
-        PayableExport export = exportRepository
+        PayableExport export = exportStore
                 .findByCompanyIdAndCarrierInvoiceId(scope.companyId(), invoice.id()).orElse(null);
         String carrierName = carrierNames(scope, List.of(invoice)).get(invoice.carrierId());
 
@@ -1013,10 +1006,10 @@ public class SettlementService {
                 tripCostLookupPort.findCosts(tripIds, scope.companyId());
 
         List<CarrierInvoiceView.NoteView> notes = invoice.documentKind().isNote() ? List.of()
-                : invoiceRepository.findByCompanyIdAndReferencedInvoiceIdOrderByCreatedAtAsc(scope.companyId(),
+                : invoiceStore.findByCompanyIdAndReferencedInvoiceIdOrderByCreatedAtAsc(scope.companyId(),
                         invoice.id()).stream().map(CarrierInvoiceView.NoteView::of).toList();
         String referencedNumber = invoice.referencedInvoiceId() == null ? null
-                : invoiceRepository.findByIdAndCompanyId(invoice.referencedInvoiceId(), scope.companyId())
+                : invoiceStore.findByIdAndCompanyId(invoice.referencedInvoiceId(), scope.companyId())
                         .map(CarrierInvoice::invoiceNumber).orElse(null);
         FiscalDocumentValidationPort.FiscalDocumentValidationStatus validation =
                 invoice.fiscalDocumentNumber() == null ? null
@@ -1030,7 +1023,7 @@ public class SettlementService {
 
     private CarrierInvoice saveWithDuplicateBackstop(CarrierInvoice invoice, String invoiceNumber) {
         try {
-            return invoiceRepository.saveAndFlush(invoice);
+            return invoiceStore.saveAndFlush(invoice);
         } catch (org.springframework.dao.DataIntegrityViolationException e) {
             String message = String.valueOf(e.getMostSpecificCause().getMessage());
             if (message.contains("uq_carrier_invoice_number")) {

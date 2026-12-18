@@ -1,12 +1,12 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.port.LocationProposalStorePort;
+import com.ebim.tms.planning.application.port.LocationProposalStorePort.NewProposal;
+import com.ebim.tms.planning.application.port.LocationProposalStorePort.ProposalRow;
+import com.ebim.tms.planning.application.port.TripStorePort;
 import com.ebim.tms.planning.domain.DriverAppVocabulary.LocationProposalStatus;
 import com.ebim.tms.planning.domain.Trip;
 import com.ebim.tms.planning.domain.TripStop;
-import com.ebim.tms.planning.infrastructure.LocationProposalStore;
-import com.ebim.tms.planning.infrastructure.LocationProposalStore.NewProposal;
-import com.ebim.tms.planning.infrastructure.LocationProposalStore.ProposalRow;
-import com.ebim.tms.planning.infrastructure.TripRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.IdempotencyConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
@@ -52,13 +52,13 @@ public class LocationProposalService {
     }
 
     private final PortalTripService portal;
-    private final TripRepository trips;
-    private final LocationProposalStore proposals;
+    private final TripStorePort trips;
+    private final LocationProposalStorePort proposals;
     private final LocationCoordinatesPort locations;
     private final AuditActorProvider actors;
     private final Clock clock;
 
-    public LocationProposalService(PortalTripService portal, TripRepository trips, LocationProposalStore proposals,
+    public LocationProposalService(PortalTripService portal, TripStorePort trips, LocationProposalStorePort proposals,
             LocationCoordinatesPort locations, AuditActorProvider actors, Clock clock) {
         this.portal = portal;
         this.trips = trips;

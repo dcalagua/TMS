@@ -1,21 +1,21 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.port.OrderDeliveryLineQueriesPort;
+import com.ebim.tms.planning.application.port.OrderDeliveryLineQueriesPort.DeliveryLineWrite;
+import com.ebim.tms.planning.application.port.OrderDeliveryStorePort;
+import com.ebim.tms.planning.application.port.TripOrderAssignmentStorePort;
+import com.ebim.tms.planning.application.port.TripStorePort;
 import com.ebim.tms.planning.domain.AssignmentStatus;
 import com.ebim.tms.planning.domain.DeliveryQuantities;
-import com.ebim.tms.planning.domain.TripOrderAssignment;
 import com.ebim.tms.planning.domain.DeliveryResult;
 import com.ebim.tms.planning.domain.OrderDelivery;
 import com.ebim.tms.planning.domain.ShipmentEventType;
 import com.ebim.tms.planning.domain.StopExecutionStatus;
 import com.ebim.tms.planning.domain.TransportEventSource;
 import com.ebim.tms.planning.domain.Trip;
+import com.ebim.tms.planning.domain.TripOrderAssignment;
 import com.ebim.tms.planning.domain.TripStatus;
 import com.ebim.tms.planning.domain.TripStop;
-import com.ebim.tms.planning.infrastructure.OrderDeliveryLineQueries;
-import com.ebim.tms.planning.infrastructure.OrderDeliveryLineQueries.DeliveryLineWrite;
-import com.ebim.tms.planning.infrastructure.OrderDeliveryRepository;
-import com.ebim.tms.planning.infrastructure.TripOrderAssignmentRepository;
-import com.ebim.tms.planning.infrastructure.TripRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ProblemTimes;
@@ -75,9 +75,9 @@ public class TripDeliveryService {
     /** The tolerance the rest of execution uses, and for the same reason: browser clocks. */
     private static final Duration CLOCK_SKEW_TOLERANCE = Duration.ofMinutes(5);
 
-    private final TripRepository tripRepository;
-    private final OrderDeliveryRepository deliveryRepository;
-    private final TripOrderAssignmentRepository assignmentRepository;
+    private final TripStorePort tripStore;
+    private final OrderDeliveryStorePort deliveryStore;
+    private final TripOrderAssignmentStorePort assignmentStore;
     private final OrderPlanningPort orderPlanningPort;
     private final ShipmentEventPublisher eventPublisher;
     private final TripAlertPublisher alerts;
@@ -85,16 +85,16 @@ public class TripDeliveryService {
     private final OrderExecutionPropagator orderExecution;
     private final AuditActorProvider auditActorProvider;
     private final OrderReferencePort orderReferencePort;
-    private final OrderDeliveryLineQueries deliveryLines;
+    private final OrderDeliveryLineQueriesPort deliveryLines;
 
-    public TripDeliveryService(TripRepository tripRepository, OrderDeliveryRepository deliveryRepository,
-            TripOrderAssignmentRepository assignmentRepository, OrderPlanningPort orderPlanningPort,
+    public TripDeliveryService(TripStorePort tripStore, OrderDeliveryStorePort deliveryStore,
+            TripOrderAssignmentStorePort assignmentStore, OrderPlanningPort orderPlanningPort,
             ShipmentEventPublisher eventPublisher, TripAlertPublisher alerts, TripViewAssembler assembler,
             OrderExecutionPropagator orderExecution, AuditActorProvider auditActorProvider,
-            OrderReferencePort orderReferencePort, OrderDeliveryLineQueries deliveryLines) {
-        this.tripRepository = tripRepository;
-        this.deliveryRepository = deliveryRepository;
-        this.assignmentRepository = assignmentRepository;
+            OrderReferencePort orderReferencePort, OrderDeliveryLineQueriesPort deliveryLines) {
+        this.tripStore = tripStore;
+        this.deliveryStore = deliveryStore;
+        this.assignmentStore = assignmentStore;
         this.orderPlanningPort = orderPlanningPort;
         this.eventPublisher = eventPublisher;
         this.alerts = alerts;
@@ -117,7 +117,7 @@ public class TripDeliveryService {
     @Transactional
     public TripDetailView record(CompanyScope scope, UUID tripId, UUID stopId, UUID orderId,
             DeliveryResultRequest request) {
-        Trip trip = tripRepository.findByIdAndCompanyIdForUpdate(tripId, scope.companyId())
+        Trip trip = tripStore.findByIdAndCompanyIdForUpdate(tripId, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Trip not found."));
         TripStop stop = trip.stops().stream()
                 .filter(candidate -> stopId.equals(candidate.id()))
@@ -140,7 +140,7 @@ public class TripDeliveryService {
         // The same rule as the timeline (V70): a carrier user in the portal is CARRIER_PORTAL.
         TransportEventSource source = TransportEventRecorder.sourceOf(scope, actor);
 
-        OrderDelivery delivery = deliveryRepository
+        OrderDelivery delivery = deliveryStore
                 .findByCompanyIdAndTripStopIdAndOrderId(scope.companyId(), stop.id(), orderId)
                 .orElse(null);
         if (delivery == null) {
@@ -154,7 +154,7 @@ public class TripDeliveryService {
 
         // V75: which products, for an order that travels whole on this trip. Checked before anything
         // is written; written after the delivery row exists, because each line points at it.
-        TripOrderAssignment assignment = assignmentRepository
+        TripOrderAssignment assignment = assignmentStore
                 .findByTripIdAndOrderIdAndStatus(trip.id(), orderId, AssignmentStatus.ACTIVE)
                 .orElse(null);
         boolean wholeOrder = assignment != null && assignment.wholeOrder();
@@ -180,7 +180,7 @@ public class TripDeliveryService {
         delivery.recordQuantities(quantities);
         // The returned instance is kept: the alert below is keyed on the delivery's id, and on the
         // insert path that id does not exist until this flush.
-        delivery = deliveryRepository.saveAndFlush(delivery);
+        delivery = deliveryStore.saveAndFlush(delivery);
         if (lineWrites.isPresent()) {
             deliveryLines.upsert(scope.companyId(), delivery.id(), orderId, lineWrites.get(), actor.appUserId());
         }
@@ -221,7 +221,7 @@ public class TripDeliveryService {
      */
     @Transactional(readOnly = true)
     public OrderDelivery requireDelivery(CompanyScope scope, UUID tripId, UUID deliveryId) {
-        OrderDelivery delivery = deliveryRepository.findByIdAndCompanyId(deliveryId, scope.companyId())
+        OrderDelivery delivery = deliveryStore.findByIdAndCompanyId(deliveryId, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Delivery not found."));
         if (!delivery.tripId().equals(tripId)) {
             // Not a 403: inside this company the row exists, but it is not on the trip the URL
@@ -258,7 +258,7 @@ public class TripDeliveryService {
      */
     private void requireWithinAllocation(CompanyScope scope, Trip trip, UUID orderId, OrderDelivery current,
             DeliveryQuantities quantities) {
-        OrderAmounts allocated = assignmentRepository
+        OrderAmounts allocated = assignmentStore
                 .findByTripIdAndOrderIdAndStatus(trip.id(), orderId, AssignmentStatus.ACTIVE)
                 .map(TripOrderAssignment::assigned)
                 .orElse(null);
@@ -268,7 +268,7 @@ public class TripDeliveryService {
             return;
         }
 
-        List<OrderDelivery> others = deliveryRepository
+        List<OrderDelivery> others = deliveryStore
                 .findByCompanyIdAndOrderIdIn(scope.companyId(), Set.of(orderId)).stream()
                 .filter(other -> current.id() == null || !current.id().equals(other.id()))
                 .filter(other -> other.quantities().isRecorded())
@@ -354,7 +354,7 @@ public class TripDeliveryService {
      * {@link OrderPlanningPort}, which is the only way {@code planning} is allowed to ask.
      */
     private PlannableOrder requireOrderOnStop(CompanyScope scope, Trip trip, TripStop stop, UUID orderId) {
-        assignmentRepository.findByTripIdAndOrderIdAndStatus(trip.id(), orderId, AssignmentStatus.ACTIVE)
+        assignmentStore.findByTripIdAndOrderIdAndStatus(trip.id(), orderId, AssignmentStatus.ACTIVE)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "That order is not currently assigned to trip " + trip.shipmentNumber() + "."));
         PlannableOrder order = orderPlanningPort.findAllInCompany(Set.of(orderId), scope.companyId()).get(orderId);

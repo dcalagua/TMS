@@ -1,7 +1,7 @@
 package com.ebim.tms.tracking.application;
 
 import com.ebim.tms.shared.api.InvalidRequestException;
-import com.ebim.tms.tracking.domain.GpsProviderClient.Fix;
+import com.ebim.tms.tracking.application.port.GpsProviderClient.Fix;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;

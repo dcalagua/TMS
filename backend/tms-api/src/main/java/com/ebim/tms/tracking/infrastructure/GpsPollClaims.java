@@ -1,5 +1,6 @@
 package com.ebim.tms.tracking.infrastructure;
 
+import com.ebim.tms.tracking.application.port.GpsPollClaimsPort;
 import com.ebim.tms.tracking.domain.GpsProvider;
 import java.sql.Timestamp;
 import java.time.Duration;
@@ -29,7 +30,7 @@ import org.springframework.stereotype.Component;
  * {@code tms.gps.polling.lease}; nothing else needs cleaning up.
  */
 @Component
-public class GpsPollClaims {
+public class GpsPollClaims implements GpsPollClaimsPort {
 
     private final JdbcTemplate jdbc;
 
@@ -37,13 +38,7 @@ public class GpsPollClaims {
         this.jdbc = jdbc;
     }
 
-    /** A claimed connection: enough to load its company scope and then the row itself. */
-    public record Claim(UUID connectionId, UUID companyId, GpsProvider provider) {
-    }
-
-    /** How a poll ended, for the circuit breaker: a success resets it, a failure counts, a skip neither. */
-    public enum Verdict { SUCCESS, FAILURE, NEUTRAL }
-
+    @Override
     public List<Claim> claimDue(int batchSize, Duration lease) {
         return jdbc.query("""
                 UPDATE tms.gps_provider_connection c
@@ -72,6 +67,7 @@ public class GpsPollClaims {
      * Writes one poll's outcome and releases the lease. {@code nextPollAt} overrides the claim's
      * schedule (a rate-limited account waits longer); null keeps it. {@code cursor} null keeps it.
      */
+    @Override
     @SuppressWarnings("java:S107")
     public void complete(Claim claim, OffsetDateTime at, String status, String error, Integer positions,
             Verdict verdict, int failuresToOpen, OffsetDateTime circuitUntil, OffsetDateTime nextPollAt,

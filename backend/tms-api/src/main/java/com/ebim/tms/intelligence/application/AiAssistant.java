@@ -1,5 +1,14 @@
 package com.ebim.tms.intelligence.application;
 
+import com.ebim.tms.intelligence.application.port.AiAssistPort;
+import com.ebim.tms.intelligence.application.port.AiCompanySwitch;
+import com.ebim.tms.intelligence.application.port.AiUsageLedger;
+import com.ebim.tms.intelligence.domain.AiAvailability;
+import com.ebim.tms.intelligence.domain.AiFeatures;
+import com.ebim.tms.intelligence.domain.AiOutcome;
+import com.ebim.tms.intelligence.domain.AiRequest;
+import com.ebim.tms.intelligence.domain.AiResult;
+import com.ebim.tms.intelligence.domain.AiTurn;
 import com.ebim.tms.shared.audit.AuditActor;
 import com.ebim.tms.shared.audit.AuditActorProvider;
 import com.ebim.tms.shared.security.CompanyScope;

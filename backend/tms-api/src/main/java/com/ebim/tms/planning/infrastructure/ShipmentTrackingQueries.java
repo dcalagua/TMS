@@ -1,5 +1,6 @@
 package com.ebim.tms.planning.infrastructure;
 
+import com.ebim.tms.planning.application.port.ShipmentTrackingQueriesPort;
 import com.ebim.tms.planning.domain.ShipmentDocumentState;
 import com.ebim.tms.planning.domain.TripStatus;
 import java.sql.ResultSet;
@@ -23,27 +24,7 @@ import org.springframework.stereotype.Repository;
  * rule that makes a trip visible to its carrier, applied here to every carrier.
  */
 @Repository
-public class ShipmentTrackingQueries {
-
-    public record Filter(UUID companyId, OffsetDateTime dispatchedFrom, OffsetDateTime dispatchedBefore,
-            UUID carrierId, TripStatus status, ShipmentDocumentState documents, String searchPattern) {
-    }
-
-    public record Row(UUID tripId, String shipmentNumber, TripStatus tripStatus, LocalDate planningDate,
-            UUID carrierId, UUID planningRunId, UUID vehicleId, UUID driverId, String dispatchReference,
-            OffsetDateTime dispatchedAt, String dispatchVerification, String dispatchPlate, String dispatchDriverName,
-            int stopsTotal, int stopsResolved, int documentCount, int pendingCount, int deliveredCount,
-            int rejectedCount, int notDeliveredCount, int returnedCount, int inconsistentCount,
-            OffsetDateTime lastReportAt) {
-    }
-
-    public record Stop(UUID stopId, UUID tripId, int sequence, UUID destinationId, String executionStatus) {
-    }
-
-    public record Totals(long shipments, long inTransit, long completed, long withPendingDocuments,
-            long documentsTotal, long documentsPending, long documentsDelivered, long documentsRejected,
-            long documentsNotDelivered, long awaitingReturn, long dispatchMismatches) {
-    }
+public class ShipmentTrackingQueries implements ShipmentTrackingQueriesPort {
 
     /** The base: one row per listed trip, with what left and how its documents stand. */
     private static final String BASE = """
@@ -106,6 +87,7 @@ public class ShipmentTrackingQueries {
         this.jdbc = jdbc;
     }
 
+    @Override
     public List<Row> page(Filter filter, int limit, long offset) {
         Map<String, Object> params = new LinkedHashMap<>();
         String where = where(filter, params);
@@ -118,12 +100,14 @@ public class ShipmentTrackingQueries {
                 .list();
     }
 
+    @Override
     public long count(Filter filter) {
         Map<String, Object> params = new LinkedHashMap<>();
         String where = where(filter, params);
         return jdbc.sql("SELECT count(*) FROM (" + BASE + where + ") r").params(params).query(Long.class).single();
     }
 
+    @Override
     public Totals totals(Filter filter) {
         Map<String, Object> params = new LinkedHashMap<>();
         String where = where(filter, params);
@@ -150,6 +134,7 @@ public class ShipmentTrackingQueries {
     }
 
     /** The stops of a page of trips, in sequence. */
+    @Override
     public List<Stop> stopsOf(UUID companyId, Collection<UUID> tripIds) {
         if (tripIds.isEmpty()) {
             return List.of();
@@ -166,10 +151,7 @@ public class ShipmentTrackingQueries {
                 .list();
     }
 
-    /** (document delivery id, trip, status) for the documents of a page of trips. */
-    public record TrackedDocument(UUID id, UUID tripId, String status) {
-    }
-
+    @Override
     public List<TrackedDocument> documentsOf(UUID companyId, Collection<UUID> tripIds) {
         if (tripIds.isEmpty()) {
             return List.of();

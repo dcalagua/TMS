@@ -17,9 +17,9 @@ import {
 } from "../../shared/ui/components";
 import { enumLabel } from "../../lib/enums";
 import { t } from "../../lib/i18n";
-import { fmtDate, fmtDateTime, fmtMoney } from "../../lib/locale";
+import { fmtDate, fmtDateTime, formatMoney } from "../../lib/locale";
 import {
-  TASK_STATUS_TONE, initialTaskForm, signedMoney, toTaskRequest, validateTaskForm, type CollectionTaskFormErrors,
+  TASK_STATUS_TONE, initialTaskForm, toTaskRequest, validateTaskForm, type CollectionTaskFormErrors,
   type CollectionTaskFormValues,
 } from "./collectionTaskForm";
 
@@ -198,8 +198,8 @@ export function CollectionTaskDrawer({ companyId, task, canRecord, onClose, onSa
             <Box sx={{ display: "grid", gap: 1 }}>
               <Typography variant="body2">
                 {t("Cobrado {{collected}} de {{amount}} · falta {{remaining}}", {
-                  collected: fmtMoney(current.collected, current.currency), amount: fmtMoney(current.amount, current.currency),
-                  remaining: fmtMoney(current.remaining, current.currency),
+                  collected: formatMoney(current.collected, current.currency), amount: formatMoney(current.amount, current.currency),
+                  remaining: formatMoney(current.remaining, current.currency),
                 })}
               </Typography>
               {current.shipmentNumber && (
@@ -234,7 +234,7 @@ export function CollectionTaskDrawer({ companyId, task, canRecord, onClose, onSa
                             <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>{collection.reference}</Typography>
                           )}
                         </TableCell>
-                        <TableCell className="numeric-col">{signedMoney(collection.amount, collection.currency)}</TableCell>
+                        <TableCell className="numeric-col">{formatMoney(collection.amount, collection.currency, { signed: true })}</TableCell>
                         <TableCell>{collection.shipmentNumber ?? "—"}</TableCell>
                       </TableRow>
                     ))}

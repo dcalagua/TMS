@@ -111,7 +111,8 @@ holds MasterAdmin's `requestId`. Never the token or the body.
 
 ## Code
 
-`iam/inventory` (`PlatformTenantInventoryController`, `PlatformTenantInventoryService`,
-`JdbcTenantInventoryRepository`), `iam/provisioning/security/PlatformInventoryProperties` and
-`PlatformInventoryAccess`. Tests: `PlatformTenantInventoryApiTest`, `PlatformTenantInventoryNotConfiguredApiTest`,
-`PlatformTenantInventoryServiceTest`, `PlatformTenantInventoryIntegrationTest` (Docker).
+`iam/<layer>/inventory` (`PlatformTenantInventoryController`, `PlatformTenantInventoryService`,
+`JdbcTenantInventoryRepository`), `iam/application/inventory/PlatformInventoryProperties` and
+`iam/api/security/PlatformInventoryAccess`. Tests: `PlatformTenantInventoryApiTest`,
+`PlatformTenantInventoryNotConfiguredApiTest`, `PlatformTenantInventoryServiceTest`,
+`PlatformTenantInventoryIntegrationTest` (Docker).

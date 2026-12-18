@@ -1,5 +1,6 @@
 package com.ebim.tms.planning.infrastructure;
 
+import com.ebim.tms.planning.application.port.TripExceptionEvidenceStorePort;
 import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.HashMap;
@@ -16,13 +17,7 @@ import org.springframework.stereotype.Repository;
  * Append-only - the database withholds UPDATE and DELETE.
  */
 @Repository
-public class TripExceptionEvidenceStore {
-
-    /** One stored artefact of an incident. No storage key leaves this module's services. */
-    public record EvidenceRow(UUID id, UUID tripExceptionId, String evidenceType, String storageKey,
-            String contentType, long sizeBytes, String checksumSha256, String originalFilename,
-            OffsetDateTime uploadedAt) {
-    }
+public class TripExceptionEvidenceStore implements TripExceptionEvidenceStorePort {
 
     private static final String COLUMNS = """
             SELECT id, trip_exception_id, evidence_type, storage_key, content_type, size_bytes, checksum_sha256,
@@ -36,6 +31,7 @@ public class TripExceptionEvidenceStore {
         this.jdbc = jdbc;
     }
 
+    @Override
     public UUID insert(UUID companyId, UUID tripExceptionId, String evidenceType, String storageKey,
             String contentType, long sizeBytes, String checksumSha256, String originalFilename, UUID uploadedBy) {
         return jdbc.sql("""
@@ -53,6 +49,7 @@ public class TripExceptionEvidenceStore {
                 .single();
     }
 
+    @Override
     public List<EvidenceRow> forException(UUID companyId, UUID tripExceptionId) {
         return jdbc.sql(COLUMNS + " WHERE company_id = :companyId AND trip_exception_id = :exceptionId"
                         + " ORDER BY uploaded_at, id")
@@ -61,6 +58,7 @@ public class TripExceptionEvidenceStore {
                 .list();
     }
 
+    @Override
     public Optional<EvidenceRow> find(UUID companyId, UUID tripExceptionId, UUID evidenceId) {
         return jdbc.sql(COLUMNS + " WHERE company_id = :companyId AND trip_exception_id = :exceptionId AND id = :id")
                 .param("companyId", companyId).param("exceptionId", tripExceptionId).param("id", evidenceId)
@@ -69,6 +67,7 @@ public class TripExceptionEvidenceStore {
     }
 
     /** How many videos each of these incidents carries; incidents with none are absent. */
+    @Override
     public Map<UUID, Integer> videoCounts(UUID companyId, Collection<UUID> tripExceptionIds) {
         Map<UUID, Integer> counts = new HashMap<>();
         if (tripExceptionIds.isEmpty()) {

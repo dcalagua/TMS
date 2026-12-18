@@ -1,5 +1,7 @@
 package com.ebim.tms.intelligence.application;
 
+import com.ebim.tms.intelligence.domain.AiAvailability;
+
 /**
  * Where AI assistance stands for the selected company.
  *

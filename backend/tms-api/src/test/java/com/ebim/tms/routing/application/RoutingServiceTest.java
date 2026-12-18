@@ -9,10 +9,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.ebim.tms.routing.domain.RoutingProviderAdapter;
+import com.ebim.tms.routing.application.port.RoutingProviderPort;
+import com.ebim.tms.routing.application.port.TravelEstimateBulkCachePort;
+import com.ebim.tms.routing.application.port.TravelEstimateCachePort;
 import com.ebim.tms.routing.domain.TravelEstimateRow;
-import com.ebim.tms.routing.infrastructure.TravelEstimateBulkStore;
-import com.ebim.tms.routing.infrastructure.TravelEstimateRepository;
+import com.ebim.tms.routing.infrastructure.LocalGeodesicRoutingProvider;
 import com.ebim.tms.shared.reference.GeoPoint;
 import com.ebim.tms.shared.reference.RoutingPort;
 import com.ebim.tms.shared.reference.RoutingSource;
@@ -66,8 +67,8 @@ class RoutingServiceTest {
         return new GeoPoint(new BigDecimal(latitude), new BigDecimal(longitude));
     }
 
-    private TravelEstimateRepository cache;
-    private TravelEstimateBulkStore bulkStore;
+    private TravelEstimateCachePort cache;
+    private TravelEstimateBulkCachePort bulkStore;
     private MeterRegistry meterRegistry;
     private Clock clock;
     private LocalGeodesicRoutingProvider local;
@@ -75,8 +76,8 @@ class RoutingServiceTest {
 
     @BeforeEach
     void setUp() {
-        cache = mock(TravelEstimateRepository.class);
-        bulkStore = mock(TravelEstimateBulkStore.class);
+        cache = mock(TravelEstimateCachePort.class);
+        bulkStore = mock(TravelEstimateBulkCachePort.class);
         meterRegistry = new SimpleMeterRegistry();
         clock = Clock.fixed(NOW, ZoneOffset.UTC);
         properties = new RoutingProperties(null, null, null, null, null, null, null, null);
@@ -85,8 +86,8 @@ class RoutingServiceTest {
         when(cache.saveAndFlush(any(TravelEstimateRow.class))).thenAnswer(call -> call.getArgument(0));
     }
 
-    private RoutingService serviceWith(RoutingProviderAdapter... providers) {
-        List<RoutingProviderAdapter> all = new java.util.ArrayList<>(List.of(providers));
+    private RoutingService serviceWith(RoutingProviderPort... providers) {
+        List<RoutingProviderPort> all = new java.util.ArrayList<>(List.of(providers));
         all.add(local);
         return new RoutingService(cache, bulkStore, all, local, properties, meterRegistry, clock);
     }
@@ -241,7 +242,7 @@ class RoutingServiceTest {
 
         private final Instant withNanos = NOW.plusNanos(123_456_789);
 
-        private RoutingService serviceAt(Instant instant, RoutingProviderAdapter... providers) {
+        private RoutingService serviceAt(Instant instant, RoutingProviderPort... providers) {
             clock = Clock.fixed(instant, ZoneOffset.UTC);
             local = new LocalGeodesicRoutingProvider(properties, clock);
             return serviceWith(providers);
@@ -272,7 +273,7 @@ class RoutingServiceTest {
         @DisplayName("a provider stamping nanoseconds is cut to the stored precision before it is served")
         void providerNanosecondsAreCut() {
             OffsetDateTime vendorStamp = OffsetDateTime.ofInstant(withNanos, ZoneOffset.UTC);
-            RoutingProviderAdapter vendor = adapter("VENDOR_X", true,
+            RoutingProviderPort vendor = adapter("VENDOR_X", true,
                     Optional.of(TravelEstimate.computed(new BigDecimal("42.500"), Duration.ofMinutes(55),
                             "VENDOR_X", RoutingSource.PROVIDER, vendorStamp)));
             RoutingService service = serviceAt(NOW, vendor);
@@ -307,7 +308,7 @@ class RoutingServiceTest {
         @Test
         @DisplayName("an available provider answers and its number is what is served and stored")
         void providerAnswers() {
-            RoutingProviderAdapter vendor = adapter("VENDOR_X", true,
+            RoutingProviderPort vendor = adapter("VENDOR_X", true,
                     Optional.of(TravelEstimate.computed(new BigDecimal("42.500"), Duration.ofMinutes(55),
                             "VENDOR_X", RoutingSource.PROVIDER, OffsetDateTime.ofInstant(NOW, ZoneOffset.UTC))));
             RoutingService service = serviceWith(vendor);
@@ -323,7 +324,7 @@ class RoutingServiceTest {
         @Test
         @DisplayName("an unavailable provider is skipped without being called")
         void unavailableProviderIsNotCalled() {
-            RoutingProviderAdapter vendor = adapter("VENDOR_X", false, Optional.empty());
+            RoutingProviderPort vendor = adapter("VENDOR_X", false, Optional.empty());
             RoutingService service = serviceWith(vendor);
 
             TravelEstimate estimate = service.estimate(COMPANY, LIMA, CALLAO).orElseThrow();
@@ -335,7 +336,7 @@ class RoutingServiceTest {
         @Test
         @DisplayName("a provider that returns nothing degrades to the local estimate")
         void providerReturnsEmpty() {
-            RoutingProviderAdapter vendor = adapter("VENDOR_X", true, Optional.empty());
+            RoutingProviderPort vendor = adapter("VENDOR_X", true, Optional.empty());
             RoutingService service = serviceWith(vendor);
 
             TravelEstimate estimate = service.estimate(COMPANY, LIMA, CALLAO).orElseThrow();
@@ -351,7 +352,7 @@ class RoutingServiceTest {
         @Test
         @DisplayName("a provider that times out degrades to the local estimate and is counted")
         void providerTimesOut() {
-            RoutingProviderAdapter vendor = mock(RoutingProviderAdapter.class);
+            RoutingProviderPort vendor = mock(RoutingProviderPort.class);
             when(vendor.name()).thenReturn("VENDOR_X");
             when(vendor.isAvailable()).thenReturn(true);
             when(vendor.estimate(any(), any()))
@@ -368,11 +369,11 @@ class RoutingServiceTest {
         @Test
         @DisplayName("the first available provider wins; later ones are not consulted")
         void firstAvailableWins() {
-            RoutingProviderAdapter down = adapter("VENDOR_DOWN", false, Optional.empty());
-            RoutingProviderAdapter up = adapter("VENDOR_UP", true,
+            RoutingProviderPort down = adapter("VENDOR_DOWN", false, Optional.empty());
+            RoutingProviderPort up = adapter("VENDOR_UP", true,
                     Optional.of(TravelEstimate.computed(new BigDecimal("10.000"), Duration.ofMinutes(20),
                             "VENDOR_UP", RoutingSource.PROVIDER, OffsetDateTime.ofInstant(NOW, ZoneOffset.UTC))));
-            RoutingProviderAdapter never = adapter("VENDOR_NEVER", true, Optional.empty());
+            RoutingProviderPort never = adapter("VENDOR_NEVER", true, Optional.empty());
             RoutingService service = serviceWith(down, up, never);
 
             assertThat(service.estimate(COMPANY, LIMA, CALLAO).orElseThrow().provider()).isEqualTo("VENDOR_UP");
@@ -386,7 +387,7 @@ class RoutingServiceTest {
         @Test
         @DisplayName("the cache is keyed on the provider that would answer")
         void cacheIsKeyedOnProvider() {
-            RoutingProviderAdapter vendor = adapter("VENDOR_X", true, Optional.empty());
+            RoutingProviderPort vendor = adapter("VENDOR_X", true, Optional.empty());
             RoutingService service = serviceWith(vendor);
 
             service.estimate(COMPANY, LIMA, CALLAO);
@@ -631,9 +632,9 @@ class RoutingServiceTest {
         }
 
         private void verifyNoWrites() {
+            // The two ports offer one write each: the row path and the bulk upsert.
             verify(cache, never()).saveAndFlush(any());
-            verify(cache, never()).save(any());
-            verify(cache, never()).saveAll(any());
+            verify(bulkStore, never()).upsert(any(), any(), any());
         }
     }
 
@@ -691,7 +692,7 @@ class RoutingServiceTest {
         @Test
         @DisplayName("the misses are asked of the provider in one table request, not leg by leg")
         void oneTableRequest() {
-            RoutingProviderAdapter osrm = adapter("OSRM_DRIVING", true, Optional.empty());
+            RoutingProviderPort osrm = adapter("OSRM_DRIVING", true, Optional.empty());
             when(osrm.matrix(any(), any())).thenReturn(Map.of(
                     new RoutingPort.Leg(LIMA, CALLAO), road("11.200", 24),
                     new RoutingPort.Leg(CALLAO, LIMA), road("11.900", 26)));
@@ -714,7 +715,7 @@ class RoutingServiceTest {
         @Test
         @DisplayName("a leg the provider could not route is the local estimate, marked FALLBACK")
         void partialTable() {
-            RoutingProviderAdapter osrm = adapter("OSRM_DRIVING", true, Optional.empty());
+            RoutingProviderPort osrm = adapter("OSRM_DRIVING", true, Optional.empty());
             when(osrm.matrix(any(), any())).thenReturn(Map.of(new RoutingPort.Leg(LIMA, CALLAO), road("11.200", 24)));
             RoutingService service = serviceWith(osrm);
 
@@ -733,7 +734,7 @@ class RoutingServiceTest {
         @Test
         @DisplayName("a provider that blows up mid-matrix degrades the whole matrix to estimates, never an error")
         void providerThrows() {
-            RoutingProviderAdapter osrm = adapter("OSRM_DRIVING", true, Optional.empty());
+            RoutingProviderPort osrm = adapter("OSRM_DRIVING", true, Optional.empty());
             when(osrm.matrix(any(), any())).thenThrow(new IllegalStateException("connection reset"));
             RoutingService service = serviceWith(osrm);
 
@@ -748,7 +749,7 @@ class RoutingServiceTest {
         @Test
         @DisplayName("cached road legs are served without asking the provider at all")
         void cacheHitsSkipTheProvider() {
-            RoutingProviderAdapter osrm = adapter("OSRM_DRIVING", true, Optional.empty());
+            RoutingProviderPort osrm = adapter("OSRM_DRIVING", true, Optional.empty());
             TravelEstimateRow cachedRoad = new TravelEstimateRow(COMPANY, LIMA, CALLAO, road("11.200", 24),
                     OffsetDateTime.ofInstant(NOW.plusSeconds(3600), ZoneOffset.UTC));
             when(cache.findLeg(any(), org.mockito.ArgumentMatchers.eq("OSRM_DRIVING"), any(), any(), any(), any()))
@@ -771,7 +772,7 @@ class RoutingServiceTest {
         @Test
         @DisplayName("a fallback stored while a provider is configured refreshes its own row instead of colliding")
         void fallbackRowIsRefreshedNotReinserted() {
-            RoutingProviderAdapter osrm = adapter("OSRM_DRIVING", true, Optional.empty());
+            RoutingProviderPort osrm = adapter("OSRM_DRIVING", true, Optional.empty());
             TravelEstimateRow previousFallback = row(LIMA, CALLAO, "12.000", 30, NOW.plusSeconds(3600));
             when(cache.findLeg(any(), org.mockito.ArgumentMatchers.eq(LocalGeodesicRoutingProvider.NAME),
                     any(), any(), any(), any())).thenReturn(Optional.of(previousFallback));
@@ -798,9 +799,9 @@ class RoutingServiceTest {
 
         private final List<GeoPoint> points = List.of(LIMA, CALLAO, AREQUIPA);
 
-        private RoutingService bulk(RoutingProviderAdapter... providers) {
+        private RoutingService bulk(RoutingProviderPort... providers) {
             RoutingProperties small = new RoutingProperties(null, null, null, null, null, null, 2, 1);
-            List<RoutingProviderAdapter> all = new java.util.ArrayList<>(List.of(providers));
+            List<RoutingProviderPort> all = new java.util.ArrayList<>(List.of(providers));
             all.add(local);
             return new RoutingService(cache, bulkStore, all, local, small, meterRegistry, clock);
         }
@@ -827,7 +828,7 @@ class RoutingServiceTest {
         @DisplayName("with a provider: cache hits served, misses asked per block of origins, answers stored in bulk")
         @SuppressWarnings("unchecked")
         void providerInBlocks() {
-            RoutingProviderAdapter osrm = adapter("OSRM_DRIVING", true, Optional.empty());
+            RoutingProviderPort osrm = adapter("OSRM_DRIVING", true, Optional.empty());
             TravelEstimate cachedLeg = road("11.000", 20).fromCache();
             when(bulkStore.findFresh(any(), any(), any(), any()))
                     .thenReturn(Map.of(new RoutingPort.Leg(LIMA, CALLAO), cachedLeg));
@@ -867,7 +868,7 @@ class RoutingServiceTest {
         @Test
         @DisplayName("inside a read-only transaction the bulk path reads the cache and writes nothing")
         void readOnlyWritesNothing() {
-            RoutingProviderAdapter osrm = adapter("OSRM_DRIVING", true, Optional.empty());
+            RoutingProviderPort osrm = adapter("OSRM_DRIVING", true, Optional.empty());
             when(bulkStore.findFresh(any(), any(), any(), any())).thenReturn(Map.of());
             when(osrm.matrix(any(), any())).thenReturn(Map.of(new RoutingPort.Leg(LIMA, CALLAO), road("11.2", 24)));
             RoutingService service = bulk(osrm);
@@ -885,8 +886,8 @@ class RoutingServiceTest {
 
     // --- fixtures --------------------------------------------------------------------
 
-    private static RoutingProviderAdapter adapter(String name, boolean available, Optional<TravelEstimate> answer) {
-        RoutingProviderAdapter adapter = mock(RoutingProviderAdapter.class);
+    private static RoutingProviderPort adapter(String name, boolean available, Optional<TravelEstimate> answer) {
+        RoutingProviderPort adapter = mock(RoutingProviderPort.class);
         when(adapter.name()).thenReturn(name);
         when(adapter.isAvailable()).thenReturn(available);
         when(adapter.estimate(any(), any())).thenReturn(answer);

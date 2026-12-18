@@ -1,6 +1,6 @@
 package com.ebim.tms.routing.application;
 
-import com.ebim.tms.routing.domain.RoutingProviderAdapter;
+import com.ebim.tms.routing.application.port.RoutingProviderPort;
 import com.ebim.tms.shared.reference.GeoPoint;
 import com.ebim.tms.shared.reference.RouteGeometryPort;
 import io.micrometer.core.instrument.Counter;
@@ -42,7 +42,7 @@ public class RouteGeometryService implements RouteGeometryPort {
     private record Entry(RouteGeometry geometry, Instant expiresAt) {
     }
 
-    private final List<RoutingProviderAdapter> adapters;
+    private final List<RoutingProviderPort> adapters;
     private final MeterRegistry meterRegistry;
     private final Clock clock;
     private final Map<Key, Entry> cache = new LinkedHashMap<>(64, 0.75f, true) {
@@ -52,7 +52,7 @@ public class RouteGeometryService implements RouteGeometryPort {
         }
     };
 
-    public RouteGeometryService(List<RoutingProviderAdapter> adapters, MeterRegistry meterRegistry, Clock clock) {
+    public RouteGeometryService(List<RoutingProviderPort> adapters, MeterRegistry meterRegistry, Clock clock) {
         this.adapters = List.copyOf(adapters);
         this.meterRegistry = meterRegistry;
         this.clock = clock;
@@ -64,7 +64,7 @@ public class RouteGeometryService implements RouteGeometryPort {
             return Optional.empty();
         }
         List<GeoPoint> points = List.copyOf(waypoints);
-        for (RoutingProviderAdapter adapter : adapters) {
+        for (RoutingProviderPort adapter : adapters) {
             if (!adapter.isAvailable()) {
                 continue;
             }

@@ -1,6 +1,6 @@
 package com.ebim.tms.intelligence.infrastructure;
 
-import com.ebim.tms.intelligence.application.AiCompanySwitch;
+import com.ebim.tms.intelligence.application.port.AiCompanySwitch;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;

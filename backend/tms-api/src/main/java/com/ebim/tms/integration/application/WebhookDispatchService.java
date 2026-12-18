@@ -1,6 +1,7 @@
 package com.ebim.tms.integration.application;
 
 import com.ebim.tms.integration.application.WebhookDeliveryQueue.ClaimedDelivery;
+import com.ebim.tms.integration.application.port.WebhookSender;
 import com.ebim.tms.integration.domain.WebhookAttemptOutcome;
 import com.ebim.tms.integration.domain.WebhookSecrets;
 import com.ebim.tms.shared.web.CorrelationId;

@@ -1,13 +1,13 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.port.ExternalDispatchOrderStorePort;
+import com.ebim.tms.planning.application.port.ExternalDispatchStorePort;
+import com.ebim.tms.planning.application.port.TripStorePort;
+import com.ebim.tms.planning.application.port.WarehouseMilestoneStorePort;
 import com.ebim.tms.planning.domain.DispatchVerificationStatus;
 import com.ebim.tms.planning.domain.ExternalDispatch;
 import com.ebim.tms.planning.domain.ExternalDispatchOrder;
 import com.ebim.tms.planning.domain.Trip;
-import com.ebim.tms.planning.infrastructure.ExternalDispatchOrderRepository;
-import com.ebim.tms.planning.infrastructure.ExternalDispatchRepository;
-import com.ebim.tms.planning.infrastructure.TripRepository;
-import com.ebim.tms.planning.infrastructure.WarehouseMilestoneRepository;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
 import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.settings.CompanySettingsPort;
@@ -22,17 +22,17 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class TripWarehouseQueryService {
 
-    private final TripRepository tripRepository;
-    private final ExternalDispatchRepository dispatches;
-    private final ExternalDispatchOrderRepository dispatchOrders;
-    private final WarehouseMilestoneRepository milestones;
+    private final TripStorePort tripStore;
+    private final ExternalDispatchStorePort dispatches;
+    private final ExternalDispatchOrderStorePort dispatchOrders;
+    private final WarehouseMilestoneStorePort milestones;
     private final CompanySettingsPort companySettings;
     private final ExternalDispatchService externalDispatchService;
 
-    public TripWarehouseQueryService(TripRepository tripRepository, ExternalDispatchRepository dispatches,
-            ExternalDispatchOrderRepository dispatchOrders, WarehouseMilestoneRepository milestones,
+    public TripWarehouseQueryService(TripStorePort tripStore, ExternalDispatchStorePort dispatches,
+            ExternalDispatchOrderStorePort dispatchOrders, WarehouseMilestoneStorePort milestones,
             CompanySettingsPort companySettings, ExternalDispatchService externalDispatchService) {
-        this.tripRepository = tripRepository;
+        this.tripStore = tripStore;
         this.dispatches = dispatches;
         this.dispatchOrders = dispatchOrders;
         this.milestones = milestones;
@@ -42,7 +42,7 @@ public class TripWarehouseQueryService {
 
     @Transactional(readOnly = true)
     public TripWarehouseView forTrip(CompanyScope scope, UUID tripId) {
-        Trip trip = tripRepository.findByIdAndCompanyId(tripId, scope.companyId())
+        Trip trip = tripStore.findByIdAndCompanyId(tripId, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Trip not found."));
         List<ExternalDispatch> documents = dispatches.findByCompanyIdAndTripIdOrderByReceivedAtDesc(scope.companyId(),
                 trip.id());

@@ -24,7 +24,7 @@ import { buildXlsx, XLSX_MIME } from "../../lib/xlsx";
 import { lastDays } from "../../lib/dateRange";
 import { notifyError, toast } from "../../lib/ui";
 import { t } from "../../lib/i18n";
-import { fmtDecimal, fmtMoney } from "../../lib/locale";
+import { fmtDecimal, formatMoney } from "../../lib/locale";
 import { R } from "../../theme";
 import { ValueTrendChart } from "./ValueTrendChart";
 import { METRIC_LABEL, UNAVAILABLE_TEXT, formulaOf, metricValueText, valueReportRows } from "./aiHubText";
@@ -131,7 +131,7 @@ function Report({ report }: { report: ValueReport }) {
         <Box>
           <Typography variant="overline" sx={{ color: AI_ACCENT, fontWeight: 800 }}>{t("Ahorro estimado del periodo")}</Typography>
           <Typography data-testid="value-total" sx={{ fontSize: { xs: 38, md: 52 }, fontWeight: 800, lineHeight: 1.05, letterSpacing: "-0.03em", fontVariantNumeric: "tabular-nums" }}>
-            {fmtMoney(report.totalMoney, report.currency)}
+            {formatMoney(report.totalMoney, report.currency)}
           </Typography>
           <Typography color="text.secondary" sx={{ mt: 0.75 }}>
             {t("Suma de las cifras en {{currency}} que se pueden valorizar. Más {{hours}} h de trabajo de oficina ahorradas (estimación).", {
@@ -141,7 +141,7 @@ function Report({ report }: { report: ValueReport }) {
           {others.length > 0 && (
             <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
               {t("Recuperado en otras monedas (no se suma): {{list}}", {
-                list: others.map(([code, amount]) => fmtMoney(amount, code)).join(" · "),
+                list: others.map(([code, amount]) => formatMoney(amount, code)).join(" · "),
               })}
             </Typography>
           )}
@@ -184,7 +184,7 @@ function MetricTile({ metric, report }: { metric: ValueMetric; report: ValueRepo
   const [open, setOpen] = useState(false);
   const formula = formulaOf(metric, report);
   const secondary = metric.available && metric.unit !== "MONEY" && metric.money !== null
-    ? fmtMoney(metric.money, metric.currency ?? report.currency) : null;
+    ? formatMoney(metric.money, metric.currency ?? report.currency) : null;
   const help = (
     <Box sx={{ p: 0.5, maxWidth: 340 }}>
       <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>{t("¿Cómo se calcula?")}</Typography>

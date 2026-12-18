@@ -3,7 +3,7 @@ package com.ebim.tms.settlement.api;
 import com.ebim.tms.settlement.application.EmissionReportView;
 import com.ebim.tms.settlement.application.TripEmissionService;
 import com.ebim.tms.settlement.application.TripEmissionView;
-import com.ebim.tms.settlement.infrastructure.CostToServeQueries.GroupBy;
+import com.ebim.tms.settlement.application.port.CostToServeQueriesPort.GroupBy;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.security.CompanyScope;
 import io.swagger.v3.oas.annotations.Operation;

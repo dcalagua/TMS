@@ -68,9 +68,20 @@ class TenantScopedRepositoryTest {
      * {@code claimDue}, which is deliberately cross-tenant and documented at length: it runs on a
      * background thread with no security context so one worker can drain every company's queue. The
      * id did not come from a request, and the tenant travels with the row.
+     *
+     * <p>Since ADR-048 section 9 the dispatcher asks through its port, {@code findClaimedById}, and the
+     * Spring Data {@code findById} is called by the port's adapter, so the adapter is the class listed
+     * here. {@link #only_the_webhook_dispatcher_reads_a_claimed_delivery} keeps the original guarantee:
+     * nothing but the dispatcher reaches that read.
      */
     private static final Set<String> DELIBERATE_UNSCOPED_READS = Set.of(
-            "com.ebim.tms.integration.application.WebhookDeliveryQueue");
+            "com.ebim.tms.integration.infrastructure.WebhookDeliveryStoreAdapter");
+
+    /** The port method behind the one deliberate bare-id read, and the only class allowed to call it. */
+    private static final String CLAIMED_DELIVERY_PORT =
+            "com.ebim.tms.integration.application.port.WebhookDeliveryStorePort";
+    private static final String CLAIMED_DELIVERY_READ = "findClaimedById";
+    private static final String WEBHOOK_DISPATCHER = "com.ebim.tms.integration.application.WebhookDeliveryQueue";
 
     /**
      * Declared own-id finders that are deliberately not company-scoped.
@@ -124,6 +135,31 @@ class TenantScopedRepositoryTest {
                         Calls to Spring Data's unscoped accessors. These take a bare primary key and \
                         know nothing about tenancy, so a UUID out of a request fetches whatever row \
                         it names. Use a findByIdAndCompanyId finder instead.""")
+                .isEmpty();
+    }
+
+    @ArchTest
+    void only_the_webhook_dispatcher_reads_a_claimed_delivery(JavaClasses classes) {
+        List<String> callers = new ArrayList<>();
+
+        for (JavaClass type : classes) {
+            if (type.getName().equals(WEBHOOK_DISPATCHER)) {
+                continue;
+            }
+            for (JavaMethodCall call : type.getMethodCallsFromSelf()) {
+                if (call.getName().equals(CLAIMED_DELIVERY_READ)
+                        && call.getTargetOwner().isAssignableTo(CLAIMED_DELIVERY_PORT)) {
+                    callers.add(type.getSimpleName() + " -> " + call.getTargetOwner().getSimpleName()
+                            + "." + call.getName());
+                }
+            }
+        }
+
+        assertThat(callers)
+                .as("""
+                        Calls to the dispatcher's bare-id read of a claimed webhook delivery from \
+                        anywhere but WebhookDeliveryQueue. It is cross-tenant by design and safe only \
+                        for a row the dispatcher has already claimed. Use findByIdAndCompanyId instead.""")
                 .isEmpty();
     }
 

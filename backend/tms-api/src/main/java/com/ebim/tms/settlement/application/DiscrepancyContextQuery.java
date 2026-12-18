@@ -1,7 +1,7 @@
 package com.ebim.tms.settlement.application;
 
+import com.ebim.tms.settlement.application.port.FreightDiscrepancyStorePort;
 import com.ebim.tms.settlement.domain.FreightDiscrepancy;
-import com.ebim.tms.settlement.infrastructure.FreightDiscrepancyRepository;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
 import com.ebim.tms.shared.reference.TripCostLookupPort;
 import com.ebim.tms.shared.security.CompanyScope;
@@ -18,20 +18,20 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class DiscrepancyContextQuery {
 
-    private final FreightDiscrepancyRepository discrepancyRepository;
+    private final FreightDiscrepancyStorePort discrepancyStore;
     private final SettlementService settlementService;
     private final TripCostLookupPort tripCostLookupPort;
 
-    public DiscrepancyContextQuery(FreightDiscrepancyRepository discrepancyRepository,
+    public DiscrepancyContextQuery(FreightDiscrepancyStorePort discrepancyStore,
             SettlementService settlementService, TripCostLookupPort tripCostLookupPort) {
-        this.discrepancyRepository = discrepancyRepository;
+        this.discrepancyStore = discrepancyStore;
         this.settlementService = settlementService;
         this.tripCostLookupPort = tripCostLookupPort;
     }
 
     @Transactional(readOnly = true)
     public DiscrepancyContextView context(CompanyScope scope, UUID discrepancyId) {
-        FreightDiscrepancy discrepancy = discrepancyRepository.findByIdAndCompanyId(discrepancyId, scope.companyId())
+        FreightDiscrepancy discrepancy = discrepancyStore.findByIdAndCompanyId(discrepancyId, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Discrepancy not found."));
         CarrierInvoiceView invoice = settlementService.get(scope, discrepancy.carrierInvoiceId());
 

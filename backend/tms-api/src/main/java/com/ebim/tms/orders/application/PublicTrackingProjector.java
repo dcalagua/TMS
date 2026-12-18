@@ -1,21 +1,21 @@
 package com.ebim.tms.orders.application;
 
+import com.ebim.tms.orders.application.port.DeliverySurveyStorePort;
+import com.ebim.tms.orders.application.port.TrackingLinkStorePort;
+import com.ebim.tms.orders.application.port.TransportOrderStorePort;
 import com.ebim.tms.orders.domain.CustomerTrackingStatus;
 import com.ebim.tms.orders.domain.DeliverySurvey;
 import com.ebim.tms.orders.domain.PublicDisclosure;
 import com.ebim.tms.orders.domain.TrackingLink;
 import com.ebim.tms.orders.domain.TrackingTimeline;
 import com.ebim.tms.orders.domain.TransportOrder;
-import com.ebim.tms.orders.infrastructure.DeliverySurveyRepository;
-import com.ebim.tms.orders.infrastructure.TrackingLinkRepository;
-import com.ebim.tms.orders.infrastructure.TransportOrderRepository;
+import com.ebim.tms.shared.pdf.DeliveryReceiptPdf;
 import com.ebim.tms.shared.reference.CarrierLookupPort;
 import com.ebim.tms.shared.reference.DestinationLookupPort;
 import com.ebim.tms.shared.reference.MasterReference;
-import com.ebim.tms.shared.pdf.DeliveryReceiptPdf;
 import com.ebim.tms.shared.reference.OrderTrackingPort;
-import com.ebim.tms.shared.reference.ProofOfDeliveryPort;
 import com.ebim.tms.shared.reference.OrderTrackingPort.OrderTrackingLeg;
+import com.ebim.tms.shared.reference.ProofOfDeliveryPort;
 import com.ebim.tms.shared.reference.VehicleCapacityReference;
 import com.ebim.tms.shared.reference.VehicleLookupPort;
 import com.ebim.tms.shared.security.CompanyScope;
@@ -43,8 +43,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class PublicTrackingProjector {
 
-    private final TrackingLinkRepository links;
-    private final TransportOrderRepository orders;
+    private final TrackingLinkStorePort links;
+    private final TransportOrderStorePort orders;
     private final OrderTrackingPort orderTracking;
     private final DestinationLookupPort destinations;
     private final CarrierLookupPort carriers;
@@ -52,14 +52,14 @@ public class PublicTrackingProjector {
     private final CompanySettingsPort settings;
     private final TrackingLinkProperties properties;
     private final Clock clock;
-    private final DeliverySurveyRepository surveys;
+    private final DeliverySurveyStorePort surveys;
     private final ProofOfDeliveryPort proofOfDelivery;
 
     @SuppressWarnings("java:S107")
-    public PublicTrackingProjector(TrackingLinkRepository links, TransportOrderRepository orders,
+    public PublicTrackingProjector(TrackingLinkStorePort links, TransportOrderStorePort orders,
             OrderTrackingPort orderTracking, DestinationLookupPort destinations, CarrierLookupPort carriers,
             VehicleLookupPort vehicles, CompanySettingsPort settings, TrackingLinkProperties properties, Clock clock,
-            DeliverySurveyRepository surveys, ProofOfDeliveryPort proofOfDelivery) {
+            DeliverySurveyStorePort surveys, ProofOfDeliveryPort proofOfDelivery) {
         this.proofOfDelivery = proofOfDelivery;
         this.surveys = surveys;
         this.links = links;

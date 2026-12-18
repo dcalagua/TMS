@@ -1,5 +1,6 @@
 package com.ebim.tms.settlement.application;
 
+import com.ebim.tms.settlement.application.port.FiscalDocumentValidationPort;
 import com.ebim.tms.settlement.domain.tax.DocumentKind;
 import com.ebim.tms.settlement.domain.tax.TaxCalculator;
 import com.ebim.tms.settlement.domain.tax.TaxRegime;

@@ -1,5 +1,6 @@
 package com.ebim.tms.planning.infrastructure;
 
+import com.ebim.tms.planning.application.port.PortalCashQueriesPort;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -12,7 +13,7 @@ import org.springframework.stereotype.Repository;
  * driver come from the resolved scope; the V57/V96 policies narrow the statement again in the database.
  */
 @Repository
-public class PortalCashQueries {
+public class PortalCashQueries implements PortalCashQueriesPort {
 
     static final int MAX_TRIPS = 60;
 
@@ -22,6 +23,7 @@ public class PortalCashQueries {
         this.jdbc = jdbc;
     }
 
+    @Override
     public List<UUID> tripsOfDay(UUID companyId, UUID carrierId, UUID driverId, LocalDate day, String timeZone) {
         return jdbc.sql("""
                 SELECT t.id

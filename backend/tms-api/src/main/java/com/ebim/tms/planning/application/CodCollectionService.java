@@ -1,16 +1,16 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.port.CodCollectionStorePort;
+import com.ebim.tms.planning.application.port.CodCollectionStorePort.CollectionRow;
+import com.ebim.tms.planning.application.port.CodCollectionStorePort.HandoverRow;
+import com.ebim.tms.planning.application.port.CollectionTaskStorePort;
+import com.ebim.tms.planning.application.port.CollectionTaskStorePort.TaskRow;
+import com.ebim.tms.planning.application.port.OrderDeliveryStorePort;
+import com.ebim.tms.planning.application.port.TripStorePort;
 import com.ebim.tms.planning.domain.DeliveryResult;
 import com.ebim.tms.planning.domain.OrderDelivery;
 import com.ebim.tms.planning.domain.Trip;
 import com.ebim.tms.planning.domain.TripStatus;
-import com.ebim.tms.planning.infrastructure.CodCollectionStore;
-import com.ebim.tms.planning.infrastructure.CodCollectionStore.CollectionRow;
-import com.ebim.tms.planning.infrastructure.CodCollectionStore.HandoverRow;
-import com.ebim.tms.planning.infrastructure.CollectionTaskStore;
-import com.ebim.tms.planning.infrastructure.CollectionTaskStore.TaskRow;
-import com.ebim.tms.planning.infrastructure.OrderDeliveryRepository;
-import com.ebim.tms.planning.infrastructure.TripRepository;
 import com.ebim.tms.shared.api.CodFeatureDisabledException;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
@@ -115,10 +115,10 @@ public class CodCollectionService {
     public record HandoverDecision(Long version, String reason) {
     }
 
-    private final CodCollectionStore store;
+    private final CodCollectionStorePort store;
     private final CashOnDeliveryLookupPort terms;
-    private final OrderDeliveryRepository deliveries;
-    private final TripRepository trips;
+    private final OrderDeliveryStorePort deliveries;
+    private final TripStorePort trips;
     private final EvidenceStoragePort storage;
     private final EvidenceStorageProperties storageProperties;
     private final AuditRecorder audit;
@@ -126,13 +126,13 @@ public class CodCollectionService {
     private final Clock clock;
     private final CashOnDeliverySettingsPort settings;
     private final CodOwnerLedger ledger;
-    private final CollectionTaskStore tasks;
+    private final CollectionTaskStorePort tasks;
 
     @SuppressWarnings("java:S107")
-    public CodCollectionService(CodCollectionStore store, CashOnDeliveryLookupPort terms,
-            OrderDeliveryRepository deliveries, TripRepository trips, EvidenceStoragePort storage,
+    public CodCollectionService(CodCollectionStorePort store, CashOnDeliveryLookupPort terms,
+            OrderDeliveryStorePort deliveries, TripStorePort trips, EvidenceStoragePort storage,
             EvidenceStorageProperties storageProperties, AuditRecorder audit, AuditActorProvider actors,
-            Clock clock, CashOnDeliverySettingsPort settings, CodOwnerLedger ledger, CollectionTaskStore tasks) {
+            Clock clock, CashOnDeliverySettingsPort settings, CodOwnerLedger ledger, CollectionTaskStorePort tasks) {
         this.settings = settings;
         this.ledger = ledger;
         this.tasks = tasks;
@@ -204,8 +204,8 @@ public class CodCollectionService {
         OffsetDateTime collectedAt = command.collectedAt() == null ? now() : command.collectedAt();
         StoredObject voucher = storeVoucher(companyId, command.voucher());
         String voucherType = voucher == null ? null : normalisedType(command.voucher());
-        CollectionRow saved = store.insert(new CodCollectionStore.NewCollection(companyId, trip.id(), stopId, orderId,
-                "COLLECTION", command.method(), currency, amount, reference, notes, null, collectedAt,
+        CollectionRow saved = store.insert(new CodCollectionStorePort.NewCollection(companyId, trip.id(), stopId,
+                orderId, "COLLECTION", command.method(), currency, amount, reference, notes, null, collectedAt,
                 source.name(), actors.requireAppUserId(), voucher == null ? null : voucher.storageKey(), voucherType,
                 voucher == null ? null : voucher.sizeBytes(), voucher == null ? null : voucher.checksumSha256()));
 
@@ -268,7 +268,7 @@ public class CodCollectionService {
         OffsetDateTime collectedAt = command.collectedAt() == null ? now() : command.collectedAt();
         StoredObject voucher = storeVoucher(companyId, command.voucher());
         String voucherType = voucher == null ? null : normalisedType(command.voucher());
-        CollectionRow saved = store.insert(new CodCollectionStore.NewCollection(companyId, trip.id(), stopId, null,
+        CollectionRow saved = store.insert(new CodCollectionStorePort.NewCollection(companyId, trip.id(), stopId, null,
                 "COLLECTION", command.method(), currency, amount, reference, notes, null, collectedAt,
                 source.name(), actors.requireAppUserId(), voucher == null ? null : voucher.storageKey(), voucherType,
                 voucher == null ? null : voucher.sizeBytes(), voucher == null ? null : voucher.checksumSha256(),
@@ -339,7 +339,7 @@ public class CodCollectionService {
             throw new ConflictException("Less than " + amount.negate().toPlainString() + " was recorded as "
                     + command.method() + " on this trip.");
         }
-        CollectionRow saved = store.insert(new CodCollectionStore.NewCollection(companyId, tripId, stopId, null,
+        CollectionRow saved = store.insert(new CodCollectionStorePort.NewCollection(companyId, tripId, stopId, null,
                 "ADJUSTMENT", command.method(), task.currency(), amount, null, notes, reason, now(),
                 Source.OFFICE.name(), actors.requireAppUserId(), null, null, null, null, taskId));
         Map<String, Object> detail = new LinkedHashMap<>();
@@ -406,7 +406,7 @@ public class CodCollectionService {
                     + command.method() + " on this trip.");
         }
 
-        CollectionRow saved = store.insert(new CodCollectionStore.NewCollection(companyId, tripId, stopId, orderId,
+        CollectionRow saved = store.insert(new CodCollectionStorePort.NewCollection(companyId, tripId, stopId, orderId,
                 "ADJUSTMENT", command.method(), currency, amount, null, notes, reason, now(), Source.OFFICE.name(),
                 actors.requireAppUserId(), null, null, null, null));
         Map<String, Object> detail = new LinkedHashMap<>();

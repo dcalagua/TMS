@@ -1,8 +1,8 @@
 package com.ebim.tms.notification.application;
 
+import com.ebim.tms.notification.application.port.OrderNotificationContactStorePort;
 import com.ebim.tms.notification.domain.OrderNotificationContact;
 import com.ebim.tms.notification.domain.PhoneNumbers;
-import com.ebim.tms.notification.infrastructure.OrderNotificationContactRepository;
 import com.ebim.tms.shared.reference.OrderNotificationContactPort;
 import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.settings.CompanySettingsPort;
@@ -24,11 +24,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class OrderNotificationContactIntake implements OrderNotificationContactPort {
 
-    private final OrderNotificationContactRepository contacts;
+    private final OrderNotificationContactStorePort contacts;
     private final CompanySettingsPort settings;
     private final Clock clock;
 
-    public OrderNotificationContactIntake(OrderNotificationContactRepository contacts, CompanySettingsPort settings,
+    public OrderNotificationContactIntake(OrderNotificationContactStorePort contacts, CompanySettingsPort settings,
             Clock clock) {
         this.contacts = contacts;
         this.settings = settings;

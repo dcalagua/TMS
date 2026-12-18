@@ -2,8 +2,8 @@ package com.ebim.tms.iam.entitlements;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.ebim.tms.iam.entitlements.application.EntitlementQueryService;
-import com.ebim.tms.iam.entitlements.domain.TmsCapabilityRegistry;
+import com.ebim.tms.iam.application.entitlements.EntitlementQueryService;
+import com.ebim.tms.iam.domain.entitlements.TmsCapabilityRegistry;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;

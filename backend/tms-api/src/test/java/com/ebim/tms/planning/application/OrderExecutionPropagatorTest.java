@@ -10,11 +10,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.ebim.tms.planning.application.port.TripOrderAssignmentStorePort;
 import com.ebim.tms.planning.domain.AssignmentStatus;
 import com.ebim.tms.planning.domain.Trip;
 import com.ebim.tms.planning.domain.TripOrderAssignment;
 import com.ebim.tms.planning.domain.TripStatus;
-import com.ebim.tms.planning.infrastructure.TripOrderAssignmentRepository;
 import com.ebim.tms.shared.reference.OrderFulfillmentPort;
 import com.ebim.tms.shared.reference.OrderFulfillmentStatus;
 import com.ebim.tms.shared.reference.OrderPlanningPort;
@@ -42,7 +42,7 @@ class OrderExecutionPropagatorTest {
     private static final UUID ORDER_A = UUID.randomUUID();
     private static final UUID ORDER_B = UUID.randomUUID();
 
-    private TripOrderAssignmentRepository assignments;
+    private TripOrderAssignmentStorePort assignments;
     private OrderPlanningPort orderPlanningPort;
     private OrderFulfillmentPort orderFulfillmentPort;
     private OrderExecutionPropagator propagator;
@@ -51,7 +51,7 @@ class OrderExecutionPropagatorTest {
 
     @BeforeEach
     void setUp() {
-        assignments = mock(TripOrderAssignmentRepository.class);
+        assignments = mock(TripOrderAssignmentStorePort.class);
         orderPlanningPort = mock(OrderPlanningPort.class);
         orderFulfillmentPort = mock(OrderFulfillmentPort.class);
         propagator = new OrderExecutionPropagator(assignments, orderPlanningPort, orderFulfillmentPort);

@@ -5,26 +5,26 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.ebim.tms.database.DockerAvailability;
 import com.ebim.tms.database.PostgresTestDatabase;
-import com.ebim.tms.iam.entitlements.application.JtiGuard;
-import com.ebim.tms.iam.entitlements.application.PlatformEntitlementsProperties;
-import com.ebim.tms.iam.entitlements.application.ReceiverProfile;
-import com.ebim.tms.iam.entitlements.infrastructure.JdbcEntitlementRepository;
-import com.ebim.tms.iam.inventory.application.PlatformTenantInventoryService;
-import com.ebim.tms.iam.inventory.domain.InventoryRejection;
-import com.ebim.tms.iam.inventory.infrastructure.JdbcTenantInventoryRepository;
-import com.ebim.tms.iam.lifecycle.application.LifecycleApplyWriter;
-import com.ebim.tms.iam.lifecycle.application.LifecycleStore.CallContext;
-import com.ebim.tms.iam.lifecycle.application.PlatformLifecycleService;
-import com.ebim.tms.iam.lifecycle.domain.LifecycleCommand;
-import com.ebim.tms.iam.lifecycle.infrastructure.JdbcLifecycleRepository;
-import com.ebim.tms.iam.provisioning.application.GenericProvisioningFixtures;
-import com.ebim.tms.iam.provisioning.application.PlatformProvisioningService;
-import com.ebim.tms.iam.provisioning.application.PlatformTenantProvisioner;
-import com.ebim.tms.iam.provisioning.application.ProvisionedTenantView;
-import com.ebim.tms.iam.provisioning.domain.ProvisioningMetadata;
-import com.ebim.tms.iam.provisioning.infrastructure.PlatformProvisioningRepository;
-import com.ebim.tms.iam.provisioning.security.PlatformCaller;
-import com.ebim.tms.iam.provisioning.security.PlatformInventoryProperties;
+import com.ebim.tms.iam.application.entitlements.JtiGuard;
+import com.ebim.tms.iam.application.entitlements.PlatformEntitlementsProperties;
+import com.ebim.tms.iam.application.entitlements.ReceiverProfile;
+import com.ebim.tms.iam.application.inventory.PlatformInventoryProperties;
+import com.ebim.tms.iam.application.inventory.PlatformTenantInventoryService;
+import com.ebim.tms.iam.application.lifecycle.LifecycleApplyWriter;
+import com.ebim.tms.iam.application.lifecycle.PlatformLifecycleService;
+import com.ebim.tms.iam.application.port.LifecycleStore.CallContext;
+import com.ebim.tms.iam.application.provisioning.GenericProvisioningFixtures;
+import com.ebim.tms.iam.application.provisioning.PlatformCaller;
+import com.ebim.tms.iam.application.provisioning.PlatformProvisioningService;
+import com.ebim.tms.iam.application.provisioning.PlatformTenantProvisioner;
+import com.ebim.tms.iam.application.provisioning.ProvisionedTenantView;
+import com.ebim.tms.iam.domain.inventory.InventoryRejection;
+import com.ebim.tms.iam.domain.lifecycle.LifecycleCommand;
+import com.ebim.tms.iam.domain.provisioning.ProvisioningMetadata;
+import com.ebim.tms.iam.infrastructure.entitlements.JdbcEntitlementRepository;
+import com.ebim.tms.iam.infrastructure.inventory.JdbcTenantInventoryRepository;
+import com.ebim.tms.iam.infrastructure.lifecycle.JdbcLifecycleRepository;
+import com.ebim.tms.iam.infrastructure.provisioning.PlatformProvisioningRepository;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.ResultSet;
@@ -87,7 +87,7 @@ class PlatformTenantInventoryIntegrationTest {
         // The provisioner in a transaction, as its Spring proxy runs it.
         PlatformTenantProvisioner provisioner = new PlatformTenantProvisioner(provisioningRepository) {
             @Override
-            public Outcome provision(com.ebim.tms.iam.provisioning.application.ProvisionTenantCommand command,
+            public Outcome provision(com.ebim.tms.iam.application.provisioning.ProvisionTenantCommand command,
                     ProvisioningMetadata metadata) {
                 return transactions.execute(status -> super.provision(command, metadata));
             }

@@ -1,5 +1,6 @@
 package com.ebim.tms.intelligence.application;
 
+import com.ebim.tms.intelligence.domain.AiEffort;
 import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;

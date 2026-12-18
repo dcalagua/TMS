@@ -1,16 +1,16 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.port.DeliveryEvidenceStorePort;
+import com.ebim.tms.planning.application.port.TripStorePort;
 import com.ebim.tms.planning.domain.DeliveryEvidence;
 import com.ebim.tms.planning.domain.EvidenceType;
 import com.ebim.tms.planning.domain.OrderDelivery;
 import com.ebim.tms.planning.domain.Trip;
-import com.ebim.tms.planning.infrastructure.DeliveryEvidenceRepository;
-import com.ebim.tms.planning.infrastructure.TripRepository;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
 import com.ebim.tms.shared.audit.AuditAction;
-import com.ebim.tms.shared.audit.AuditAggregateType;
 import com.ebim.tms.shared.audit.AuditActorProvider;
+import com.ebim.tms.shared.audit.AuditAggregateType;
 import com.ebim.tms.shared.audit.AuditRecorder;
 import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.storage.EvidenceStoragePort;
@@ -49,9 +49,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class DeliveryEvidenceService {
 
-    private final TripRepository tripRepository;
+    private final TripStorePort tripStore;
     private final TripDeliveryService deliveryService;
-    private final DeliveryEvidenceRepository evidenceRepository;
+    private final DeliveryEvidenceStorePort deliveryEvidenceStore;
     private final EvidenceStoragePort storage;
     private final EvidenceStorageProperties properties;
     private final AuditRecorder auditRecorder;
@@ -60,14 +60,14 @@ public class DeliveryEvidenceService {
     private final VideoEvidenceGate videoGate;
 
     @SuppressWarnings("java:S107")
-    public DeliveryEvidenceService(TripRepository tripRepository, TripDeliveryService deliveryService,
-            DeliveryEvidenceRepository evidenceRepository, EvidenceStoragePort storage,
+    public DeliveryEvidenceService(TripStorePort tripStore, TripDeliveryService deliveryService,
+            DeliveryEvidenceStorePort deliveryEvidenceStore, EvidenceStoragePort storage,
             EvidenceStorageProperties properties, AuditRecorder auditRecorder,
             AuditActorProvider auditActorProvider, TripViewAssembler assembler, VideoEvidenceGate videoGate) {
         this.videoGate = videoGate;
-        this.tripRepository = tripRepository;
+        this.tripStore = tripStore;
         this.deliveryService = deliveryService;
-        this.evidenceRepository = evidenceRepository;
+        this.deliveryEvidenceStore = deliveryEvidenceStore;
         this.storage = storage;
         this.properties = properties;
         this.auditRecorder = auditRecorder;
@@ -86,7 +86,7 @@ public class DeliveryEvidenceService {
     @Transactional
     public TripDetailView attach(CompanyScope scope, UUID tripId, UUID deliveryId, EvidenceType evidenceType,
             OffsetDateTime capturedAt, EvidenceUpload upload) {
-        Trip trip = tripRepository.findByIdAndCompanyId(tripId, scope.companyId())
+        Trip trip = tripStore.findByIdAndCompanyId(tripId, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Trip not found."));
         OrderDelivery delivery = deliveryService.requireDelivery(scope, tripId, deliveryId);
 
@@ -103,7 +103,7 @@ public class DeliveryEvidenceService {
             throw new InvalidRequestException("The uploaded file could not be read. Try uploading it again.");
         }
 
-        DeliveryEvidence evidence = evidenceRepository.saveAndFlush(new DeliveryEvidence(
+        DeliveryEvidence evidence = deliveryEvidenceStore.saveAndFlush(new DeliveryEvidence(
                 scope.companyId(), delivery.id(), evidenceType, stored.storageKey(), contentType,
                 stored.sizeBytes(), stored.checksumSha256(), fileName, capturedAt,
                 auditActorProvider.requireAppUserId()));
@@ -135,7 +135,7 @@ public class DeliveryEvidenceService {
     @Transactional(readOnly = true)
     public DeliveryEvidenceDownload download(CompanyScope scope, UUID tripId, UUID deliveryId, UUID evidenceId) {
         OrderDelivery delivery = deliveryService.requireDelivery(scope, tripId, deliveryId);
-        DeliveryEvidence evidence = evidenceRepository.findByIdAndCompanyId(evidenceId, scope.companyId())
+        DeliveryEvidence evidence = deliveryEvidenceStore.findByIdAndCompanyId(evidenceId, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Evidence not found."));
         if (!evidence.orderDeliveryId().equals(delivery.id())) {
             throw new ResourceNotFoundException("Evidence not found on this delivery.");

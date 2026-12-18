@@ -1,15 +1,15 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.port.OrderDeliveryStorePort;
+import com.ebim.tms.planning.application.port.TripExceptionStorePort;
+import com.ebim.tms.planning.application.port.TripStopStorePort;
+import com.ebim.tms.planning.application.port.TripStorePort;
+import com.ebim.tms.planning.application.port.TripTenderStorePort;
 import com.ebim.tms.planning.domain.DeliveryResult;
 import com.ebim.tms.planning.domain.KpiRate;
 import com.ebim.tms.planning.domain.TenderStatus;
 import com.ebim.tms.planning.domain.TripExceptionStatus;
 import com.ebim.tms.planning.domain.TripStatus;
-import com.ebim.tms.planning.infrastructure.OrderDeliveryRepository;
-import com.ebim.tms.planning.infrastructure.TripExceptionRepository;
-import com.ebim.tms.planning.infrastructure.TripRepository;
-import com.ebim.tms.planning.infrastructure.TripStopRepository;
-import com.ebim.tms.planning.infrastructure.TripTenderRepository;
 import com.ebim.tms.shared.io.DelimitedTextWriter;
 import com.ebim.tms.shared.reference.OrderBacklogTotals;
 import com.ebim.tms.shared.reference.OrderPlanningPort;
@@ -80,24 +80,24 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class KpiService {
 
-    private final TripRepository tripRepository;
-    private final TripStopRepository tripStopRepository;
-    private final OrderDeliveryRepository orderDeliveryRepository;
-    private final TripExceptionRepository tripExceptionRepository;
-    private final TripTenderRepository tripTenderRepository;
+    private final TripStorePort tripStore;
+    private final TripStopStorePort tripStopStore;
+    private final OrderDeliveryStorePort orderDeliveryStore;
+    private final TripExceptionStorePort tripExceptionStore;
+    private final TripTenderStorePort tripTenderStore;
     private final OrderPlanningPort orderPlanningPort;
     private final TripCostAnalyticsPort tripCostAnalyticsPort;
     private final SettlementKpiPort settlementKpiPort;
 
-    public KpiService(TripRepository tripRepository, TripStopRepository tripStopRepository,
-            OrderDeliveryRepository orderDeliveryRepository, TripExceptionRepository tripExceptionRepository,
-            TripTenderRepository tripTenderRepository, OrderPlanningPort orderPlanningPort,
+    public KpiService(TripStorePort tripStore, TripStopStorePort tripStopStore,
+            OrderDeliveryStorePort orderDeliveryStore, TripExceptionStorePort tripExceptionStore,
+            TripTenderStorePort tripTenderStore, OrderPlanningPort orderPlanningPort,
             TripCostAnalyticsPort tripCostAnalyticsPort, SettlementKpiPort settlementKpiPort) {
-        this.tripRepository = tripRepository;
-        this.tripStopRepository = tripStopRepository;
-        this.orderDeliveryRepository = orderDeliveryRepository;
-        this.tripExceptionRepository = tripExceptionRepository;
-        this.tripTenderRepository = tripTenderRepository;
+        this.tripStore = tripStore;
+        this.tripStopStore = tripStopStore;
+        this.orderDeliveryStore = orderDeliveryStore;
+        this.tripExceptionStore = tripExceptionStore;
+        this.tripTenderStore = tripTenderStore;
         this.orderPlanningPort = orderPlanningPort;
         this.tripCostAnalyticsPort = tripCostAnalyticsPort;
         this.settlementKpiPort = settlementKpiPort;
@@ -200,8 +200,8 @@ public class KpiService {
         long deliveriesShort = 0;
         long deliveriesNotAttempted = 0;
 
-        for (TripRepository.TripDailyStatusCount row
-                : tripRepository.countDailyByStatusForRange(companyId, range.from(), range.to())) {
+        for (TripStorePort.TripDailyStatusCount row
+                : tripStore.countDailyByStatusForRange(companyId, range.from(), range.to())) {
             tripsByStatus.merge(row.getStatus(), row.getTripCount(), Long::sum);
             DayAccumulator day = byDate.get(row.getPlanningDate());
             if (day == null) {
@@ -217,8 +217,8 @@ public class KpiService {
             day.departuresLate += row.getDeparturesLate();
         }
 
-        for (OrderDeliveryRepository.DeliveryDailyCount row
-                : orderDeliveryRepository.countDailyByResultForRange(companyId, range.from(), range.to())) {
+        for (OrderDeliveryStorePort.DeliveryDailyCount row
+                : orderDeliveryStore.countDailyByResultForRange(companyId, range.from(), range.to())) {
             DayAccumulator day = byDate.get(row.getPlanningDate());
             if (day == null) {
                 continue;
@@ -236,8 +236,8 @@ public class KpiService {
             }
         }
 
-        for (TripExceptionRepository.ExceptionDailyCount row
-                : tripExceptionRepository.countDailyByStatusForRange(companyId, range.from(), range.to())) {
+        for (TripExceptionStorePort.ExceptionDailyCount row
+                : tripExceptionStore.countDailyByStatusForRange(companyId, range.from(), range.to())) {
             DayAccumulator day = byDate.get(row.getPlanningDate());
             if (day == null) {
                 continue;
@@ -342,10 +342,10 @@ public class KpiService {
      * <p>The company's zone is passed into the query rather than applied afterwards, because
      * whether a stop was inside its window is a comparison between a local wall-clock time and an
      * instant and can only be made where both are - see
-     * {@code TripStopRepository.serviceTotalsForRange}.
+     * {@code TripStopStorePort.serviceTotalsForRange}.
      */
     private KpiServiceView service(CompanyScope scope, KpiRange range, Totals totals, DailySeries series) {
-        TripStopRepository.StopServiceTotals stops = tripStopRepository.serviceTotalsForRange(
+        TripStopStorePort.StopServiceTotals stops = tripStopStore.serviceTotalsForRange(
                 scope.companyId(), range.from(), range.to(), scope.zoneId().getId());
         return new KpiServiceView(stops.getStops(), stops.getStopsCompleted(), stops.getStopsSkipped(),
                 stops.getStopsFailed(), stops.getWindowsMeasured(), stops.getWindowsMissed(),
@@ -362,8 +362,8 @@ public class KpiService {
     }
 
     private KpiUtilizationView utilization(UUID companyId, KpiRange range) {
-        TripRepository.TripUtilizationTotals row =
-                tripRepository.utilizationForRange(companyId, range.from(), range.to());
+        TripStorePort.TripUtilizationTotals row =
+                tripStore.utilizationForRange(companyId, range.from(), range.to());
         return new KpiUtilizationView(row.getTrips(),
                 row.getWeightUsed(), row.getWeightCapacity(),
                 KpiRate.percentOf(row.getWeightUsed(), row.getWeightCapacity()),
@@ -382,7 +382,7 @@ public class KpiService {
 
     private KpiTenderView tenders(UUID companyId, KpiRange range) {
         Map<TenderStatus, Long> byStatus = new EnumMap<>(TenderStatus.class);
-        tripTenderRepository.countByStatusForRange(companyId, range.from(), range.to())
+        tripTenderStore.countByStatusForRange(companyId, range.from(), range.to())
                 .forEach(row -> byStatus.put(row.getStatus(), row.getTenderCount()));
 
         long accepted = byStatus.getOrDefault(TenderStatus.ACCEPTED, 0L);

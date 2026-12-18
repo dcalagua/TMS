@@ -61,7 +61,7 @@ export const EN_CLAIMS: Record<string, string> = {
   "Código ISO de tres letras (USD, PEN).": "Three-letter ISO code (USD, PEN).",
   "Describe qué pasó.": "Describe what happened.",
   "Importe reclamado": "Claimed amount",
-  "Importe reclamado: {{sum}} {{currency}}": "Claimed amount: {{sum}} {{currency}}",
+  "Importe reclamado: {{sum}}": "Claimed amount: {{sum}}",
   "Opcional. Con líneas, el importe reclamado es su suma. Las rechazadas en la entrega llegan precargadas, sin importe.":
     "Optional. With lines, the claimed amount is their sum. Lines refused at delivery come prefilled, without an amount.",
   "Debe ser mayor que cero": "Must be greater than zero",

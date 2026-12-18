@@ -1,11 +1,10 @@
 package com.ebim.tms.masterdata.application;
 
+import com.ebim.tms.masterdata.application.port.FrequencyExceptionStorePort;
+import com.ebim.tms.masterdata.application.port.FrequencyStorePort;
 import com.ebim.tms.masterdata.domain.Frequency;
 import com.ebim.tms.masterdata.domain.FrequencyException;
 import com.ebim.tms.masterdata.domain.FrequencyWeeklyRuleInput;
-import com.ebim.tms.masterdata.infrastructure.FrequencyExceptionRepository;
-import com.ebim.tms.masterdata.infrastructure.FrequencyRepository;
-import com.ebim.tms.masterdata.infrastructure.FrequencySpecifications;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.PageQuery;
@@ -19,10 +18,6 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,24 +31,23 @@ public class FrequencyService {
 
     private static final Set<String> SORTABLE_PROPERTIES = Set.of("code", "name", "active", "createdAt", "updatedAt");
 
-    private final FrequencyRepository frequencyRepository;
-    private final FrequencyExceptionRepository frequencyExceptionRepository;
+    private final FrequencyStorePort frequencyStore;
+    private final FrequencyExceptionStorePort frequencyExceptionStore;
     private final AuditActorProvider auditActorProvider;
 
-    public FrequencyService(FrequencyRepository frequencyRepository,
-            FrequencyExceptionRepository frequencyExceptionRepository, AuditActorProvider auditActorProvider) {
-        this.frequencyRepository = frequencyRepository;
-        this.frequencyExceptionRepository = frequencyExceptionRepository;
+    public FrequencyService(FrequencyStorePort frequencyStore,
+            FrequencyExceptionStorePort frequencyExceptionStore, AuditActorProvider auditActorProvider) {
+        this.frequencyStore = frequencyStore;
+        this.frequencyExceptionStore = frequencyExceptionStore;
         this.auditActorProvider = auditActorProvider;
     }
 
     @Transactional(readOnly = true)
     public PageResponse<FrequencyView> list(CompanyScope scope, FrequencyFilter filter, PageQuery pageQuery) {
-        var specification =
-                FrequencySpecifications.matching(scope.companyId(), filter.code(), filter.name(), filter.active());
-        Page<Frequency> page = frequencyRepository.findAll(specification, toPageable(pageQuery));
-        List<FrequencyView> content = page.getContent().stream().map(FrequencyView::from).toList();
-        return new PageResponse<>(content, pageQuery.pageNumber(), pageQuery.pageSize(), page.getTotalElements());
+        PageResponse<Frequency> page = frequencyStore.findPage(scope.companyId(), filter, order(pageQuery),
+                pageQuery.pageNumber(), pageQuery.pageSize());
+        List<FrequencyView> content = page.content().stream().map(FrequencyView::from).toList();
+        return new PageResponse<>(content, pageQuery.pageNumber(), pageQuery.pageSize(), page.totalElements());
     }
 
     @Transactional(readOnly = true)
@@ -65,7 +59,7 @@ public class FrequencyService {
     public FrequencyView create(CompanyScope scope, FrequencyRequest request) {
         String code = normalizeCode(request.code());
         List<FrequencyWeeklyRuleInput> weeklyRules = toWeeklyRuleInputs(request.weeklyRules());
-        if (frequencyRepository.existsByCompanyIdAndCode(scope.companyId(), code)) {
+        if (frequencyStore.existsByCompanyIdAndCode(scope.companyId(), code)) {
             throw duplicateCode(code);
         }
 
@@ -81,7 +75,7 @@ public class FrequencyService {
         Frequency frequency = find(scope, id);
         String code = normalizeCode(request.code());
         List<FrequencyWeeklyRuleInput> weeklyRules = toWeeklyRuleInputs(request.weeklyRules());
-        if (frequencyRepository.existsByCompanyIdAndCodeAndIdNot(scope.companyId(), code, id)) {
+        if (frequencyStore.existsByCompanyIdAndCodeAndIdNot(scope.companyId(), code, id)) {
             throw duplicateCode(code);
         }
 
@@ -95,20 +89,20 @@ public class FrequencyService {
     public FrequencyView activate(CompanyScope scope, UUID id) {
         Frequency frequency = find(scope, id);
         frequency.activate(auditActorProvider.requireAppUserId());
-        return FrequencyView.from(frequencyRepository.save(frequency));
+        return FrequencyView.from(frequencyStore.save(frequency));
     }
 
     @Transactional
     public FrequencyView deactivate(CompanyScope scope, UUID id) {
         Frequency frequency = find(scope, id);
         frequency.deactivate(auditActorProvider.requireAppUserId());
-        return FrequencyView.from(frequencyRepository.save(frequency));
+        return FrequencyView.from(frequencyStore.save(frequency));
     }
 
     @Transactional(readOnly = true)
     public List<FrequencyExceptionView> listExceptions(CompanyScope scope, UUID frequencyId) {
         find(scope, frequencyId);
-        return frequencyExceptionRepository.findByFrequencyIdOrderByExceptionDateAsc(frequencyId).stream()
+        return frequencyExceptionStore.findByFrequencyIdOrderByExceptionDateAsc(frequencyId).stream()
                 .map(FrequencyExceptionView::from).toList();
     }
 
@@ -121,7 +115,7 @@ public class FrequencyService {
             throw new InvalidRequestException(
                     "cutoffTimeOverride is only valid on an open date: a closed date has no cutoff.");
         }
-        if (frequencyExceptionRepository.existsByFrequencyIdAndExceptionDate(frequencyId, request.exceptionDate())) {
+        if (frequencyExceptionStore.existsByFrequencyIdAndExceptionDate(frequencyId, request.exceptionDate())) {
             throw new ConflictException(
                     "An exception for " + request.exceptionDate() + " already exists on this frequency.");
         }
@@ -130,7 +124,7 @@ public class FrequencyService {
         FrequencyException exception = new FrequencyException(frequencyId, request.exceptionDate(),
                 request.serviceOverride(), request.cutoffTimeOverride(), blankToNull(request.note()), actorId);
         try {
-            return FrequencyExceptionView.from(frequencyExceptionRepository.saveAndFlush(exception));
+            return FrequencyExceptionView.from(frequencyExceptionStore.saveAndFlush(exception));
         } catch (DataIntegrityViolationException raced) {
             throw new ConflictException(
                     "An exception for " + request.exceptionDate() + " already exists on this frequency.");
@@ -140,20 +134,20 @@ public class FrequencyService {
     @Transactional
     public void deleteException(CompanyScope scope, UUID frequencyId, UUID exceptionId) {
         find(scope, frequencyId);
-        FrequencyException exception = frequencyExceptionRepository.findByIdAndFrequencyId(exceptionId, frequencyId)
+        FrequencyException exception = frequencyExceptionStore.findByIdAndFrequencyId(exceptionId, frequencyId)
                 .orElseThrow(() -> new ResourceNotFoundException("Frequency exception not found."));
-        frequencyExceptionRepository.delete(exception);
+        frequencyExceptionStore.delete(exception);
     }
 
     private Frequency find(CompanyScope scope, UUID id) {
-        return frequencyRepository.findByIdAndCompanyId(id, scope.companyId())
+        return frequencyStore.findByIdAndCompanyId(id, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Frequency not found."));
     }
 
     /** Saves and translates a race with a concurrent duplicate write into the same conflict a pre-check would give. */
     private Frequency saveOrConflict(Frequency frequency, String code) {
         try {
-            return frequencyRepository.saveAndFlush(frequency);
+            return frequencyStore.saveAndFlush(frequency);
         } catch (DataIntegrityViolationException raced) {
             throw duplicateCode(code);
         }
@@ -184,14 +178,9 @@ public class FrequencyService {
         return (value == null || value.isBlank()) ? null : value.trim();
     }
 
-    private static Pageable toPageable(PageQuery pageQuery) {
+    /** The requested order (sortable properties only); by code when none was asked for. */
+    private static List<PageQuery.SortTerm> order(PageQuery pageQuery) {
         List<PageQuery.SortTerm> terms = pageQuery.sortTerms(SORTABLE_PROPERTIES);
-        Sort sort = terms.isEmpty()
-                ? Sort.by(Sort.Direction.ASC, "code")
-                : Sort.by(terms.stream()
-                        .map(term -> new Sort.Order(
-                                term.descending() ? Sort.Direction.DESC : Sort.Direction.ASC, term.property()))
-                        .toList());
-        return PageRequest.of(pageQuery.pageNumber(), pageQuery.pageSize(), sort);
+        return terms.isEmpty() ? List.of(new PageQuery.SortTerm("code", false)) : terms;
     }
 }

@@ -1,7 +1,7 @@
 package com.ebim.tms.masterdata.application;
 
+import com.ebim.tms.masterdata.application.port.MaterialProfileStorePort;
 import com.ebim.tms.masterdata.domain.MaterialProfile;
-import com.ebim.tms.masterdata.infrastructure.MaterialProfileRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.audit.AuditAction;
@@ -58,7 +58,7 @@ public class MaterialProfileIntakeService implements MaterialProfileIntakePort {
     private static final int MAX_CODE_LENGTH = 64;
     private static final int MAX_DESCRIPTION_LENGTH = 200;
 
-    private final MaterialProfileRepository repository;
+    private final MaterialProfileStorePort profileStore;
     private final AuditRecorder auditRecorder;
 
     /** numeric(10,3) and numeric(10,4) (V59). */
@@ -67,8 +67,8 @@ public class MaterialProfileIntakeService implements MaterialProfileIntakePort {
 
     private static final Pattern CONSTRAINT_NAME = Pattern.compile("constraint \"([a-z0-9_]+)\"");
 
-    public MaterialProfileIntakeService(MaterialProfileRepository repository, AuditRecorder auditRecorder) {
-        this.repository = repository;
+    public MaterialProfileIntakeService(MaterialProfileStorePort profileStore, AuditRecorder auditRecorder) {
+        this.profileStore = profileStore;
         this.auditRecorder = auditRecorder;
     }
 
@@ -78,7 +78,8 @@ public class MaterialProfileIntakeService implements MaterialProfileIntakePort {
         String materialCode = requireCode(command.materialCode());
         requireHeader(command);
 
-        Optional<MaterialProfile> existing = repository.findByCompanyIdAndMaterialCode(scope.companyId(), materialCode);
+        Optional<MaterialProfile> existing = profileStore.findByCompanyIdAndMaterialCode(scope.companyId(),
+                materialCode);
         if (existing.isPresent() && existing.get().isNewerThan(command.sourceUpdatedAt())) {
             MaterialProfile stored = existing.get();
             return new Result(stored.id(), materialCode, Outcome.STALE, stored.version(), stored.sourceUpdatedAt());
@@ -197,7 +198,7 @@ public class MaterialProfileIntakeService implements MaterialProfileIntakePort {
      */
     private MaterialProfile save(MaterialProfile profile, String materialCode) {
         try {
-            return repository.saveAndFlush(profile);
+            return profileStore.saveAndFlush(profile);
         } catch (ObjectOptimisticLockingFailureException raced) {
             throw concurrentWrite(materialCode);
         } catch (DataIntegrityViolationException refused) {

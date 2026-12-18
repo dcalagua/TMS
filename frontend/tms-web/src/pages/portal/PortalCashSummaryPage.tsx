@@ -10,7 +10,7 @@ import { useCompany } from "../../shared/company/CompanyContext";
 import { EmptyState, ErrorState, StatusChip } from "../../shared/ui/components";
 import { enumLabel } from "../../lib/enums";
 import { t } from "../../lib/i18n";
-import { fmtDate, fmtMoney, fmtTime } from "../../lib/locale";
+import { fmtDate, formatMoney, fmtTime } from "../../lib/locale";
 import { R } from "../../theme";
 import { OfflineBanner } from "./OfflineBanner";
 import { usePortalQuery } from "./offline/usePortalQuery";
@@ -139,7 +139,7 @@ function Row({ label, children, strong = false, tone }: {
 }
 
 function TotalCard({ total }: { total: PortalCashTotal }) {
-  const money = (value: number) => fmtMoney(value, total.currency);
+  const money = (value: number) => formatMoney(value, total.currency);
   return (
     <Card variant="outlined" component="section" aria-label={t("Total en {{currency}}", { currency: total.currency })}
       sx={{ borderRadius: `${R.lg}px`, p: 2, display: "grid", gap: 1 }}>
@@ -197,7 +197,7 @@ function TripCard({ trip, showDriver }: { trip: PortalCashTrip; showDriver: bool
 }
 
 function TripCurrency({ currency }: { currency: PortalCashTripCurrency }) {
-  const money = (value: number) => fmtMoney(value, currency.currency);
+  const money = (value: number) => formatMoney(value, currency.currency);
   const handover = currency.handover;
   const status = handover?.status ?? "NOT_COUNTED";
   return (
@@ -223,7 +223,7 @@ function TripCurrency({ currency }: { currency: PortalCashTripCurrency }) {
 }
 
 function CashItem({ item }: { item: PortalCashItem }) {
-  const money = (value: number) => fmtMoney(value, item.currency);
+  const money = (value: number) => formatMoney(value, item.currency);
   return (
     <Box component="li" sx={{ py: 0.5 }}>
       <Box sx={{ display: "flex", justifyContent: "space-between", gap: 1, alignItems: "baseline" }}>

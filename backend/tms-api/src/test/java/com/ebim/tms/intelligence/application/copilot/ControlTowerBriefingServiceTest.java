@@ -10,11 +10,12 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.ebim.tms.intelligence.application.AiAssistant;
-import com.ebim.tms.intelligence.application.AiAvailability;
 import com.ebim.tms.intelligence.application.AiBudgetExhaustedException;
-import com.ebim.tms.intelligence.application.AiNarrationStatus;
-import com.ebim.tms.intelligence.application.AiOutcome;
-import com.ebim.tms.intelligence.application.AiResult;
+import com.ebim.tms.intelligence.domain.AiAvailability;
+import com.ebim.tms.intelligence.domain.AiNarrationStatus;
+import com.ebim.tms.intelligence.domain.AiOutcome;
+import com.ebim.tms.intelligence.domain.AiResult;
+import com.ebim.tms.intelligence.domain.copilot.FindingCode;
 import com.ebim.tms.planning.domain.TripExceptionType;
 import com.ebim.tms.shared.security.CompanyScope;
 import java.util.List;

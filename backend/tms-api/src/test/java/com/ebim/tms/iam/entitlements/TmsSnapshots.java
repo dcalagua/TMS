@@ -1,6 +1,6 @@
 package com.ebim.tms.iam.entitlements;
 
-import com.ebim.tms.iam.entitlements.domain.Jcs;
+import com.ebim.tms.iam.domain.entitlements.Jcs;
 import java.util.UUID;
 import java.util.function.Consumer;
 import tools.jackson.databind.node.ArrayNode;

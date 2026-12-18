@@ -8,7 +8,7 @@ import java.util.Optional;
  * V58, ADR-021)?
  *
  * <p>A port in {@code shared} for the same reason as {@link CommercialAccessGate}: both security chains
- * (users and partner machines) consult it, and the answer comes from {@code iam.lifecycle}, which
+ * (users and partner machines) consult it, and the answer comes from {@code iam.<layer>.lifecycle}, which
  * {@code shared} may not depend on. It is deliberately <b>separate</b> from the commercial gate: under
  * D-14 ruling 1 a commercial fact ({@code appActive=false}) never stops operation; an operational
  * suspension is an explicit, versioned instruction of its own, on its own channel and scopes.
@@ -16,7 +16,7 @@ import java.util.Optional;
  * <p>It is not RBAC either: no role or permission lifts a suspension, and a suspension grants nothing.
  * Decided from local state only (the last state MasterAdmin applied here), never by calling MasterAdmin.
  *
- * <p>Absent in a deployment or a test slice that does not wire {@code iam.lifecycle}; the chains then
+ * <p>Absent in a deployment or a test slice that does not wire {@code iam.<layer>.lifecycle}; the chains then
  * behave exactly as before the lifecycle channel existed.
  */
 @FunctionalInterface

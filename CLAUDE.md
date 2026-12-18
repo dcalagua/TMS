@@ -381,6 +381,20 @@ Authoritative documents live under `docs/architecture/`:
   locations` (`monitoring.transport:read`; recompute `planning.trip:execute`); the location report suggests a
   corrected point (median of «Llegué» presses) for a person to apply. Live map: `stoppedSince`/`stoppedMinutes`
   («Detenido N min»). Page `/reporting/execution-feedback`. Route deviation needs OSRM (phase 2).
+- `ADR-048-pragmatic-hexagonal-module-layout.md` - company guidelines J-01/J-02 ("hexagonal pragmática"): four
+  layers per module (`api`, `application` with `application/port`, `domain`, `infrastructure`); the application
+  depends on ports, their implementations live in `infrastructure`; domain may carry `jakarta.persistence`
+  mapping annotations but no Spring, Spring Data, Lombok, `api` or `infrastructure` class. All 16 modules follow it
+  (`ai`, `appointments`, `audit`, `costing`, `fleet`, `iam`, `integration`, `intelligence`, `masterdata`,
+  `notification`, `orders`, `planning`, `rates`, `routing`, `settlement`, `tracking`) and are held to it by
+  `architecture/HexagonalLayersTest`; the domain rules hold for every module. Renames: `RoutingProviderAdapter` is
+  `application.port.RoutingProviderPort`; `AnthropicStopSequenceAdvisor` is `ai.application.StopSequenceAdvisorService`
+  + `ai.infrastructure.AnthropicStopSequenceModel`; settlement's `FiscalDocumentValidationPort`/`PayableExportPort`
+  are in `application.port`, their adapters in `infrastructure`; sub-features sit under each layer
+  (`iam.<layer>.provisioning|entitlements|lifecycle|inventory`, `integration.<layer>.connector`) and the security
+  chains in `iam.api.security` / `integration.api.security` (`PlatformCaller`, `PlatformScopes` constants in
+  `iam.application.provisioning`; `IntegrationAuthenticationToken` in `integration.application`; section 9). No
+  J-01/J-02 debt remains; a master-data CRUD needs no ports.
 - `ADR-033-live-fleet-map.md` - the live fleet map (V81) lifted from "Deferred" for a prospect migrating
   from Drivin: `GET /api/v1/monitoring/live-fleet[/{tripId}]` (`monitoring.transport:read`) lists the
   `IN_TRANSIT` trips with last position, signal, next stop, ETA (`StopScheduleEngine` over the uncached
@@ -413,7 +427,7 @@ Authoritative documents live under `docs/architecture/`:
   portal banner; customers via the ETA-moved trigger; no warehouse event once shipped) and **urgent
   order insertion** into today's DRAFT/CONFIRMED trips, or an IN_TRANSIT one only with goods on board.
   Proposes, a person applies. Amends ADR-034 §5 and ADR-013 §9.
-- `ADR-038-commerce-and-erp-order-connectors.md` - order connectors (V87, `com.ebim.tms.integration.connector`):
+- `ADR-038-commerce-and-erp-order-connectors.md` - order connectors (V87, `com.ebim.tms.integration.<layer>.connector`):
   Shopify and WooCommerce push HMAC-signed webhooks to `/integration/v1/connectors/{id}/shopify|woocommerce`
   (a chain of its own, no bearer; signature over the raw bytes first, then ADR-021/ADR-017 in the service);
   Odoo is pulled over JSON-RPC (`stock.picking` outgoing, by `write_date`, SKIP LOCKED lease, polling off by

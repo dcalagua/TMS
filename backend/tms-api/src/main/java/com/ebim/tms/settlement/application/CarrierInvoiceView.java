@@ -1,10 +1,11 @@
 package com.ebim.tms.settlement.application;
 
+import com.ebim.tms.settlement.application.port.FiscalDocumentValidationPort;
 import com.ebim.tms.settlement.domain.CarrierInvoice;
 import com.ebim.tms.settlement.domain.CarrierInvoiceLine;
-import com.ebim.tms.settlement.domain.FreightDiscrepancy;
 import com.ebim.tms.settlement.domain.ChargeCode;
 import com.ebim.tms.settlement.domain.ExpectedBasis;
+import com.ebim.tms.settlement.domain.FreightDiscrepancy;
 import com.ebim.tms.settlement.domain.FreightMatch;
 import com.ebim.tms.settlement.domain.FreightMatcher;
 import com.ebim.tms.settlement.domain.InvoiceStatus;

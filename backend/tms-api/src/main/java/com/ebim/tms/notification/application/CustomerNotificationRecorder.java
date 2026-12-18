@@ -1,8 +1,8 @@
 package com.ebim.tms.notification.application;
 
+import com.ebim.tms.notification.application.port.CustomerNotificationOutboxPort;
+import com.ebim.tms.notification.application.port.CustomerNotificationOutboxPort.EnabledPolicy;
 import com.ebim.tms.notification.domain.CustomerMessageTemplates;
-import com.ebim.tms.notification.infrastructure.CustomerNotificationOutbox;
-import com.ebim.tms.notification.infrastructure.CustomerNotificationOutbox.EnabledPolicy;
 import com.ebim.tms.shared.notification.CustomerNotice;
 import com.ebim.tms.shared.notification.CustomerNoticeType;
 import com.ebim.tms.shared.notification.CustomerNotificationPublisher;
@@ -42,10 +42,10 @@ public class CustomerNotificationRecorder implements CustomerNotificationPublish
     /** Outbox inserts that failed; the business change still stood (ADR-032 decision 3). */
     static final String QUEUE_FAILED_METRIC = "tms.customer_notification.queue_failed";
 
-    private final CustomerNotificationOutbox outbox;
+    private final CustomerNotificationOutboxPort outbox;
     private final MeterRegistry meterRegistry;
 
-    public CustomerNotificationRecorder(CustomerNotificationOutbox outbox, MeterRegistry meterRegistry) {
+    public CustomerNotificationRecorder(CustomerNotificationOutboxPort outbox, MeterRegistry meterRegistry) {
         this.outbox = outbox;
         this.meterRegistry = meterRegistry;
     }
@@ -86,7 +86,7 @@ public class CustomerNotificationRecorder implements CustomerNotificationPublish
             // One message per channel of the policy (V86): WhatsApp and email are two messages, each with its
             // own status, retries and history line.
             for (String channel : policy.channels()) {
-                boolean written = outbox.insertIfAbsent(new CustomerNotificationOutbox.NewMessage(
+                boolean written = outbox.insertIfAbsent(new CustomerNotificationOutboxPort.NewMessage(
                         scope.companyId(), notice.orderId(), notice.tripId(), notice.stopId(), notice.type().name(),
                         channel, policy.includeTrackingLink(), notice.etaArrivalAt(), notice.windowFrom(),
                         notice.windowTo(), notice.carrierId(), notice.vehicleId(),

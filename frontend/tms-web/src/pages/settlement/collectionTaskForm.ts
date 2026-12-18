@@ -5,8 +5,8 @@ import {
 } from "../../shared/api/collectionTasksApi";
 import type { LookupOption } from "../../shared/ui/components";
 import type { StatusTone } from "../../theme";
+import { toDecimalInput } from "../../lib/decimal";
 import { t } from "../../lib/i18n";
-import { fmtMoney } from "../../lib/locale";
 
 /**
  * El formulario de una tarea de cobro (V98, ADR-046): sus valores tal como se escriben y las reglas
@@ -48,7 +48,7 @@ export function initialTaskForm(task: CollectionTask | null): CollectionTaskForm
     documentType: task.documentType,
     documentNumber: task.documentNumber,
     currency: task.currency,
-    amount: task.amount.toFixed(2),
+    amount: toDecimalInput(task.amount),
     acceptedMethods: task.acceptedMethods,
     dueDate: task.dueDate ?? "",
     collectFrom: task.collectFrom ?? "",
@@ -84,10 +84,4 @@ export function toTaskRequest(values: CollectionTaskFormValues): CollectionTaskR
     collectFrom: values.collectFrom || null,
     notes: values.notes.trim() || null,
   };
-}
-
-/** Con signo explícito, como en «Cobranza en ruta»: una corrección negativa resta. */
-export function signedMoney(value: number, currency: string): string {
-  if (value === 0) return fmtMoney(0, currency);
-  return `${value > 0 ? "+" : "−"}${fmtMoney(Math.abs(value), currency)}`;
 }

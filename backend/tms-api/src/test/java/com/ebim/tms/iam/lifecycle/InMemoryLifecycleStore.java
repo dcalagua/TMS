@@ -1,7 +1,7 @@
 package com.ebim.tms.iam.lifecycle;
 
-import com.ebim.tms.iam.lifecycle.application.LifecycleStore;
-import com.ebim.tms.iam.lifecycle.domain.LifecycleState;
+import com.ebim.tms.iam.application.port.LifecycleStore;
+import com.ebim.tms.iam.domain.lifecycle.LifecycleState;
 import com.ebim.tms.shared.security.CompanyScopedAuthentication;
 import java.util.ArrayList;
 import java.util.Collection;

@@ -1,5 +1,6 @@
 package com.ebim.tms.iam.infrastructure;
 
+import com.ebim.tms.iam.application.port.CompanyAdministrationStorePort;
 import com.ebim.tms.iam.domain.CompanyProfileRow;
 import com.ebim.tms.shared.settings.CompanySettings;
 import java.util.Optional;
@@ -24,7 +25,7 @@ import org.springframework.stereotype.Repository;
  * database level, so there is no policy underneath to catch it.
  */
 @Repository
-public class CompanyAdministrationRepository {
+public class CompanyAdministrationRepository implements CompanyAdministrationStorePort {
 
     private static final String PROFILE_SQL = """
             SELECT c.id                     AS company_id,
@@ -129,6 +130,7 @@ public class CompanyAdministrationRepository {
         this.jdbcClient = jdbcClient;
     }
 
+    @Override
     public Optional<CompanyProfileRow> findProfile(UUID companyId) {
         return jdbcClient.sql(PROFILE_SQL)
                 .param("companyId", companyId)
@@ -158,6 +160,7 @@ public class CompanyAdministrationRepository {
                 .optional();
     }
 
+    @Override
     public int updateCompany(UUID companyId, String name, String taxIdentifier, String timeZone, UUID actorId) {
         return jdbcClient.sql(UPDATE_COMPANY_SQL)
                 .param("companyId", companyId)
@@ -168,6 +171,7 @@ public class CompanyAdministrationRepository {
                 .update();
     }
 
+    @Override
     public void saveSettings(UUID companyId, CompanySettings settings, UUID actorId) {
         jdbcClient.sql(UPSERT_SETTINGS_SQL)
                 .param("companyId", companyId)
@@ -183,6 +187,7 @@ public class CompanyAdministrationRepository {
                 .update();
     }
 
+    @Override
     public boolean companyCodeTaken(UUID organizationId, String code) {
         return Boolean.TRUE.equals(jdbcClient.sql(COMPANY_CODE_TAKEN_SQL)
                 .param("organizationId", organizationId)
@@ -191,6 +196,7 @@ public class CompanyAdministrationRepository {
                 .single());
     }
 
+    @Override
     public UUID insertCompany(UUID organizationId, String code, String name, String taxIdentifier,
             String timeZone, UUID actorId) {
         return jdbcClient.sql(INSERT_COMPANY_SQL)
@@ -205,6 +211,7 @@ public class CompanyAdministrationRepository {
     }
 
     /** See {@link #ORGANIZATION_WIDE_MEMBERSHIP_SQL} for why this question is asked at all. */
+    @Override
     public boolean hasOrganizationWideMembership(UUID appUserId, UUID organizationId) {
         return Boolean.TRUE.equals(jdbcClient.sql(ORGANIZATION_WIDE_MEMBERSHIP_SQL)
                 .param("appUserId", appUserId)

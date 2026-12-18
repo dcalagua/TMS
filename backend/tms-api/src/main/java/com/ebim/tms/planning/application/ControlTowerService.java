@@ -1,5 +1,8 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.port.TripExceptionStorePort;
+import com.ebim.tms.planning.application.port.TripStopStorePort;
+import com.ebim.tms.planning.application.port.TripStorePort;
 import com.ebim.tms.planning.domain.DepartureDelay;
 import com.ebim.tms.planning.domain.StopExecutionStatus;
 import com.ebim.tms.planning.domain.StopServiceWindow;
@@ -8,9 +11,6 @@ import com.ebim.tms.planning.domain.TripException;
 import com.ebim.tms.planning.domain.TripExceptionStatus;
 import com.ebim.tms.planning.domain.TripStatus;
 import com.ebim.tms.planning.domain.TripStop;
-import com.ebim.tms.planning.infrastructure.TripExceptionRepository;
-import com.ebim.tms.planning.infrastructure.TripRepository;
-import com.ebim.tms.planning.infrastructure.TripStopRepository;
 import com.ebim.tms.shared.api.PageQuery;
 import com.ebim.tms.shared.api.PageResponse;
 import com.ebim.tms.shared.reference.DestinationLookupPort;
@@ -26,8 +26,8 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
-import java.util.Comparator;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.List;
@@ -40,7 +40,6 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -150,9 +149,9 @@ public class ControlTowerService {
 
     private final TripService tripService;
     private final TripViewAssembler assembler;
-    private final TripRepository tripRepository;
-    private final TripStopRepository tripStopRepository;
-    private final TripExceptionRepository tripExceptionRepository;
+    private final TripStorePort tripStore;
+    private final TripStopStorePort tripStopStore;
+    private final TripExceptionStorePort tripExceptionStore;
     private final DestinationLookupPort destinationLookupPort;
     private final VehicleLookupPort vehicleLookupPort;
     private final OrderPlanningPort orderPlanningPort;
@@ -165,8 +164,8 @@ public class ControlTowerService {
      */
     private final com.ebim.tms.shared.reference.SettlementAdvisoryPort settlementAdvisoryPort;
 
-    public ControlTowerService(TripService tripService, TripViewAssembler assembler, TripRepository tripRepository,
-            TripStopRepository tripStopRepository, TripExceptionRepository tripExceptionRepository,
+    public ControlTowerService(TripService tripService, TripViewAssembler assembler, TripStorePort tripStore,
+            TripStopStorePort tripStopStore, TripExceptionStorePort tripExceptionStore,
             DestinationLookupPort destinationLookupPort, VehicleLookupPort vehicleLookupPort,
             OrderPlanningPort orderPlanningPort, DispatchReadiness readiness,
             com.ebim.tms.shared.reference.SettlementAdvisoryPort settlementAdvisoryPort,
@@ -176,9 +175,9 @@ public class ControlTowerService {
         this.settlementAdvisoryPort = settlementAdvisoryPort;
         this.tripService = tripService;
         this.assembler = assembler;
-        this.tripRepository = tripRepository;
-        this.tripStopRepository = tripStopRepository;
-        this.tripExceptionRepository = tripExceptionRepository;
+        this.tripStore = tripStore;
+        this.tripStopStore = tripStopStore;
+        this.tripExceptionStore = tripExceptionStore;
         this.destinationLookupPort = destinationLookupPort;
         this.vehicleLookupPort = vehicleLookupPort;
         this.orderPlanningPort = orderPlanningPort;
@@ -235,12 +234,12 @@ public class ControlTowerService {
         }
 
         List<UUID> tripIds = page.content().stream().map(TripView::id).toList();
-        Map<UUID, List<TripStop>> stopsByTrip = tripStopRepository.findByTripIds(tripIds).stream()
+        Map<UUID, List<TripStop>> stopsByTrip = tripStopStore.findByTripIds(tripIds).stream()
                 .collect(Collectors.groupingBy(TripStop::tripId));
-        Map<UUID, Long> openExceptionCounts = tripExceptionRepository
+        Map<UUID, Long> openExceptionCounts = tripExceptionStore
                 .countByStatusAndTripIds(scope.companyId(), TripExceptionStatus.OPEN, tripIds).stream()
-                .collect(Collectors.toMap(TripExceptionRepository.TripExceptionCount::getTripId,
-                        TripExceptionRepository.TripExceptionCount::getExceptionCount));
+                .collect(Collectors.toMap(TripExceptionStorePort.TripExceptionCount::getTripId,
+                        TripExceptionStorePort.TripExceptionCount::getExceptionCount));
 
         List<ControlTowerTripView> rows = page.content().stream()
                 .map(trip -> row(trip, stopsByTrip.getOrDefault(trip.id(), List.of()),
@@ -279,7 +278,7 @@ public class ControlTowerService {
         // The same evaluator the gate refuses with (ADR-013 section 12), asked only the two
         // questions this panel has always answered, each over its own day query so a board of
         // 300 trips reads two filtered lists and not 300 full evaluations.
-        for (Trip trip : tripRepository.findAwaitingCarrierVehicleForDay(
+        for (Trip trip : tripStore.findAwaitingCarrierVehicleForDay(
                 scope.companyId(), date, BLOCKABLE_STATES)) {
             readiness.evaluate(scope, trip, null, EnumSet.of(DispatchReadiness.Check.CARRIER_OWNS_VEHICLE))
                     .forEach(blocker -> blockers.add(toBlockerView(trip, blocker)));
@@ -292,7 +291,7 @@ public class ControlTowerService {
         // One read for every shipment of the day (workstream E2): asked one at a time this was one
         // query per shipment awaiting departure - 300 on a full fleet, on the screen that refreshes
         // every minute and feeds the navigation counters of every signed-in user.
-        List<Trip> awaiting = tripRepository.findAwaitingDepartureWithResourcesForDay(
+        List<Trip> awaiting = tripStore.findAwaitingDepartureWithResourcesForDay(
                 scope.companyId(), date, BLOCKABLE_STATES);
         Map<UUID, DispatchReadiness.Blocker> unavailable = readiness.resourcesAtPlannedDeparture(scope, awaiting);
         for (Trip trip : awaiting) {
@@ -311,15 +310,15 @@ public class ControlTowerService {
             int blockedShipments, int openAdvisories) {
         UUID companyId = scope.companyId();
         Map<TripStatus, Long> byStatus = new EnumMap<>(TripStatus.class);
-        tripRepository.countByStatusForDay(companyId, date)
+        tripStore.countByStatusForDay(companyId, date)
                 .forEach(count -> byStatus.put(count.getStatus(), count.getTripCount()));
 
-        long outstandingStops = tripStopRepository.countOutstandingForDay(
+        long outstandingStops = tripStopStore.countOutstandingForDay(
                 companyId, date, TripStatus.IN_TRANSIT, OUTSTANDING_STOPS);
         // Skipped entirely for a day that has not started: no window on a future date has closed,
         // and asking the database to confirm that is a query whose answer is known.
         long stopsPastWindow = windowCutoff(date, zone, now)
-                .map(cutoff -> tripStopRepository.countOutstandingPastWindowForDay(
+                .map(cutoff -> tripStopStore.countOutstandingPastWindowForDay(
                         companyId, date, TripStatus.IN_TRANSIT, OUTSTANDING_STOPS, cutoff))
                 .orElse(0L);
 
@@ -330,9 +329,9 @@ public class ControlTowerService {
                 byStatus.getOrDefault(TripStatus.IN_TRANSIT, 0L),
                 byStatus.getOrDefault(TripStatus.COMPLETED, 0L),
                 byStatus.getOrDefault(TripStatus.CANCELLED, 0L),
-                tripRepository.countDepartedLateForDay(companyId, date),
-                tripRepository.countOverdueDepartureForDay(companyId, date, now, DepartureDelay.AWAITING_DEPARTURE),
-                tripExceptionRepository.countByStatusForDay(companyId, TripExceptionStatus.OPEN, date),
+                tripStore.countDepartedLateForDay(companyId, date),
+                tripStore.countOverdueDepartureForDay(companyId, date, now, DepartureDelay.AWAITING_DEPARTURE),
+                tripExceptionStore.countByStatusForDay(companyId, TripExceptionStatus.OPEN, date),
                 outstandingStops,
                 stopsPastWindow,
                 unplannedOrders(scope, date),
@@ -396,8 +395,8 @@ public class ControlTowerService {
      * a list of the fullest.
      */
     private List<ControlTowerWorkloadView> workload(CompanyScope scope, LocalDate date) {
-        List<Trip> candidates = tripRepository.findByCompanyIdAndPlanningDateAndStatusIn(
-                scope.companyId(), date, WORKLOAD_STATES, PageRequest.of(0, WORKLOAD_SCAN_LIMIT));
+        List<Trip> candidates = tripStore.findByCompanyIdAndPlanningDateAndStatusIn(
+                scope.companyId(), date, WORKLOAD_STATES, WORKLOAD_SCAN_LIMIT);
         if (candidates.isEmpty()) {
             return List.of();
         }
@@ -439,8 +438,8 @@ public class ControlTowerService {
     }
 
     private List<ControlTowerExceptionView> openExceptions(CompanyScope scope, LocalDate date) {
-        List<TripException> exceptions = tripExceptionRepository.findByStatusForDay(
-                scope.companyId(), TripExceptionStatus.OPEN, date, PageRequest.of(0, PANEL_SIZE));
+        List<TripException> exceptions = tripExceptionStore.findByStatusForDay(
+                scope.companyId(), TripExceptionStatus.OPEN, date, PANEL_SIZE);
         if (exceptions.isEmpty()) {
             return List.of();
         }
@@ -464,8 +463,8 @@ public class ControlTowerService {
      */
     private List<ControlTowerStopView> outstandingStops(
             CompanyScope scope, LocalDate date, ZoneId zone, OffsetDateTime now) {
-        List<TripStop> stops = tripStopRepository.findOutstandingForDay(
-                scope.companyId(), date, TripStatus.IN_TRANSIT, OUTSTANDING_STOPS, PageRequest.of(0, PANEL_SIZE));
+        List<TripStop> stops = tripStopStore.findOutstandingForDay(
+                scope.companyId(), date, TripStatus.IN_TRANSIT, OUTSTANDING_STOPS, PANEL_SIZE);
         if (stops.isEmpty()) {
             return List.of();
         }
@@ -545,7 +544,7 @@ public class ControlTowerService {
         if (ids.isEmpty()) {
             return Map.of();
         }
-        return tripRepository.findByIdInAndCompanyId(ids, scope.companyId()).stream()
+        return tripStore.findByIdInAndCompanyId(ids, scope.companyId()).stream()
                 .collect(Collectors.toMap(Trip::id, Function.identity()));
     }
 
@@ -581,8 +580,8 @@ public class ControlTowerService {
      * owns none of it.
      */
     private List<ControlTowerAdvisoryView> holdAdvisories(CompanyScope scope, LocalDate date) {
-        Map<UUID, Trip> trips = tripRepository.findByCompanyIdAndPlanningDateAndStatusIn(scope.companyId(), date,
-                        HOLD_ADVISORY_TRIP_STATES, PageRequest.of(0, WORKLOAD_SCAN_LIMIT))
+        Map<UUID, Trip> trips = tripStore.findByCompanyIdAndPlanningDateAndStatusIn(scope.companyId(), date,
+                        HOLD_ADVISORY_TRIP_STATES, WORKLOAD_SCAN_LIMIT)
                 .stream().collect(Collectors.toMap(Trip::id, Function.identity(), (first, second) -> first));
         if (trips.isEmpty()) {
             return List.of();
@@ -610,11 +609,11 @@ public class ControlTowerService {
      * dependency hidden inside a string.
      */
     private List<ControlTowerAdvisoryView> settlementAdvisories(CompanyScope scope, LocalDate date) {
-        Map<UUID, Trip> tripsOfDay = tripRepository
+        Map<UUID, Trip> tripsOfDay = tripStore
                 .findByCompanyIdAndPlanningDateAndStatusIn(scope.companyId(), date, ADVISORY_TRIP_STATES,
                         // Bounded like the workload scan: a day is a few hundred shipments, and an
                         // unbounded read here would be the one query that grows without a ceiling.
-                        PageRequest.of(0, WORKLOAD_SCAN_LIMIT))
+                        WORKLOAD_SCAN_LIMIT)
                 .stream().collect(Collectors.toMap(Trip::id, java.util.function.Function.identity(),
                         (first, second) -> first));
         if (tripsOfDay.isEmpty()) {
@@ -651,9 +650,9 @@ public class ControlTowerService {
      * no ETA at all means every row here rests on a leg that was actually measured.
      */
     private List<ControlTowerAdvisoryView> etaAdvisories(CompanyScope scope, LocalDate date) {
-        List<TripStop> stops = tripStopRepository.findEtaMissingWindowForDay(
+        List<TripStop> stops = tripStopStore.findEtaMissingWindowForDay(
                 scope.companyId(), date, ADVISORY_TRIP_STATES, OUTSTANDING_STOPS,
-                PageRequest.of(0, PANEL_SIZE));
+                PANEL_SIZE);
         if (stops.isEmpty()) {
             return List.of();
         }

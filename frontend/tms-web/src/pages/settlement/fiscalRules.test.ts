@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  breakdownAddsUp, isAllowedVatRate, isValidDocumentNumber, isValidEcRuc, isValidPeRuc, isValidTaxId,
+  breakdownAddsUp, breakdownOf, isAllowedVatRate, isValidDocumentNumber, isValidEcRuc, isValidPeRuc, isValidTaxId,
   previewVatRate, previewWithholdings, requiresBreakdown, roundHalfUp, taxOf,
 } from "./fiscalRules";
 import { EC_REGIME, GENERIC_REGIME, PE_REGIME } from "../../test/fixtures/taxRegimes";
@@ -76,6 +76,16 @@ describe("redondeo, desglose y tasas", () => {
   it("admite un céntimo de diferencia y no dos", () => {
     expect(breakdownAddsUp(1450, 261, 1711.01, 0.01)).toBe(true);
     expect(breakdownAddsUp(1450, 261, 1711.02, 0.01)).toBe(false);
+  });
+  it("«Calcular» propone impuesto y total en decimal exacto, con el texto que va al campo (F-10)", () => {
+    expect(breakdownOf("84.75", "18")).toEqual({ tax: "15.26", total: "100.01" });
+    expect(breakdownOf("1450", "18")).toEqual({ tax: "261.00", total: "1711.00" });
+    // En coma flotante 0,1 + 0,2 no es 0,3; aquí el total sí cuadra al céntimo.
+    expect(breakdownOf("0.10", "200")).toEqual({ tax: "0.20", total: "0.30" });
+    // Una tasa vacía es 0, como antes; un subtotal ilegible no propone nada.
+    expect(breakdownOf("1000", "")).toEqual({ tax: "0.00", total: "1000.00" });
+    expect(breakdownOf("", "18")).toBeNull();
+    expect(breakdownOf("abc", "18")).toBeNull();
   });
   it("la tasa declarada es una de las del régimen", () => {
     expect(isAllowedVatRate(EC_REGIME, 0)).toBe(true);

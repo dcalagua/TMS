@@ -1,7 +1,7 @@
 package com.ebim.tms.settlement.application;
 
-import com.ebim.tms.settlement.infrastructure.CostToServeQueries;
-import com.ebim.tms.settlement.infrastructure.CostToServeQueries.GroupBy;
+import com.ebim.tms.settlement.application.port.CostToServeQueriesPort;
+import com.ebim.tms.settlement.application.port.CostToServeQueriesPort.GroupBy;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.io.DelimitedTextWriter;
 import com.ebim.tms.shared.security.CompanyScope;
@@ -20,10 +20,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class CostToServeReportService {
 
-    private final CostToServeQueries queries;
+    private final CostToServeQueriesPort queries;
     private final CostAllocationService allocationService;
 
-    public CostToServeReportService(CostToServeQueries queries, CostAllocationService allocationService) {
+    public CostToServeReportService(CostToServeQueriesPort queries, CostAllocationService allocationService) {
         this.queries = queries;
         this.allocationService = allocationService;
     }

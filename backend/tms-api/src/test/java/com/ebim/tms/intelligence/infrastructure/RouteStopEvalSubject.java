@@ -1,7 +1,7 @@
 package com.ebim.tms.intelligence.infrastructure;
 
-import com.ebim.tms.intelligence.application.AiFeatures;
-import com.ebim.tms.intelligence.application.AiOutcome;
+import com.ebim.tms.intelligence.domain.AiFeatures;
+import com.ebim.tms.intelligence.domain.AiOutcome;
 import com.ebim.tms.intelligence.evals.Check;
 import com.ebim.tms.intelligence.evals.EvalContext;
 import com.ebim.tms.intelligence.evals.EvalDataset;

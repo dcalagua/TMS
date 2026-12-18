@@ -10,15 +10,15 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.ebim.tms.planning.application.TenderWaterfallService.AutoAdvanceOutcome;
+import com.ebim.tms.planning.application.port.TenderWaterfallStorePort;
+import com.ebim.tms.planning.application.port.TripStorePort;
+import com.ebim.tms.planning.application.port.TripTenderStorePort;
 import com.ebim.tms.planning.domain.TenderWaterfall;
 import com.ebim.tms.planning.domain.TenderWaterfallCandidate;
 import com.ebim.tms.planning.domain.Trip;
 import com.ebim.tms.planning.domain.TripTender;
 import com.ebim.tms.planning.domain.WaterfallCandidateStatus;
 import com.ebim.tms.planning.domain.WaterfallStatus;
-import com.ebim.tms.planning.infrastructure.TenderWaterfallRepository;
-import com.ebim.tms.planning.infrastructure.TripRepository;
-import com.ebim.tms.planning.infrastructure.TripTenderRepository;
 import com.ebim.tms.shared.audit.AuditActorProvider;
 import com.ebim.tms.shared.audit.AuditRecorder;
 import com.ebim.tms.shared.reference.CarrierLookupPort;
@@ -60,19 +60,19 @@ class TenderWaterfallAutoAdvanceTest {
     private static final CompanyScope SCOPE = new CompanyScope(COMPANY, "CO-A", "Company A", "America/Lima",
             UUID.randomUUID(), "ORG", "Organization", Set.of());
 
-    private TenderWaterfallRepository waterfallRepository;
-    private TripTenderRepository tenderRepository;
+    private TenderWaterfallStorePort waterfallRepository;
+    private TripTenderStorePort tenderRepository;
     private TripTenderService tenderService;
     private AuditActorProvider actors;
     private TenderWaterfallService service;
 
     @BeforeEach
     void setUp() {
-        waterfallRepository = mock(TenderWaterfallRepository.class);
-        tenderRepository = mock(TripTenderRepository.class);
+        waterfallRepository = mock(TenderWaterfallStorePort.class);
+        tenderRepository = mock(TripTenderStorePort.class);
         tenderService = mock(TripTenderService.class);
         actors = mock(AuditActorProvider.class);
-        TripRepository tripRepository = mock(TripRepository.class);
+        TripStorePort tripRepository = mock(TripStorePort.class);
         when(tripRepository.findByIdAndCompanyIdForUpdate(TRIP_ID, COMPANY)).thenReturn(Optional.of(trip()));
 
         service = new TenderWaterfallService(waterfallRepository, tripRepository, tenderRepository, tenderService,

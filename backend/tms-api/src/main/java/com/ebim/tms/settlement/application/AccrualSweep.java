@@ -1,7 +1,7 @@
 package com.ebim.tms.settlement.application;
 
+import com.ebim.tms.settlement.application.port.FreightAccrualStorePort;
 import com.ebim.tms.settlement.domain.FreightAccrual;
-import com.ebim.tms.settlement.infrastructure.FreightAccrualRepository;
 import com.ebim.tms.shared.reference.AccruableTripLookupPort;
 import com.ebim.tms.shared.reference.AccruableTripLookupPort.AccruableTrip;
 import com.ebim.tms.shared.reference.TripCostLookupPort;
@@ -70,7 +70,7 @@ public class AccrualSweep {
 
     private final AccruableTripLookupPort tripLookupPort;
     private final TripCostLookupPort tripCostLookupPort;
-    private final FreightAccrualRepository accrualRepository;
+    private final FreightAccrualStorePort accrualStore;
     private final AccrualService accrualService;
     private final CompanySettingsPort companySettingsPort;
     private final CompanyScopeLoader companyScopeLoader;
@@ -80,7 +80,7 @@ public class AccrualSweep {
     private final ObjectProvider<TenantOperationGate> operationGate;
 
     public AccrualSweep(AccruableTripLookupPort tripLookupPort, TripCostLookupPort tripCostLookupPort,
-            FreightAccrualRepository accrualRepository, AccrualService accrualService,
+            FreightAccrualStorePort accrualStore, AccrualService accrualService,
             CompanySettingsPort companySettingsPort, CompanyScopeLoader companyScopeLoader,
             PlatformTransactionManager transactionManager, Clock clock,
             @Value("${tms.settlement.accrual.lookback:31d}") Duration lookback,
@@ -88,7 +88,7 @@ public class AccrualSweep {
         this.operationGate = operationGate;
         this.tripLookupPort = tripLookupPort;
         this.tripCostLookupPort = tripCostLookupPort;
-        this.accrualRepository = accrualRepository;
+        this.accrualStore = accrualStore;
         this.accrualService = accrualService;
         this.companySettingsPort = companySettingsPort;
         this.companyScopeLoader = companyScopeLoader;
@@ -107,7 +107,7 @@ public class AccrualSweep {
         OffsetDateTime now = OffsetDateTime.now(clock);
         OffsetDateTime since = now.minus(lookback);
         Set<UUID> companies = new HashSet<>(tripLookupPort.companiesWithExecutionSince(since));
-        companies.addAll(accrualRepository.findCompaniesWithOpenAccruals());
+        companies.addAll(accrualStore.findCompaniesWithOpenAccruals());
         AccrualSweepResult total = AccrualSweepResult.NONE;
         for (UUID companyId : companies) {
             Optional<CompanyScope> scope = companyScopeLoader.loadActiveCompanyScope(companyId);
@@ -149,7 +149,7 @@ public class AccrualSweep {
             }
             after = page.get(page.size() - 1);
             Set<UUID> ids = page.stream().map(AccruableTrip::tripId).collect(Collectors.toSet());
-            Set<UUID> accrued = new HashSet<>(accrualRepository.findAccruedTripIds(scope.companyId(), ids));
+            Set<UUID> accrued = new HashSet<>(accrualStore.findAccruedTripIds(scope.companyId(), ids));
             ids.removeAll(accrued);
             Map<UUID, TripCostSummary> costs = ids.isEmpty() ? Map.of()
                     : tripCostLookupPort.findCosts(ids, scope.companyId());
@@ -213,7 +213,7 @@ public class AccrualSweep {
             UUID cursor = afterId;
             int[] count = {0};
             afterId = transactionTemplate.execute(status -> {
-                List<FreightAccrual> claimed = accrualRepository.claimOpen(scope.companyId(), cursor, PAGE);
+                List<FreightAccrual> claimed = accrualStore.claimOpen(scope.companyId(), cursor, PAGE);
                 if (claimed.isEmpty()) {
                     return null;
                 }

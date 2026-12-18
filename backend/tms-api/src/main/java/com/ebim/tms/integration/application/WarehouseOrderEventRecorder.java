@@ -1,7 +1,7 @@
 package com.ebim.tms.integration.application;
 
+import com.ebim.tms.integration.application.port.WarehouseOrderEventStorePort;
 import com.ebim.tms.integration.domain.WarehouseOrderEvent;
-import com.ebim.tms.integration.infrastructure.WarehouseOrderEventRepository;
 import com.ebim.tms.shared.reference.OrderHoldPort;
 import com.ebim.tms.shared.reference.OrderHoldPort.IntegrationHoldCommand;
 import com.ebim.tms.shared.reference.OrderHoldPort.IntegrationHoldResult;
@@ -35,13 +35,13 @@ public class WarehouseOrderEventRecorder {
     record Recorded(String result, String orderNumber) {
     }
 
-    private final WarehouseOrderEventRepository repository;
+    private final WarehouseOrderEventStorePort store;
     private final OrderHoldPort holdPort;
     private final ObjectMapper objectMapper;
 
-    public WarehouseOrderEventRecorder(WarehouseOrderEventRepository repository, OrderHoldPort holdPort,
+    public WarehouseOrderEventRecorder(WarehouseOrderEventStorePort store, OrderHoldPort holdPort,
             ObjectMapper objectMapper) {
-        this.repository = repository;
+        this.store = store;
         this.holdPort = holdPort;
         this.objectMapper = objectMapper;
     }
@@ -50,7 +50,7 @@ public class WarehouseOrderEventRecorder {
     public Recorded record(CompanyScope scope, IntegrationPrincipal principal, String sourceSystem,
             WarehouseOrderEventBatchV1.Event event) {
         String eventId = event.eventId().trim();
-        if (repository.existsByCompanyIdAndSourceSystemAndEventId(scope.companyId(), sourceSystem, eventId)) {
+        if (store.existsByCompanyIdAndSourceSystemAndEventId(scope.companyId(), sourceSystem, eventId)) {
             return new Recorded("DUPLICATE", null);
         }
         WarehouseOrderEvent.Type type = WarehouseOrderEvent.Type.valueOf(event.type().trim());
@@ -66,7 +66,7 @@ public class WarehouseOrderEventRecorder {
             case UNKNOWN_ORDER -> WarehouseOrderEvent.Outcome.UNKNOWN_ORDER;
         };
         boolean placed = hold.outcome() == OrderHoldPort.IntegrationHoldOutcome.PLACED;
-        repository.saveAndFlush(new WarehouseOrderEvent(scope.companyId(), principal.id(), sourceSystem, eventId, type,
+        store.saveAndFlush(new WarehouseOrderEvent(scope.companyId(), principal.id(), sourceSystem, eventId, type,
                 event.externalSource().trim(), event.externalReference().trim(), trimmed(event.warehouseOrderNumber()),
                 trimmed(event.warehouseCode()), trimmed(event.reason()), event.occurredAt(), hold.orderId(),
                 placed ? hold.holdId() : null, outcome, payloadOf(event)));

@@ -1,6 +1,6 @@
 package com.ebim.tms.planning.application;
 
-import com.ebim.tms.planning.infrastructure.CarrierScorecardQueries;
+import com.ebim.tms.planning.application.port.CarrierScorecardQueriesPort;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -21,7 +21,7 @@ public record CarrierScorecardTripsView(
         LocalDate to,
         long total,
         boolean truncated,
-        List<CarrierScorecardQueries.TripRow> trips) {
+        List<CarrierScorecardQueriesPort.TripRow> trips) {
 
     public CarrierScorecardTripsView {
         trips = List.copyOf(trips);

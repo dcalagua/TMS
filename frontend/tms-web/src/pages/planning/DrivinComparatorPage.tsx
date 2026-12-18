@@ -23,7 +23,7 @@ import { MultiRouteMap, type MapRoute } from "../../shared/maps/MultiRouteMap";
 import { WidgetBoundary } from "../../shared/errors/WidgetBoundary";
 import { datavizSeries } from "../../theme";
 import { t } from "../../lib/i18n";
-import { fmtCo2e, fmtKm, fmtMoney, fmtNumber, fmtQuantity } from "../../lib/locale";
+import { fmtCo2e, fmtKm, formatMoney, fmtNumber, fmtQuantity } from "../../lib/locale";
 import { buildXlsx, XLSX_MIME } from "../../lib/xlsx";
 import { excelRows, fieldLabel, headline, routeColor, rulerNote, subline } from "./drivinComparison";
 
@@ -191,8 +191,8 @@ export function ComparisonResults({ view, onRemap }: { view: DrivinComparisonVie
           value={ebim.utilisationPercent === null ? "—" : `${fmtNumber(ebim.utilisationPercent, { maximumFractionDigits: 0 })} %`}
           sub={t("Drivin: {{v}}", { v: drivin.utilisationPercent === null ? "—" : `${fmtNumber(drivin.utilisationPercent, { maximumFractionDigits: 0 })} %` })} />
         <KpiCard title={t("Costo estimado")} icon={<SavingsRounded />} color="success.main"
-          value={ebim.cost === null ? "—" : fmtMoney(ebim.cost, CURRENCY)}
-          sub={drivin.cost === null ? t("Indique un costo por km") : compare(fmtMoney(drivin.cost, CURRENCY), savings.costPercent ?? 0)} />
+          value={ebim.cost === null ? "—" : formatMoney(ebim.cost, CURRENCY)}
+          sub={drivin.cost === null ? t("Indique un costo por km") : compare(formatMoney(drivin.cost, CURRENCY), savings.costPercent ?? 0)} />
       </Box>
       <Typography variant="caption" color="text.secondary" sx={{ mt: -1 }}>
         <Co2Rounded sx={{ fontSize: 14, verticalAlign: "middle", mr: 0.5 }} />

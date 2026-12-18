@@ -2,8 +2,8 @@ package com.ebim.tms.architecture;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.ebim.tms.iam.provisioning.api.PlatformProvisioningPaths;
-import com.ebim.tms.integration.security.IntegrationSecurityConfig;
+import com.ebim.tms.iam.api.provisioning.PlatformProvisioningPaths;
+import com.ebim.tms.integration.api.security.IntegrationSecurityConfig;
 import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.security.SecurityConfig;
 import java.io.IOException;
@@ -143,13 +143,13 @@ class TenantSuspensionCoverageTest {
                 .as("every exemption must name a real route, or it is dead")
                 .hasSize(CONNECTOR_WEBHOOK_WRITES.size());
         Path main = Path.of("src", "main", "java");
-        assertThat(source(main, com.ebim.tms.integration.connector.application.CommerceWebhookService.class))
+        assertThat(source(main, com.ebim.tms.integration.application.connector.CommerceWebhookService.class))
                 .contains("runtime.requireOperational(");
-        assertThat(source(main, com.ebim.tms.integration.connector.application.OdooPollService.class))
+        assertThat(source(main, com.ebim.tms.integration.application.connector.OdooPollService.class))
                 .contains("runtime.requireOperational(");
-        assertThat(source(main, com.ebim.tms.integration.connector.application.SapB1PollService.class))
+        assertThat(source(main, com.ebim.tms.integration.application.connector.SapB1PollService.class))
                 .contains("runtime.requireOperational(");
-        assertThat(source(main, com.ebim.tms.integration.connector.application.OrderConnectorService.class))
+        assertThat(source(main, com.ebim.tms.integration.application.connector.OrderConnectorService.class))
                 .contains("runtime.requireOperational(");
     }
 
@@ -159,7 +159,7 @@ class TenantSuspensionCoverageTest {
         Path main = Path.of("src", "main", "java");
         assertThat(source(main, SecurityConfig.class)).contains("new TenantSuspensionFilter(");
         assertThat(source(main, IntegrationSecurityConfig.class)).contains("new TenantSuspensionFilter(");
-        assertThat(source(main, com.ebim.tms.iam.provisioning.security.PlatformProvisioningSecurityConfig.class))
+        assertThat(source(main, com.ebim.tms.iam.api.security.PlatformProvisioningSecurityConfig.class))
                 .doesNotContain("new TenantSuspensionFilter(");
     }
 

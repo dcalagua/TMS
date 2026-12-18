@@ -1,5 +1,6 @@
 package com.ebim.tms.iam.infrastructure;
 
+import com.ebim.tms.iam.application.port.UserAdministrationStorePort;
 import com.ebim.tms.iam.domain.AdministeredUserRow;
 import com.ebim.tms.iam.domain.RoleCatalogueRow;
 import com.ebim.tms.shared.api.PageQuery;
@@ -39,7 +40,7 @@ import org.springframework.stereotype.Repository;
  * </ol>
  */
 @Repository
-public class UserAdministrationRepository {
+public class UserAdministrationRepository implements UserAdministrationStorePort {
 
     /**
      * The sortable properties of the people list, mapped to the columns they mean. An allow-list
@@ -208,6 +209,7 @@ public class UserAdministrationRepository {
      *     lower-cased and wrapped in {@code %} by the caller, or {@code null}
      * @param active {@code null} for "any", otherwise the membership's own active flag
      */
+    @Override
     public List<AdministeredUserRow> listUsers(UUID organizationId, UUID companyId, String search, Boolean active,
             PageQuery pageQuery) {
         StringBuilder sql = new StringBuilder(USER_COLUMNS).append(REACHES_THIS_COMPANY);
@@ -223,6 +225,7 @@ public class UserAdministrationRepository {
         return statement.query(USER_MAPPER).list();
     }
 
+    @Override
     public long countUsers(UUID organizationId, UUID companyId, String search, Boolean active) {
         StringBuilder sql = new StringBuilder("""
                 SELECT count(*)
@@ -240,6 +243,7 @@ public class UserAdministrationRepository {
     }
 
     /** One membership of this company, or of the organization above it, by its own id. */
+    @Override
     public Optional<AdministeredUserRow> findUser(UUID organizationId, UUID companyId, UUID membershipId) {
         return jdbcClient.sql(USER_COLUMNS + REACHES_THIS_COMPANY + "  AND m.id = :membershipId\n")
                 .param("organizationId", organizationId)
@@ -254,6 +258,7 @@ public class UserAdministrationRepository {
      * page, never one per row. Memberships with no roles are absent from the map rather than
      * present with an empty list; {@code UserAdministrationService} reads it with a default.
      */
+    @Override
     public Map<UUID, List<String>> roleCodesOf(Collection<UUID> membershipIds) {
         Map<UUID, List<String>> byMembership = new LinkedHashMap<>();
         if (membershipIds.isEmpty()) {
@@ -268,10 +273,12 @@ public class UserAdministrationRepository {
         return byMembership;
     }
 
+    @Override
     public List<String> roleCodesOf(UUID membershipId) {
         return roleCodesOf(List.of(membershipId)).getOrDefault(membershipId, List.of());
     }
 
+    @Override
     public List<RoleCatalogueRow> findRoleCatalogue() {
         return jdbcClient.sql(ROLE_CATALOGUE_SQL)
                 .query((rs, rowNum) -> new RoleCatalogueRow(
@@ -290,6 +297,7 @@ public class UserAdministrationRepository {
      * assignment that quietly ignored a typo would be an administrator believing they granted
      * something they did not.
      */
+    @Override
     public Map<String, RoleReference> findRolesByCode(Set<String> codes) {
         Map<String, RoleReference> byCode = new LinkedHashMap<>();
         if (codes.isEmpty()) {
@@ -306,6 +314,7 @@ public class UserAdministrationRepository {
         return byCode;
     }
 
+    @Override
     public Optional<ExistingAppUser> findAppUserByEmail(String email) {
         return jdbcClient.sql(APP_USER_BY_EMAIL_SQL)
                 .param("email", email)
@@ -314,6 +323,7 @@ public class UserAdministrationRepository {
     }
 
     /** The profile behind a membership, for the invitation email (ADR-031). */
+    @Override
     public Optional<ExistingAppUser> findAppUserById(UUID appUserId) {
         return jdbcClient.sql(APP_USER_BY_ID_SQL)
                 .param("appUserId", appUserId)
@@ -322,6 +332,7 @@ public class UserAdministrationRepository {
     }
 
     /** @return whether the profile is now linked to {@code authUserId} (false: it already had an account) */
+    @Override
     public boolean linkAuthAccount(UUID appUserId, UUID authUserId) {
         return jdbcClient.sql(LINK_AUTH_ACCOUNT_SQL)
                 .param("appUserId", appUserId)
@@ -333,6 +344,7 @@ public class UserAdministrationRepository {
             rs.getObject("id", UUID.class), rs.getString("email"), rs.getString("full_name"), rs.getBoolean("active"),
             rs.getObject("auth_user_id", UUID.class));
 
+    @Override
     public UUID insertAppUser(String email, String fullName, UUID actorId) {
         return jdbcClient.sql(INSERT_APP_USER_SQL)
                 .param("email", email)
@@ -342,6 +354,7 @@ public class UserAdministrationRepository {
                 .single();
     }
 
+    @Override
     public int updateAppUserName(UUID appUserId, String fullName, UUID actorId) {
         return jdbcClient.sql(UPDATE_APP_USER_NAME_SQL)
                 .param("appUserId", appUserId)
@@ -350,6 +363,7 @@ public class UserAdministrationRepository {
                 .update();
     }
 
+    @Override
     public Optional<ExistingMembership> findCompanyMembership(UUID appUserId, UUID organizationId, UUID companyId) {
         return jdbcClient.sql(COMPANY_MEMBERSHIP_SQL)
                 .param("appUserId", appUserId)
@@ -366,6 +380,7 @@ public class UserAdministrationRepository {
         return insertMembership(appUserId, organizationId, companyId, carrierId, null, actorId);
     }
 
+    @Override
     public UUID insertMembership(UUID appUserId, UUID organizationId, UUID companyId, UUID carrierId,
             UUID driverId, UUID actorId) {
         return jdbcClient.sql(INSERT_MEMBERSHIP_SQL)
@@ -383,6 +398,7 @@ public class UserAdministrationRepository {
         return setMembershipCarrier(membershipId, companyId, carrierId, null, actorId);
     }
 
+    @Override
     public int setMembershipCarrier(UUID membershipId, UUID companyId, UUID carrierId, UUID driverId,
             UUID actorId) {
         return jdbcClient.sql(SET_MEMBERSHIP_CARRIER_SQL)
@@ -395,6 +411,7 @@ public class UserAdministrationRepository {
     }
 
     /** @return the number of rows changed - zero when the membership is organization-wide */
+    @Override
     public int setMembershipActive(UUID membershipId, UUID companyId, boolean active, UUID actorId) {
         return jdbcClient.sql(SET_MEMBERSHIP_ACTIVE_SQL)
                 .param("membershipId", membershipId)
@@ -414,6 +431,7 @@ public class UserAdministrationRepository {
      * caller's transaction, so a failure leaves the previous roles in place rather than a person
      * with none.
      */
+    @Override
     public void replaceMembershipRoles(UUID membershipId, Collection<UUID> roleIds, UUID actorId) {
         jdbcClient.sql(DELETE_MEMBERSHIP_ROLES_SQL).param("membershipId", membershipId).update();
         for (UUID roleId : roleIds) {
@@ -494,36 +512,12 @@ public class UserAdministrationRepository {
         return Arrays.stream(aggregated.split(",")).map(String::trim).filter(code -> !code.isEmpty()).toList();
     }
 
-    /** A role resolved by code, with the scope level that decides whether it may be granted here. */
-    public record RoleReference(UUID id, String code, String scopeLevel) {
-
-        public boolean assignableToCompanyMembership() {
-            return RoleCatalogueRow.SCOPE_COMPANY.equals(scopeLevel);
-        }
-
-        /** A role only a carrier operator membership may hold (ADR-018). */
-        public boolean carrierRole() {
-            return RoleCatalogueRow.SCOPE_CARRIER.equals(scopeLevel);
-        }
-
-        /** A role only a driver membership may hold (ADR-044). */
-        public boolean driverRole() {
-            return RoleCatalogueRow.SCOPE_DRIVER.equals(scopeLevel);
-        }
-    }
-
-    /** An existing {@code tms.app_user} found by email - the invite path's "this person is already here". */
-    /** @param authUserId the Supabase Auth account, or null while the profile has none (ADR-012) */
-    public record ExistingAppUser(UUID id, String email, String fullName, boolean active, UUID authUserId) {}
-
-    /** An existing company-scoped membership, active or revoked. */
-    public record ExistingMembership(UUID id, boolean active, UUID carrierId, UUID driverId) {}
-
     /**
      * The other active login of a fleet driver in this company, if any (ADR-044:
      * {@code ux_membership_driver_active}), so the screen can name the conflict instead of failing on the
      * index.
      */
+    @Override
     public java.util.Optional<String> activeLoginOfDriver(UUID companyId, UUID driverId, UUID exceptMembershipId) {
         return jdbcClient.sql("""
                 SELECT u.email

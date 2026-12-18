@@ -1,5 +1,11 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.port.LiveFleetQueriesPort;
+import com.ebim.tms.planning.application.port.LiveFleetQueriesPort.NextStop;
+import com.ebim.tms.planning.application.port.LiveFleetQueriesPort.OnRoadTrip;
+import com.ebim.tms.planning.application.port.LiveFleetQueriesPort.StopRow;
+import com.ebim.tms.planning.application.port.PlanningRunStorePort;
+import com.ebim.tms.planning.application.port.TripOrderAssignmentStorePort;
 import com.ebim.tms.planning.domain.AssignmentStatus;
 import com.ebim.tms.planning.domain.EtaSource;
 import com.ebim.tms.planning.domain.LiveFleetAssessment;
@@ -10,12 +16,6 @@ import com.ebim.tms.planning.domain.PlanningRun;
 import com.ebim.tms.planning.domain.StopSchedule;
 import com.ebim.tms.planning.domain.StopScheduleEngine;
 import com.ebim.tms.planning.domain.TripOrderAssignment;
-import com.ebim.tms.planning.infrastructure.LiveFleetQueries;
-import com.ebim.tms.planning.infrastructure.LiveFleetQueries.NextStop;
-import com.ebim.tms.planning.infrastructure.LiveFleetQueries.OnRoadTrip;
-import com.ebim.tms.planning.infrastructure.LiveFleetQueries.StopRow;
-import com.ebim.tms.planning.infrastructure.PlanningRunRepository;
-import com.ebim.tms.planning.infrastructure.TripOrderAssignmentRepository;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
 import com.ebim.tms.shared.reference.CarrierLookupPort;
 import com.ebim.tms.shared.reference.DestinationLookupPort;
@@ -61,7 +61,7 @@ import org.springframework.transaction.annotation.Transactional;
  * {@link RoutingPort#quickEstimate}, the local geodesic, so a poll never pays a vendor and never
  * grows {@code tms.travel_estimate}; it is stamped {@code FALLBACK} and drawn as an estimate.
  *
- * <p><b>Cheap.</b> One statement for the trips ({@link LiveFleetQueries#onRoad}), one for their
+ * <p><b>Cheap.</b> One statement for the trips ({@link LiveFleetQueriesPort#onRoad}), one for their
  * latest positions ({@link LatestPositionPort}), then one batched lookup per foreign name. Nothing
  * per vehicle goes to the database.
  */
@@ -72,16 +72,16 @@ public class LiveFleetService {
     static final String BASIS_PLAN = "PLAN";
     static final String BASIS_AT_STOP = "AT_STOP";
 
-    private final LiveFleetQueries queries;
+    private final LiveFleetQueriesPort queries;
     private final LatestPositionPort positions;
     private final RoutingPort routing;
     private final DestinationLookupPort destinations;
     private final OriginLookupPort origins;
-    private final PlanningRunRepository planningRuns;
+    private final PlanningRunStorePort planningRuns;
     private final CarrierLookupPort carriers;
     private final VehicleLookupPort vehicles;
     private final DriverLookupPort drivers;
-    private final TripOrderAssignmentRepository assignments;
+    private final TripOrderAssignmentStorePort assignments;
     private final OrderPlanningPort orders;
     private final LiveFleetProperties properties;
     private final Clock clock;
@@ -90,10 +90,10 @@ public class LiveFleetService {
     private final com.ebim.tms.planning.application.review.ExecutionReviewProperties review;
 
     @SuppressWarnings("java:S107")
-    public LiveFleetService(LiveFleetQueries queries, LatestPositionPort positions, RoutingPort routing,
-            DestinationLookupPort destinations, OriginLookupPort origins, PlanningRunRepository planningRuns,
+    public LiveFleetService(LiveFleetQueriesPort queries, LatestPositionPort positions, RoutingPort routing,
+            DestinationLookupPort destinations, OriginLookupPort origins, PlanningRunStorePort planningRuns,
             CarrierLookupPort carriers, VehicleLookupPort vehicles, DriverLookupPort drivers,
-            TripOrderAssignmentRepository assignments, OrderPlanningPort orders, LiveFleetProperties properties,
+            TripOrderAssignmentStorePort assignments, OrderPlanningPort orders, LiveFleetProperties properties,
             Clock clock, VehicleTelematicsPort telematics,
             com.ebim.tms.planning.application.review.ExecutionReviewProperties review) {
         this.review = review;

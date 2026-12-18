@@ -13,7 +13,7 @@ import com.ebim.tms.database.DockerAvailability;
 import com.ebim.tms.database.PostgresTestDatabase;
 import com.ebim.tms.integration.domain.IntegrationSecrets;
 import com.ebim.tms.notification.application.DriverPushDispatchService;
-import com.ebim.tms.notification.application.PushNotificationPort;
+import com.ebim.tms.notification.application.port.PushNotificationPort;
 import com.ebim.tms.shared.api.ApiHeaders;
 import com.ebim.tms.shared.security.TestJwts;
 import com.jayway.jsonpath.JsonPath;

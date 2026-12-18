@@ -6,10 +6,10 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.ebim.tms.integration.application.port.IntegrationRequestStorePort;
+import com.ebim.tms.integration.application.port.WebhookDeliveryStorePort;
 import com.ebim.tms.integration.domain.IntegrationRequestStatus;
 import com.ebim.tms.integration.domain.WebhookDeliveryStatus;
-import com.ebim.tms.integration.infrastructure.IntegrationRequestRepository;
-import com.ebim.tms.integration.infrastructure.WebhookDeliveryRepository;
 import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.security.Permission;
 import java.time.Clock;
@@ -43,14 +43,14 @@ class IntegrationHealthServiceTest {
     private static final UUID COMPANY = UUID.randomUUID();
     private static final Instant NOW = Instant.parse("2026-09-07T12:00:00Z");
 
-    private WebhookDeliveryRepository deliveryRepository;
-    private IntegrationRequestRepository requestRepository;
+    private WebhookDeliveryStorePort deliveryRepository;
+    private IntegrationRequestStorePort requestRepository;
     private IntegrationHealthService service;
 
     @BeforeEach
     void setUp() {
-        deliveryRepository = mock(WebhookDeliveryRepository.class);
-        requestRepository = mock(IntegrationRequestRepository.class);
+        deliveryRepository = mock(WebhookDeliveryStorePort.class);
+        requestRepository = mock(IntegrationRequestStorePort.class);
         when(deliveryRepository.countByStatus(any())).thenReturn(List.of());
         when(deliveryRepository.findOldestCreatedAt(any(), any())).thenReturn(Optional.empty());
         when(deliveryRepository.countInactiveSubscriptionsWithBacklog(any(), any())).thenReturn(0L);
@@ -64,9 +64,9 @@ class IntegrationHealthServiceTest {
                 "ORG", "Org", EnumSet.allOf(Permission.class));
     }
 
-    private static WebhookDeliveryRepository.DeliveryStatusCount deliveries(
+    private static WebhookDeliveryStorePort.DeliveryStatusCount deliveries(
             WebhookDeliveryStatus status, long count) {
-        return new WebhookDeliveryRepository.DeliveryStatusCount() {
+        return new WebhookDeliveryStorePort.DeliveryStatusCount() {
             @Override
             public WebhookDeliveryStatus getStatus() {
                 return status;
@@ -79,9 +79,9 @@ class IntegrationHealthServiceTest {
         };
     }
 
-    private static IntegrationRequestRepository.RequestStatusCount requests(
+    private static IntegrationRequestStorePort.RequestStatusCount requests(
             IntegrationRequestStatus status, long count) {
-        return new IntegrationRequestRepository.RequestStatusCount() {
+        return new IntegrationRequestStorePort.RequestStatusCount() {
             @Override
             public IntegrationRequestStatus getStatus() {
                 return status;

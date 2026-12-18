@@ -5,7 +5,7 @@ import com.ebim.tms.fleet.application.FleetDocumentService;
 import com.ebim.tms.fleet.application.FleetDocumentView;
 import com.ebim.tms.intelligence.application.delayrisk.DelayRiskService;
 import com.ebim.tms.intelligence.application.delayrisk.DelayRiskViews;
-import com.ebim.tms.intelligence.application.delayrisk.RiskBand;
+import com.ebim.tms.intelligence.domain.delayrisk.RiskBand;
 import com.ebim.tms.masterdata.application.LocationGeocodingAttentionService;
 import com.ebim.tms.planning.application.TripMessageService;
 import com.ebim.tms.settlement.application.CarrierInvoiceSummaryView;

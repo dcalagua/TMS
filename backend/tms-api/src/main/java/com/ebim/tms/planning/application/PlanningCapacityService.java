@@ -15,7 +15,7 @@ import org.springframework.stereotype.Service;
  *
  * <ol>
  *   <li><b>The frontend is never trusted.</b> Nothing here takes a client-supplied used-quantity;
- *       every number arrives from {@code TripOrderAssignmentRepository}'s grouped sum over active
+ *       every number arrives from {@code TripOrderAssignmentStorePort}'s grouped sum over active
  *       assignment rows, and every limit from {@code fleet} through
  *       {@code VehicleLookupPort}. A browser can render a bar; it cannot decide a truck is full.</li>
  *   <li><b>Rejection is transactional.</b> {@link #requireWithinCapacity} throws before the

@@ -1,5 +1,10 @@
 package com.ebim.tms.fleet.application;
 
+import com.ebim.tms.fleet.application.port.DriverStorePort;
+import com.ebim.tms.fleet.application.port.FleetComplianceSettingsStorePort;
+import com.ebim.tms.fleet.application.port.FleetDocumentPolicyStorePort;
+import com.ebim.tms.fleet.application.port.FleetDocumentStorePort;
+import com.ebim.tms.fleet.application.port.VehicleStorePort;
 import com.ebim.tms.fleet.domain.Driver;
 import com.ebim.tms.fleet.domain.FleetComplianceEvaluator;
 import com.ebim.tms.fleet.domain.FleetComplianceEvaluator.Rule;
@@ -7,11 +12,6 @@ import com.ebim.tms.fleet.domain.FleetComplianceSettings;
 import com.ebim.tms.fleet.domain.FleetDocument;
 import com.ebim.tms.fleet.domain.FleetDocumentPolicy;
 import com.ebim.tms.fleet.domain.Vehicle;
-import com.ebim.tms.fleet.infrastructure.DriverRepository;
-import com.ebim.tms.fleet.infrastructure.FleetComplianceSettingsRepository;
-import com.ebim.tms.fleet.infrastructure.FleetDocumentPolicyRepository;
-import com.ebim.tms.fleet.infrastructure.FleetDocumentRepository;
-import com.ebim.tms.fleet.infrastructure.VehicleRepository;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
 import com.ebim.tms.shared.audit.AuditAction;
@@ -54,23 +54,23 @@ public class FleetComplianceService implements FleetCompliancePort {
     static final List<String> AGEING_BUCKETS = List.of("EXPIRED_OVER_90", "EXPIRED_31_90", "EXPIRED_1_30",
             "DUE_0_7", "DUE_8_30", "DUE_31_90", "DUE_OVER_90", "NO_DATE");
 
-    private final FleetDocumentRepository documentRepository;
-    private final FleetDocumentPolicyRepository policyRepository;
-    private final FleetComplianceSettingsRepository settingsRepository;
-    private final VehicleRepository vehicleRepository;
-    private final DriverRepository driverRepository;
+    private final FleetDocumentStorePort documentStore;
+    private final FleetDocumentPolicyStorePort policyStore;
+    private final FleetComplianceSettingsStorePort settingsStore;
+    private final VehicleStorePort vehicleStore;
+    private final DriverStorePort driverStore;
     private final AuditActorProvider auditActorProvider;
     private final AuditRecorder auditRecorder;
 
-    public FleetComplianceService(FleetDocumentRepository documentRepository,
-            FleetDocumentPolicyRepository policyRepository, FleetComplianceSettingsRepository settingsRepository,
-            VehicleRepository vehicleRepository, DriverRepository driverRepository,
+    public FleetComplianceService(FleetDocumentStorePort documentStore,
+            FleetDocumentPolicyStorePort policyStore, FleetComplianceSettingsStorePort settingsStore,
+            VehicleStorePort vehicleStore, DriverStorePort driverStore,
             AuditActorProvider auditActorProvider, AuditRecorder auditRecorder) {
-        this.documentRepository = documentRepository;
-        this.policyRepository = policyRepository;
-        this.settingsRepository = settingsRepository;
-        this.vehicleRepository = vehicleRepository;
-        this.driverRepository = driverRepository;
+        this.documentStore = documentStore;
+        this.policyStore = policyStore;
+        this.settingsStore = settingsStore;
+        this.vehicleStore = vehicleStore;
+        this.driverStore = driverStore;
         this.auditActorProvider = auditActorProvider;
         this.auditRecorder = auditRecorder;
     }
@@ -87,16 +87,16 @@ public class FleetComplianceService implements FleetCompliancePort {
         int alertDays = alertDaysOf(companyId);
         List<ComplianceFinding> findings = new ArrayList<>();
         if (vehicleId != null) {
-            vehicleRepository.findByIdAndCompanyId(vehicleId, companyId).ifPresent(vehicle -> findings.addAll(
+            vehicleStore.findByIdAndCompanyId(vehicleId, companyId).ifPresent(vehicle -> findings.addAll(
                     FleetComplianceEvaluator.evaluate(FleetDocumentSubject.VEHICLE, vehicle.id(),
                             vehicle.licensePlate(),
-                            documentRepository.findByCompanyIdAndVehicleIdInAndActiveTrue(companyId, Set.of(vehicleId)),
+                            documentStore.findByCompanyIdAndVehicleIdInAndActiveTrue(companyId, Set.of(vehicleId)),
                             rules, on, alertDays)));
         }
         if (driverId != null) {
-            driverRepository.findByIdAndCompanyId(driverId, companyId).ifPresent(driver -> findings.addAll(
+            driverStore.findByIdAndCompanyId(driverId, companyId).ifPresent(driver -> findings.addAll(
                     FleetComplianceEvaluator.evaluate(FleetDocumentSubject.DRIVER, driver.id(), driver.code(),
-                            documentRepository.findByCompanyIdAndDriverIdInAndActiveTrue(companyId, Set.of(driverId)),
+                            documentStore.findByCompanyIdAndDriverIdInAndActiveTrue(companyId, Set.of(driverId)),
                             rules, on, alertDays)));
         }
         return List.copyOf(findings);
@@ -110,21 +110,21 @@ public class FleetComplianceService implements FleetCompliancePort {
         for (FleetDocumentType type : FleetDocumentType.values()) {
             rules.put(type, Rule.defaultOf(type));
         }
-        for (FleetDocumentPolicy policy : policyRepository.findByCompanyId(companyId)) {
+        for (FleetDocumentPolicy policy : policyStore.findByCompanyId(companyId)) {
             rules.put(policy.documentType(), new Rule(policy.mandatory(), policy.enforcement()));
         }
         return rules;
     }
 
     int alertDaysOf(UUID companyId) {
-        return settingsRepository.findByCompanyId(companyId)
+        return settingsStore.findByCompanyId(companyId)
                 .map(FleetComplianceSettings::expiryAlertDays)
                 .orElse(FleetDocumentStatus.DEFAULT_ALERT_DAYS);
     }
 
     @Transactional(readOnly = true)
     public FleetComplianceViews.Policy policy(CompanyScope scope) {
-        Set<FleetDocumentType> configured = policyRepository.findByCompanyId(scope.companyId()).stream()
+        Set<FleetDocumentType> configured = policyStore.findByCompanyId(scope.companyId()).stream()
                 .map(FleetDocumentPolicy::documentType).collect(Collectors.toSet());
         Map<FleetDocumentType, Rule> rules = rulesOf(scope.companyId());
         List<FleetComplianceViews.TypePolicy> types = new ArrayList<>();
@@ -151,20 +151,20 @@ public class FleetComplianceService implements FleetCompliancePort {
             }
         }
 
-        FleetComplianceSettings settings = settingsRepository.findByCompanyId(companyId).orElse(null);
+        FleetComplianceSettings settings = settingsStore.findByCompanyId(companyId).orElse(null);
         if (settings == null) {
             if (request.alertDays() != FleetDocumentStatus.DEFAULT_ALERT_DAYS) {
-                settingsRepository.save(new FleetComplianceSettings(companyId, request.alertDays(), actorId));
+                settingsStore.save(new FleetComplianceSettings(companyId, request.alertDays(), actorId));
                 auditRecorder.record(scope, AuditAggregateType.COMPANY, companyId, AuditAction.UPDATE,
                         Map.of("fleetDocumentAlertDays", request.alertDays()));
             }
         } else if (settings.change(request.alertDays(), actorId)) {
-            settingsRepository.save(settings);
+            settingsStore.save(settings);
             auditRecorder.record(scope, AuditAggregateType.COMPANY, companyId, AuditAction.UPDATE,
                     Map.of("fleetDocumentAlertDays", request.alertDays()));
         }
 
-        Map<FleetDocumentType, FleetDocumentPolicy> existing = policyRepository.findByCompanyId(companyId).stream()
+        Map<FleetDocumentType, FleetDocumentPolicy> existing = policyStore.findByCompanyId(companyId).stream()
                 .collect(Collectors.toMap(FleetDocumentPolicy::documentType, Function.identity()));
         for (FleetComplianceViews.TypePolicyRequest type : request.types()) {
             FleetDocumentPolicy policy = existing.get(type.documentType());
@@ -177,7 +177,7 @@ public class FleetComplianceService implements FleetCompliancePort {
                 changed = policy.change(type.mandatory(), type.enforcement(), actorId);
             }
             if (changed) {
-                FleetDocumentPolicy saved = policyRepository.save(policy);
+                FleetDocumentPolicy saved = policyStore.save(policy);
                 Map<String, Object> details = new LinkedHashMap<>();
                 details.put("documentType", type.documentType().name());
                 details.put("mandatory", type.mandatory());
@@ -203,18 +203,18 @@ public class FleetComplianceService implements FleetCompliancePort {
         String name;
         List<FleetDocument> documents;
         if (subjectType == FleetDocumentSubject.VEHICLE) {
-            Vehicle vehicle = vehicleRepository.findByIdAndCompanyId(subjectId, companyId)
+            Vehicle vehicle = vehicleStore.findByIdAndCompanyId(subjectId, companyId)
                     .orElseThrow(() -> new ResourceNotFoundException("Vehicle not found."));
             code = vehicle.licensePlate();
             name = vehicle.code();
-            documents = documentRepository.findByCompanyIdAndVehicleIdOrderByDocumentTypeAscExpiresOnDesc(companyId,
+            documents = documentStore.findByCompanyIdAndVehicleIdOrderByDocumentTypeAscExpiresOnDesc(companyId,
                     subjectId);
         } else {
-            Driver driver = driverRepository.findByIdAndCompanyId(subjectId, companyId)
+            Driver driver = driverStore.findByIdAndCompanyId(subjectId, companyId)
                     .orElseThrow(() -> new ResourceNotFoundException("Driver not found."));
             code = driver.code();
             name = driver.fullName();
-            documents = documentRepository.findByCompanyIdAndDriverIdOrderByDocumentTypeAscExpiresOnDesc(companyId,
+            documents = documentStore.findByCompanyIdAndDriverIdOrderByDocumentTypeAscExpiresOnDesc(companyId,
                     subjectId);
         }
         List<FleetDocumentView> views = documents.stream()
@@ -231,7 +231,7 @@ public class FleetComplianceService implements FleetCompliancePort {
         UUID companyId = scope.companyId();
         LocalDate today = scope.today();
         int alertDays = alertDaysOf(companyId);
-        List<FleetDocument> documents = documentRepository.findByCompanyIdAndActiveTrue(companyId);
+        List<FleetDocument> documents = documentStore.findByCompanyIdAndActiveTrue(companyId);
         Map<FleetDocumentStatus, Long> byStatus = new EnumMap<>(FleetDocumentStatus.class);
         Map<String, Long> ageing = new LinkedHashMap<>();
         AGEING_BUCKETS.forEach(bucket -> ageing.put(bucket, 0L));
@@ -286,12 +286,12 @@ public class FleetComplianceService implements FleetCompliancePort {
         if (mandatoryVehicle.isEmpty() && mandatoryDriver.isEmpty()) {
             return List.of();
         }
-        Set<String> onFile = documentRepository.findByCompanyIdAndActiveTrue(companyId).stream()
+        Set<String> onFile = documentStore.findByCompanyIdAndActiveTrue(companyId).stream()
                 .map(document -> document.subjectId() + "|" + document.documentType())
                 .collect(Collectors.toSet());
         List<FleetComplianceViews.MissingDocument> missing = new ArrayList<>();
         if (!mandatoryVehicle.isEmpty()) {
-            for (Vehicle vehicle : vehicleRepository.findByCompanyIdAndActiveTrue(companyId)) {
+            for (Vehicle vehicle : vehicleStore.findByCompanyIdAndActiveTrue(companyId)) {
                 for (FleetDocumentType type : mandatoryVehicle) {
                     if (!onFile.contains(vehicle.id() + "|" + type)) {
                         missing.add(new FleetComplianceViews.MissingDocument(FleetDocumentSubject.VEHICLE,
@@ -302,7 +302,7 @@ public class FleetComplianceService implements FleetCompliancePort {
             }
         }
         if (!mandatoryDriver.isEmpty()) {
-            for (Driver driver : driverRepository.findByCompanyIdAndActiveTrue(companyId)) {
+            for (Driver driver : driverStore.findByCompanyIdAndActiveTrue(companyId)) {
                 for (FleetDocumentType type : mandatoryDriver) {
                     if (!onFile.contains(driver.id() + "|" + type)) {
                         missing.add(new FleetComplianceViews.MissingDocument(FleetDocumentSubject.DRIVER,

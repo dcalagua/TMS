@@ -9,7 +9,7 @@ import {
 } from "@mui/icons-material";
 import type { ApiError } from "../../shared/api/httpClient";
 import {
-  closeTripCost, estimateTripCost, fetchTripCost, reopenTripCost, type TripCostView,
+  closeTripCost, estimateTripCost, fetchTripCost, reopenTripCost, type TripCostComponentView, type TripCostView,
 } from "../../shared/api/ratesApi";
 import { describeApiError } from "../../shared/api/problemMessages";
 import { LoadingState, StatusChip, dataTableSx } from "../../shared/ui/components";
@@ -18,10 +18,17 @@ import { WorkspaceCard } from "./WorkspaceCard";
 import { confirmDialog, notifyError, notifySuccess } from "../../lib/ui";
 import { enumLabel } from "../../lib/enums";
 import { t } from "../../lib/i18n";
-import { fmtDateTime, fmtDecimal, fmtMoney } from "../../lib/locale";
+import { fmtDateTime, fmtDecimal, formatMoney } from "../../lib/locale";
 import { ActualCostDrawer } from "./ActualCostDrawer";
 
 const OUTLINED_SX = { borderColor: "divider" } as const;
+
+/** La tarifa de un componente: un porcentaje se dice como tal; el resto es dinero por unidad, en la moneda del costo. */
+function componentRate(component: TripCostComponentView, currency: string | null): string {
+  if (component.rate === null) return "-";
+  if (component.unit === "PERCENT") return `${fmtDecimal(component.rate)} %`;
+  return formatMoney(component.rate, currency, { maximumFractionDigits: 4 });
+}
 
 interface TripCostCardProps {
   companyId: string;
@@ -141,11 +148,11 @@ export function TripCostCard({ companyId, tripId, canManage }: TripCostCardProps
             },
           })}>
             {[
-              { label: t("Estimado"), value: fmtMoney(cost.estimatedAmount, cost.currency), color: "text.primary" },
-              { label: t("Real"), value: cost.actualAmount === null ? "-" : fmtMoney(cost.actualAmount, cost.currency), color: "text.primary" },
+              { label: t("Estimado"), value: formatMoney(cost.estimatedAmount, cost.currency), color: "text.primary" },
+              { label: t("Real"), value: cost.actualAmount === null ? "-" : formatMoney(cost.actualAmount, cost.currency), color: "text.primary" },
               {
                 label: t("Diferencia"),
-                value: cost.variance === null ? "-" : fmtMoney(cost.variance, cost.currency),
+                value: cost.variance === null ? "-" : formatMoney(cost.variance, cost.currency),
                 // El signo importa más que el número: por encima del estimado es rojo.
                 color: cost.variance === null ? "text.primary" : cost.variance > 0 ? "error.main" : "success.main",
               },
@@ -201,12 +208,12 @@ export function TripCostCard({ companyId, tripId, canManage }: TripCostCardProps
                           </Typography>
                         )}
                       </TableCell>
-                      <TableCell className="numeric-col">{component.rate === null ? "-" : fmtDecimal(component.rate)}</TableCell>
+                      <TableCell className="numeric-col">{componentRate(component, cost.currency)}</TableCell>
                       <TableCell className="numeric-col">{component.quantity === null ? "-" : fmtDecimal(component.quantity)}</TableCell>
                       <TableCell>
                         {component.quantitySource ? enumLabel("costQuantitySource", component.quantitySource) : "-"}
                       </TableCell>
-                      <TableCell className="numeric-col">{fmtMoney(component.amount, cost.currency)}</TableCell>
+                      <TableCell className="numeric-col">{formatMoney(component.amount, cost.currency)}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

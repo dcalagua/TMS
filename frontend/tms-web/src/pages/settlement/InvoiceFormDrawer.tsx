@@ -15,7 +15,7 @@ import {
 } from "../../shared/api/settlementApi";
 import {
   breakdownAddsUp, documentCodeOf, isAllowedVatRate, isValidDocumentNumber, isValidTaxId, previewVatRate,
-  previewWithholdings, requiresBreakdown as breakdownRequiredFor, taxOf, type WithholdingPreview,
+  previewWithholdings, requiresBreakdown as breakdownRequiredFor, breakdownOf, type WithholdingPreview,
 } from "./fiscalRules";
 import {
   FormDateInput, FormDrawer, FormRow, FormSection, LookupField, type LookupOption,
@@ -23,9 +23,10 @@ import {
 import { AiDocumentReader } from "../../shared/ui/AiDocumentReader";
 import type { DocumentExtractionView } from "../../shared/api/intelligenceApi";
 import { invoicePrefill } from "./invoiceAiPrefill";
+import { decimalToString, sumDecimals } from "../../lib/decimal";
 import { enumLabel } from "../../lib/enums";
 import { t } from "../../lib/i18n";
-import { fmtDate, fmtDecimal, today } from "../../lib/locale";
+import { fmtDate, fmtDecimal, formatMoney, today } from "../../lib/locale";
 
 const FORM_ID = "carrier-invoice-form";
 const CURRENCY_PATTERN = /^[A-Za-z]{3}$/;
@@ -99,17 +100,16 @@ function previewSentences(preview: WithholdingPreview, regime: TaxRegimeView, cu
       ? [t("Las retenciones sólo se calculan en {{currency}}.", { currency: regime.fiscalCurrency })]
       : [t("El régimen fiscal de la empresa no calcula retenciones.")];
   }
-  const sentences = preview.items.map((item) => t("{{label}}{{code}} al {{rate}} %: {{amount}} {{currency}} (se calcula, no se paga).", {
+  const sentences = preview.items.map((item) => t("{{label}}{{code}} al {{rate}} %: {{amount}} (se calcula, no se paga).", {
     label: item.label,
     code: item.code ? ` ${item.code}` : "",
     rate: fmtDecimal(item.rate, 2),
-    amount: fmtDecimal(item.amount, 2),
-    currency,
+    amount: formatMoney(item.amount, currency),
   }));
   for (const skip of preview.skipped) {
     if (skip.reason === "below-threshold" && skip.rule.thresholdAmount !== null) {
-      sentences.push(t("Sin {{label}}: el total no supera {{threshold}} {{currency}}.", {
-        label: skip.rule.label, threshold: fmtDecimal(skip.rule.thresholdAmount, 2), currency,
+      sentences.push(t("Sin {{label}}: el total no supera {{threshold}}.", {
+        label: skip.rule.label, threshold: formatMoney(skip.rule.thresholdAmount, currency),
       }));
     }
   }
@@ -220,14 +220,12 @@ export function InvoiceFormDrawer({ companyId, onClose, onSaved }: InvoiceFormDr
     })
     : null;
 
-  /** Llena el impuesto con la tasa y el total con subtotal + impuesto. */
+  /** Llena el impuesto con la tasa y el total con subtotal + impuesto, en decimal exacto (F-10). */
   function computeBreakdown() {
-    const subtotal = Number(getValues("subtotalAmount"));
-    const rate = Number(getValues("taxRate"));
-    if (!Number.isFinite(subtotal) || !Number.isFinite(rate) || getValues("subtotalAmount").trim() === "") return;
-    const tax = taxOf(subtotal, rate);
-    setValue("taxAmount", tax.toFixed(2), { shouldDirty: true, shouldValidate: true });
-    setValue("totalAmount", (subtotal + tax).toFixed(2), { shouldDirty: true, shouldValidate: true });
+    const breakdown = breakdownOf(getValues("subtotalAmount"), getValues("taxRate"));
+    if (!breakdown) return;
+    setValue("taxAmount", breakdown.tax, { shouldDirty: true, shouldValidate: true });
+    setValue("totalAmount", breakdown.total, { shouldDirty: true, shouldValidate: true });
     // El subtotal se valida junto con el impuesto: con el impuesto ya puesto, su error «van juntos» caduca.
     void trigger("subtotalAmount");
   }
@@ -259,11 +257,8 @@ export function InvoiceFormDrawer({ companyId, onClose, onSaved }: InvoiceFormDr
     });
   }
 
-  // Ayuda, no regla: la suma de las líneas al lado del total que se va a comparar.
-  const linesSum = (lines ?? []).reduce((sum, line) => {
-    const value = Number(line?.lineAmount);
-    return Number.isFinite(value) ? sum + value : sum;
-  }, 0);
+  // Ayuda, no regla: la suma de las líneas al lado del total que se va a comparar. Exacta, sin coma flotante.
+  const linesSum = sumDecimals((lines ?? []).map((line) => line?.lineAmount));
 
   // El aviso adelantado de lo que el servidor llamará duplicado: el mismo viaje y el mismo cargo.
   const duplicateKeys = new Set<string>();
@@ -433,7 +428,7 @@ export function InvoiceFormDrawer({ companyId, onClose, onSaved }: InvoiceFormDr
                     <MenuItem value="">{t("Selecciona una factura")}</MenuItem>
                     {referenceable.map((invoice) => (
                       <MenuItem key={invoice.id} value={invoice.id}>
-                        {`${invoice.invoiceNumber} · ${fmtDate(invoice.invoiceDate)} · ${fmtDecimal(invoice.totalAmount, 2)} ${invoice.currency}`}
+                        {`${invoice.invoiceNumber} · ${fmtDate(invoice.invoiceDate)} · ${formatMoney(invoice.totalAmount, invoice.currency)}`}
                       </MenuItem>
                     ))}
                   </TextField>
@@ -645,7 +640,7 @@ export function InvoiceFormDrawer({ companyId, onClose, onSaved }: InvoiceFormDr
                   <Box key={suggestion.claimId} sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
                     <Typography variant="body2" sx={{ fontVariantNumeric: "tabular-nums" }}>
                       {`${suggestion.claimNumber} · ${enumLabel("claimType", suggestion.claimType)} · ${suggestion.shipmentNumber ?? "—"} · `}
-                      {`${fmtDecimal(suggestion.penaltyAmount, 2)} ${suggestion.currency}`}
+                      {formatMoney(suggestion.penaltyAmount, suggestion.currency)}
                     </Typography>
                     <Button size="small" startIcon={<AddRounded />} onClick={() => addPenalty(suggestion)}>
                       {t("Agregar penalidad")}
@@ -805,8 +800,8 @@ export function InvoiceFormDrawer({ companyId, onClose, onSaved }: InvoiceFormDr
               );
             })}
             <Typography variant="caption" color="text.secondary" sx={{ fontVariantNumeric: "tabular-nums" }}>
-              {t("Suma de las líneas: {{sum}} {{currency}}. Lo que se compara es el subtotal (o el total sin desglose).", {
-                sum: fmtDecimal(linesSum, 2), currency: (currency ?? "").toUpperCase(),
+              {t("Suma de las líneas: {{sum}}. Lo que se compara es el subtotal (o el total sin desglose).", {
+                sum: formatMoney(linesSum ? decimalToString(linesSum) : "0", currency),
               })}
             </Typography>
           </Box>

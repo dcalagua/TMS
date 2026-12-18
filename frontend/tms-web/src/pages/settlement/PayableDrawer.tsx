@@ -22,7 +22,7 @@ import { useCompany } from "../../shared/company/CompanyContext";
 import { confirmDialog, notifyError, notifySuccess, promptDialog } from "../../lib/ui";
 import { enumLabel } from "../../lib/enums";
 import { t } from "../../lib/i18n";
-import { fmtDate, fmtDateTime, fmtDecimal } from "../../lib/locale";
+import { fmtDate, fmtDateTime, formatMoney } from "../../lib/locale";
 import { Money } from "./Money";
 import { dueLabel } from "./payableUi";
 
@@ -45,7 +45,7 @@ function ReportedWithholdings({ withholdings, currency }: { withholdings: Report
       {withholdings.map((withholding) => (
         <Typography key={withholding.kind} variant="body2" sx={{ display: "block", fontVariantNumeric: "tabular-nums" }}>
           {`${enumLabel("withholdingKind", withholding.kind)}: `}
-          {withholding.amount === null ? "—" : `${fmtDecimal(withholding.amount, 2)} ${currency}`}
+          {withholding.amount === null ? "—" : formatMoney(withholding.amount, currency)}
           {withholding.certificateNumber && (
             <Typography component="span" variant="caption" color="text.secondary">
               {` · ${t("Comprobante {{number}}", { number: withholding.certificateNumber })}`}
@@ -135,9 +135,9 @@ export function PayableDrawer({ companyId, invoiceId, onClose, onChanged }: Paya
   async function confirmRequest(request: PaymentRequestView) {
     const ok = await confirmDialog({
       title: t("¿Confirmar el pago?"),
-      text: t("Se aplica el pago {{reference}} de {{amount}} {{currency}} del {{date}}. Confirmas que el ERP lo pagó así; quien lo registró no puede confirmarlo.", {
-        reference: request.paymentReference, amount: fmtDecimal(request.amount, 2),
-        currency: request.currency, date: fmtDate(request.paidOn),
+      text: t("Se aplica el pago {{reference}} de {{amount}} del {{date}}. Confirmas que el ERP lo pagó así; quien lo registró no puede confirmarlo.", {
+        reference: request.paymentReference, amount: formatMoney(request.amount, request.currency),
+        date: fmtDate(request.paidOn),
       }),
       confirmLabel: t("Confirmar pago"),
     });
@@ -502,7 +502,7 @@ export function PaymentRequestForm({ payable, onCancel, onSubmit }: {
             onChange={(e) => change({ paidOn: e.target.value })} slotProps={{ inputLabel: { shrink: true } }} />
           <TextField size="small" required type="number" label={t("Monto")} value={values.amount}
             onChange={(e) => change({ amount: e.target.value })}
-            helperText={t("Saldo: {{amount}} {{currency}}", { amount: fmtDecimal(payable.openBalance, 2), currency: payable.currency })}
+            helperText={t("Saldo: {{amount}}", { amount: formatMoney(payable.openBalance, payable.currency) })}
             slotProps={{ htmlInput: { min: 0, step: "0.01" } }} />
           <TextField size="small" label={t("Moneda")} value={payable.currency}
             helperText={t("La de la factura")} slotProps={{ input: { readOnly: true } }} />
@@ -513,7 +513,7 @@ export function PaymentRequestForm({ payable, onCancel, onSubmit }: {
               <Box key={withholding.kind} sx={{ display: "contents" }}>
                 <TextField size="small" type="number" label={t("{{name}}: monto", { name })} value={input.amount}
                   onChange={(e) => changeWithholding(withholding.kind, { amount: e.target.value })}
-                  helperText={t("En la factura: {{amount}} {{currency}}", { amount: fmtDecimal(withholding.amount, 2), currency: payable.currency })}
+                  helperText={t("En la factura: {{amount}}", { amount: formatMoney(withholding.amount, payable.currency) })}
                   slotProps={{ htmlInput: { min: 0, step: "0.01" } }} />
                 <TextField size="small" label={t("{{name}}: comprobante nº", { name })} value={input.certificateNumber}
                   onChange={(e) => changeWithholding(withholding.kind, { certificateNumber: e.target.value })}

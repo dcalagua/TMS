@@ -8,10 +8,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.ebim.tms.integration.application.port.IntegrationClientStorePort;
 import com.ebim.tms.integration.domain.IntegrationClient;
 import com.ebim.tms.integration.domain.IntegrationScope;
 import com.ebim.tms.integration.domain.IntegrationSecrets;
-import com.ebim.tms.integration.infrastructure.IntegrationClientRepository;
 import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.security.CompanyScopeLoader;
 import java.time.Clock;
@@ -48,13 +48,13 @@ class IntegrationAuthenticationServiceTest {
     private static final Clock CLOCK =
             Clock.fixed(Instant.parse("2026-03-01T10:00:00Z"), ZoneOffset.UTC);
 
-    private IntegrationClientRepository clientRepository;
+    private IntegrationClientStorePort clientRepository;
     private CompanyScopeLoader companyScopeLoader;
     private IntegrationAuthenticationService service;
 
     @BeforeEach
     void setUp() {
-        clientRepository = mock(IntegrationClientRepository.class);
+        clientRepository = mock(IntegrationClientStorePort.class);
         companyScopeLoader = mock(CompanyScopeLoader.class);
         service = new IntegrationAuthenticationService(clientRepository, companyScopeLoader, CLOCK);
     }

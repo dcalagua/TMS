@@ -1,12 +1,12 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.port.TripMessageStorePort;
+import com.ebim.tms.planning.application.port.TripMessageStorePort.MessageRow;
+import com.ebim.tms.planning.application.port.TripMessageStorePort.NewMessage;
+import com.ebim.tms.planning.application.port.TripStorePort;
 import com.ebim.tms.planning.domain.DocumentEvidenceType;
 import com.ebim.tms.planning.domain.DriverAppVocabulary.MessageAuthorSide;
 import com.ebim.tms.planning.domain.Trip;
-import com.ebim.tms.planning.infrastructure.TripMessageStore;
-import com.ebim.tms.planning.infrastructure.TripMessageStore.MessageRow;
-import com.ebim.tms.planning.infrastructure.TripMessageStore.NewMessage;
-import com.ebim.tms.planning.infrastructure.TripRepository;
 import com.ebim.tms.shared.api.IdempotencyConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
@@ -64,8 +64,8 @@ public class TripMessageService {
     }
 
     private final PortalTripService portal;
-    private final TripRepository trips;
-    private final TripMessageStore messages;
+    private final TripStorePort trips;
+    private final TripMessageStorePort messages;
     private final DocumentEvidenceStore evidence;
     private final TripAlertPublisher alerts;
     private final AuditActorProvider actors;
@@ -74,7 +74,7 @@ public class TripMessageService {
     private final DriverPushTrigger driverPush;
 
     @SuppressWarnings("java:S107")
-    public TripMessageService(PortalTripService portal, TripRepository trips, TripMessageStore messages,
+    public TripMessageService(PortalTripService portal, TripStorePort trips, TripMessageStorePort messages,
             DocumentEvidenceStore evidence, TripAlertPublisher alerts, AuditActorProvider actors, Clock clock,
             DriverPushTrigger driverPush) {
         this.driverPush = driverPush;

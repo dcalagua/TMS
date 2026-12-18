@@ -1,7 +1,7 @@
 import type { AiCapability, AiInsight, ValueMetric, ValueReport } from "../../shared/api/aiHubApi";
 import type { CellValue } from "../../lib/xlsx";
 import { t } from "../../lib/i18n";
-import { fmtDecimal, fmtKm, fmtMoney, fmtNumber } from "../../lib/locale";
+import { fmtDecimal, fmtKm, formatMoney, fmtNumber } from "../../lib/locale";
 
 //
 // Los textos del Centro de IA y de Valor generado, como funciones puras: el backend manda códigos y
@@ -129,7 +129,7 @@ export function insightText(insight: AiInsight): string {
       });
     case "INVOICE_DISCREPANCY":
       return t("Factura {{ref}} de {{carrier}}: diferencia de {{amount}} sobre lo esperado.", {
-        ref, carrier: String(insight.args.carrier ?? "—"), amount: fmtMoney(insight.amount, insight.currency),
+        ref, carrier: String(insight.args.carrier ?? "—"), amount: formatMoney(insight.amount, insight.currency),
       });
     case "FLEET_DOCUMENT_EXPIRED":
       return t("{{ref}}: documento vencido hace {{n}} días.", { ref, n: Math.abs(insight.metric ?? 0) });
@@ -202,7 +202,7 @@ export function metricValueText(metric: ValueMetric, currency: string): string {
   if (!metric.available) return "—";
   switch (metric.unit) {
     case "MONEY":
-      return fmtMoney(metric.money ?? metric.value, metric.currency ?? currency);
+      return formatMoney(metric.money ?? metric.value, metric.currency ?? currency);
     case "KM":
       return fmtKm(metric.value);
     case "KG_CO2E":
@@ -244,14 +244,14 @@ export function formulaOf(metric: ValueMetric, report: ValueReport): FormulaText
       const source = String(i.costPerKmSource ?? "NONE");
       return {
         formula: t("{{km}} ahorrados × {{cost}} por km.", {
-          km: fmtKm(num(i.kmSaved)), cost: fmtMoney(num(i.costPerKm), currency),
+          km: fmtKm(num(i.kmSaved)), cost: formatMoney(num(i.costPerKm), currency),
         }),
         source: source === "SETTING"
           ? t("Costo por km definido por la empresa.")
           : source === "OWN_FLEET_PROFILES"
             ? t("Costo por km: promedio de combustible + mantenimiento + depreciación por km de {{n}} perfiles de costo de flota propia.", { n: Number(i.profiles ?? 0) })
             : t("Sin costo por km configurado."),
-        assumptions: source === "SETTING" ? [t("Costo por km: {{cost}}", { cost: fmtMoney(num(i.costPerKm), currency) })] : [],
+        assumptions: source === "SETTING" ? [t("Costo por km: {{cost}}", { cost: formatMoney(num(i.costPerKm), currency) })] : [],
       };
     }
     case "CO2_AVOIDED": {
@@ -268,20 +268,20 @@ export function formulaOf(metric: ValueMetric, report: ValueReport): FormulaText
     case "PLANNING_HOURS_SAVED":
       return {
         formula: labor !== null
-          ? t("{{n}} viajes optimizados × {{m}} min ÷ 60 × {{cost}} por hora.", { n: Number(i.trips ?? 0), m: Number(i.minutesPerTrip ?? 0), cost: fmtMoney(labor, currency) })
+          ? t("{{n}} viajes optimizados × {{m}} min ÷ 60 × {{cost}} por hora.", { n: Number(i.trips ?? 0), m: Number(i.minutesPerTrip ?? 0), cost: formatMoney(labor, currency) })
           : t("{{n}} viajes optimizados × {{m}} min ÷ 60.", { n: Number(i.trips ?? 0), m: Number(i.minutesPerTrip ?? 0) }),
         source: t("Viajes optimizados del periodo."),
         assumptions: [
           t("Minutos de planificación ahorrados por viaje: {{m}}", { m: Number(i.minutesPerTrip ?? 0) }),
-          ...(labor !== null ? [t("Costo de una hora de oficina: {{cost}}", { cost: fmtMoney(labor, currency) })] : []),
+          ...(labor !== null ? [t("Costo de una hora de oficina: {{cost}}", { cost: formatMoney(labor, currency) })] : []),
         ],
       };
     case "INVOICE_RECOVERED": {
       const others = (i.otherCurrencies ?? {}) as Record<string, number>;
-      const otherText = Object.entries(others).map(([code, amount]) => fmtMoney(amount, code)).join(", ");
+      const otherText = Object.entries(others).map(([code, amount]) => formatMoney(amount, code)).join(", ");
       return {
         formula: t("Σ diferencias por encima de lo esperado (fuera de tolerancia) que se rechazaron, por fecha de factura. Observado: {{observed}}; {{n}} facturas con diferencia.", {
-          observed: fmtMoney(num(i.observed), currency), n: Number(i.invoicesWithDiscrepancy ?? 0),
+          observed: formatMoney(num(i.observed), currency), n: Number(i.invoicesWithDiscrepancy ?? 0),
         }) + (otherText ? " " + t("En otras monedas (no se suman): {{list}}.", { list: otherText }) : ""),
         source: t("Auditoría de flete: diferencias rechazadas o facturas rechazadas."),
         assumptions: [],
@@ -291,12 +291,12 @@ export function formulaOf(metric: ValueMetric, report: ValueReport): FormulaText
     case "ORDER_INTAKES":
       return {
         formula: labor !== null
-          ? t("{{n}} lecturas correctas × {{m}} min ÷ 60 = {{h}} h × {{cost}} por hora.", { n: Number(i.count ?? 0), m: Number(i.minutesEach ?? 0), h: fmtDecimal(num(i.hours), 1), cost: fmtMoney(labor, currency) })
+          ? t("{{n}} lecturas correctas × {{m}} min ÷ 60 = {{h}} h × {{cost}} por hora.", { n: Number(i.count ?? 0), m: Number(i.minutesEach ?? 0), h: fmtDecimal(num(i.hours), 1), cost: formatMoney(labor, currency) })
           : t("{{n}} lecturas correctas × {{m}} min ÷ 60 = {{h}} h.", { n: Number(i.count ?? 0), m: Number(i.minutesEach ?? 0), h: fmtDecimal(num(i.hours), 1) }),
         source: t("Registro de uso de IA: llamadas con resultado correcto."),
         assumptions: [
           t("Minutos de digitación ahorrados por lectura: {{m}}", { m: Number(i.minutesEach ?? 0) }),
-          ...(labor !== null ? [t("Costo de una hora de oficina: {{cost}}", { cost: fmtMoney(labor, currency) })] : []),
+          ...(labor !== null ? [t("Costo de una hora de oficina: {{cost}}", { cost: formatMoney(labor, currency) })] : []),
         ],
       };
     case "CUSTOMER_SATISFACTION":

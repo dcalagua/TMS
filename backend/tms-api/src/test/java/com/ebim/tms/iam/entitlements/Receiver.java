@@ -1,14 +1,14 @@
 package com.ebim.tms.iam.entitlements;
 
-import com.ebim.tms.iam.entitlements.application.ApplyEntitlementSnapshotService;
-import com.ebim.tms.iam.entitlements.application.CommercialEntitlementService;
-import com.ebim.tms.iam.entitlements.application.EntitlementApplyWriter;
-import com.ebim.tms.iam.entitlements.application.EntitlementQueryService;
-import com.ebim.tms.iam.entitlements.application.JtiGuard;
-import com.ebim.tms.iam.entitlements.application.PlatformEntitlementsProperties;
-import com.ebim.tms.iam.entitlements.application.ReceiverProfile;
-import com.ebim.tms.iam.entitlements.domain.EnforcementMode;
-import com.ebim.tms.iam.entitlements.domain.EntitlementRejection;
+import com.ebim.tms.iam.application.entitlements.ApplyEntitlementSnapshotService;
+import com.ebim.tms.iam.application.entitlements.CommercialEntitlementService;
+import com.ebim.tms.iam.application.entitlements.EntitlementApplyWriter;
+import com.ebim.tms.iam.application.entitlements.EntitlementQueryService;
+import com.ebim.tms.iam.application.entitlements.JtiGuard;
+import com.ebim.tms.iam.application.entitlements.PlatformEntitlementsProperties;
+import com.ebim.tms.iam.application.entitlements.ReceiverProfile;
+import com.ebim.tms.iam.domain.entitlements.EnforcementMode;
+import com.ebim.tms.iam.domain.entitlements.EntitlementRejection;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;

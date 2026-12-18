@@ -18,7 +18,7 @@ import { EXPECTED_BASIS_TONE, INVOICE_STATUS_TONE, MATCH_STATUS_TONE } from "../
 import { confirmDialog, notifyError, notifySuccess } from "../../lib/ui";
 import { enumLabel } from "../../lib/enums";
 import { t } from "../../lib/i18n";
-import { fmtDate, fmtDateTime, fmtDecimal } from "../../lib/locale";
+import { fmtDate, fmtDateTime, fmtDecimal, formatMoney } from "../../lib/locale";
 import { DiscrepancyAiExplainer } from "./DiscrepancyAiExplainer";
 import { R, T } from "../../theme";
 
@@ -93,12 +93,12 @@ export function InvoiceWorkspaceDrawer({
 
   /** Un importe que puede no existir. El guion es la respuesta honesta. */
   function amount(value: number | null | undefined, currency: string) {
-    return value === null || value === undefined ? "—" : `${fmtDecimal(value, 2)} ${currency}`;
+    return value === null || value === undefined ? "—" : formatMoney(value, currency);
   }
 
-  function difference(value: number | null | undefined) {
+  function difference(value: number | null | undefined, currency: string) {
     if (value === null || value === undefined) return "—";
-    return `${value > 0 ? "+" : ""}${fmtDecimal(value, 2)}`;
+    return formatMoney(value, currency, { signed: true });
   }
 
   /** "Línea N" para una diferencia que habla de una línea; nada para la cabecera o el viaje. */
@@ -313,7 +313,7 @@ export function InvoiceWorkspaceDrawer({
                     {fiscal.notes.map((note) => (
                       <Typography key={note.id} variant="body2" sx={{ fontVariantNumeric: "tabular-nums" }}>
                         {`${enumLabel("documentKind", note.documentKind)} ${note.invoiceNumber} · ${fmtDate(note.invoiceDate)} · `}
-                        {`${note.documentKind === "CREDIT_NOTE" ? "-" : "+"}${fmtDecimal(note.totalAmount, 2)} ${invoice.currency} · `}
+                        {`${formatMoney(note.documentKind === "CREDIT_NOTE" ? -note.totalAmount : note.totalAmount, invoice.currency, { signed: true })} · `}
                         {enumLabel("invoiceStatus", note.status)}
                       </Typography>
                     ))}
@@ -362,7 +362,7 @@ export function InvoiceWorkspaceDrawer({
                     label: t("Diferencia"),
                     value: (
                       <Typography component="span" sx={{ fontWeight: 800, fontSize: T.body + 2 }}>
-                        {difference(invoice.match.differenceAmount)}
+                        {difference(invoice.match.differenceAmount, invoice.currency)}
                       </Typography>
                     ),
                   },
@@ -372,7 +372,7 @@ export function InvoiceWorkspaceDrawer({
                   {invoice.match.tolerancePercentage !== null || invoice.match.toleranceAbsolute !== null
                     ? t("Comparada con una tolerancia de {{tolerance}}, congelada el {{when}}.", {
                         tolerance: [
-                          invoice.match.toleranceAbsolute !== null ? `${fmtDecimal(invoice.match.toleranceAbsolute, 2)} ${invoice.currency}` : null,
+                          invoice.match.toleranceAbsolute !== null ? formatMoney(invoice.match.toleranceAbsolute, invoice.currency) : null,
                           invoice.match.tolerancePercentage !== null ? `${invoice.match.tolerancePercentage}%` : null,
                         ].filter(Boolean).join(" o "),
                         when: fmtDateTime(invoice.match.computedAt),
@@ -426,8 +426,8 @@ export function InvoiceWorkspaceDrawer({
                           </>
                         )}
                       </TableCell>
-                      <TableCell align="right">{fmtDecimal(line.lineAmount, 2)}</TableCell>
-                      <TableCell align="right">{difference(line.differenceAmount)}</TableCell>
+                      <TableCell align="right">{formatMoney(line.lineAmount, invoice.currency)}</TableCell>
+                      <TableCell align="right">{difference(line.differenceAmount, invoice.currency)}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

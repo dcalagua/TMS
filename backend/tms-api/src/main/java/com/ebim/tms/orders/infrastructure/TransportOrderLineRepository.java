@@ -1,5 +1,6 @@
 package com.ebim.tms.orders.infrastructure;
 
+import com.ebim.tms.orders.application.port.TransportOrderLineStorePort;
 import com.ebim.tms.orders.domain.TransportOrderLine;
 import java.util.Collection;
 import java.util.List;
@@ -21,7 +22,7 @@ public interface TransportOrderLineRepository extends JpaRepository<TransportOrd
     // stack count, which lives on the lines, and a second query per page would be the N+1 again.
     @Query("SELECT l.order.id AS orderId, COUNT(l) AS lineCount, SUM(l.stacks) AS stacks FROM TransportOrderLine l "
             + "WHERE l.order.id IN :orderIds GROUP BY l.order.id")
-    List<OrderLineCount> countByOrderIds(@Param("orderIds") Collection<UUID> orderIds);
+    List<TransportOrderLineStorePort.OrderLineCount> countByOrderIds(@Param("orderIds") Collection<UUID> orderIds);
 
     /**
      * The lines among {@code lineIds} that belong to an order of {@code companyId}, in one query -
@@ -31,13 +32,4 @@ public interface TransportOrderLineRepository extends JpaRepository<TransportOrd
     @Query("SELECT l FROM TransportOrderLine l WHERE l.id IN :lineIds AND l.order.companyId = :companyId")
     List<TransportOrderLine> findInCompany(@Param("lineIds") Collection<UUID> lineIds,
             @Param("companyId") UUID companyId);
-
-    interface OrderLineCount {
-        UUID getOrderId();
-
-        long getLineCount();
-
-        /** Sum of the measured lines' stacks; null when no line of the order carries any. */
-        Long getStacks();
-    }
 }

@@ -1,9 +1,9 @@
 package com.ebim.tms.orders.application;
 
+import com.ebim.tms.orders.application.port.OrderAttemptsQueriesPort;
 import com.ebim.tms.orders.domain.OrderStatus;
 import com.ebim.tms.orders.domain.RescheduleReason;
 import com.ebim.tms.orders.domain.TransportOrder;
-import com.ebim.tms.orders.infrastructure.OrderAttemptsQueries;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -21,9 +21,9 @@ import org.springframework.stereotype.Component;
 @Component
 public class OrderAttemptsReader {
 
-    private final OrderAttemptsQueries queries;
+    private final OrderAttemptsQueriesPort queries;
 
-    public OrderAttemptsReader(OrderAttemptsQueries queries) {
+    public OrderAttemptsReader(OrderAttemptsQueriesPort queries) {
         this.queries = queries;
     }
 
@@ -38,17 +38,17 @@ public class OrderAttemptsReader {
             return byOrder;
         }
         Set<UUID> ids = orders.stream().map(TransportOrder::id).collect(Collectors.toSet());
-        Map<UUID, OrderAttemptsQueries.RescheduleRow> reschedules = queries.reschedules(companyId, ids);
+        Map<UUID, OrderAttemptsQueriesPort.RescheduleRow> reschedules = queries.reschedules(companyId, ids);
         Set<UUID> parentIds = orders.stream().map(TransportOrder::redeliveryOfOrderId)
                 .filter(java.util.Objects::nonNull).collect(Collectors.toSet());
-        Map<UUID, OrderAttemptsQueries.ChainRow> parents = queries.byIds(companyId, parentIds);
-        Map<UUID, OrderAttemptsQueries.ChainRow> children = queries.liveRedeliveriesOf(companyId, ids);
+        Map<UUID, OrderAttemptsQueriesPort.ChainRow> parents = queries.byIds(companyId, parentIds);
+        Map<UUID, OrderAttemptsQueriesPort.ChainRow> children = queries.liveRedeliveriesOf(companyId, ids);
 
         for (TransportOrder order : orders) {
-            OrderAttemptsQueries.RescheduleRow reschedule = reschedules.get(order.id());
-            OrderAttemptsQueries.ChainRow parent = order.redeliveryOfOrderId() == null ? null
+            OrderAttemptsQueriesPort.RescheduleRow reschedule = reschedules.get(order.id());
+            OrderAttemptsQueriesPort.ChainRow parent = order.redeliveryOfOrderId() == null ? null
                     : parents.get(order.redeliveryOfOrderId());
-            OrderAttemptsQueries.ChainRow child = children.get(order.id());
+            OrderAttemptsQueriesPort.ChainRow child = children.get(order.id());
             byOrder.put(order.id(), new OrderAttempts(
                     reschedule == null ? 0 : reschedule.count(),
                     reschedule == null ? null : new OrderAttempts.RescheduleSummary(reschedule.fromServiceDate(),
@@ -59,7 +59,7 @@ public class OrderAttemptsReader {
         return byOrder;
     }
 
-    private static OrderAttempts.OrderLink link(OrderAttemptsQueries.ChainRow row) {
+    private static OrderAttempts.OrderLink link(OrderAttemptsQueriesPort.ChainRow row) {
         return row == null ? null : new OrderAttempts.OrderLink(row.id(), row.orderNumber(),
                 OrderStatus.valueOf(row.status()));
     }

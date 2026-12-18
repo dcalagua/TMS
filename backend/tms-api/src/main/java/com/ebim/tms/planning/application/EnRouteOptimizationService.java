@@ -7,11 +7,11 @@ import com.ebim.tms.planning.application.SequenceOptimizationView.Place;
 import com.ebim.tms.planning.application.SequenceOptimizationView.Plan;
 import com.ebim.tms.planning.application.optimization.RouteOptimizationProperties;
 import com.ebim.tms.planning.application.optimization.RouteSequenceOptimizer;
+import com.ebim.tms.planning.application.port.TripStorePort;
 import com.ebim.tms.planning.domain.StopSchedule;
 import com.ebim.tms.planning.domain.Trip;
 import com.ebim.tms.planning.domain.TripStatus;
 import com.ebim.tms.planning.domain.TripStop;
-import com.ebim.tms.planning.infrastructure.TripRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
@@ -76,7 +76,7 @@ public class EnRouteOptimizationService {
 
     private static final DateTimeFormatter HOUR = DateTimeFormatter.ofPattern("HH:mm");
 
-    private final TripRepository tripRepository;
+    private final TripStorePort tripStore;
     private final RouteFrameLoader frames;
     private final RouteSequenceOptimizer optimizer;
     private final RouteOptimizationProperties optimizationProperties;
@@ -88,12 +88,12 @@ public class EnRouteOptimizationService {
     private final MeterRegistry meterRegistry;
 
     @SuppressWarnings("java:S107")
-    public EnRouteOptimizationService(TripRepository tripRepository, RouteFrameLoader frames,
+    public EnRouteOptimizationService(TripStorePort tripStore, RouteFrameLoader frames,
             RouteSequenceOptimizer optimizer, RouteOptimizationProperties optimizationProperties,
             TripService tripService, TripMessageService messages, AuditActorProvider auditActorProvider,
             AuditRecorder auditRecorder, ObjectProvider<CustomerNoticeTrigger> customerNotices,
             MeterRegistry meterRegistry) {
-        this.tripRepository = tripRepository;
+        this.tripStore = tripStore;
         this.frames = frames;
         this.optimizer = optimizer;
         this.optimizationProperties = optimizationProperties;
@@ -108,7 +108,7 @@ public class EnRouteOptimizationService {
     /** The optimiser's best order for the pending stops, from where the vehicle is. Writes nothing. */
     @Transactional(readOnly = true)
     public EnRouteOptimizationView propose(CompanyScope scope, UUID tripId) {
-        Trip trip = tripRepository.findByIdAndCompanyId(tripId, scope.companyId())
+        Trip trip = tripStore.findByIdAndCompanyId(tripId, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Trip " + tripId + " was not found."));
         RouteFrame frame = frames.frame(scope, trip, null, null);
         List<StopState> stops = RouteFrameLoader.stopStates(trip);
@@ -123,7 +123,7 @@ public class EnRouteOptimizationService {
      */
     @Transactional
     public TripDetailView apply(CompanyScope scope, UUID tripId, EnRouteApplyRequest request) {
-        Trip trip = tripRepository.findByIdAndCompanyIdForUpdate(tripId, scope.companyId())
+        Trip trip = tripStore.findByIdAndCompanyIdForUpdate(tripId, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Trip " + tripId + " was not found."));
         if (trip.status() != TripStatus.IN_TRANSIT) {
             throw new ConflictException("Shipment " + trip.shipmentNumber() + " is " + trip.status()
@@ -191,7 +191,7 @@ public class EnRouteOptimizationService {
                 now, actorId);
         restamp(trip, frame, submitted, firstSequence, now);
         try {
-            tripRepository.saveAndFlush(trip);
+            tripStore.saveAndFlush(trip);
         } catch (ObjectOptimisticLockingFailureException lost) {
             throw raced.get();
         }

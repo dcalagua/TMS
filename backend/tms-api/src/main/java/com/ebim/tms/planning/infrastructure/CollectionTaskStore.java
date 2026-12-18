@@ -1,7 +1,7 @@
 package com.ebim.tms.planning.infrastructure;
 
+import com.ebim.tms.planning.application.port.CollectionTaskStorePort;
 import com.ebim.tms.shared.reference.CashPaymentMethod;
-import java.math.BigDecimal;
 import java.sql.Array;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -26,47 +26,12 @@ import org.springframework.stereotype.Repository;
  * <p>Every write names the version it expects, so two people editing the same task cannot both succeed.
  */
 @Repository
-public class CollectionTaskStore {
-
-    /** The statuses of a trip that may still collect: it has not finished and was not cancelled. */
-    public static final List<String> UNFINISHED_TRIP = List.of("DRAFT", "CONFIRMED", "READY_FOR_DISPATCH",
-            "IN_TRANSIT");
+public class CollectionTaskStore implements CollectionTaskStorePort {
 
     private final JdbcClient jdbc;
 
     public CollectionTaskStore(JdbcClient jdbc) {
         this.jdbc = jdbc;
-    }
-
-    /** A task as stored, with the trip it is on and the net collected for it (every trip, this session). */
-    public record TaskRow(UUID id, UUID destinationId, String customerName, String documentType, String documentNumber,
-            String currency, BigDecimal amount, List<CashPaymentMethod> acceptedMethods, LocalDate dueDate,
-            LocalDate collectFrom, String notes, String source, String externalSource, String externalReference,
-            String status, String cancelReason, OffsetDateTime cancelledAt, UUID tripId, UUID tripStopId,
-            String assignmentSource, OffsetDateTime assignedAt, long version, OffsetDateTime createdAt,
-            OffsetDateTime updatedAt, BigDecimal collected, String shipmentNumber, String tripStatus,
-            LocalDate tripPlanningDate) {
-
-        public boolean cancelled() {
-            return "CANCELLED".equals(status);
-        }
-
-        public BigDecimal remaining() {
-            return amount.subtract(collected).max(BigDecimal.ZERO);
-        }
-    }
-
-    /** What a new task carries; exactly one of {@code createdBy} and {@code createdByClient}. */
-    public record NewTask(UUID companyId, UUID destinationId, String customerName, String documentType,
-            String documentNumber, String currency, BigDecimal amount, List<CashPaymentMethod> acceptedMethods,
-            LocalDate dueDate, LocalDate collectFrom, String notes, String source, String externalSource,
-            String externalReference, UUID createdBy, UUID createdByClient) {
-    }
-
-    /** The editable fields of a task. */
-    public record TaskChange(UUID destinationId, String customerName, String documentType, String documentNumber,
-            String currency, BigDecimal amount, List<CashPaymentMethod> acceptedMethods, LocalDate dueDate,
-            LocalDate collectFrom, String notes) {
     }
 
     private static final String SELECT = """
@@ -82,6 +47,7 @@ public class CollectionTaskStore {
               LEFT JOIN tms.trip t ON t.id = tk.trip_id AND t.company_id = tk.company_id
             """;
 
+    @Override
     public TaskRow insert(NewTask task) {
         UUID id = jdbc.sql("""
                 INSERT INTO tms.collection_task
@@ -114,6 +80,7 @@ public class CollectionTaskStore {
         return find(task.companyId(), id).orElseThrow();
     }
 
+    @Override
     public Optional<TaskRow> find(UUID companyId, UUID id) {
         return jdbc.sql(SELECT + " WHERE tk.company_id = :companyId AND tk.id = :id")
                 .param("companyId", companyId)
@@ -128,6 +95,7 @@ public class CollectionTaskStore {
      *
      * @return whether the row exists and is visible to the caller
      */
+    @Override
     public boolean lock(UUID companyId, UUID id) {
         return jdbc.sql("SELECT id FROM tms.collection_task WHERE company_id = :companyId AND id = :id FOR UPDATE")
                 .param("companyId", companyId)
@@ -137,6 +105,7 @@ public class CollectionTaskStore {
                 .isPresent();
     }
 
+    @Override
     public Optional<TaskRow> findByExternal(UUID companyId, String externalSource, String externalReference) {
         return jdbc.sql(SELECT + """
                  WHERE tk.company_id = :companyId AND tk.external_source = :externalSource
@@ -150,6 +119,7 @@ public class CollectionTaskStore {
     }
 
     /** The office's list: newest collect-from first, at most {@code limit} rows. */
+    @Override
     public List<TaskRow> list(UUID companyId, String status, String query, UUID tripId, LocalDate from, LocalDate to,
             int limit) {
         String like = query == null || query.isBlank() ? null
@@ -185,6 +155,7 @@ public class CollectionTaskStore {
     }
 
     /** The tasks assigned to a trip (the portal's stops and the trip's report detail). */
+    @Override
     public List<TaskRow> forTrip(UUID companyId, UUID tripId) {
         return jdbc.sql(SELECT + """
                  WHERE tk.company_id = :companyId AND tk.trip_id = :tripId
@@ -212,6 +183,7 @@ public class CollectionTaskStore {
     }
 
     /** @return whether the row at that version was changed */
+    @Override
     public boolean update(UUID companyId, UUID id, long version, TaskChange change, String source, UUID updatedBy,
             UUID updatedByClient) {
         return jdbc.sql("""
@@ -243,6 +215,7 @@ public class CollectionTaskStore {
     }
 
     /** @return whether the open row at that version was cancelled (and taken off its trip) */
+    @Override
     public boolean cancel(UUID companyId, UUID id, long version, String reason, OffsetDateTime at, UUID updatedBy,
             UUID updatedByClient) {
         return jdbc.sql("""
@@ -268,6 +241,7 @@ public class CollectionTaskStore {
      *
      * @return whether the open row at that version was changed
      */
+    @Override
     public boolean assign(UUID companyId, UUID id, long version, UUID tripId, UUID stopId, String assignmentSource,
             OffsetDateTime at) {
         return jdbc.sql("""
@@ -286,15 +260,11 @@ public class CollectionTaskStore {
                 .update() == 1;
     }
 
-    /** A trip that may collect a task: unfinished, with a stop at the task's destination. */
-    public record TripCandidate(UUID tripId, String shipmentNumber, String tripNumber, LocalDate planningDate,
-            String status, UUID stopId, int stopSequence, UUID driverId, UUID carrierId) {
-    }
-
     /**
      * The unfinished trips with a stop at {@code destinationId}, planned on or after {@code fromDate}, the
      * earliest first - the first is where auto-assignment puts the task.
      */
+    @Override
     public List<TripCandidate> candidateTrips(UUID companyId, UUID destinationId, LocalDate fromDate) {
         return jdbc.sql("""
                 SELECT t.id AS trip_id, t.shipment_number, t.trip_number, t.planning_date, t.status,
@@ -321,6 +291,7 @@ public class CollectionTaskStore {
      * The open, not fully collected tasks of these destinations that a trip planned on {@code planningDate}
      * may take: unassigned, or still on a trip that finished or was cancelled without collecting them.
      */
+    @Override
     public List<TaskRow> assignableFor(UUID companyId, Collection<UUID> destinationIds, LocalDate planningDate) {
         if (destinationIds.isEmpty()) {
             return List.of();

@@ -46,7 +46,7 @@ describe("el panel de avisos", () => {
     renderPanel([advisory()]);
 
     expect(screen.getByText("Diferencia en factura sin resolver")).toBeInTheDocument();
-    expect(screen.getByText("PEN 140.00")).toBeInTheDocument();
+    expect(screen.getByText("140,00 PEN")).toBeInTheDocument();
   });
 
   it("no pinta importe cuando los dos lados no se pudieron comparar", () => {

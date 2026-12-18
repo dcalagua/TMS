@@ -1,6 +1,6 @@
 package com.ebim.tms.planning.infrastructure;
 
-import java.math.BigDecimal;
+import com.ebim.tms.planning.application.port.StopSequenceProposalStorePort;
 import java.sql.Array;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -20,29 +20,7 @@ import org.springframework.stereotype.Repository;
  * and the V97 RESTRICTIVE policy's, again.
  */
 @Repository
-public class StopSequenceProposalStore {
-
-    /** The lifecycle of a proposal. One {@link #PENDING} per trip at most (a partial unique index). */
-    public enum Status {
-        PENDING,
-        APPROVED,
-        REJECTED,
-        /** The driver sent a newer proposal for the same trip. */
-        SUPERSEDED
-    }
-
-    /** One stored proposal, with the names of the people on it for display. */
-    public record ProposalRow(UUID id, UUID tripId, long tripVersion, List<UUID> stopIds, Status status,
-            UUID proposedBy, String proposedByName, BigDecimal distanceKmBefore, BigDecimal distanceKmAfter,
-            Integer windowViolationsBefore, Integer windowViolationsAfter, UUID decidedBy, String decidedByName,
-            OffsetDateTime decidedAt, String decisionReason, OffsetDateTime createdAt) {
-    }
-
-    /** What a new proposal is made of. */
-    public record NewProposal(UUID companyId, UUID tripId, long tripVersion, List<UUID> stopIds, UUID proposedBy,
-            BigDecimal distanceKmBefore, BigDecimal distanceKmAfter, Integer windowViolationsBefore,
-            Integer windowViolationsAfter) {
-    }
+public class StopSequenceProposalStore implements StopSequenceProposalStorePort {
 
     private static final String COLUMNS = """
             SELECT p.id, p.trip_id, p.trip_version, p.stop_ids, p.status, p.proposed_by,
@@ -60,6 +38,7 @@ public class StopSequenceProposalStore {
         this.jdbc = jdbc;
     }
 
+    @Override
     public UUID insert(NewProposal proposal) {
         return jdbc.sql("""
                 INSERT INTO tms.stop_sequence_proposal (company_id, trip_id, trip_version, stop_ids, proposed_by,
@@ -82,6 +61,7 @@ public class StopSequenceProposalStore {
     }
 
     /** Closes the trip's open proposal, if any, because the driver sent a newer one. @return rows closed */
+    @Override
     public int supersedePending(UUID companyId, UUID tripId, OffsetDateTime at) {
         return jdbc.sql("""
                 UPDATE tms.stop_sequence_proposal
@@ -93,6 +73,7 @@ public class StopSequenceProposalStore {
     }
 
     /** Records the office's decision on a pending proposal. @return rows changed (0: it was not pending) */
+    @Override
     public int decide(UUID companyId, UUID proposalId, Status status, UUID decidedBy, OffsetDateTime at,
             String reason) {
         return jdbc.sql("""
@@ -105,6 +86,7 @@ public class StopSequenceProposalStore {
                 .update();
     }
 
+    @Override
     public Optional<ProposalRow> find(UUID companyId, UUID tripId, UUID proposalId) {
         return jdbc.sql(COLUMNS + " WHERE p.company_id = :companyId AND p.trip_id = :tripId AND p.id = :id")
                 .param("companyId", companyId).param("tripId", tripId).param("id", proposalId)
@@ -120,6 +102,7 @@ public class StopSequenceProposalStore {
     }
 
     /** The newest proposal of the trip, whatever its status - what the driver last heard about. */
+    @Override
     public Optional<ProposalRow> latest(UUID companyId, UUID tripId) {
         return jdbc.sql(COLUMNS + """
                  WHERE p.company_id = :companyId AND p.trip_id = :tripId
@@ -132,6 +115,7 @@ public class StopSequenceProposalStore {
     }
 
     /** The trip's proposals, newest first. */
+    @Override
     public List<ProposalRow> list(UUID companyId, UUID tripId, int limit) {
         return jdbc.sql(COLUMNS + """
                  WHERE p.company_id = :companyId AND p.trip_id = :tripId

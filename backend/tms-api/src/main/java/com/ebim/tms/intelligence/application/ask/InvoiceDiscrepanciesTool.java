@@ -1,6 +1,6 @@
 package com.ebim.tms.intelligence.application.ask;
 
-import com.ebim.tms.intelligence.application.AiToolDefinition;
+import com.ebim.tms.intelligence.domain.AiToolDefinition;
 import com.ebim.tms.settlement.application.CarrierInvoiceSummaryView;
 import com.ebim.tms.settlement.application.SettlementService;
 import com.ebim.tms.settlement.domain.InvoiceStatus;

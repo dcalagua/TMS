@@ -1,7 +1,7 @@
 package com.ebim.tms.notification.infrastructure;
 
-import com.ebim.tms.notification.application.PushNotificationPort;
 import com.ebim.tms.notification.application.PushProperties;
+import com.ebim.tms.notification.application.port.PushNotificationPort;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;

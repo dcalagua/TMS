@@ -1,5 +1,9 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.port.OrderDeliveryStorePort;
+import com.ebim.tms.planning.application.port.PortalActionReceiptStorePort;
+import com.ebim.tms.planning.application.port.TripOrderAssignmentStorePort;
+import com.ebim.tms.planning.application.port.TripStorePort;
 import com.ebim.tms.planning.domain.AssignmentStatus;
 import com.ebim.tms.planning.domain.DeliveryResult;
 import com.ebim.tms.planning.domain.EvidenceType;
@@ -9,10 +13,6 @@ import com.ebim.tms.planning.domain.PortalActionReceipt;
 import com.ebim.tms.planning.domain.Trip;
 import com.ebim.tms.planning.domain.TripOrderAssignment;
 import com.ebim.tms.planning.domain.TripStatus;
-import com.ebim.tms.planning.infrastructure.OrderDeliveryRepository;
-import com.ebim.tms.planning.infrastructure.PortalActionReceiptRepository;
-import com.ebim.tms.planning.infrastructure.TripOrderAssignmentRepository;
-import com.ebim.tms.planning.infrastructure.TripRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.DispatchRequiresExternalConfirmationException;
 import com.ebim.tms.shared.api.DriverStartDisabledException;
@@ -73,14 +73,14 @@ public class PortalExecutionService {
             PortalAction.STOP_START_SERVICE, PortalAction.STOP_COMPLETE, PortalAction.STOP_FAIL);
 
     private final PortalTripService portal;
-    private final TripRepository trips;
-    private final PortalActionReceiptRepository receipts;
+    private final TripStorePort trips;
+    private final PortalActionReceiptStorePort receipts;
     private final TripStopExecutionService stopExecution;
     private final TripDeliveryService deliveries;
     private final DeliveryEvidenceService evidence;
     private final TripExceptionService exceptions;
-    private final TripOrderAssignmentRepository assignments;
-    private final OrderDeliveryRepository orderDeliveries;
+    private final TripOrderAssignmentStorePort assignments;
+    private final OrderDeliveryStorePort orderDeliveries;
     private final AuditActorProvider actors;
     private final Clock clock;
     private final TripLoadCheckService loadChecks;
@@ -91,10 +91,10 @@ public class PortalExecutionService {
     private final TripExecutionService tripExecution;
 
     @SuppressWarnings("java:S107")
-    public PortalExecutionService(PortalTripService portal, TripRepository trips,
-            PortalActionReceiptRepository receipts, TripStopExecutionService stopExecution,
+    public PortalExecutionService(PortalTripService portal, TripStorePort trips,
+            PortalActionReceiptStorePort receipts, TripStopExecutionService stopExecution,
             TripDeliveryService deliveries, DeliveryEvidenceService evidence, TripExceptionService exceptions,
-            TripOrderAssignmentRepository assignments, OrderDeliveryRepository orderDeliveries,
+            TripOrderAssignmentStorePort assignments, OrderDeliveryStorePort orderDeliveries,
             AuditActorProvider actors, Clock clock, TripLoadCheckService loadChecks,
             IncidentEvidenceService incidentEvidence, VideoEvidenceGate videoGate, CodCollectionService collections,
             TripStartPolicy startPolicy, TripExecutionService tripExecution) {

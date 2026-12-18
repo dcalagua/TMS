@@ -8,10 +8,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.ebim.tms.fleet.application.port.CarrierStorePort;
+import com.ebim.tms.fleet.application.port.DriverStorePort;
 import com.ebim.tms.fleet.domain.Carrier;
 import com.ebim.tms.fleet.domain.Driver;
-import com.ebim.tms.fleet.infrastructure.CarrierRepository;
-import com.ebim.tms.fleet.infrastructure.DriverRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
@@ -45,20 +45,20 @@ class DriverServiceTest {
     private static final CompanyScope SCOPE = new CompanyScope(COMPANY, "CO-A", "Company A", "America/Lima",
             UUID.randomUUID(), "ORG", "Organization", Set.of());
 
-    private DriverRepository driverRepository;
-    private CarrierRepository carrierRepository;
+    private DriverStorePort driverStore;
+    private CarrierStorePort carrierStore;
     private DriverService service;
 
     @BeforeEach
     void setUp() {
-        driverRepository = mock(DriverRepository.class);
-        carrierRepository = mock(CarrierRepository.class);
+        driverStore = mock(DriverStorePort.class);
+        carrierStore = mock(CarrierStorePort.class);
         AuditActorProvider actors = mock(AuditActorProvider.class);
         when(actors.requireAppUserId()).thenReturn(ACTOR);
 
-        service = new DriverService(driverRepository, carrierRepository, actors, mock(AuditRecorder.class), null);
-        when(driverRepository.saveAndFlush(any(Driver.class))).thenAnswer(call -> call.getArgument(0));
-        when(driverRepository.save(any(Driver.class))).thenAnswer(call -> call.getArgument(0));
+        service = new DriverService(driverStore, carrierStore, actors, mock(AuditRecorder.class), null);
+        when(driverStore.saveAndFlush(any(Driver.class))).thenAnswer(call -> call.getArgument(0));
+        when(driverStore.save(any(Driver.class))).thenAnswer(call -> call.getArgument(0));
     }
 
     private static DriverRequest request(String code, String documentNumber, String licenseNumber,
@@ -109,29 +109,29 @@ class DriverServiceTest {
     @Test
     @DisplayName("refuses a duplicate code, document or licence number with a sentence naming the value")
     void refusesEachDuplicateSeparately() {
-        when(driverRepository.existsByCompanyIdAndCode(COMPANY, "DR-DUP")).thenReturn(true);
+        when(driverStore.existsByCompanyIdAndCode(COMPANY, "DR-DUP")).thenReturn(true);
         assertThatExceptionOfType(ConflictException.class)
                 .isThrownBy(() -> service.create(SCOPE, request("dr-dup", "1", "Q-1", null, null)))
                 .withMessageContaining("DR-DUP");
 
-        when(driverRepository.existsByCompanyIdAndDocumentTypeAndDocumentNumber(COMPANY, "DNI", "12345678"))
+        when(driverStore.existsByCompanyIdAndDocumentTypeAndDocumentNumber(COMPANY, "DNI", "12345678"))
                 .thenReturn(true);
         assertThatExceptionOfType(ConflictException.class)
                 .isThrownBy(() -> service.create(SCOPE, request("dr-fresh", "12345678", "Q-1", null, null)))
                 .withMessageContaining("12345678");
 
-        when(driverRepository.existsByCompanyIdAndLicenseNumber(COMPANY, "Q-987654")).thenReturn(true);
+        when(driverStore.existsByCompanyIdAndLicenseNumber(COMPANY, "Q-987654")).thenReturn(true);
         assertThatExceptionOfType(ConflictException.class)
                 .isThrownBy(() -> service.create(SCOPE, request("dr-fresh2", "99", "q-987654", null, null)))
                 .withMessageContaining("Q-987654");
 
-        verify(driverRepository, never()).saveAndFlush(any(Driver.class));
+        verify(driverStore, never()).saveAndFlush(any(Driver.class));
     }
 
     @Test
     @DisplayName("normalizes before checking uniqueness, so 'dni' and 'DNI' collide as one document")
     void uniquenessIsCheckedOnTheNormalizedValue() {
-        when(driverRepository.existsByCompanyIdAndDocumentTypeAndDocumentNumber(COMPANY, "DNI", "AB-1"))
+        when(driverStore.existsByCompanyIdAndDocumentTypeAndDocumentNumber(COMPANY, "DNI", "AB-1"))
                 .thenReturn(true);
 
         assertThatExceptionOfType(ConflictException.class)
@@ -141,7 +141,7 @@ class DriverServiceTest {
     @Test
     @DisplayName("refuses a carrier that does not resolve inside this company")
     void carrierMustBeInScope() {
-        when(carrierRepository.findByIdAndCompanyId(CARRIER, COMPANY)).thenReturn(Optional.empty());
+        when(carrierStore.findByIdAndCompanyId(CARRIER, COMPANY)).thenReturn(Optional.empty());
 
         assertThatExceptionOfType(InvalidRequestException.class)
                 .isThrownBy(() -> service.create(SCOPE, request("dr-x", "1", "Q-1", null, CARRIER)))
@@ -155,7 +155,7 @@ class DriverServiceTest {
 
         assertThat(view.carrierId()).isNull();
         assertThat(view.carrierBusinessName()).isNull();
-        verify(carrierRepository, never()).findByIdAndCompanyId(any(), any());
+        verify(carrierStore, never()).findByIdAndCompanyId(any(), any());
     }
 
     @Test
@@ -163,7 +163,7 @@ class DriverServiceTest {
     void resolvesTheCarrierName() {
         Carrier carrier = new Carrier(COMPANY, "ACME", "Acme Transport S.A.", "RUC", "20100000001",
                 null, null, null, null, ACTOR);
-        when(carrierRepository.findByIdAndCompanyId(CARRIER, COMPANY)).thenReturn(Optional.of(carrier));
+        when(carrierStore.findByIdAndCompanyId(CARRIER, COMPANY)).thenReturn(Optional.of(carrier));
 
         DriverView view = service.create(SCOPE, request("dr-acme", "1", "Q-1", null, CARRIER));
 
@@ -174,7 +174,7 @@ class DriverServiceTest {
     @DisplayName("404s a driver of another company - every lookup is scoped, never filtered afterwards")
     void crossTenantLookupIsNotFound() {
         UUID id = UUID.randomUUID();
-        when(driverRepository.findByIdAndCompanyId(id, COMPANY)).thenReturn(Optional.empty());
+        when(driverStore.findByIdAndCompanyId(id, COMPANY)).thenReturn(Optional.empty());
 
         assertThatExceptionOfType(ResourceNotFoundException.class)
                 .isThrownBy(() -> service.get(SCOPE, id));
@@ -188,7 +188,7 @@ class DriverServiceTest {
         UUID id = UUID.randomUUID();
         Driver driver = new Driver(COMPANY, "DR-ANA", "Ana", "Quispe", "DNI", "12345678", null, "Q-987654",
                 null, null, null, ACTOR);
-        when(driverRepository.findByIdAndCompanyId(id, COMPANY)).thenReturn(Optional.of(driver));
+        when(driverStore.findByIdAndCompanyId(id, COMPANY)).thenReturn(Optional.of(driver));
 
         DriverView view = service.deactivate(SCOPE, id);
 

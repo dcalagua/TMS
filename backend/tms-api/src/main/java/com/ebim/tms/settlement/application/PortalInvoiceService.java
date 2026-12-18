@@ -1,17 +1,16 @@
 package com.ebim.tms.settlement.application;
 
+import com.ebim.tms.settlement.application.port.CarrierInvoiceStorePort;
+import com.ebim.tms.settlement.application.port.CarrierPaymentStorePort;
+import com.ebim.tms.settlement.application.port.SettlementApprovalStorePort;
 import com.ebim.tms.settlement.domain.CarrierInvoice;
 import com.ebim.tms.settlement.domain.InvoiceStatus;
 import com.ebim.tms.settlement.domain.PayableBalance;
 import com.ebim.tms.settlement.domain.SettlementApproval;
-import com.ebim.tms.settlement.infrastructure.CarrierInvoiceRepository;
-import com.ebim.tms.settlement.infrastructure.CarrierPaymentRepository;
-import com.ebim.tms.settlement.infrastructure.SettlementApprovalRepository;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
 import com.ebim.tms.shared.security.CompanyScope;
 import java.util.List;
 import java.util.UUID;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,24 +29,24 @@ public class PortalInvoiceService {
     /** A carrier's documents of the last months: the list is a phone screen, not an archive. */
     static final int MAX_INVOICES = 200;
 
-    private final CarrierInvoiceRepository invoiceRepository;
-    private final CarrierPaymentRepository paymentRepository;
-    private final SettlementApprovalRepository approvalRepository;
+    private final CarrierInvoiceStorePort invoiceStore;
+    private final CarrierPaymentStorePort paymentStore;
+    private final SettlementApprovalStorePort approvalStore;
     private final PayableService payableService;
 
-    public PortalInvoiceService(CarrierInvoiceRepository invoiceRepository, CarrierPaymentRepository paymentRepository,
-            SettlementApprovalRepository approvalRepository, PayableService payableService) {
-        this.invoiceRepository = invoiceRepository;
-        this.paymentRepository = paymentRepository;
-        this.approvalRepository = approvalRepository;
+    public PortalInvoiceService(CarrierInvoiceStorePort invoiceStore, CarrierPaymentStorePort paymentStore,
+            SettlementApprovalStorePort approvalStore, PayableService payableService) {
+        this.invoiceStore = invoiceStore;
+        this.paymentStore = paymentStore;
+        this.approvalStore = approvalStore;
         this.payableService = payableService;
     }
 
     @Transactional(readOnly = true)
     public List<PortalInvoiceViews.Summary> list(CompanyScope scope) {
         UUID carrierId = requireCarrier(scope);
-        return invoiceRepository.findByCompanyIdAndCarrierIdOrderByInvoiceDateDescCreatedAtDesc(scope.companyId(),
-                        carrierId, PageRequest.of(0, MAX_INVOICES)).stream()
+        return invoiceStore.findByCompanyIdAndCarrierIdOrderByInvoiceDateDescCreatedAtDesc(scope.companyId(),
+                        carrierId, MAX_INVOICES).stream()
                 .map(invoice -> {
                     PayableBalance balance = owed(scope, invoice);
                     return new PortalInvoiceViews.Summary(invoice.id(), invoice.invoiceNumber(),
@@ -64,11 +63,11 @@ public class PortalInvoiceService {
     public PortalInvoiceViews.Detail detail(CompanyScope scope, UUID invoiceId) {
         UUID carrierId = requireCarrier(scope);
         // Another carrier's id answers exactly as a missing one: the portal does not confirm it exists.
-        CarrierInvoice invoice = invoiceRepository.findByIdAndCompanyIdAndCarrierId(invoiceId, scope.companyId(),
+        CarrierInvoice invoice = invoiceStore.findByIdAndCompanyIdAndCarrierId(invoiceId, scope.companyId(),
                 carrierId).orElseThrow(() -> new ResourceNotFoundException("Invoice not found."));
         PayableBalance balance = owed(scope, invoice);
         String rejectionReason = invoice.status() != InvoiceStatus.REJECTED ? null
-                : approvalRepository.findByCompanyIdAndCarrierInvoiceIdOrderByDecidedAtAsc(scope.companyId(),
+                : approvalStore.findByCompanyIdAndCarrierInvoiceIdOrderByDecidedAtAsc(scope.companyId(),
                                 invoice.id()).stream()
                         .filter(approval -> approval.decision() == SettlementApproval.Decision.REJECTED)
                         .reduce((first, second) -> second)
@@ -87,7 +86,7 @@ public class PortalInvoiceService {
                         .map(line -> new PortalInvoiceViews.Line(line.lineNumber(), line.description(),
                                 line.lineAmount(), line.chargeCode().name()))
                         .toList(),
-                paymentRepository.findByCompanyIdAndCarrierInvoiceIdOrderByPaidOnAscCreatedAtAsc(scope.companyId(),
+                paymentStore.findByCompanyIdAndCarrierInvoiceIdOrderByPaidOnAscCreatedAtAsc(scope.companyId(),
                                 invoice.id()).stream()
                         .map(payment -> new PortalInvoiceViews.Payment(payment.paymentReference(), payment.paidOn(),
                                 payment.amount(), payment.reportedWithholdings()))

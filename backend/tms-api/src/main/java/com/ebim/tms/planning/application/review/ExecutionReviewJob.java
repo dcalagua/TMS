@@ -1,6 +1,6 @@
 package com.ebim.tms.planning.application.review;
 
-import com.ebim.tms.planning.infrastructure.ExecutionReviewStore;
+import com.ebim.tms.planning.application.port.ExecutionReviewStorePort;
 import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.security.CompanyScopeLoader;
 import com.ebim.tms.shared.security.SystemJobAuthentication;
@@ -34,13 +34,13 @@ public class ExecutionReviewJob {
 
     private static final Logger log = LoggerFactory.getLogger(ExecutionReviewJob.class);
 
-    private final ExecutionReviewStore store;
+    private final ExecutionReviewStorePort store;
     private final ExecutionReviewService service;
     private final CompanyScopeLoader companyScopeLoader;
     private final ExecutionReviewProperties properties;
     private final Clock clock;
 
-    public ExecutionReviewJob(ExecutionReviewStore store, ExecutionReviewService service,
+    public ExecutionReviewJob(ExecutionReviewStorePort store, ExecutionReviewService service,
             CompanyScopeLoader companyScopeLoader, ExecutionReviewProperties properties, Clock clock) {
         this.store = store;
         this.service = service;

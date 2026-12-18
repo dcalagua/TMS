@@ -8,9 +8,9 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.ebim.tms.intelligence.application.AiAssistant;
-import com.ebim.tms.intelligence.application.AiAvailability;
-import com.ebim.tms.intelligence.application.AiNarrationStatus;
-import com.ebim.tms.intelligence.application.AiResult;
+import com.ebim.tms.intelligence.domain.AiAvailability;
+import com.ebim.tms.intelligence.domain.AiNarrationStatus;
+import com.ebim.tms.intelligence.domain.AiResult;
 import com.ebim.tms.settlement.application.CarrierInvoiceView;
 import com.ebim.tms.settlement.application.DiscrepancyContextQuery;
 import com.ebim.tms.settlement.application.DiscrepancyContextView;

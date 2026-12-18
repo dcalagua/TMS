@@ -1,8 +1,9 @@
 package com.ebim.tms.iam.application;
 
-import com.ebim.tms.iam.application.AuthLinkIssuer.IssuedLink;
-import com.ebim.tms.iam.infrastructure.UserAdministrationRepository;
-import com.ebim.tms.iam.infrastructure.UserAdministrationRepository.ExistingAppUser;
+import com.ebim.tms.iam.application.port.AuthLinkIssuer;
+import com.ebim.tms.iam.application.port.AuthLinkIssuer.IssuedLink;
+import com.ebim.tms.iam.application.port.UserAdministrationStorePort;
+import com.ebim.tms.iam.application.port.UserAdministrationStorePort.ExistingAppUser;
 import com.ebim.tms.shared.reference.TemplateEmailPort;
 import com.ebim.tms.shared.reference.TemplateEmailPort.TemplateEmail;
 import jakarta.annotation.PreDestroy;
@@ -61,7 +62,7 @@ public class UserInvitationService {
     private static final Logger log = LoggerFactory.getLogger(UserInvitationService.class);
 
     private final AuthEmailProperties properties;
-    private final UserAdministrationRepository users;
+    private final UserAdministrationStorePort users;
     private final AuthLinkIssuer links;
     private final TemplateEmailPort email;
     private final Clock clock;
@@ -73,7 +74,7 @@ public class UserInvitationService {
                 return thread;
             });
 
-    public UserInvitationService(AuthEmailProperties properties, UserAdministrationRepository users,
+    public UserInvitationService(AuthEmailProperties properties, UserAdministrationStorePort users,
             AuthLinkIssuer links, TemplateEmailPort email, Clock clock) {
         this.properties = properties;
         this.users = users;

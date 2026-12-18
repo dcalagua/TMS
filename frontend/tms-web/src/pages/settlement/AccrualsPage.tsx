@@ -22,7 +22,7 @@ import { useCompany } from "../../shared/company/CompanyContext";
 import { notifyError, notifySuccess, promptDialog } from "../../lib/ui";
 import { enumLabel } from "../../lib/enums";
 import { t } from "../../lib/i18n";
-import { fmtDate, fmtDateTime, fmtDecimal } from "../../lib/locale";
+import { fmtDate, fmtDateTime, formatMoney } from "../../lib/locale";
 import { AccrualAgingTab, AccrualJournalTab, UnaccruedTripsTab } from "./AccrualReportTabs";
 import { GlMappingsTab } from "./GlMappingsTab";
 import { Money } from "./Money";
@@ -218,11 +218,11 @@ export function AccrualDetailDrawer({ companyId, accrualId, onClose, onChanged }
     const reason = await promptDialog({
       title: closing ? t("¿Cerrar el remanente de la provisión?") : t("¿Revertir la provisión?"),
       text: closing
-        ? t("Se libera el saldo de {{amount}} {{currency}}: lo facturado se da por final. Queda un movimiento de reversión con tu motivo.", {
-            amount: fmtDecimal(summary.balance, 2), currency: summary.currency,
+        ? t("Se libera el saldo de {{amount}}: lo facturado se da por final. Queda un movimiento de reversión con tu motivo.", {
+            amount: formatMoney(summary.balance, summary.currency),
           })
-        : t("Se libera la provisión entera ({{amount}} {{currency}}): el servicio no se facturará. Queda un movimiento de reversión con tu motivo.", {
-            amount: fmtDecimal(summary.balance, 2), currency: summary.currency,
+        : t("Se libera la provisión entera ({{amount}}): el servicio no se facturará. Queda un movimiento de reversión con tu motivo.", {
+            amount: formatMoney(summary.balance, summary.currency),
           }),
       inputLabel: t("Motivo"),
       required: true,

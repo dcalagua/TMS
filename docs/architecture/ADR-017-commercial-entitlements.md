@@ -21,7 +21,7 @@ what a member may do inside a company - and `Capability` is a UX grouping of per
 
 ## Decision
 
-1. **A receiver, not a billing system.** `com.ebim.tms.iam.entitlements` accepts
+1. **A receiver, not a billing system.** `com.ebim.tms.iam.<layer>.entitlements` (ADR-048 section 9) accepts
    `PUT/GET /internal/platform-provisioning/tenants/{controlPlaneTenantId}/entitlements` and
    `GET /internal/platform-provisioning/entitlements/manifest` on the MasterAdmin chain of ADR-012,
    with scopes of their own (`tms:entitlements:write|read`). Provisioning is unchanged.

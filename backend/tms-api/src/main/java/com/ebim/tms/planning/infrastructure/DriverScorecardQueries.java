@@ -1,6 +1,6 @@
 package com.ebim.tms.planning.infrastructure;
 
-import java.math.BigDecimal;
+import com.ebim.tms.planning.application.port.DriverScorecardQueriesPort;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -19,7 +19,7 @@ import org.springframework.stereotype.Repository;
  * {@code trip.planning_date}, both ends inclusive, as every report.
  */
 @Repository
-public class DriverScorecardQueries {
+public class DriverScorecardQueries implements DriverScorecardQueriesPort {
 
     static final String SCOPED_TRIPS = """
             WITH scoped AS (
@@ -40,11 +40,7 @@ public class DriverScorecardQueries {
         this.jdbc = jdbc;
     }
 
-    /** One trip of a driver, with what the per-trip statements need. */
-    public record ScopedTrip(UUID tripId, String shipmentNumber, String status, LocalDate planningDate,
-            UUID driverId, UUID carrierId, BigDecimal plannedKm) {
-    }
-
+    @Override
     public List<ScopedTrip> trips(UUID companyId, LocalDate from, LocalDate to, UUID driverId) {
         return jdbc.sql(SCOPED_TRIPS + """
                 SELECT id, shipment_number, status, planning_date, driver_id, carrier_id, sequence_result_km
@@ -59,14 +55,7 @@ public class DriverScorecardQueries {
                 .list();
     }
 
-    /**
-     * Arrivals per trip, judged as the carrier scorecard judges a window: the window resolved on the trip's
-     * date in the company's zone. {@code onTime} is "not after the window's end"; {@code inWindow} also
-     * excludes an arrival before its start.
-     */
-    public record StopTotals(UUID tripId, long stops, long measured, long onTime, long inWindow) {
-    }
-
+    @Override
     public List<StopTotals> stopTotals(UUID companyId, LocalDate from, LocalDate to, UUID driverId, String zone) {
         return jdbc.sql(SCOPED_TRIPS + """
                 SELECT sc.id AS trip_id,
@@ -98,14 +87,7 @@ public class DriverScorecardQueries {
                 .list();
     }
 
-    /**
-     * Delivery outcomes and proof per trip. {@code failed} is REJECTED and FAILED; NOT_ATTEMPTED stays
-     * apart. A handover (DELIVERED or PARTIAL) is complete when it carries a photo and a signature.
-     */
-    public record DeliveryTotals(UUID tripId, long deliveries, long delivered, long partial, long failed,
-            long notAttempted, long handovers, long withPhoto, long withSignature, long complete) {
-    }
-
+    @Override
     public List<DeliveryTotals> deliveryTotals(UUID companyId, LocalDate from, LocalDate to, UUID driverId) {
         return jdbc.sql(SCOPED_TRIPS + """
                 , proof AS (
@@ -141,10 +123,7 @@ public class DriverScorecardQueries {
                 .list();
     }
 
-    /** Why stops failed: the exception type of every incident opened on a stop that ended FAILED. */
-    public record FailureReason(UUID driverId, String reason, long count) {
-    }
-
+    @Override
     public List<FailureReason> failureReasons(UUID companyId, LocalDate from, LocalDate to, UUID driverId) {
         return jdbc.sql(SCOPED_TRIPS + """
                 SELECT sc.driver_id, e.exception_type, COUNT(*) AS occurrences
@@ -161,10 +140,7 @@ public class DriverScorecardQueries {
                 .list();
     }
 
-    /** The driver's load check (V82) of each trip that has one, and how many discrepancy lines it carried. */
-    public record LoadCheck(UUID tripId, boolean withDiscrepancies, long lines) {
-    }
-
+    @Override
     public List<LoadCheck> loadChecks(UUID companyId, LocalDate from, LocalDate to, UUID driverId) {
         return jdbc.sql(SCOPED_TRIPS + """
                 SELECT c.trip_id, c.outcome,
@@ -179,10 +155,7 @@ public class DriverScorecardQueries {
                 .list();
     }
 
-    /** The orders each trip handed over, for the customer's ratings of them. */
-    public record HandedOverOrder(UUID tripId, UUID orderId) {
-    }
-
+    @Override
     public List<HandedOverOrder> handedOverOrders(UUID companyId, LocalDate from, LocalDate to, UUID driverId) {
         return jdbc.sql(SCOPED_TRIPS + """
                 SELECT d.trip_id, d.order_id

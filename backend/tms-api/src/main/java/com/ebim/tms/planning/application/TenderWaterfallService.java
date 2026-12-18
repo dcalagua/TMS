@@ -1,5 +1,8 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.port.TenderWaterfallStorePort;
+import com.ebim.tms.planning.application.port.TripStorePort;
+import com.ebim.tms.planning.application.port.TripTenderStorePort;
 import com.ebim.tms.planning.domain.TenderStatus;
 import com.ebim.tms.planning.domain.TenderWaterfall;
 import com.ebim.tms.planning.domain.TenderWaterfallCandidate;
@@ -7,15 +10,12 @@ import com.ebim.tms.planning.domain.Trip;
 import com.ebim.tms.planning.domain.TripTender;
 import com.ebim.tms.planning.domain.WaterfallCandidateStatus;
 import com.ebim.tms.planning.domain.WaterfallStatus;
-import com.ebim.tms.planning.infrastructure.TenderWaterfallRepository;
-import com.ebim.tms.planning.infrastructure.TripRepository;
-import com.ebim.tms.planning.infrastructure.TripTenderRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
+import com.ebim.tms.shared.audit.AuditAction;
 import com.ebim.tms.shared.audit.AuditActorProvider;
 import com.ebim.tms.shared.audit.AuditAggregateType;
-import com.ebim.tms.shared.audit.AuditAction;
 import com.ebim.tms.shared.audit.AuditRecorder;
 import com.ebim.tms.shared.reference.CarrierLookupPort;
 import com.ebim.tms.shared.reference.CarrierQuotationPort;
@@ -88,9 +88,9 @@ public class TenderWaterfallService {
     /** Long enough for a carrier to answer within a working day, short enough to still fill the truck. */
     public static final int DEFAULT_RESPONSE_MINUTES = 120;
 
-    private final TenderWaterfallRepository waterfallRepository;
-    private final TripRepository tripRepository;
-    private final TripTenderRepository tenderRepository;
+    private final TenderWaterfallStorePort waterfallStore;
+    private final TripStorePort tripStore;
+    private final TripTenderStorePort tenderStore;
     private final TripTenderService tenderService;
     private final CarrierLookupPort carrierLookupPort;
     private final CarrierQuotationPort carrierQuotationPort;
@@ -101,15 +101,15 @@ public class TenderWaterfallService {
     private final Clock clock;
     private final boolean autoAdvanceEnabled;
 
-    public TenderWaterfallService(TenderWaterfallRepository waterfallRepository, TripRepository tripRepository,
-            TripTenderRepository tenderRepository, TripTenderService tenderService,
+    public TenderWaterfallService(TenderWaterfallStorePort waterfallStore, TripStorePort tripStore,
+            TripTenderStorePort tenderStore, TripTenderService tenderService,
             CarrierLookupPort carrierLookupPort, CarrierQuotationPort carrierQuotationPort,
             TripCostingLookupPort tripCostingLookupPort, AuditActorProvider auditActorProvider,
             AuditRecorder auditRecorder, MeterRegistry meterRegistry, Clock clock,
             @Value("${tms.planning.tender-waterfall.auto-advance.enabled:false}") boolean autoAdvanceEnabled) {
-        this.waterfallRepository = waterfallRepository;
-        this.tripRepository = tripRepository;
-        this.tenderRepository = tenderRepository;
+        this.waterfallStore = waterfallStore;
+        this.tripStore = tripStore;
+        this.tenderStore = tenderStore;
         this.tenderService = tenderService;
         this.carrierLookupPort = carrierLookupPort;
         this.carrierQuotationPort = carrierQuotationPort;
@@ -133,12 +133,12 @@ public class TenderWaterfallService {
     public TenderWaterfallView start(CompanyScope scope, UUID tripId, Integer maxAttempts,
             Integer responseMinutes) {
         Trip trip = lockedTrip(scope, tripId);
-        waterfallRepository.findByCompanyIdAndTripIdAndStatus(scope.companyId(), tripId, WaterfallStatus.ACTIVE)
+        waterfallStore.findByCompanyIdAndTripIdAndStatus(scope.companyId(), tripId, WaterfallStatus.ACTIVE)
                 .ifPresent(active -> {
                     throw new ConflictException("Shipment " + trip.shipmentNumber()
                             + " already has a tender waterfall running. Stop it before starting another.");
                 });
-        tenderRepository.findByCompanyIdAndTripIdAndStatus(scope.companyId(), tripId, TenderStatus.ACCEPTED)
+        tenderStore.findByCompanyIdAndTripIdAndStatus(scope.companyId(), tripId, TenderStatus.ACCEPTED)
                 .ifPresent(accepted -> {
                     throw new ConflictException("Shipment " + trip.shipmentNumber()
                             + " has already been accepted by a carrier.");
@@ -158,7 +158,7 @@ public class TenderWaterfallService {
                 candidate.hasPrice() ? candidate.quote().amount() : null,
                 candidate.hasPrice() ? candidate.quote().currency() : null,
                 candidate.hasPrice() ? candidate.quote().rateCardId() : null));
-        waterfallRepository.saveAndFlush(waterfall);
+        waterfallStore.saveAndFlush(waterfall);
 
         auditRecorder.record(scope, AuditAggregateType.SHIPMENT, tripId, AuditAction.WATERFALL_STARTED,
                 Map.of("shipmentNumber", trip.shipmentNumber(),
@@ -235,13 +235,13 @@ public class TenderWaterfallService {
                 "Automatic tender waterfall, rank " + candidate.rank() + ".", deadline);
         tenderService.createFor(scope, trip.id(), candidate.carrierId(), request, onBehalfOf);
 
-        TripTender opened = tenderRepository.findLive(scope.companyId(), trip.id())
+        TripTender opened = tenderStore.findLive(scope.companyId(), trip.id())
                 .orElseThrow(() -> new IllegalStateException(
                         "the tender just created for shipment " + trip.shipmentNumber() + " is not live"));
         tenderService.send(scope, trip.id(), opened.id(), onBehalfOf);
 
         candidate.offered(opened.id());
-        waterfallRepository.saveAndFlush(waterfall);
+        waterfallStore.saveAndFlush(waterfall);
         count(ADVANCE_METRIC, onBehalfOf == null ? "offered" : "auto-offered");
         return true;
     }
@@ -261,7 +261,7 @@ public class TenderWaterfallService {
      */
     @Transactional
     public void tenderAnswered(CompanyScope scope, Trip trip, TripTender tender, TenderStatus outcome) {
-        Optional<TenderWaterfall> found = waterfallRepository
+        Optional<TenderWaterfall> found = waterfallStore
                 .findByCompanyIdAndTripIdAndStatus(scope.companyId(), trip.id(), WaterfallStatus.ACTIVE);
         if (found.isEmpty()) {
             return;
@@ -290,13 +290,13 @@ public class TenderWaterfallService {
             case REJECTED -> {
                 candidate.get().decided(WaterfallCandidateStatus.REJECTED, now);
                 count(ADVANCE_METRIC, "rejected");
-                waterfallRepository.saveAndFlush(waterfall);
+                waterfallStore.saveAndFlush(waterfall);
                 offerNextIfAttributable(scope, trip, waterfall, candidate.get(), now);
             }
             case EXPIRED -> {
                 candidate.get().decided(WaterfallCandidateStatus.EXPIRED, now);
                 count(ADVANCE_METRIC, "expired");
-                waterfallRepository.saveAndFlush(waterfall);
+                waterfallStore.saveAndFlush(waterfall);
                 offerNextIfAttributable(scope, trip, waterfall, candidate.get(), now);
             }
             case CANCELLED -> {
@@ -350,7 +350,7 @@ public class TenderWaterfallService {
     @Transactional
     public TenderWaterfallView stop(CompanyScope scope, UUID tripId, String reason) {
         Trip trip = lockedTrip(scope, tripId);
-        TenderWaterfall waterfall = waterfallRepository
+        TenderWaterfall waterfall = waterfallStore
                 .findByCompanyIdAndTripIdAndStatus(scope.companyId(), tripId, WaterfallStatus.ACTIVE)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Shipment " + trip.shipmentNumber() + " has no tender waterfall running."));
@@ -367,7 +367,7 @@ public class TenderWaterfallService {
         // The offer that is out is withdrawn too: leaving it live would let a carrier accept a
         // shipment whose waterfall a planner has just stopped.
         if (anOfferIsOut) {
-            tenderRepository.findLive(scope.companyId(), tripId).ifPresent(live ->
+            tenderStore.findLive(scope.companyId(), tripId).ifPresent(live ->
                     tenderService.withdraw(scope, tripId, live.id(),
                             new TenderWithdrawRequest("The tender waterfall was stopped.")));
         }
@@ -390,7 +390,7 @@ public class TenderWaterfallService {
      * shipments, which are on no waterfall.
      */
     void shipmentNoLongerOfferable(CompanyScope scope, Trip trip, String reason) {
-        waterfallRepository
+        waterfallStore
                 .findByCompanyIdAndTripIdAndStatus(scope.companyId(), trip.id(), WaterfallStatus.ACTIVE)
                 .ifPresent(waterfall -> {
                     OffsetDateTime now = OffsetDateTime.now(clock);
@@ -408,7 +408,7 @@ public class TenderWaterfallService {
         if (!waterfall.finish(outcome, note, now)) {
             return;
         }
-        waterfallRepository.saveAndFlush(waterfall);
+        waterfallStore.saveAndFlush(waterfall);
         auditRecorder.record(scope, AuditAggregateType.SHIPMENT, trip.id(), AuditAction.WATERFALL_ENDED,
                 Map.of("shipmentNumber", trip.shipmentNumber(),
                         "outcome", outcome.name(),
@@ -420,7 +420,7 @@ public class TenderWaterfallService {
 
     @Transactional(readOnly = true)
     public Optional<TenderWaterfallView> current(CompanyScope scope, UUID tripId) {
-        return waterfallRepository
+        return waterfallStore
                 .findByCompanyIdAndTripIdOrderByStartedAtDesc(scope.companyId(), tripId)
                 .stream()
                 .findFirst()
@@ -440,7 +440,7 @@ public class TenderWaterfallService {
         OffsetDateTime now = OffsetDateTime.now(clock);
         boolean lapsed = waterfall.status().isActive()
                 && waterfall.offered().isPresent()
-                && tenderRepository.findLive(waterfall.companyId(), waterfall.tripId())
+                && tenderStore.findLive(waterfall.companyId(), waterfall.tripId())
                         .map(live -> live.effectiveStatus(now) == TenderStatus.EXPIRED)
                         .orElse(false);
         return TenderWaterfallView.from(waterfall, byId).withLapsed(lapsed).withAutoAdvance(autoAdvanceEnabled);
@@ -467,7 +467,7 @@ public class TenderWaterfallService {
     @Transactional
     public TenderWaterfallView advance(CompanyScope scope, UUID tripId) {
         Trip trip = lockedTrip(scope, tripId);
-        TenderWaterfall waterfall = waterfallRepository
+        TenderWaterfall waterfall = waterfallStore
                 .findByCompanyIdAndTripIdAndStatus(scope.companyId(), tripId, WaterfallStatus.ACTIVE)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Shipment " + trip.shipmentNumber() + " has no tender waterfall running."));
@@ -475,7 +475,7 @@ public class TenderWaterfallService {
         OffsetDateTime now = OffsetDateTime.now(clock);
         Optional<TenderWaterfallCandidate> offered = waterfall.offered();
         if (offered.isPresent()) {
-            TripTender live = tenderRepository.findLive(scope.companyId(), tripId).orElse(null);
+            TripTender live = tenderStore.findLive(scope.companyId(), tripId).orElse(null);
             if (live != null && live.effectiveStatus(now) != TenderStatus.EXPIRED) {
                 throw new ConflictException("The offer to rank " + offered.get().rank()
                         + " has not expired yet. Withdraw it if you want to move on now.");
@@ -489,7 +489,7 @@ public class TenderWaterfallService {
                 // never reached createFor, TENDER_EXPIRED was never published at all.
                 tenderService.resolveLiveLapse(scope, trip);
             }
-            waterfallRepository.saveAndFlush(waterfall);
+            waterfallStore.saveAndFlush(waterfall);
             count(ADVANCE_METRIC, "expired");
         }
 
@@ -532,7 +532,7 @@ public class TenderWaterfallService {
     @Transactional
     public AutoAdvanceOutcome autoAdvance(CompanyScope scope, UUID tripId) {
         Trip trip = lockedTrip(scope, tripId);
-        Optional<TenderWaterfall> found = waterfallRepository
+        Optional<TenderWaterfall> found = waterfallStore
                 .findByCompanyIdAndTripIdAndStatus(scope.companyId(), tripId, WaterfallStatus.ACTIVE);
         if (found.isEmpty()) {
             return AutoAdvanceOutcome.NOT_RUNNING;
@@ -541,7 +541,7 @@ public class TenderWaterfallService {
         OffsetDateTime now = OffsetDateTime.now(clock);
         Optional<TenderWaterfallCandidate> offered = waterfall.offered();
         TripTender live = offered.isPresent()
-                ? tenderRepository.findLive(scope.companyId(), tripId).orElse(null)
+                ? tenderStore.findLive(scope.companyId(), tripId).orElse(null)
                 : null;
         if (live != null && live.effectiveStatus(now) != TenderStatus.EXPIRED) {
             return AutoAdvanceOutcome.NOT_DUE;
@@ -554,7 +554,7 @@ public class TenderWaterfallService {
             if (live != null) {
                 tenderService.resolveLiveLapse(scope, trip);
             }
-            waterfallRepository.saveAndFlush(waterfall);
+            waterfallStore.saveAndFlush(waterfall);
             count(ADVANCE_METRIC, "auto-expired");
         }
         if (offerNext(scope, trip, waterfall, now, waterfall.startedBy())) {
@@ -567,7 +567,7 @@ public class TenderWaterfallService {
 
 
     private Trip lockedTrip(CompanyScope scope, UUID tripId) {
-        return tripRepository.findByIdAndCompanyIdForUpdate(tripId, scope.companyId())
+        return tripStore.findByIdAndCompanyIdForUpdate(tripId, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Trip not found."));
     }
 

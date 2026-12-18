@@ -1,5 +1,6 @@
 package com.ebim.tms.orders.infrastructure;
 
+import com.ebim.tms.orders.application.port.TrackingWidgetDirectoryPort;
 import java.sql.Array;
 import java.sql.SQLException;
 import java.time.Clock;
@@ -27,18 +28,10 @@ import org.springframework.stereotype.Repository;
  * {@link #TTL} to reach the CORS layer; the lookup itself re-reads the widget under RLS every time.
  */
 @Repository
-public class TrackingWidgetDirectory {
+public class TrackingWidgetDirectory implements TrackingWidgetDirectoryPort {
 
     static final Duration TTL = Duration.ofSeconds(30);
     static final int MAX_ENTRIES = 5_000;
-
-    /** What a widget key names. {@code allowedOrigins} are already canonical (V86, {@code WidgetOrigins}). */
-    public record ResolvedWidget(UUID widgetId, UUID companyId, boolean enabled, List<String> allowedOrigins) {
-
-        public ResolvedWidget {
-            allowedOrigins = List.copyOf(allowedOrigins);
-        }
-    }
 
     private record Cached(Optional<ResolvedWidget> value, long expiresAtMillis) {
     }
@@ -53,6 +46,7 @@ public class TrackingWidgetDirectory {
     }
 
     /** Straight from the database - for the lookup, which must see the widget as it is now. */
+    @Override
     public Optional<ResolvedWidget> resolve(String widgetKey) {
         return jdbc.sql("""
                         SELECT id, company_id, enabled, allowed_origins
@@ -85,6 +79,7 @@ public class TrackingWidgetDirectory {
     }
 
     /** Forgets a key at once - called when the office changes or rotates it on this instance. */
+    @Override
     public void evict(String widgetKey) {
         if (widgetKey != null) {
             cache.remove(widgetKey);

@@ -10,17 +10,17 @@ import com.ebim.tms.shared.audit.AuditRecorder;
 import com.ebim.tms.shared.reference.VehicleCapacityReference;
 import com.ebim.tms.shared.reference.VehicleLookupPort;
 import com.ebim.tms.shared.security.CompanyScope;
+import com.ebim.tms.tracking.application.port.GpsConnectionStorePort;
+import com.ebim.tms.tracking.application.port.GpsDeviceMappingStorePort;
+import com.ebim.tms.tracking.application.port.GpsEndpointPolicyPort;
+import com.ebim.tms.tracking.application.port.GpsProviderClient;
+import com.ebim.tms.tracking.application.port.GpsProviderClient.Device;
 import com.ebim.tms.tracking.domain.GpsDeviceMapping;
 import com.ebim.tms.tracking.domain.GpsDeviceMatcher;
 import com.ebim.tms.tracking.domain.GpsProvider;
-import com.ebim.tms.tracking.domain.GpsProviderClient;
-import com.ebim.tms.tracking.domain.GpsProviderClient.Device;
 import com.ebim.tms.tracking.domain.GpsProviderConnection;
 import com.ebim.tms.tracking.domain.GpsProviderException;
 import com.ebim.tms.tracking.domain.GpsWebhookSignature;
-import com.ebim.tms.tracking.infrastructure.GpsDeviceMappingRepository;
-import com.ebim.tms.tracking.infrastructure.GpsEndpointPolicy;
-import com.ebim.tms.tracking.infrastructure.GpsProviderConnectionRepository;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -57,10 +57,10 @@ public class GpsConnectionService {
 
     private static final int DEFAULT_POLL_INTERVAL = 60;
 
-    private final GpsProviderConnectionRepository connections;
-    private final GpsDeviceMappingRepository mappings;
+    private final GpsConnectionStorePort connections;
+    private final GpsDeviceMappingStorePort mappings;
     private final GpsCredentials credentials;
-    private final GpsEndpointPolicy endpointPolicy;
+    private final GpsEndpointPolicyPort endpointPolicy;
     private final Map<GpsProvider, GpsProviderClient> clients;
     private final VehicleLookupPort vehicles;
     private final AuditActorProvider auditActorProvider;
@@ -70,8 +70,8 @@ public class GpsConnectionService {
     private final Clock clock;
 
     @SuppressWarnings("java:S107")
-    public GpsConnectionService(GpsProviderConnectionRepository connections, GpsDeviceMappingRepository mappings,
-            GpsCredentials credentials, GpsEndpointPolicy endpointPolicy, List<GpsProviderClient> clients,
+    public GpsConnectionService(GpsConnectionStorePort connections, GpsDeviceMappingStorePort mappings,
+            GpsCredentials credentials, GpsEndpointPolicyPort endpointPolicy, List<GpsProviderClient> clients,
             VehicleLookupPort vehicles, AuditActorProvider auditActorProvider, AuditRecorder auditRecorder,
             GpsProperties properties, ObjectMapper json, Clock clock) {
         this.connections = connections;

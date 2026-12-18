@@ -1,6 +1,6 @@
 package com.ebim.tms.iam.application;
 
-import com.ebim.tms.iam.infrastructure.JdbcCashOnDeliverySettingsAdapter;
+import com.ebim.tms.iam.application.port.CashOnDeliverySettingsStorePort;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.audit.AuditAction;
 import com.ebim.tms.shared.audit.AuditActorProvider;
@@ -24,11 +24,11 @@ public class CashOnDeliverySettingsService {
     public record CashOnDeliverySettingsView(Boolean collectOnFailedDelivery, Boolean collectWithoutDelivery) {
     }
 
-    private final JdbcCashOnDeliverySettingsAdapter settings;
+    private final CashOnDeliverySettingsStorePort settings;
     private final AuditActorProvider actors;
     private final AuditRecorder audit;
 
-    public CashOnDeliverySettingsService(JdbcCashOnDeliverySettingsAdapter settings, AuditActorProvider actors,
+    public CashOnDeliverySettingsService(CashOnDeliverySettingsStorePort settings, AuditActorProvider actors,
             AuditRecorder audit) {
         this.settings = settings;
         this.actors = actors;

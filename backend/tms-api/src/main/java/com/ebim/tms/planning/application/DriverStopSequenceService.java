@@ -1,20 +1,20 @@
 package com.ebim.tms.planning.application;
 
-import com.ebim.tms.planning.application.EnRoutePlanner.StopState;
 import com.ebim.tms.planning.application.EnRouteOptimizationService.OnRoadResequence;
+import com.ebim.tms.planning.application.EnRoutePlanner.StopState;
 import com.ebim.tms.planning.application.SequenceOptimizationView.Plan;
+import com.ebim.tms.planning.application.port.PortalActionReceiptStorePort;
+import com.ebim.tms.planning.application.port.StopSequenceProposalStorePort;
+import com.ebim.tms.planning.application.port.StopSequenceProposalStorePort.NewProposal;
+import com.ebim.tms.planning.application.port.StopSequenceProposalStorePort.ProposalRow;
+import com.ebim.tms.planning.application.port.StopSequenceProposalStorePort.Status;
+import com.ebim.tms.planning.application.port.TripStorePort;
 import com.ebim.tms.planning.domain.PortalAction;
 import com.ebim.tms.planning.domain.PortalActionReceipt;
 import com.ebim.tms.planning.domain.StopSchedule;
 import com.ebim.tms.planning.domain.Trip;
 import com.ebim.tms.planning.domain.TripStatus;
 import com.ebim.tms.planning.domain.TripStop;
-import com.ebim.tms.planning.infrastructure.PortalActionReceiptRepository;
-import com.ebim.tms.planning.infrastructure.StopSequenceProposalStore;
-import com.ebim.tms.planning.infrastructure.StopSequenceProposalStore.NewProposal;
-import com.ebim.tms.planning.infrastructure.StopSequenceProposalStore.ProposalRow;
-import com.ebim.tms.planning.infrastructure.StopSequenceProposalStore.Status;
-import com.ebim.tms.planning.infrastructure.TripRepository;
 import com.ebim.tms.shared.api.IdempotencyConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ProblemType;
@@ -104,12 +104,12 @@ public class DriverStopSequenceService {
     private static final DateTimeFormatter HOUR = DateTimeFormatter.ofPattern("HH:mm");
 
     private final PortalTripService portal;
-    private final TripRepository trips;
+    private final TripStorePort trips;
     private final RouteFrameLoader frames;
     private final EnRouteOptimizationService enRoute;
     private final TripMessageService messages;
-    private final StopSequenceProposalStore proposals;
-    private final PortalActionReceiptRepository receipts;
+    private final StopSequenceProposalStorePort proposals;
+    private final PortalActionReceiptStorePort receipts;
     private final DriverAppSettingsPort settings;
     private final AuditActorProvider actors;
     private final AuditRecorder audit;
@@ -120,9 +120,9 @@ public class DriverStopSequenceService {
     private final DestinationLookupPort destinations;
 
     @SuppressWarnings("java:S107")
-    public DriverStopSequenceService(PortalTripService portal, TripRepository trips, RouteFrameLoader frames,
-            EnRouteOptimizationService enRoute, TripMessageService messages, StopSequenceProposalStore proposals,
-            PortalActionReceiptRepository receipts, DriverAppSettingsPort settings, AuditActorProvider actors,
+    public DriverStopSequenceService(PortalTripService portal, TripStorePort trips, RouteFrameLoader frames,
+            EnRouteOptimizationService enRoute, TripMessageService messages, StopSequenceProposalStorePort proposals,
+            PortalActionReceiptStorePort receipts, DriverAppSettingsPort settings, AuditActorProvider actors,
             AuditRecorder audit, RouteGeometryPort geometry, LatestPositionPort positions,
             MeterRegistry meterRegistry, PlatformTransactionManager transactionManager,
             DestinationLookupPort destinations) {

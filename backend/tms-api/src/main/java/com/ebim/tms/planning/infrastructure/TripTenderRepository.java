@@ -1,5 +1,6 @@
 package com.ebim.tms.planning.infrastructure;
 
+import com.ebim.tms.planning.application.port.TripTenderStorePort;
 import com.ebim.tms.planning.domain.TenderStatus;
 import com.ebim.tms.planning.domain.TripTender;
 import java.time.LocalDate;
@@ -92,12 +93,6 @@ public interface TripTenderRepository extends JpaRepository<TripTender, UUID> {
                AND t.planningDate BETWEEN :from AND :to
              GROUP BY te.status
             """)
-    List<TenderStatusCount> countByStatusForRange(@Param("companyId") UUID companyId,
+    List<TripTenderStorePort.TenderStatusCount> countByStatusForRange(@Param("companyId") UUID companyId,
             @Param("from") LocalDate from, @Param("to") LocalDate to);
-
-    interface TenderStatusCount {
-        TenderStatus getStatus();
-
-        long getTenderCount();
-    }
 }

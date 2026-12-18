@@ -28,5 +28,18 @@
  *   <li><b>The browser never sees the key.</b> React calls Spring Boot, Spring Boot calls the
  *       provider (ADR-001).</li>
  * </ul>
+ *
+ * <h2>Layers (J-01, J-02, ADR-048)</h2>
+ *
+ * <ul>
+ *   <li>{@code api} - empty on purpose: masterdata's endpoint asks through the shared port.</li>
+ *   <li>{@code application} - {@code StopSequenceAdvisorService}, the provider of
+ *       {@code StopSequenceAdvisorPort}, and {@code application.port.StopSequenceModelPort}, the
+ *       model it asks.</li>
+ *   <li>{@code domain} - {@code StopSequencePrompt}: the instructions and the geometry-only
+ *       question, with no vendor in them.</li>
+ *   <li>{@code infrastructure} - the Anthropic SDK and its settings, and nothing else
+ *       ({@code ModuleBoundaryTest} confines {@code com.anthropic} to infrastructure).</li>
+ * </ul>
  */
 package com.ebim.tms.ai;

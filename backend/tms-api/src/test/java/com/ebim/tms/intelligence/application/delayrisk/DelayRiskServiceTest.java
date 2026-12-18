@@ -9,6 +9,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ebim.tms.intelligence.application.delayrisk.DelayRiskViews.StopRisk;
 import com.ebim.tms.intelligence.application.delayrisk.DelayRiskViews.TripRisk;
+import com.ebim.tms.intelligence.domain.delayrisk.DelayRiskModel;
+import com.ebim.tms.intelligence.domain.delayrisk.RiskBand;
+import com.ebim.tms.intelligence.domain.delayrisk.RiskProvenance;
 import com.ebim.tms.planning.application.StopPunctualityService.PunctualityStop;
 import java.time.OffsetDateTime;
 import java.util.List;

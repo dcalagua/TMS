@@ -1,7 +1,7 @@
 package com.ebim.tms.planning.infrastructure;
 
+import com.ebim.tms.planning.application.port.ExecutionReviewStorePort;
 import com.ebim.tms.shared.reference.GeoPoint;
-import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
@@ -23,7 +23,7 @@ import org.springframework.stereotype.Repository;
  * sessions out of the review tables entirely.
  */
 @Repository
-public class ExecutionReviewStore {
+public class ExecutionReviewStore implements ExecutionReviewStorePort {
 
     private final JdbcClient jdbc;
 
@@ -36,6 +36,7 @@ public class ExecutionReviewStore {
     // -----------------------------------------------------------------------------------------
 
     /** Where the phone was when «Llegué» was pressed at each stop of the trip (V75), the latest per stop. */
+    @Override
     public Map<UUID, GeoPoint> arrivalPositions(UUID companyId, UUID tripId) {
         Map<UUID, GeoPoint> byStop = new HashMap<>();
         jdbc.sql("""
@@ -57,25 +58,8 @@ public class ExecutionReviewStore {
     // The stored review
     // -----------------------------------------------------------------------------------------
 
-    public record ReviewRow(UUID tripId, String tripStatus, String gpsQuality, int positionCount,
-            BigDecimal coveragePct, Integer largestGapMinutes, BigDecimal plannedKm, BigDecimal drivenKm,
-            int findingCount, int analysisVersion, OffsetDateTime analyzedAt) {
-    }
-
-    public record FindingRow(UUID id, UUID tripId, UUID tripStopId, Integer stopSequence, UUID locationId,
-            String type, String severity, OffsetDateTime startedAt, OffsetDateTime endedAt,
-            BigDecimal durationMinutes, BigDecimal latitude, BigDecimal longitude, Integer distanceM,
-            BigDecimal expectedMinutes, BigDecimal actualMinutes, String detail, String shipmentNumber,
-            UUID carrierId, UUID driverId) {
-    }
-
-    /** A finding to write; {@code detail} already serialised. */
-    public record NewFinding(UUID tripStopId, UUID locationId, String type, String severity, OffsetDateTime startedAt,
-            OffsetDateTime endedAt, BigDecimal durationMinutes, BigDecimal latitude, BigDecimal longitude,
-            Integer distanceM, BigDecimal expectedMinutes, BigDecimal actualMinutes, String detail) {
-    }
-
     /** Replaces the trip's review and its findings as a whole, in the caller's transaction. */
+    @Override
     public void replace(UUID companyId, ReviewRow review, List<NewFinding> findings) {
         jdbc.sql("DELETE FROM tms.trip_execution_finding WHERE company_id = :companyId AND trip_id = :tripId")
                 .param("companyId", companyId).param("tripId", review.tripId()).update();
@@ -115,6 +99,7 @@ public class ExecutionReviewStore {
         }
     }
 
+    @Override
     public Optional<ReviewRow> review(UUID companyId, UUID tripId) {
         return jdbc.sql("""
                 SELECT trip_id, trip_status, gps_quality, position_count, coverage_pct, largest_gap_minutes,
@@ -139,6 +124,7 @@ public class ExecutionReviewStore {
             LEFT JOIN tms.trip_stop s ON s.id = f.trip_stop_id AND s.company_id = f.company_id
             """;
 
+    @Override
     public List<FindingRow> findingsOf(UUID companyId, UUID tripId) {
         return jdbc.sql(FINDING_COLUMNS + " WHERE f.company_id = :companyId AND f.trip_id = :tripId"
                         + " ORDER BY f.started_at, f.finding_type")
@@ -151,11 +137,7 @@ public class ExecutionReviewStore {
     // Reports
     // -----------------------------------------------------------------------------------------
 
-    /** The report's filter, resolved: instants in the company's zone; null fields do not filter. */
-    public record Filter(UUID companyId, OffsetDateTime from, OffsetDateTime before, String type, UUID carrierId,
-            UUID driverId, UUID locationId) {
-    }
-
+    @Override
     public List<FindingRow> findingsPage(Filter filter, int limit, long offset) {
         Map<String, Object> params = new LinkedHashMap<>();
         String where = findingWhere(filter, params);
@@ -168,6 +150,7 @@ public class ExecutionReviewStore {
                 .list();
     }
 
+    @Override
     public long findingsCount(Filter filter) {
         Map<String, Object> params = new LinkedHashMap<>();
         String where = findingWhere(filter, params);
@@ -201,14 +184,7 @@ public class ExecutionReviewStore {
         return where.toString();
     }
 
-    /** Trips that left in the window, per carrier or driver: how many, how many reviewed, how many with findings. */
-    public record TripTotals(UUID keyId, long trips, long reviewedTrips, long tripsWithFindings) {
-    }
-
-    /** Findings of the window per carrier or driver and type, with the minutes they cost. */
-    public record TypeTotals(UUID keyId, String type, long count, BigDecimal minutesLost) {
-    }
-
+    @Override
     public List<TripTotals> tripTotals(UUID companyId, OffsetDateTime from, OffsetDateTime before, boolean byDriver) {
         String key = byDriver ? "t.driver_id" : "t.carrier_id";
         return jdbc.sql("SELECT " + key + " AS key_id, count(*) AS trips, count(r.trip_id) AS reviewed,"
@@ -224,6 +200,7 @@ public class ExecutionReviewStore {
                 .list();
     }
 
+    @Override
     public List<TypeTotals> typeTotals(UUID companyId, OffsetDateTime from, OffsetDateTime before, boolean byDriver) {
         String key = byDriver ? "t.driver_id" : "t.carrier_id";
         return jdbc.sql("SELECT " + key + " AS key_id, f.finding_type, count(*) AS findings,"
@@ -242,13 +219,9 @@ public class ExecutionReviewStore {
                 .list();
     }
 
-    /** One visit to a destination: when, how long, and where the phone was at «Llegué». */
-    public record Visit(UUID locationId, OffsetDateTime arrivedAt, OffsetDateTime departedAt, BigDecimal latitude,
-            BigDecimal longitude) {
-    }
-
     public static final int MAX_VISITS = 50_000;
 
+    @Override
     public List<Visit> visits(UUID companyId, OffsetDateTime from, OffsetDateTime before) {
         return jdbc.sql("""
                 SELECT s.destination_id, s.actual_arrival_at, s.actual_departure_at, e.latitude, e.longitude
@@ -284,6 +257,7 @@ public class ExecutionReviewStore {
             """;
 
     /** The one cross-tenant question, asked on the owner connection: which companies have trips to review. */
+    @Override
     public List<UUID> companiesWithTripsToReview(OffsetDateTime since, int version) {
         return jdbc.sql("SELECT DISTINCT t.company_id " + TO_REVIEW)
                 .param("since", since).param("version", version)
@@ -291,6 +265,7 @@ public class ExecutionReviewStore {
                 .list();
     }
 
+    @Override
     public List<UUID> tripsToReview(UUID companyId, OffsetDateTime since, int version, int limit) {
         return jdbc.sql("SELECT t.id " + TO_REVIEW + " AND t.company_id = :companyId"
                         + " ORDER BY t.actual_completion_at LIMIT :limit")

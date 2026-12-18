@@ -1,20 +1,20 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.port.PlanningRunStorePort;
+import com.ebim.tms.planning.application.port.TripStorePort;
 import com.ebim.tms.planning.domain.EtaSource;
+import com.ebim.tms.planning.domain.PlanningRun;
 import com.ebim.tms.planning.domain.StopSchedule;
 import com.ebim.tms.planning.domain.StopScheduleEngine;
 import com.ebim.tms.planning.domain.Trip;
 import com.ebim.tms.planning.domain.TripStop;
-import com.ebim.tms.planning.domain.PlanningRun;
-import com.ebim.tms.planning.infrastructure.PlanningRunRepository;
-import com.ebim.tms.planning.infrastructure.TripRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
 import com.ebim.tms.shared.audit.AuditActorProvider;
+import com.ebim.tms.shared.reference.DestinationLookupPort;
 import com.ebim.tms.shared.reference.GeoPoint;
 import com.ebim.tms.shared.reference.LocationTimeZonePort;
 import com.ebim.tms.shared.reference.MasterReference;
-import com.ebim.tms.shared.reference.DestinationLookupPort;
 import com.ebim.tms.shared.reference.OriginLookupPort;
 import com.ebim.tms.shared.reference.RoutingPort;
 import com.ebim.tms.shared.reference.StopServicePort;
@@ -53,8 +53,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class StopEtaService {
 
-    private final TripRepository tripRepository;
-    private final PlanningRunRepository planningRunRepository;
+    private final TripStorePort tripStore;
+    private final PlanningRunStorePort planningRunStore;
     private final RoutingPort routingPort;
     private final StopServicePort stopServicePort;
     private final LocationTimeZonePort timeZonePort;
@@ -64,15 +64,15 @@ public class StopEtaService {
     /** V80: optional and resolved on use, so a context without customer notices still starts. */
     private final org.springframework.beans.factory.ObjectProvider<CustomerNoticeTrigger> customerNoticesProvider;
 
-    public StopEtaService(TripRepository tripRepository, PlanningRunRepository planningRunRepository,
+    public StopEtaService(TripStorePort tripStore, PlanningRunStorePort planningRunStore,
             RoutingPort routingPort,
             StopServicePort stopServicePort, LocationTimeZonePort timeZonePort,
             OriginLookupPort originLookupPort, DestinationLookupPort destinationLookupPort,
             AuditActorProvider auditActorProvider,
             org.springframework.beans.factory.ObjectProvider<CustomerNoticeTrigger> customerNoticesProvider) {
         this.customerNoticesProvider = customerNoticesProvider;
-        this.tripRepository = tripRepository;
-        this.planningRunRepository = planningRunRepository;
+        this.tripStore = tripStore;
+        this.planningRunStore = planningRunStore;
         this.routingPort = routingPort;
         this.stopServicePort = stopServicePort;
         this.timeZonePort = timeZonePort;
@@ -91,7 +91,7 @@ public class StopEtaService {
      */
     @Transactional
     public List<StopSchedule> recompute(CompanyScope scope, UUID tripId) {
-        Trip trip = tripRepository.findByIdAndCompanyId(tripId, scope.companyId())
+        Trip trip = tripStore.findByIdAndCompanyId(tripId, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Trip " + tripId + " was not found."));
         UUID actorId = auditActorProvider.requireAppUserId();
 
@@ -114,7 +114,7 @@ public class StopEtaService {
             stops.get(index).applySchedule(schedule.get(index), calculatedAt);
         }
         trip.touch(actorId);
-        tripRepository.save(trip);
+        tripStore.save(trip);
         CustomerNoticeTrigger customerNotices = customerNoticesProvider.getIfAvailable();
         if (customerNotices != null) {
             // V80, ADR-032: on a trip on the road, an estimate that moved far enough is news to the customer.
@@ -169,7 +169,7 @@ public class StopEtaService {
 
     /** Where the run starts. The origin lives on the planning run, which is where the assembler reads it too. */
     private UUID originIdOf(CompanyScope scope, Trip trip) {
-        return planningRunRepository.findByIdAndCompanyId(trip.planningRunId(), scope.companyId())
+        return planningRunStore.findByIdAndCompanyId(trip.planningRunId(), scope.companyId())
                 .map(PlanningRun::originId)
                 .orElse(null);
     }

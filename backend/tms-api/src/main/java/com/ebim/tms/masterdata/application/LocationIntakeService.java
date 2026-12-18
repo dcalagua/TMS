@@ -1,11 +1,11 @@
 package com.ebim.tms.masterdata.application;
 
+import com.ebim.tms.masterdata.application.port.LocationStorePort;
+import com.ebim.tms.masterdata.application.port.ZoneStorePort;
 import com.ebim.tms.masterdata.domain.Location;
 import com.ebim.tms.masterdata.domain.LocationRole;
 import com.ebim.tms.masterdata.domain.LocationType;
 import com.ebim.tms.masterdata.domain.Zone;
-import com.ebim.tms.masterdata.infrastructure.LocationRepository;
-import com.ebim.tms.masterdata.infrastructure.ZoneRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.reference.IntakeOutcome;
@@ -45,15 +45,15 @@ import org.springframework.transaction.annotation.Transactional;
 public class LocationIntakeService implements LocationIntakePort {
 
     private final LocationService locationService;
-    private final LocationRepository locationRepository;
-    private final ZoneRepository zoneRepository;
+    private final LocationStorePort locationStore;
+    private final ZoneStorePort zoneStore;
     private final Validator validator;
 
-    public LocationIntakeService(LocationService locationService, LocationRepository locationRepository,
-            ZoneRepository zoneRepository, Validator validator) {
+    public LocationIntakeService(LocationService locationService, LocationStorePort locationStore,
+            ZoneStorePort zoneStore, Validator validator) {
         this.locationService = locationService;
-        this.locationRepository = locationRepository;
-        this.zoneRepository = zoneRepository;
+        this.locationStore = locationStore;
+        this.zoneStore = zoneStore;
         this.validator = validator;
     }
 
@@ -96,12 +96,12 @@ public class LocationIntakeService implements LocationIntakePort {
      */
     private Optional<Location> findExisting(CompanyScope scope, LocationIntakeCommand command, ExternalKey key) {
         Optional<Location> byCode = codeOf(command)
-                .flatMap(code -> locationRepository.findByCompanyIdAndCode(scope.companyId(), code));
+                .flatMap(code -> locationStore.findByCompanyIdAndCode(scope.companyId(), code));
         if (key == null) {
             return byCode;
         }
 
-        Optional<Location> byExternalKey = locationRepository.findByCompanyIdAndExternalSystemAndExternalReference(
+        Optional<Location> byExternalKey = locationStore.findByCompanyIdAndExternalSystemAndExternalReference(
                 scope.companyId(), key.system(), key.reference());
         if (byExternalKey.isPresent() && byCode.isPresent()
                 && !byExternalKey.get().id().equals(byCode.get().id())) {
@@ -153,7 +153,7 @@ public class LocationIntakeService implements LocationIntakePort {
         if (zoneCode == null) {
             return existing != null ? existing.zoneId() : null;
         }
-        Zone zone = zoneRepository.findByCompanyIdAndCode(scope.companyId(), zoneCode.toUpperCase(Locale.ROOT))
+        Zone zone = zoneStore.findByCompanyIdAndCode(scope.companyId(), zoneCode.toUpperCase(Locale.ROOT))
                 .orElseThrow(() -> new InvalidRequestException(
                         "zoneCode '" + zoneCode + "' does not name a zone in this company."));
         return zone.id();

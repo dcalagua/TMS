@@ -1,5 +1,6 @@
 package com.ebim.tms.orders.infrastructure;
 
+import com.ebim.tms.orders.application.port.TrackingTokenDirectoryPort;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -19,11 +20,7 @@ import org.springframework.stereotype.Repository;
  * scoped step, so the owner connection never reads a column it does not need.
  */
 @Repository
-public class TrackingTokenDirectory {
-
-    /** Which link and which tenant a token hash names. */
-    public record ResolvedLink(UUID linkId, UUID companyId) {
-    }
+public class TrackingTokenDirectory implements TrackingTokenDirectoryPort {
 
     private final JdbcClient jdbc;
 
@@ -31,6 +28,7 @@ public class TrackingTokenDirectory {
         this.jdbc = jdbc;
     }
 
+    @Override
     public Optional<ResolvedLink> resolve(String tokenHash) {
         return jdbc.sql("SELECT id, company_id FROM tms.tracking_link WHERE token_hash = :tokenHash")
                 .param("tokenHash", tokenHash)

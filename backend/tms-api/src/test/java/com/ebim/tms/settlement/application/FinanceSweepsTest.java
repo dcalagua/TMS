@@ -9,8 +9,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.ebim.tms.settlement.infrastructure.CostAllocationRepository;
-import com.ebim.tms.settlement.infrastructure.FreightAccrualRepository;
+import com.ebim.tms.settlement.application.port.CostAllocationStorePort;
+import com.ebim.tms.settlement.application.port.FreightAccrualStorePort;
 import com.ebim.tms.shared.reference.AccruableTripLookupPort;
 import com.ebim.tms.shared.reference.AccruableTripLookupPort.AccruableTrip;
 import com.ebim.tms.shared.reference.TripCostLookupPort;
@@ -50,11 +50,11 @@ class FinanceSweepsTest {
 
     private final AccruableTripLookupPort trips = mock(AccruableTripLookupPort.class);
     private final TripCostLookupPort costs = mock(TripCostLookupPort.class);
-    private final FreightAccrualRepository accruals = mock(FreightAccrualRepository.class);
+    private final FreightAccrualStorePort accruals = mock(FreightAccrualStorePort.class);
     private final AccrualService accrualService = mock(AccrualService.class);
     private final CompanySettingsPort settings = mock(CompanySettingsPort.class);
     private final CompanyScopeLoader scopes = mock(CompanyScopeLoader.class);
-    private final CostAllocationRepository allocations = mock(CostAllocationRepository.class);
+    private final CostAllocationStorePort allocations = mock(CostAllocationStorePort.class);
     private final CostAllocationService allocationService = mock(CostAllocationService.class);
 
     @SuppressWarnings("unchecked")

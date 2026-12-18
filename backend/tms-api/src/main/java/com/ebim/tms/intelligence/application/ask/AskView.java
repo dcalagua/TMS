@@ -1,6 +1,6 @@
 package com.ebim.tms.intelligence.application.ask;
 
-import com.ebim.tms.intelligence.application.AiNarrationStatus;
+import com.ebim.tms.intelligence.domain.AiNarrationStatus;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;

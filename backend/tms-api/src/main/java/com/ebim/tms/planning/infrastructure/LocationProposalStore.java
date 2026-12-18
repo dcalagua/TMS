@@ -1,7 +1,7 @@
 package com.ebim.tms.planning.infrastructure;
 
+import com.ebim.tms.planning.application.port.LocationProposalStorePort;
 import com.ebim.tms.planning.domain.DriverAppVocabulary.LocationProposalStatus;
-import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
@@ -16,21 +16,7 @@ import org.springframework.stereotype.Repository;
  * reviewer's comparison), the trip and stop (where it was proposed) and the people involved.
  */
 @Repository
-public class LocationProposalStore {
-
-    public record ProposalRow(UUID id, UUID locationId, String locationCode, String locationName,
-            String locationAddress, BigDecimal currentLatitude, BigDecimal currentLongitude, UUID tripId,
-            String shipmentNumber, UUID tripStopId, Integer stopSequence, String proposedByName,
-            BigDecimal latitude, BigDecimal longitude, BigDecimal accuracyM, BigDecimal previousLatitude,
-            BigDecimal previousLongitude, String note, OffsetDateTime capturedAt, LocationProposalStatus status,
-            String reviewedByName, OffsetDateTime reviewedAt, String reviewNote, OffsetDateTime createdAt,
-            UUID proposedByAppUserId, String idempotencyKey) {
-    }
-
-    public record NewProposal(UUID companyId, UUID locationId, UUID tripId, UUID tripStopId, UUID proposedBy,
-            BigDecimal latitude, BigDecimal longitude, BigDecimal accuracyM, BigDecimal previousLatitude,
-            BigDecimal previousLongitude, String note, OffsetDateTime capturedAt, String idempotencyKey) {
-    }
+public class LocationProposalStore implements LocationProposalStorePort {
 
     private static final String COLUMNS = """
             SELECT p.id, p.location_id, l.code AS location_code, l.name AS location_name, l.address AS location_address,
@@ -53,6 +39,7 @@ public class LocationProposalStore {
         this.jdbc = jdbc;
     }
 
+    @Override
     public List<ProposalRow> list(UUID companyId, LocationProposalStatus status, int limit) {
         return jdbc.sql(COLUMNS + """
                  WHERE p.company_id = :companyId AND (CAST(:status AS text) IS NULL OR p.status = :status)
@@ -65,6 +52,7 @@ public class LocationProposalStore {
                 .list();
     }
 
+    @Override
     public List<ProposalRow> forTrip(UUID companyId, UUID tripId) {
         return jdbc.sql(COLUMNS + " WHERE p.company_id = :companyId AND p.trip_id = :tripId ORDER BY p.created_at")
                 .param("companyId", companyId).param("tripId", tripId)
@@ -72,6 +60,7 @@ public class LocationProposalStore {
                 .list();
     }
 
+    @Override
     public Optional<ProposalRow> find(UUID companyId, UUID id) {
         return jdbc.sql(COLUMNS + " WHERE p.company_id = :companyId AND p.id = :id")
                 .param("companyId", companyId).param("id", id)
@@ -80,6 +69,7 @@ public class LocationProposalStore {
     }
 
     /** Takes the row lock, so two reviewers deciding the same proposal at once serialise. */
+    @Override
     public Optional<LocationProposalStatus> lockStatus(UUID companyId, UUID id) {
         return jdbc.sql("""
                 SELECT status FROM tms.location_position_proposal
@@ -92,6 +82,7 @@ public class LocationProposalStore {
                 .map(LocationProposalStatus::valueOf);
     }
 
+    @Override
     public Optional<ProposalRow> findByKey(UUID companyId, UUID userId, String key) {
         return jdbc.sql(COLUMNS + """
                  WHERE p.company_id = :companyId AND p.proposed_by_app_user_id = :userId AND p.idempotency_key = :key
@@ -101,6 +92,7 @@ public class LocationProposalStore {
                 .optional();
     }
 
+    @Override
     public UUID insert(NewProposal proposal) {
         return jdbc.sql("""
                 INSERT INTO tms.location_position_proposal (company_id, location_id, trip_id, trip_stop_id,
@@ -121,6 +113,7 @@ public class LocationProposalStore {
                 .single();
     }
 
+    @Override
     public void review(UUID companyId, UUID id, LocationProposalStatus status, UUID reviewer, OffsetDateTime at,
             String note) {
         jdbc.sql("""

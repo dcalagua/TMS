@@ -10,7 +10,7 @@ import type { PortalCollectionTask } from "../../shared/api/portalApi";
 import { StatusChip } from "../../shared/ui/components";
 import { enumLabel } from "../../lib/enums";
 import { t } from "../../lib/i18n";
-import { fmtDate, fmtMoney } from "../../lib/locale";
+import { fmtDate, formatMoney } from "../../lib/locale";
 import { R } from "../../theme";
 import { usePortalOffline } from "./offline/offlineContext";
 import { haptic } from "./offline/network";
@@ -90,9 +90,9 @@ export function PortalCollectionTasks({
                     color={task.remaining > 0 ? "warning.main" : "success.main"}>
                     {task.remaining > 0
                       ? t("Falta {{remaining}} de {{amount}}", {
-                        remaining: fmtMoney(task.remaining, task.currency), amount: fmtMoney(task.amount, task.currency),
+                        remaining: formatMoney(task.remaining, task.currency), amount: formatMoney(task.amount, task.currency),
                       })
-                      : t("Cobrado {{amount}}", { amount: fmtMoney(task.collected, task.currency) })}
+                      : t("Cobrado {{amount}}", { amount: formatMoney(task.collected, task.currency) })}
                   </Typography>
                 </Box>
                 {task.notes && <Typography color="text.secondary" sx={{ fontSize: 13, mt: 0.25 }}>{task.notes}</Typography>}

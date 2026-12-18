@@ -1,7 +1,7 @@
 package com.ebim.tms.intelligence.application.documents;
 
-import com.ebim.tms.intelligence.application.AiContent;
-import com.ebim.tms.intelligence.application.ContextHash;
+import com.ebim.tms.intelligence.domain.AiContent;
+import com.ebim.tms.intelligence.domain.ContextHash;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.PayloadTooLargeException;
 import java.awt.Graphics2D;

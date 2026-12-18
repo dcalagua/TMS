@@ -21,7 +21,7 @@ import { useCompany } from "../../shared/company/CompanyContext";
 import { confirmDialog, notifyError, notifySuccess, promptDialog } from "../../lib/ui";
 import { enumLabel } from "../../lib/enums";
 import { t } from "../../lib/i18n";
-import { fmtDate, fmtDateTime, fmtDecimal } from "../../lib/locale";
+import { fmtDate, fmtDateTime, formatMoney } from "../../lib/locale";
 import { Money } from "./Money";
 import { PayableDrawer } from "./PayableDrawer";
 import { dueLabel } from "./payableUi";
@@ -295,8 +295,8 @@ function PendingTab({ companyId, canConfirm, currentUserId, onOpen, onChanged }:
   async function confirm(row: PendingPaymentRequestRow) {
     const ok = await confirmDialog({
       title: t("¿Confirmar el pago?"),
-      text: t("Se aplica el pago {{reference}} de {{amount}} {{currency}} a la factura {{invoice}}. Confirmas que el ERP lo pagó así; quien lo registró no puede confirmarlo.", {
-        reference: row.paymentReference, amount: fmtDecimal(row.amount, 2), currency: row.currency, invoice: row.invoiceNumber,
+      text: t("Se aplica el pago {{reference}} de {{amount}} a la factura {{invoice}}. Confirmas que el ERP lo pagó así; quien lo registró no puede confirmarlo.", {
+        reference: row.paymentReference, amount: formatMoney(row.amount, row.currency), invoice: row.invoiceNumber,
       }),
       confirmLabel: t("Confirmar pago"),
     });

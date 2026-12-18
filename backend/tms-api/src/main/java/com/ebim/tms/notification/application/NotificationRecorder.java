@@ -1,7 +1,7 @@
 package com.ebim.tms.notification.application;
 
+import com.ebim.tms.notification.application.port.NotificationStorePort;
 import com.ebim.tms.notification.domain.Notification;
-import com.ebim.tms.notification.infrastructure.NotificationRepository;
 import com.ebim.tms.shared.notification.NotificationPublisher;
 import com.ebim.tms.shared.notification.NotificationRequest;
 import com.ebim.tms.shared.notification.NotificationType;
@@ -43,20 +43,20 @@ public class NotificationRecorder implements NotificationPublisher {
     private static final String RAISED_METRIC = "tms.notification.raised";
     private static final String SUPPRESSED_METRIC = "tms.notification.suppressed";
 
-    private final NotificationRepository repository;
+    private final NotificationStorePort notificationStore;
     private final ObjectMapper objectMapper;
     private final MeterRegistry meterRegistry;
 
-    public NotificationRecorder(NotificationRepository repository, ObjectMapper objectMapper,
+    public NotificationRecorder(NotificationStorePort notificationStore, ObjectMapper objectMapper,
             MeterRegistry meterRegistry) {
-        this.repository = repository;
+        this.notificationStore = notificationStore;
         this.objectMapper = objectMapper;
         this.meterRegistry = meterRegistry;
     }
 
     @Override
     public void raise(CompanyScope scope, NotificationRequest request) {
-        int inserted = repository.insertIfAbsent(
+        int inserted = notificationStore.insertIfAbsent(
                 scope.companyId(),
                 request.type().name(),
                 request.severity().name(),
@@ -84,10 +84,10 @@ public class NotificationRecorder implements NotificationPublisher {
      */
     @Override
     public void resolve(CompanyScope scope, String dedupeKey, OffsetDateTime resolvedAt) {
-        repository.findByCompanyIdAndDedupeKey(scope.companyId(), dedupeKey)
+        notificationStore.findByCompanyIdAndDedupeKey(scope.companyId(), dedupeKey)
                 .ifPresent(notification -> {
                     notification.resolve(resolvedAt);
-                    repository.save(notification);
+                    notificationStore.save(notification);
                 });
     }
 

@@ -3,7 +3,7 @@ package com.ebim.tms.intelligence.application.ask;
 import com.ebim.tms.fleet.application.FleetDocumentFilter;
 import com.ebim.tms.fleet.application.FleetDocumentService;
 import com.ebim.tms.fleet.application.FleetDocumentView;
-import com.ebim.tms.intelligence.application.AiToolDefinition;
+import com.ebim.tms.intelligence.domain.AiToolDefinition;
 import com.ebim.tms.shared.api.PageQuery;
 import com.ebim.tms.shared.reference.FleetDocumentSubject;
 import com.ebim.tms.shared.security.CompanyScope;

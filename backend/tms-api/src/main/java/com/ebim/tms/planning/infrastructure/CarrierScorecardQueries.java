@@ -1,7 +1,7 @@
 package com.ebim.tms.planning.infrastructure;
 
+import com.ebim.tms.planning.application.port.CarrierScorecardQueriesPort;
 import com.ebim.tms.planning.domain.TripStatus;
-import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
@@ -37,10 +37,7 @@ import org.springframework.stereotype.Repository;
  * two screens describe the same shipments.
  */
 @Repository
-public class CarrierScorecardQueries {
-
-    /** The key of trips run by our own vehicles: a vehicle with no carrier. */
-    public static final String OWN_FLEET = "OWN_FLEET";
+public class CarrierScorecardQueries implements CarrierScorecardQueriesPort {
 
     static final String SCOPED_TRIPS = """
             WITH scoped AS (
@@ -64,16 +61,7 @@ public class CarrierScorecardQueries {
 
     // --- trips ---------------------------------------------------------------------------
 
-    /**
-     * @param carrierKey          a carrier id as text, {@value #OWN_FLEET}, or null for unattributed
-     * @param trips               not cancelled - the denominator of everything about how they ran
-     * @param departuresMeasured  trips carrying both a planned and an actual departure
-     * @param departuresLate      of those, actual strictly after planned (no grace, as the KPI report)
-     */
-    public record TripTotals(String carrierKey, long trips, long cancelled, long executed, long completed,
-            long departuresMeasured, long departuresLate) {
-    }
-
+    @Override
     public List<TripTotals> tripTotals(UUID companyId, LocalDate from, LocalDate to) {
         return jdbc.sql(SCOPED_TRIPS + """
                 SELECT carrier_key,
@@ -99,15 +87,7 @@ public class CarrierScorecardQueries {
 
     // --- stops ---------------------------------------------------------------------------
 
-    /**
-     * Whether stops were served inside their promised window, judged exactly as
-     * {@code TripStopRepository.serviceTotalsForRange} judges it: the window end resolved on the
-     * trip's date in the company's zone, compared against the recorded arrival. Measured only where a
-     * stop carries both.
-     */
-    public record StopTotals(String carrierKey, long stops, long windowsMeasured, long windowsMissed) {
-    }
-
+    @Override
     public List<StopTotals> stopTotals(UUID companyId, LocalDate from, LocalDate to, String zone) {
         return jdbc.sql(SCOPED_TRIPS + """
                 SELECT sc.carrier_key,
@@ -132,15 +112,7 @@ public class CarrierScorecardQueries {
 
     // --- deliveries ----------------------------------------------------------------------
 
-    /**
-     * Delivery outcomes recorded on the carrier's trips. {@code shortfall} is PARTIAL, REJECTED and
-     * FAILED - the customer got less than they were owed - and {@code notAttempted} stays apart, as
-     * {@code DeliveryResult} keeps it.
-     */
-    public record DeliveryTotals(String carrierKey, long recorded, long delivered, long shortfall,
-            long notAttempted) {
-    }
-
+    @Override
     public List<DeliveryTotals> deliveryTotals(UUID companyId, LocalDate from, LocalDate to) {
         return jdbc.sql(SCOPED_TRIPS + """
                 SELECT sc.carrier_key,
@@ -161,10 +133,7 @@ public class CarrierScorecardQueries {
 
     // --- exceptions ----------------------------------------------------------------------
 
-    /** Every exception raised on the carrier's trips that ran, open or resolved. */
-    public record ExceptionTotals(String carrierKey, long exceptions, long open) {
-    }
-
+    @Override
     public List<ExceptionTotals> exceptionTotals(UUID companyId, LocalDate from, LocalDate to) {
         return jdbc.sql(SCOPED_TRIPS + """
                 SELECT sc.carrier_key,
@@ -183,13 +152,7 @@ public class CarrierScorecardQueries {
 
     // --- documents (ADR-018) -------------------------------------------------------------
 
-    /**
-     * The trip documents the carrier carried (ADR-018): how many were reported delivered, and of
-     * those how many came back to the office signed ({@code returned_at}, the "cargo").
-     */
-    public record DocumentTotals(String carrierKey, long documents, long delivered, long returned) {
-    }
-
+    @Override
     public List<DocumentTotals> documentTotals(UUID companyId, LocalDate from, LocalDate to) {
         return jdbc.sql(SCOPED_TRIPS + """
                 SELECT sc.carrier_key,
@@ -210,21 +173,7 @@ public class CarrierScorecardQueries {
 
     // --- tenders -------------------------------------------------------------------------
 
-    /**
-     * Offers made to each carrier on the range's shipments, by the carrier offered.
-     *
-     * <p>A stored {@code SENT} whose deadline is already behind {@code now} is counted as expired,
-     * the reading {@code TripTender.effectiveStatus} gives: a lapse is a moment, not a write somebody
-     * still owes. Drafts and offers we withdrew ourselves are not the carrier's record and are left
-     * out of {@code offered}.
-     *
-     * @param averageResponseMinutes sent to answered, over the accepted and rejected ones carrying
-     *                               both instants; null when none did
-     */
-    public record TenderTotals(String carrierKey, long offered, long accepted, long rejected, long expired,
-            long awaiting, long timed, BigDecimal averageResponseMinutes) {
-    }
-
+    @Override
     public List<TenderTotals> tenderTotals(UUID companyId, LocalDate from, LocalDate to, OffsetDateTime now) {
         return jdbc.sql("""
                 SELECT CAST(te.carrier_id AS text) AS carrier_key,
@@ -257,10 +206,7 @@ public class CarrierScorecardQueries {
 
     // --- weight per trip, for cost per kg --------------------------------------------------
 
-    /** The kilograms assigned to one attributed trip that ran, to divide its cost by. */
-    public record TripWeight(UUID tripId, String carrierKey, BigDecimal weightKg) {
-    }
-
+    @Override
     public List<TripWeight> tripWeights(UUID companyId, LocalDate from, LocalDate to) {
         return jdbc.sql(SCOPED_TRIPS + """
                 SELECT sc.id, sc.carrier_key, COALESCE(SUM(a.assigned_weight_kg), 0) AS weight_kg
@@ -279,25 +225,15 @@ public class CarrierScorecardQueries {
 
     // --- drill-down ----------------------------------------------------------------------
 
-    /**
-     * One trip of one carrier, with the figures the scorecard counted for it, so a percentage can be
-     * checked against the rows it came from.
-     *
-     * @param departureLate null when the departure was not measured
-     */
-    public record TripRow(UUID tripId, String shipmentNumber, LocalDate planningDate, TripStatus status,
-            OffsetDateTime plannedDepartureAt, OffsetDateTime actualDepartureAt, Boolean departureLate,
-            long stops, long windowsMeasured, long windowsMissed, long deliveriesRecorded,
-            long deliveriesDelivered, long deliveriesShort, long exceptions) {
-    }
-
     /** How many trips the drill-down has in all, cancelled included, before the page cap. */
+    @Override
     public long countTrips(UUID companyId, LocalDate from, LocalDate to, String carrierKey) {
         return jdbc.sql(SCOPED_TRIPS + "SELECT COUNT(*) FROM scoped WHERE carrier_key = :carrierKey")
                 .param("companyId", companyId).param("from", from).param("to", to).param("carrierKey", carrierKey)
                 .query(Long.class).single();
     }
 
+    @Override
     public List<TripRow> trips(UUID companyId, LocalDate from, LocalDate to, String carrierKey, String zone,
             int limit) {
         return jdbc.sql(SCOPED_TRIPS + """

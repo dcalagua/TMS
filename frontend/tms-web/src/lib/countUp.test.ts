@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { easeOutCubic, formatFigure, parseFigure } from "./countUp";
-import { fmtMoney, fmtPercent, fmtQuantity } from "./locale";
+import { formatMoney, fmtPercent, fmtQuantity } from "./locale";
 
 const ES = "es-ES";
 
@@ -20,7 +20,7 @@ describe("countUp", () => {
   });
 
   it("los pasos intermedios se leen igual que la cifra final", () => {
-    for (const text of [fmtQuantity(12345), fmtPercent(66.7, 1), fmtMoney(6398.99, "PEN")]) {
+    for (const text of [fmtQuantity(12345), fmtPercent(66.7, 1), formatMoney(6398.99, "PEN")]) {
       const figure = parseFigure(text, ES);
       expect(figure).not.toBeNull();
       expect(formatFigure(figure!, figure!.value, ES)).toBe(text);

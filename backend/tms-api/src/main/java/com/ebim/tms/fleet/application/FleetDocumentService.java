@@ -1,13 +1,12 @@
 package com.ebim.tms.fleet.application;
 
+import com.ebim.tms.fleet.application.port.DriverStorePort;
+import com.ebim.tms.fleet.application.port.FleetDocumentStorePort;
+import com.ebim.tms.fleet.application.port.VehicleStorePort;
 import com.ebim.tms.fleet.domain.Driver;
 import com.ebim.tms.fleet.domain.FleetComplianceEvaluator.Rule;
 import com.ebim.tms.fleet.domain.FleetDocument;
 import com.ebim.tms.fleet.domain.Vehicle;
-import com.ebim.tms.fleet.infrastructure.DriverRepository;
-import com.ebim.tms.fleet.infrastructure.FleetDocumentRepository;
-import com.ebim.tms.fleet.infrastructure.FleetDocumentSpecifications;
-import com.ebim.tms.fleet.infrastructure.VehicleRepository;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.PageQuery;
 import com.ebim.tms.shared.api.PageResponse;
@@ -27,10 +26,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -44,19 +39,19 @@ public class FleetDocumentService {
     private static final Set<String> SORTABLE_PROPERTIES =
             Set.of("expiresOn", "issuedOn", "documentType", "subjectType", "createdAt", "updatedAt");
 
-    private final FleetDocumentRepository documentRepository;
-    private final VehicleRepository vehicleRepository;
-    private final DriverRepository driverRepository;
+    private final FleetDocumentStorePort documentStore;
+    private final VehicleStorePort vehicleStore;
+    private final DriverStorePort driverStore;
     private final FleetComplianceService complianceService;
     private final AuditActorProvider auditActorProvider;
     private final AuditRecorder auditRecorder;
 
-    public FleetDocumentService(FleetDocumentRepository documentRepository, VehicleRepository vehicleRepository,
-            DriverRepository driverRepository, FleetComplianceService complianceService,
+    public FleetDocumentService(FleetDocumentStorePort documentStore, VehicleStorePort vehicleStore,
+            DriverStorePort driverStore, FleetComplianceService complianceService,
             AuditActorProvider auditActorProvider, AuditRecorder auditRecorder) {
-        this.documentRepository = documentRepository;
-        this.vehicleRepository = vehicleRepository;
-        this.driverRepository = driverRepository;
+        this.documentStore = documentStore;
+        this.vehicleStore = vehicleStore;
+        this.driverStore = driverStore;
         this.complianceService = complianceService;
         this.auditActorProvider = auditActorProvider;
         this.auditRecorder = auditRecorder;
@@ -71,12 +66,10 @@ public class FleetDocumentService {
         UUID companyId = scope.companyId();
         LocalDate today = scope.today();
         int alertDays = complianceService.alertDaysOf(companyId);
-        Page<FleetDocument> page = documentRepository.findAll(
-                FleetDocumentSpecifications.matching(companyId, filter.subjectType(), filter.vehicleId(),
-                        filter.driverId(), filter.documentType(), filter.status(), today, alertDays, filter.active()),
-                toPageable(pageQuery));
-        return new PageResponse<>(views(companyId, page.getContent(), today, alertDays), pageQuery.pageNumber(),
-                pageQuery.pageSize(), page.getTotalElements());
+        PageResponse<FleetDocument> page = documentStore.findPage(companyId, filter, today, alertDays,
+                order(pageQuery), pageQuery.pageNumber(), pageQuery.pageSize());
+        return new PageResponse<>(views(companyId, page.content(), today, alertDays), pageQuery.pageNumber(),
+                pageQuery.pageSize(), page.totalElements());
     }
 
     @Transactional(readOnly = true)
@@ -90,7 +83,7 @@ public class FleetDocumentService {
         requireDates(request);
         requireSubject(scope, request.subjectType(), request.subjectId());
         UUID actorId = auditActorProvider.requireAppUserId();
-        FleetDocument document = documentRepository.saveAndFlush(new FleetDocument(scope.companyId(),
+        FleetDocument document = documentStore.saveAndFlush(new FleetDocument(scope.companyId(),
                 request.subjectType(), request.subjectId(), request.documentType(), trim(request.documentNumber()),
                 trim(request.issuer()), request.issuedOn(), request.expiresOn(), trim(request.notes()), actorId));
         audit(scope, document, AuditAction.CREATE);
@@ -108,7 +101,7 @@ public class FleetDocumentService {
         requireDates(request);
         document.applyChanges(request.documentType(), trim(request.documentNumber()), trim(request.issuer()),
                 request.issuedOn(), request.expiresOn(), trim(request.notes()), auditActorProvider.requireAppUserId());
-        FleetDocument saved = documentRepository.saveAndFlush(document);
+        FleetDocument saved = documentStore.saveAndFlush(document);
         audit(scope, saved, AuditAction.UPDATE);
         return single(scope, saved);
     }
@@ -117,7 +110,7 @@ public class FleetDocumentService {
     public FleetDocumentView activate(CompanyScope scope, UUID id) {
         FleetDocument document = find(scope, id);
         document.activate(auditActorProvider.requireAppUserId());
-        FleetDocument saved = documentRepository.saveAndFlush(document);
+        FleetDocument saved = documentStore.saveAndFlush(document);
         audit(scope, saved, AuditAction.ACTIVATE);
         return single(scope, saved);
     }
@@ -126,7 +119,7 @@ public class FleetDocumentService {
     public FleetDocumentView deactivate(CompanyScope scope, UUID id) {
         FleetDocument document = find(scope, id);
         document.deactivate(auditActorProvider.requireAppUserId());
-        FleetDocument saved = documentRepository.saveAndFlush(document);
+        FleetDocument saved = documentStore.saveAndFlush(document);
         audit(scope, saved, AuditAction.DEACTIVATE);
         return single(scope, saved);
     }
@@ -134,7 +127,7 @@ public class FleetDocumentService {
     // ------------------------------------------------------------------ internals
 
     private FleetDocument find(CompanyScope scope, UUID id) {
-        return documentRepository.findByIdAndCompanyId(id, scope.companyId())
+        return documentStore.findByIdAndCompanyId(id, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Fleet document not found."));
     }
 
@@ -155,10 +148,10 @@ public class FleetDocumentService {
         Set<UUID> driverIds = documents.stream().map(FleetDocument::driverId).filter(java.util.Objects::nonNull)
                 .collect(Collectors.toSet());
         Map<UUID, Vehicle> vehicles = vehicleIds.isEmpty() ? Map.of()
-                : vehicleRepository.findByIdInAndCompanyId(vehicleIds, companyId).stream()
+                : vehicleStore.findByIdInAndCompanyId(vehicleIds, companyId).stream()
                         .collect(Collectors.toMap(Vehicle::id, Function.identity()));
         Map<UUID, Driver> drivers = driverIds.isEmpty() ? Map.of()
-                : driverRepository.findByIdInAndCompanyId(driverIds, companyId).stream()
+                : driverStore.findByIdInAndCompanyId(driverIds, companyId).stream()
                         .collect(Collectors.toMap(Driver::id, Function.identity()));
         return documents.stream().map(document -> {
             String code;
@@ -178,8 +171,8 @@ public class FleetDocumentService {
 
     private void requireSubject(CompanyScope scope, FleetDocumentSubject subject, UUID subjectId) {
         boolean exists = subject == FleetDocumentSubject.VEHICLE
-                ? vehicleRepository.findByIdAndCompanyId(subjectId, scope.companyId()).isPresent()
-                : driverRepository.findByIdAndCompanyId(subjectId, scope.companyId()).isPresent();
+                ? vehicleStore.findByIdAndCompanyId(subjectId, scope.companyId()).isPresent()
+                : driverStore.findByIdAndCompanyId(subjectId, scope.companyId()).isPresent();
         if (!exists) {
             throw new InvalidRequestException("subjectId does not reference a "
                     + (subject == FleetDocumentSubject.VEHICLE ? "vehicle" : "driver") + " of this company.");
@@ -217,15 +210,18 @@ public class FleetDocumentService {
         return value == null || value.isBlank() ? null : value.trim();
     }
 
-    private static Pageable toPageable(PageQuery pageQuery) {
+    /**
+     * The requested order, from the sortable properties only; by expiresOn, documentType, id when none
+     * was asked for.
+     */
+    private static List<PageQuery.SortTerm> order(PageQuery pageQuery) {
         List<PageQuery.SortTerm> terms = pageQuery.sortTerms(SORTABLE_PROPERTIES);
-        Sort sort = terms.isEmpty()
-                // PostgreSQL puts nulls last on an ascending sort: an undated paper sorts after every dated one.
-                ? Sort.by(Sort.Order.asc("expiresOn"), Sort.Order.asc("documentType"), Sort.Order.asc("id"))
-                : Sort.by(terms.stream()
-                        .map(term -> new Sort.Order(
-                                term.descending() ? Sort.Direction.DESC : Sort.Direction.ASC, term.property()))
-                        .toList());
-        return PageRequest.of(pageQuery.pageNumber(), pageQuery.pageSize(), sort);
+        // PostgreSQL puts nulls last on an ascending sort: an undated paper sorts after every dated one.
+        return terms.isEmpty()
+                ? List.of(
+                        new PageQuery.SortTerm("expiresOn", false),
+                        new PageQuery.SortTerm("documentType", false),
+                        new PageQuery.SortTerm("id", false))
+                : terms;
     }
 }

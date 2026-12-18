@@ -19,7 +19,7 @@ import { useCompany } from "../../shared/company/CompanyContext";
 import { notifySuccess } from "../../lib/ui";
 import { enumLabel } from "../../lib/enums";
 import { t } from "../../lib/i18n";
-import { fmtDate, fmtDecimal, fmtQuantity } from "../../lib/locale";
+import { fmtDate, fmtQuantity, formatMoney } from "../../lib/locale";
 import { Money } from "../settlement/Money";
 import { ClaimDetailDrawer } from "./ClaimDetailDrawer";
 import { ClaimFormDrawer, type ClaimFormMode } from "./ClaimFormDrawer";
@@ -201,11 +201,11 @@ export function ClaimsPage() {
           icon={<ReceiptLongRounded />} color="success.main" title={t("Por recuperar")} loading={overviewQuery.isPending}
           value={fmtQuantity(overview?.awaitingRecovery ?? 0)}
           sub={(overview?.currencies ?? []).filter((c) => c.acceptedPending > 0)
-            .map((c) => `${fmtDecimal(c.acceptedPending, 2)} ${c.currency}`).join(" · ") || t("Nada aceptado pendiente")}
+            .map((c) => formatMoney(c.acceptedPending, c.currency)).join(" · ") || t("Nada aceptado pendiente")}
         />
         <KpiCard
           icon={<GavelRounded />} color="warning.main" title={t("Importe reclamado activo")} loading={overviewQuery.isPending}
-          value={(overview?.currencies ?? []).map((c) => `${fmtDecimal(c.claimedAmount, 2)} ${c.currency}`).join(" · ") || "—"}
+          value={(overview?.currencies ?? []).map((c) => formatMoney(c.claimedAmount, c.currency)).join(" · ") || "—"}
           sub={t("Cada moneda va aparte")}
         />
         <KpiCard

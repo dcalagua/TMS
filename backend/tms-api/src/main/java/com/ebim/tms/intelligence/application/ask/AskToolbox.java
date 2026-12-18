@@ -1,7 +1,7 @@
 package com.ebim.tms.intelligence.application.ask;
 
-import com.ebim.tms.intelligence.application.AiToolCall;
-import com.ebim.tms.intelligence.application.AiToolResult;
+import com.ebim.tms.intelligence.domain.AiToolCall;
+import com.ebim.tms.intelligence.domain.AiToolResult;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ProblemTypedException;
 import com.ebim.tms.shared.security.CompanyScope;

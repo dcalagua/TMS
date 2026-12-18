@@ -1,6 +1,6 @@
 package com.ebim.tms.iam.application;
 
-import com.ebim.tms.iam.infrastructure.JdbcOrderRedeliverySettingsAdapter;
+import com.ebim.tms.iam.application.port.OrderRedeliverySettingsStorePort;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.audit.AuditAction;
 import com.ebim.tms.shared.audit.AuditActorProvider;
@@ -20,11 +20,11 @@ public class OrderRedeliverySettingsService {
     public record OrderRedeliverySettingsView(RedeliveryMode redeliveryMode) {
     }
 
-    private final JdbcOrderRedeliverySettingsAdapter settings;
+    private final OrderRedeliverySettingsStorePort settings;
     private final AuditActorProvider actors;
     private final AuditRecorder audit;
 
-    public OrderRedeliverySettingsService(JdbcOrderRedeliverySettingsAdapter settings, AuditActorProvider actors,
+    public OrderRedeliverySettingsService(OrderRedeliverySettingsStorePort settings, AuditActorProvider actors,
             AuditRecorder audit) {
         this.settings = settings;
         this.actors = actors;

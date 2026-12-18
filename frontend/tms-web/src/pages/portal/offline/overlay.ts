@@ -3,6 +3,7 @@ import type {
   PortalTripDetail,
 } from "../../../shared/api/portalApi";
 import { STOP_TRANSITION_TARGET } from "../../../shared/api/portalApi";
+import { addMoney, subtractMoney } from "../../../lib/decimal";
 import type { StopExecutionStatus } from "../../../shared/api/planningApi";
 import {
   byCreatedAt, isDocumentEntry, isDriverEntry, isPositionEntry, type DocumentOutboxEntry, type ExecutionOutboxEntry, type OutboxEntry,
@@ -242,13 +243,14 @@ function withQueuedCollection(cod: PortalCashOnDelivery | null | undefined, inpu
   entryId: string, reportedAt: string): PortalCashOnDelivery | null | undefined {
   if (!cod || !input) return cod;
   const money = input.method !== "CREDIT";
-  const paid = cod.paid + (money ? input.amount : 0);
-  const onCredit = cod.onCredit + (money ? 0 : input.amount);
+  // En decimal exacto (F-10): lo que el conductor ve que falta no puede arrastrar 0,30000000000000004.
+  const paid = money ? addMoney(cod.paid, input.amount) : cod.paid;
+  const onCredit = money ? cod.onCredit : addMoney(cod.onCredit, input.amount);
   return {
     ...cod,
     paid,
     onCredit,
-    remaining: Math.max(0, Math.round((cod.amount - paid - onCredit) * 100) / 100),
+    remaining: Math.max(0, subtractMoney(subtractMoney(cod.amount, paid), onCredit)),
     collections: [...cod.collections, {
       id: `pending-${entryId}`, kind: "COLLECTION", method: input.method, amount: input.amount,
       reference: input.reference ?? null, collectedAt: input.collectedAt ?? reportedAt,
@@ -260,8 +262,8 @@ function withQueuedCollection(cod: PortalCashOnDelivery | null | undefined, inpu
 /** V98: lo mismo para una tarea de cobro sin entrega. */
 function withQueuedTaskCollection(task: PortalCollectionTask, input: PortalCollectionInput, entryId: string,
   reportedAt: string): PortalCollectionTask {
-  const collected = Math.round((task.collected + input.amount) * 100) / 100;
-  const remaining = Math.max(0, Math.round((task.remaining - input.amount) * 100) / 100);
+  const collected = addMoney(task.collected, input.amount);
+  const remaining = Math.max(0, subtractMoney(task.remaining, input.amount));
   return {
     ...task,
     collected,

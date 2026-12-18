@@ -17,9 +17,10 @@ body, one standard response.
 
 ## Decision
 
-1. **Hosted in the existing backend**, in the `iam` module (`com.ebim.tms.iam.provisioning`),
-   because what it writes - organization, company, profile, membership - is identity and tenancy,
-   which `iam` owns. No new service, no Edge Function (ADR-001 keeps business writes in Java).
+1. **Hosted in the existing backend**, in the `iam` module (`com.ebim.tms.iam.<layer>.provisioning`
+   since ADR-048 section 9), because what it writes - organization, company, profile, membership - is
+   identity and tenancy, which `iam` owns. No new service, no Edge Function (ADR-001 keeps business writes
+   in Java).
 2. **A third security chain** for `/internal/platform-provisioning/**`, beside the user chain and
    the partner-integration chain, with the same separation argument `IntegrationSecurityConfig`
    makes: no credential of one surface is accepted by another. Scopes are enforced structurally in

@@ -10,9 +10,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.ebim.tms.database.DockerAvailability;
 import com.ebim.tms.database.PostgresTestDatabase;
-import com.ebim.tms.integration.connector.application.OdooPollService;
-import com.ebim.tms.integration.connector.domain.WebhookSignature;
-import com.ebim.tms.integration.connector.security.OrderConnectorWebhookSecurityConfig;
+import com.ebim.tms.integration.api.security.OrderConnectorWebhookSecurityConfig;
+import com.ebim.tms.integration.application.connector.OdooPollService;
+import com.ebim.tms.integration.domain.connector.WebhookSignature;
 import com.ebim.tms.shared.api.ApiHeaders;
 import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.security.TenantOperationGate;

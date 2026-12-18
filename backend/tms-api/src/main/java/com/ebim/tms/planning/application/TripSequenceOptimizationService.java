@@ -8,6 +8,8 @@ import com.ebim.tms.planning.application.optimization.RouteOptimizationPropertie
 import com.ebim.tms.planning.application.optimization.RouteSequenceOptimizer;
 import com.ebim.tms.planning.application.optimization.VrpProblem;
 import com.ebim.tms.planning.application.optimization.VrpSolution;
+import com.ebim.tms.planning.application.port.PlanningRunStorePort;
+import com.ebim.tms.planning.application.port.TripStorePort;
 import com.ebim.tms.planning.domain.EtaSource;
 import com.ebim.tms.planning.domain.PlanningRun;
 import com.ebim.tms.planning.domain.ShipmentEventType;
@@ -16,8 +18,6 @@ import com.ebim.tms.planning.domain.StopScheduleEngine;
 import com.ebim.tms.planning.domain.Trip;
 import com.ebim.tms.planning.domain.TripStatus;
 import com.ebim.tms.planning.domain.TripStop;
-import com.ebim.tms.planning.infrastructure.PlanningRunRepository;
-import com.ebim.tms.planning.infrastructure.TripRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
@@ -91,8 +91,8 @@ public class TripSequenceOptimizationService {
 
     private static final String MANUAL = "MANUAL";
 
-    private final TripRepository tripRepository;
-    private final PlanningRunRepository planningRunRepository;
+    private final TripStorePort tripStore;
+    private final PlanningRunStorePort planningRunStore;
     private final RoutingPort routingPort;
     private final StopServicePort stopServicePort;
     private final LocationTimeZonePort timeZonePort;
@@ -108,8 +108,8 @@ public class TripSequenceOptimizationService {
     /** V88 (ADR-039): a new order on a trip the driver already sees rings their phone. */
     private final DriverPushTrigger driverPush;
 
-    public TripSequenceOptimizationService(TripRepository tripRepository,
-            PlanningRunRepository planningRunRepository, RoutingPort routingPort, StopServicePort stopServicePort,
+    public TripSequenceOptimizationService(TripStorePort tripStore,
+            PlanningRunStorePort planningRunStore, RoutingPort routingPort, StopServicePort stopServicePort,
             LocationTimeZonePort timeZonePort, OriginLookupPort originLookupPort,
             DestinationLookupPort destinationLookupPort, RouteSequenceOptimizer optimizer,
             RouteOptimizationProperties properties, StopEtaService stopEtaService, TripService tripService,
@@ -117,8 +117,8 @@ public class TripSequenceOptimizationService {
             DriverPushTrigger driverPush) {
         this.driverPush = driverPush;
         this.events = events;
-        this.tripRepository = tripRepository;
-        this.planningRunRepository = planningRunRepository;
+        this.tripStore = tripStore;
+        this.planningRunStore = planningRunStore;
         this.routingPort = routingPort;
         this.stopServicePort = stopServicePort;
         this.timeZonePort = timeZonePort;
@@ -165,7 +165,7 @@ public class TripSequenceOptimizationService {
         // FOR UPDATE, not ForAssignment: that one increments the version on load, and the caller's
         // version must be compared against the persisted one first (TripService.updateVehicle's rule).
         // The sequence columns this writes dirty the row, so the version still moves on save.
-        Trip trip = tripRepository.findByIdAndCompanyIdForUpdate(tripId, scope.companyId())
+        Trip trip = tripStore.findByIdAndCompanyIdForUpdate(tripId, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Trip " + tripId + " was not found."));
         if (!RESEQUENCEABLE.contains(trip.status())) {
             throw new ConflictException("Shipment " + trip.shipmentNumber() + " is " + trip.status()
@@ -185,7 +185,7 @@ public class TripSequenceOptimizationService {
         trip.resequence(request.destinationIds(), source, before.distanceKm(), after.distanceKm(),
                 OffsetDateTime.now(), actorId);
         try {
-            tripRepository.saveAndFlush(trip);
+            tripStore.saveAndFlush(trip);
         } catch (ObjectOptimisticLockingFailureException raced) {
             throw new ConflictException("This trip was changed by someone else since it was loaded. Reload and try again.");
         }
@@ -292,7 +292,7 @@ public class TripSequenceOptimizationService {
      * places - asked of {@link RoutingPort} once, as one matrix.
      */
     private Context context(CompanyScope scope, Trip trip) {
-        UUID originId = planningRunRepository.findByIdAndCompanyId(trip.planningRunId(), scope.companyId())
+        UUID originId = planningRunStore.findByIdAndCompanyId(trip.planningRunId(), scope.companyId())
                 .map(PlanningRun::originId).orElse(null);
         Set<UUID> destinationIds = trip.stops().stream().map(TripStop::destinationId)
                 .collect(Collectors.toCollection(LinkedHashSet::new));
@@ -448,7 +448,7 @@ public class TripSequenceOptimizationService {
     // --- helpers ---------------------------------------------------------------------------
 
     private Trip requireTrip(CompanyScope scope, UUID tripId) {
-        return tripRepository.findByIdAndCompanyId(tripId, scope.companyId())
+        return tripStore.findByIdAndCompanyId(tripId, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Trip " + tripId + " was not found."));
     }
 

@@ -1,16 +1,16 @@
 package com.ebim.tms.intelligence.evals;
 
-import com.ebim.tms.intelligence.application.AiAssistPort;
-import com.ebim.tms.intelligence.application.AiAvailability;
-import com.ebim.tms.intelligence.application.AiContent;
 import com.ebim.tms.intelligence.application.AiConversationRequest;
-import com.ebim.tms.intelligence.application.AiMessage;
-import com.ebim.tms.intelligence.application.AiOutcome;
-import com.ebim.tms.intelligence.application.AiRequest;
-import com.ebim.tms.intelligence.application.AiResult;
-import com.ebim.tms.intelligence.application.AiToolCall;
-import com.ebim.tms.intelligence.application.AiToolResult;
-import com.ebim.tms.intelligence.application.AiTurn;
+import com.ebim.tms.intelligence.application.port.AiAssistPort;
+import com.ebim.tms.intelligence.domain.AiAvailability;
+import com.ebim.tms.intelligence.domain.AiContent;
+import com.ebim.tms.intelligence.domain.AiMessage;
+import com.ebim.tms.intelligence.domain.AiOutcome;
+import com.ebim.tms.intelligence.domain.AiRequest;
+import com.ebim.tms.intelligence.domain.AiResult;
+import com.ebim.tms.intelligence.domain.AiToolCall;
+import com.ebim.tms.intelligence.domain.AiToolResult;
+import com.ebim.tms.intelligence.domain.AiTurn;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;

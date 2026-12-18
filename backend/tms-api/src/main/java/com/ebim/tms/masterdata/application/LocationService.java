@@ -1,10 +1,9 @@
 package com.ebim.tms.masterdata.application;
 
+import com.ebim.tms.masterdata.application.port.LocationStorePort;
+import com.ebim.tms.masterdata.application.port.ZoneStorePort;
 import com.ebim.tms.masterdata.domain.Location;
 import com.ebim.tms.masterdata.domain.Zone;
-import com.ebim.tms.masterdata.infrastructure.LocationRepository;
-import com.ebim.tms.masterdata.infrastructure.LocationSpecifications;
-import com.ebim.tms.masterdata.infrastructure.ZoneRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.PageQuery;
@@ -17,8 +16,8 @@ import com.ebim.tms.shared.audit.AuditRecorder;
 import com.ebim.tms.shared.security.CompanyScope;
 import java.math.BigDecimal;
 import java.time.Clock;
-import java.time.OffsetDateTime;
 import java.time.DateTimeException;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.List;
@@ -29,10 +28,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -58,16 +53,16 @@ public class LocationService {
     private static final Set<String> SORTABLE_PROPERTIES =
             Set.of("code", "name", "type", "active", "createdAt", "updatedAt");
 
-    private final LocationRepository locationRepository;
-    private final ZoneRepository zoneRepository;
+    private final LocationStorePort locationStore;
+    private final ZoneStorePort zoneStore;
     private final AuditActorProvider auditActorProvider;
     private final AuditRecorder auditRecorder;
     private final Clock clock;
 
-    public LocationService(LocationRepository locationRepository, ZoneRepository zoneRepository,
+    public LocationService(LocationStorePort locationStore, ZoneStorePort zoneStore,
             AuditActorProvider auditActorProvider, AuditRecorder auditRecorder, Clock clock) {
-        this.locationRepository = locationRepository;
-        this.zoneRepository = zoneRepository;
+        this.locationStore = locationStore;
+        this.zoneStore = zoneStore;
         this.auditActorProvider = auditActorProvider;
         this.auditRecorder = auditRecorder;
         this.clock = clock;
@@ -75,15 +70,14 @@ public class LocationService {
 
     @Transactional(readOnly = true)
     public PageResponse<LocationView> list(CompanyScope scope, LocationFilter filter, PageQuery pageQuery) {
-        var specification = LocationSpecifications.matching(scope.companyId(), filter.search(), filter.type(),
-                filter.role(), filter.zoneId(), filter.active());
-        Page<Location> page = locationRepository.findAll(specification, toPageable(pageQuery));
+        PageResponse<Location> page = locationStore.findPage(scope.companyId(), filter, order(pageQuery),
+                pageQuery.pageNumber(), pageQuery.pageSize());
 
-        Map<UUID, Zone> zonesById = loadZones(scope, page.getContent());
-        List<LocationView> content = page.getContent().stream()
+        Map<UUID, Zone> zonesById = loadZones(scope, page.content());
+        List<LocationView> content = page.content().stream()
                 .map(location -> LocationView.from(location, zonesById.get(location.zoneId())))
                 .toList();
-        return new PageResponse<>(content, pageQuery.pageNumber(), pageQuery.pageSize(), page.getTotalElements());
+        return new PageResponse<>(content, pageQuery.pageNumber(), pageQuery.pageSize(), page.totalElements());
     }
 
     @Transactional(readOnly = true)
@@ -99,7 +93,7 @@ public class LocationService {
         validateTimeZone(request.timeZone());
         ExternalIdentity identity = validateExternalIdentity(request);
         Zone zone = requireZoneInScope(scope, request.zoneId());
-        if (locationRepository.existsByCompanyIdAndCode(scope.companyId(), code)) {
+        if (locationStore.existsByCompanyIdAndCode(scope.companyId(), code)) {
             throw duplicateCode(code);
         }
         requireExternalIdentityIsFree(scope, identity, null);
@@ -130,7 +124,7 @@ public class LocationService {
         validateTimeZone(request.timeZone());
         ExternalIdentity identity = validateExternalIdentity(request);
         Zone zone = requireZoneInScope(scope, request.zoneId());
-        if (locationRepository.existsByCompanyIdAndCodeAndIdNot(scope.companyId(), code, id)) {
+        if (locationStore.existsByCompanyIdAndCodeAndIdNot(scope.companyId(), code, id)) {
             throw duplicateCode(code);
         }
         requireExternalIdentityIsFree(scope, identity, id);
@@ -174,7 +168,7 @@ public class LocationService {
         }
         UUID actorId = auditActorProvider.writerAppUserId();
         location.setGeofence(radiusMetres, actorId);
-        Location saved = locationRepository.save(location);
+        Location saved = locationStore.save(location);
         auditRecorder.record(scope, AuditAggregateType.LOCATION, saved.id(), AuditAction.UPDATE,
                 Map.of("code", saved.code(), "geofenceRadiusM", String.valueOf(radiusMetres)));
         return LocationView.from(saved, requireZoneInScope(scope, saved.zoneId()));
@@ -204,7 +198,7 @@ public class LocationService {
         } else {
             location.deactivate(actorId);
         }
-        Location saved = locationRepository.saveAndFlush(location);
+        Location saved = locationStore.saveAndFlush(location);
         auditRecorder.record(scope, AuditAggregateType.LOCATION, saved.id(),
                 active ? AuditAction.ACTIVATE : AuditAction.DEACTIVATE, Map.of("code", saved.code()));
         return LocationView.from(saved, resolveZone(scope, saved.zoneId()));
@@ -224,7 +218,7 @@ public class LocationService {
     }
 
     private Location find(CompanyScope scope, UUID id) {
-        return locationRepository.findByIdAndCompanyId(id, scope.companyId())
+        return locationStore.findByIdAndCompanyId(id, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Location not found."));
     }
 
@@ -233,12 +227,12 @@ public class LocationService {
         if (zoneId == null) {
             return null;
         }
-        return zoneRepository.findByIdAndCompanyId(zoneId, scope.companyId())
+        return zoneStore.findByIdAndCompanyId(zoneId, scope.companyId())
                 .orElseThrow(() -> new InvalidRequestException("zoneId does not reference a zone in this company."));
     }
 
     private Zone resolveZone(CompanyScope scope, UUID zoneId) {
-        return zoneId == null ? null : zoneRepository.findByIdAndCompanyId(zoneId, scope.companyId()).orElse(null);
+        return zoneId == null ? null : zoneStore.findByIdAndCompanyId(zoneId, scope.companyId()).orElse(null);
     }
 
     /** One batched lookup per page instead of one query per row. */
@@ -251,7 +245,7 @@ public class LocationService {
         if (zoneIds.isEmpty()) {
             return byId;
         }
-        for (Zone zone : zoneRepository.findAllById(zoneIds)) {
+        for (Zone zone : zoneStore.findAllById(zoneIds)) {
             if (zone.companyId().equals(scope.companyId())) {
                 byId.put(zone.id(), zone);
             }
@@ -282,9 +276,9 @@ public class LocationService {
             return;
         }
         boolean taken = selfId == null
-                ? locationRepository.existsByCompanyIdAndExternalSystemAndExternalReference(
+                ? locationStore.existsByCompanyIdAndExternalSystemAndExternalReference(
                         scope.companyId(), identity.system(), identity.reference())
-                : locationRepository.existsByCompanyIdAndExternalSystemAndExternalReferenceAndIdNot(
+                : locationStore.existsByCompanyIdAndExternalSystemAndExternalReferenceAndIdNot(
                         scope.companyId(), identity.system(), identity.reference(), selfId);
         if (taken) {
             throw new ConflictException("A location with external reference '" + identity.reference()
@@ -295,7 +289,7 @@ public class LocationService {
     /** Saves and translates a race with a concurrent duplicate write into the same conflict a pre-check would give. */
     private Location saveOrConflict(Location location, String code) {
         try {
-            return locationRepository.saveAndFlush(location);
+            return locationStore.saveAndFlush(location);
         } catch (DataIntegrityViolationException raced) {
             throw duplicateCode(code);
         }
@@ -338,14 +332,9 @@ public class LocationService {
         }
     }
 
-    private static Pageable toPageable(PageQuery pageQuery) {
+    /** The requested order (sortable properties only); by code when none was asked for. */
+    private static List<PageQuery.SortTerm> order(PageQuery pageQuery) {
         List<PageQuery.SortTerm> terms = pageQuery.sortTerms(SORTABLE_PROPERTIES);
-        Sort sort = terms.isEmpty()
-                ? Sort.by(Sort.Direction.ASC, "code")
-                : Sort.by(terms.stream()
-                        .map(term -> new Sort.Order(
-                                term.descending() ? Sort.Direction.DESC : Sort.Direction.ASC, term.property()))
-                        .toList());
-        return PageRequest.of(pageQuery.pageNumber(), pageQuery.pageSize(), sort);
+        return terms.isEmpty() ? List.of(new PageQuery.SortTerm("code", false)) : terms;
     }
 }

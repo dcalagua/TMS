@@ -7,7 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.ebim.tms.database.DockerAvailability;
 import com.ebim.tms.database.PostgresTestDatabase;
-import com.ebim.tms.iam.application.AuthLinkIssuer;
+import com.ebim.tms.iam.application.port.AuthLinkIssuer;
 import com.ebim.tms.shared.api.ApiHeaders;
 import com.ebim.tms.shared.reference.TemplateEmailPort;
 import com.ebim.tms.shared.security.TestJwts;

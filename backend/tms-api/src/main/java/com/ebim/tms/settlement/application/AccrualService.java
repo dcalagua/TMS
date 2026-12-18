@@ -1,19 +1,19 @@
 package com.ebim.tms.settlement.application;
 
+import com.ebim.tms.settlement.application.port.AccrualReportQueriesPort;
+import com.ebim.tms.settlement.application.port.CarrierInvoiceStorePort;
+import com.ebim.tms.settlement.application.port.FreightAccrualEntryStorePort;
+import com.ebim.tms.settlement.application.port.FreightAccrualStorePort;
 import com.ebim.tms.settlement.domain.AccrualBasis;
 import com.ebim.tms.settlement.domain.AccrualEntryType;
 import com.ebim.tms.settlement.domain.AccrualSourceType;
 import com.ebim.tms.settlement.domain.AccrualStatus;
 import com.ebim.tms.settlement.domain.CarrierInvoice;
-import com.ebim.tms.settlement.domain.tax.DocumentKind;
 import com.ebim.tms.settlement.domain.CarrierInvoiceLine;
 import com.ebim.tms.settlement.domain.FreightAccrual;
 import com.ebim.tms.settlement.domain.FreightAccrualEntry;
 import com.ebim.tms.settlement.domain.InvoiceStatus;
-import com.ebim.tms.settlement.infrastructure.AccrualReportQueries;
-import com.ebim.tms.settlement.infrastructure.CarrierInvoiceRepository;
-import com.ebim.tms.settlement.infrastructure.FreightAccrualEntryRepository;
-import com.ebim.tms.settlement.infrastructure.FreightAccrualRepository;
+import com.ebim.tms.settlement.domain.tax.DocumentKind;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.PageQuery;
@@ -46,10 +46,6 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -89,23 +85,27 @@ public class AccrualService {
 
     private static final int PAGE = 200;
 
-    private final FreightAccrualRepository accrualRepository;
-    private final FreightAccrualEntryRepository entryRepository;
-    private final CarrierInvoiceRepository invoiceRepository;
-    private final AccrualReportQueries reportQueries;
+    /** The accrual list's order: the latest service day first, then the newest. */
+    private static final List<PageQuery.SortTerm> NEWEST_SERVICE_FIRST =
+            List.of(new PageQuery.SortTerm("serviceDate", true), new PageQuery.SortTerm("createdAt", true));
+
+    private final FreightAccrualStorePort accrualStore;
+    private final FreightAccrualEntryStorePort entryStore;
+    private final CarrierInvoiceStorePort invoiceStore;
+    private final AccrualReportQueriesPort reportQueries;
     private final AccruableTripLookupPort tripLookupPort;
     private final TripCostLookupPort tripCostLookupPort;
     private final CarrierLookupPort carrierLookupPort;
     private final AuditRecorder auditRecorder;
     private final Clock clock;
 
-    public AccrualService(FreightAccrualRepository accrualRepository, FreightAccrualEntryRepository entryRepository,
-            CarrierInvoiceRepository invoiceRepository, AccrualReportQueries reportQueries,
+    public AccrualService(FreightAccrualStorePort accrualStore, FreightAccrualEntryStorePort entryStore,
+            CarrierInvoiceStorePort invoiceStore, AccrualReportQueriesPort reportQueries,
             AccruableTripLookupPort tripLookupPort, TripCostLookupPort tripCostLookupPort,
             CarrierLookupPort carrierLookupPort, AuditRecorder auditRecorder, Clock clock) {
-        this.accrualRepository = accrualRepository;
-        this.entryRepository = entryRepository;
-        this.invoiceRepository = invoiceRepository;
+        this.accrualStore = accrualStore;
+        this.entryStore = entryStore;
+        this.invoiceStore = invoiceStore;
         this.reportQueries = reportQueries;
         this.tripLookupPort = tripLookupPort;
         this.tripCostLookupPort = tripCostLookupPort;
@@ -128,18 +128,18 @@ public class AccrualService {
             AccrualPricing.Priced priced, UUID actorId) {
         // Taken before anything is read: an approval of an invoice for this trip either committed
         // before this point (and the query below sees it) or waits until this accrual is committed
-        // (and then finds it). See FreightAccrualRepository.lockTripForAccrual.
+        // (and then finds it). See FreightAccrualStorePort.lockTripForAccrual.
         lockTrip(scope, trip.tripId());
-        if (accrualRepository.findForUpdate(scope.companyId(), trip.tripId(), priced.currency()).isPresent()) {
+        if (accrualStore.findForUpdate(scope.companyId(), trip.tripId(), priced.currency()).isPresent()) {
             return false;
         }
         LocalDate serviceDate = trip.factAt(trigger).atZoneSameInstant(scope.zoneId()).toLocalDate();
-        FreightAccrual accrual = accrualRepository.saveAndFlush(new FreightAccrual(scope.companyId(), trip.tripId(),
+        FreightAccrual accrual = accrualStore.saveAndFlush(new FreightAccrual(scope.companyId(), trip.tripId(),
                 trip.carrierId(), priced.currency(), priced.basis(), serviceDate, priced.amount()));
         AccrualSourceType source = trigger == AccrualTrigger.DELIVERED
                 ? AccrualSourceType.TRIP_COMPLETED
                 : AccrualSourceType.TRIP_DISPATCHED;
-        entryRepository.save(new FreightAccrualEntry(accrual, AccrualEntryType.ACCRUE, accrual.accruedAmount(),
+        entryStore.save(new FreightAccrualEntry(accrual, AccrualEntryType.ACCRUE, accrual.accruedAmount(),
                 serviceDate, source, trip.tripId().toString(), null, null, actorId));
         auditRecorder.record(scope, AuditAggregateType.FREIGHT_ACCRUAL, accrual.id(), AuditAction.ACCRUAL_CREATED,
                 Map.of("tripId", trip.tripId().toString(),
@@ -151,11 +151,11 @@ public class AccrualService {
 
         // An invoice approved before the accrual existed still consumes it: the order in which the
         // sweep and the approval happened must not change the balance.
-        for (Object[] row : invoiceRepository.sumApprovedLinesForTrip(scope.companyId(), trip.tripId(),
-                accrual.currency(), CONSUMING_STATUSES)) {
-            consumeOne(scope, accrual, (UUID) row[0], (String) row[1], (BigDecimal) row[2], actorId);
+        for (CarrierInvoiceStorePort.ApprovedTripSum sum : invoiceStore.sumApprovedLinesForTrip(scope.companyId(),
+                trip.tripId(), accrual.currency(), CONSUMING_STATUSES)) {
+            consumeOne(scope, accrual, sum.invoiceId(), sum.invoiceNumber(), sum.amount(), actorId);
         }
-        accrualRepository.save(accrual);
+        accrualStore.save(accrual);
         return true;
     }
 
@@ -178,20 +178,20 @@ public class AccrualService {
             return false;
         }
         String key = cost.closedAt() == null ? "closed" : cost.closedAt().toInstant().toString();
-        if (differs && entryRepository.existsByCompanyIdAndAccrualIdAndEntryTypeAndSourceTypeAndSourceKey(
+        if (differs && entryStore.existsByCompanyIdAndAccrualIdAndEntryTypeAndSourceTypeAndSourceKey(
                 scope.companyId(), accrual.id(), AccrualEntryType.ADJUST, AccrualSourceType.TRIP_COST_ACTUAL, key)) {
             return false;
         }
         BigDecimal before = accrual.balance();
         BigDecimal delta = accrual.adjustTo(cost.actualAmount());
         if (delta.signum() != 0) {
-            entryRepository.save(new FreightAccrualEntry(accrual, AccrualEntryType.ADJUST, delta,
+            entryStore.save(new FreightAccrualEntry(accrual, AccrualEntryType.ADJUST, delta,
                     movementPeriod(scope, accrual), AccrualSourceType.TRIP_COST_ACTUAL, key, null, null, null));
             auditRecorder.record(scope, AuditAggregateType.FREIGHT_ACCRUAL, accrual.id(), AuditAction.ACCRUAL_ADJUSTED,
                     Map.of("from", before.toPlainString(), "to", accrual.balance().toPlainString(),
                             "delta", delta.toPlainString(), "currency", accrual.currency()));
         }
-        accrualRepository.save(accrual);
+        accrualStore.save(accrual);
         return true;
     }
 
@@ -226,10 +226,10 @@ public class AccrualService {
             // The same lock the accrual's birth takes, so a sweep creating it right now is waited for.
             lockTrip(scope, trip.getKey());
             Optional<FreightAccrual> accrual =
-                    accrualRepository.findForUpdate(scope.companyId(), trip.getKey(), invoice.currency());
+                    accrualStore.findForUpdate(scope.companyId(), trip.getKey(), invoice.currency());
             if (accrual.isPresent() && consumeOne(scope, accrual.get(), invoice.id(), invoice.invoiceNumber(),
                     trip.getValue(), actorId)) {
-                accrualRepository.save(accrual.get());
+                accrualStore.save(accrual.get());
                 consumed++;
             }
         }
@@ -237,7 +237,7 @@ public class AccrualService {
     }
 
     private void lockTrip(CompanyScope scope, UUID tripId) {
-        accrualRepository.lockTripForAccrual(FreightAccrualRepository.tripLockName(scope.companyId(), tripId));
+        accrualStore.lockTripForAccrual(scope.companyId(), tripId);
     }
 
     private boolean consumeOne(CompanyScope scope, FreightAccrual accrual, UUID invoiceId, String invoiceNumber,
@@ -247,12 +247,12 @@ public class AccrualService {
             return false;
         }
         String key = invoiceId.toString();
-        if (entryRepository.existsByCompanyIdAndAccrualIdAndEntryTypeAndSourceTypeAndSourceKey(scope.companyId(),
+        if (entryStore.existsByCompanyIdAndAccrualIdAndEntryTypeAndSourceTypeAndSourceKey(scope.companyId(),
                 accrual.id(), AccrualEntryType.CONSUME, AccrualSourceType.INVOICE_APPROVED, key)) {
             return false;
         }
         BigDecimal signed = accrual.consume(invoiced);
-        entryRepository.save(new FreightAccrualEntry(accrual, AccrualEntryType.CONSUME, signed,
+        entryStore.save(new FreightAccrualEntry(accrual, AccrualEntryType.CONSUME, signed,
                 movementPeriod(scope, accrual), AccrualSourceType.INVOICE_APPROVED, key, invoiceId, null, actorId));
         auditRecorder.record(scope, AuditAggregateType.FREIGHT_ACCRUAL, accrual.id(), AuditAction.ACCRUAL_CONSUMED,
                 Map.of("invoiceId", key, "invoiceNumber", String.valueOf(invoiceNumber),
@@ -270,7 +270,7 @@ public class AccrualService {
      */
     @Transactional
     public AccrualView reverse(CompanyScope scope, UUID accrualId, UUID actorId, String reason) {
-        FreightAccrual accrual = accrualRepository.findByIdAndCompanyIdForUpdate(accrualId, scope.companyId())
+        FreightAccrual accrual = accrualStore.findByIdAndCompanyIdForUpdate(accrualId, scope.companyId())
                 .orElseThrow(AccrualService::notFound);
         if (accrual.status() != AccrualStatus.OPEN && accrual.status() != AccrualStatus.PARTIALLY_SETTLED) {
             throw new ConflictException("This accrual is " + accrual.status()
@@ -281,10 +281,10 @@ public class AccrualService {
         }
         AccrualStatus before = accrual.status();
         BigDecimal signed = accrual.reverseRemainder();
-        entryRepository.save(new FreightAccrualEntry(accrual, AccrualEntryType.REVERSE, signed,
+        entryStore.save(new FreightAccrualEntry(accrual, AccrualEntryType.REVERSE, signed,
                 movementPeriod(scope, accrual), AccrualSourceType.MANUAL, UUID.randomUUID().toString(), null,
                 reason.trim(), actorId));
-        accrualRepository.save(accrual);
+        accrualStore.save(accrual);
         auditRecorder.record(scope, AuditAggregateType.FREIGHT_ACCRUAL, accrual.id(), AuditAction.ACCRUAL_REVERSED,
                 Map.of("amount", signed.negate().toPlainString(), "currency", accrual.currency(),
                         "from", before.name(), "to", accrual.status().name(), "reason", reason.trim()));
@@ -297,32 +297,22 @@ public class AccrualService {
     public PageResponse<AccrualSummaryView> list(CompanyScope scope, YearMonth period, UUID carrierId,
             String currency, AccrualStatus status, PageQuery pageQuery) {
         UUID companyId = scope.companyId();
-        Specification<FreightAccrual> spec = (root, query, cb) -> cb.equal(root.get("companyId"), companyId);
-        if (period != null) {
-            spec = spec.and((root, query, cb) -> cb.between(root.get("serviceDate"),
-                    period.atDay(1), period.atEndOfMonth()));
-        }
-        if (carrierId != null) {
-            spec = spec.and((root, query, cb) -> cb.equal(root.get("carrierId"), carrierId));
-        }
-        if (currency != null && !currency.isBlank()) {
-            String code = currency.trim().toUpperCase(java.util.Locale.ROOT);
-            spec = spec.and((root, query, cb) -> cb.equal(root.get("currency"), code));
-        }
-        if (status != null) {
-            spec = spec.and((root, query, cb) -> cb.equal(root.get("status"), status));
-        }
-        Page<FreightAccrual> page = accrualRepository.findAll(spec, PageRequest.of(pageQuery.pageNumber(),
-                pageQuery.pageSize(), Sort.by(Sort.Order.desc("serviceDate"), Sort.Order.desc("createdAt"))));
-        List<AccrualSummaryView> content = summaries(scope, page.getContent());
-        return new PageResponse<>(content, pageQuery.pageNumber(), pageQuery.pageSize(), page.getTotalElements());
+        String code = currency == null || currency.isBlank() ? null
+                : currency.trim().toUpperCase(java.util.Locale.ROOT);
+        FreightAccrualStorePort.Criteria criteria = new FreightAccrualStorePort.Criteria(
+                period == null ? null : period.atDay(1), period == null ? null : period.atEndOfMonth(), carrierId,
+                code, status);
+        PageResponse<FreightAccrual> page = accrualStore.findPage(companyId, criteria, NEWEST_SERVICE_FIRST,
+                pageQuery.pageNumber(), pageQuery.pageSize());
+        List<AccrualSummaryView> content = summaries(scope, page.content());
+        return new PageResponse<>(content, pageQuery.pageNumber(), pageQuery.pageSize(), page.totalElements());
     }
 
     @Transactional(readOnly = true)
     public AccrualView get(CompanyScope scope, UUID accrualId) {
-        FreightAccrual accrual = accrualRepository.findByIdAndCompanyId(accrualId, scope.companyId())
+        FreightAccrual accrual = accrualStore.findByIdAndCompanyId(accrualId, scope.companyId())
                 .orElseThrow(AccrualService::notFound);
-        List<AccrualEntryView> entries = entryRepository
+        List<AccrualEntryView> entries = entryStore
                 .findByCompanyIdAndAccrualIdOrderByCreatedAtAscIdAsc(scope.companyId(), accrual.id()).stream()
                 .map(AccrualEntryView::of)
                 .toList();
@@ -333,8 +323,8 @@ public class AccrualService {
     public AccrualAgingView aging(CompanyScope scope, LocalDate asOf) {
         LocalDate date = asOf == null ? LocalDate.now(clock.withZone(scope.zoneId())) : asOf;
         OffsetDateTime cutoff = date.plusDays(1).atStartOfDay(scope.zoneId()).toOffsetDateTime();
-        List<AccrualReportQueries.AgingRow> rows = reportQueries.aging(scope.companyId(), date, cutoff);
-        Map<UUID, String> carriers = carrierNames(scope, rows.stream().map(AccrualReportQueries.AgingRow::carrierId)
+        List<AccrualReportQueriesPort.AgingRow> rows = reportQueries.aging(scope.companyId(), date, cutoff);
+        Map<UUID, String> carriers = carrierNames(scope, rows.stream().map(AccrualReportQueriesPort.AgingRow::carrierId)
                 .filter(Objects::nonNull).collect(Collectors.toSet()));
         return new AccrualAgingView(date, rows.stream()
                 .map(row -> new AccrualAgingView.Row(row.carrierId(), carriers.get(row.carrierId()), row.currency(),
@@ -364,7 +354,7 @@ public class AccrualService {
             }
             after = page.get(page.size() - 1);
             Set<UUID> ids = page.stream().map(AccruableTrip::tripId).collect(Collectors.toSet());
-            Set<UUID> accrued = new HashSet<>(accrualRepository.findAccruedTripIds(scope.companyId(), ids));
+            Set<UUID> accrued = new HashSet<>(accrualStore.findAccruedTripIds(scope.companyId(), ids));
             Map<UUID, TripCostSummary> costs = tripCostLookupPort.findCosts(ids, scope.companyId());
             for (AccruableTrip trip : page) {
                 if (accrued.contains(trip.tripId())) {

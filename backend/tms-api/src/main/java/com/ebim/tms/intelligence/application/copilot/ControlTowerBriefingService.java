@@ -1,11 +1,12 @@
 package com.ebim.tms.intelligence.application.copilot;
 
 import com.ebim.tms.intelligence.application.AiAssistant;
-import com.ebim.tms.intelligence.application.AiAvailability;
-import com.ebim.tms.intelligence.application.AiFeatures;
 import com.ebim.tms.intelligence.application.AiBudgetExhaustedException;
-import com.ebim.tms.intelligence.application.AiNarrationStatus;
-import com.ebim.tms.intelligence.application.AiResult;
+import com.ebim.tms.intelligence.domain.AiAvailability;
+import com.ebim.tms.intelligence.domain.AiFeatures;
+import com.ebim.tms.intelligence.domain.AiNarrationStatus;
+import com.ebim.tms.intelligence.domain.AiResult;
+import com.ebim.tms.intelligence.domain.copilot.Finding;
 import com.ebim.tms.shared.security.CompanyScope;
 import java.time.LocalDate;
 import java.util.List;

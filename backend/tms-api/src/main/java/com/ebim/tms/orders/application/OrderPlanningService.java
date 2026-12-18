@@ -1,12 +1,10 @@
 package com.ebim.tms.orders.application;
 
+import com.ebim.tms.orders.application.port.OrderHoldStorePort;
+import com.ebim.tms.orders.application.port.TransportOrderStorePort;
 import com.ebim.tms.orders.domain.OrderStatus;
 import com.ebim.tms.orders.domain.TransportOrder;
 import com.ebim.tms.orders.domain.TransportOrderLine;
-import com.ebim.tms.orders.infrastructure.OrderHoldRepository;
-import com.ebim.tms.orders.infrastructure.OrderSchedulingSpecifications;
-import com.ebim.tms.orders.infrastructure.TransportOrderRepository;
-import com.ebim.tms.orders.infrastructure.TransportOrderSpecifications;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.PageQuery;
 import com.ebim.tms.shared.api.PageResponse;
@@ -32,10 +30,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -67,35 +61,32 @@ public class OrderPlanningService implements OrderPlanningPort {
     private static final Set<String> SORTABLE_PROPERTIES =
             Set.of("orderNumber", "serviceDate", "priority", "totalWeightKg", "totalVolumeM3", "totalPallets");
 
-    private final TransportOrderRepository transportOrderRepository;
+    private final TransportOrderStorePort transportOrderStore;
     private final AuditActorProvider auditActorProvider;
-    private final OrderHoldRepository holdRepository;
+    private final OrderHoldStorePort holdStore;
 
-    public OrderPlanningService(TransportOrderRepository transportOrderRepository,
-            AuditActorProvider auditActorProvider, OrderHoldRepository holdRepository) {
-        this.transportOrderRepository = transportOrderRepository;
+    public OrderPlanningService(TransportOrderStorePort transportOrderStore,
+            AuditActorProvider auditActorProvider, OrderHoldStorePort holdStore) {
+        this.transportOrderStore = transportOrderStore;
         this.auditActorProvider = auditActorProvider;
-        this.holdRepository = holdRepository;
+        this.holdStore = holdStore;
     }
 
     @Override
     @Transactional(readOnly = true)
     public PageResponse<PlannableOrder> searchAssignable(PlannableOrderQuery query, PageQuery pageQuery) {
-        var specification = TransportOrderSpecifications.matching(query.companyId(), query.orderNumber(),
-                query.originId(), query.destinationId(), query.serviceDate(), query.serviceDate(),
-                OrderStatus.READY_FOR_PLANNING, null)
-                // ADR-014 section 7: a candidate is READY_FOR_PLANNING *and* has no active blocking
-                // hold - in the same statement, so the count and the page agree.
-                .and(OrderSchedulingSpecifications.noActiveBlockingHold(query.companyId()));
-        Page<TransportOrder> page = transportOrderRepository.findAll(specification, toPageable(pageQuery));
-        List<PlannableOrder> content = page.getContent().stream().map(OrderPlanningService::toPlannable).toList();
-        return new PageResponse<>(content, pageQuery.pageNumber(), pageQuery.pageSize(), page.getTotalElements());
+        // ADR-014 section 7: a candidate is READY_FOR_PLANNING *and* has no active blocking hold - in the
+        // same statement, so the count and the page agree.
+        PageResponse<TransportOrder> page = transportOrderStore.findPlanningCandidates(query, order(pageQuery),
+                pageQuery.pageNumber(), pageQuery.pageSize());
+        List<PlannableOrder> content = page.content().stream().map(OrderPlanningService::toPlannable).toList();
+        return new PageResponse<>(content, pageQuery.pageNumber(), pageQuery.pageSize(), page.totalElements());
     }
 
     @Override
     @Transactional(readOnly = true)
     public Optional<PlannableOrder> findAssignable(UUID orderId, UUID companyId) {
-        return transportOrderRepository.findByIdAndCompanyId(orderId, companyId)
+        return transportOrderStore.findByIdAndCompanyId(orderId, companyId)
                 .filter(order -> order.status() == OrderStatus.READY_FOR_PLANNING)
                 .map(OrderPlanningService::toPlannable);
     }
@@ -107,7 +98,7 @@ public class OrderPlanningService implements OrderPlanningPort {
         if (ids.isEmpty()) {
             return byId;
         }
-        for (TransportOrder order : transportOrderRepository.findByIdInAndCompanyId(ids, companyId)) {
+        for (TransportOrder order : transportOrderStore.findByIdInAndCompanyId(ids, companyId)) {
             byId.put(order.id(), toPlannable(order));
         }
         return byId;
@@ -120,7 +111,7 @@ public class OrderPlanningService implements OrderPlanningPort {
         if (orderIds.isEmpty()) {
             return byId;
         }
-        for (TransportOrder order : transportOrderRepository.findWithMeasuredLines(orderIds, companyId)) {
+        for (TransportOrder order : transportOrderStore.findWithMeasuredLines(orderIds, companyId)) {
             if (order.geometryReferenceHeightM() == null) {
                 continue; // Measured with no height recorded: nothing to re-stack from.
             }
@@ -157,7 +148,7 @@ public class OrderPlanningService implements OrderPlanningPort {
         }
         // ADR-014 section 7, checked under the row lock OrderHoldService.place also takes: a hold and
         // an assignment racing on one order serialise, and whichever lands second sees the other.
-        if (holdRepository.existsActiveBlocking(orderId, companyId)) {
+        if (holdStore.existsActiveBlocking(orderId, companyId)) {
             throw new ConflictException("Order " + order.orderNumber() + " has an active blocking hold and cannot "
                     + "be put on a trip. Release the hold first.");
         }
@@ -195,7 +186,7 @@ public class OrderPlanningService implements OrderPlanningPort {
         if (orderIds.isEmpty()) {
             return byId;
         }
-        for (TransportOrder order : transportOrderRepository.findByIdInAndCompanyId(orderIds, companyId)) {
+        for (TransportOrder order : transportOrderStore.findByIdInAndCompanyId(orderIds, companyId)) {
             byId.put(order.id(), order.allocation());
         }
         return byId;
@@ -262,7 +253,7 @@ public class OrderPlanningService implements OrderPlanningPort {
         if (orderIds.isEmpty()) {
             return;
         }
-        transportOrderRepository.lockAndRefresh(orderIds, companyId);
+        transportOrderStore.lockAndRefresh(orderIds, companyId);
     }
 
     /**
@@ -318,7 +309,7 @@ public class OrderPlanningService implements OrderPlanningPort {
     @Transactional(readOnly = true)
     public OrderBacklogTotals backlogTotals(UUID companyId, LocalDate from, LocalDate to) {
         Map<OrderStatus, Long> byStatus = new EnumMap<>(OrderStatus.class);
-        transportOrderRepository.countByStatusForServiceDates(companyId, from, to)
+        transportOrderStore.countByStatusForServiceDates(companyId, from, to)
                 .forEach(count -> byStatus.put(count.getStatus(), count.getOrderCount()));
         return new OrderBacklogTotals(
                 byStatus.getOrDefault(OrderStatus.NOT_READY, 0L),
@@ -332,13 +323,13 @@ public class OrderPlanningService implements OrderPlanningPort {
     }
 
     private TransportOrder require(UUID orderId, UUID companyId) {
-        return transportOrderRepository.findByIdAndCompanyId(orderId, companyId)
+        return transportOrderStore.findByIdAndCompanyId(orderId, companyId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found."));
     }
 
     /** {@link #require} under the row lock the execution transitions take - see the repository. */
     private TransportOrder requireForUpdate(UUID orderId, UUID companyId) {
-        return transportOrderRepository.findByIdAndCompanyIdForUpdate(orderId, companyId)
+        return transportOrderStore.findByIdAndCompanyIdForUpdate(orderId, companyId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found."));
     }
 
@@ -349,7 +340,7 @@ public class OrderPlanningService implements OrderPlanningPort {
      */
     private void save(TransportOrder order) {
         try {
-            transportOrderRepository.saveAndFlush(order);
+            transportOrderStore.saveAndFlush(order);
         } catch (ObjectOptimisticLockingFailureException raced) {
             throw new ConflictException(
                     "This order was changed by someone else while it was being planned. Reload and try again.");
@@ -364,14 +355,16 @@ public class OrderPlanningService implements OrderPlanningPort {
                 order.planningVolumeM3(), order.floorAreaM2(), order.maxStackHeightM(), order.maxUnitHeightM());
     }
 
-    private static Pageable toPageable(PageQuery pageQuery) {
+    /**
+     * The requested order, from the sortable properties only; by serviceDate, orderNumber when none
+     * was asked for.
+     */
+    private static List<PageQuery.SortTerm> order(PageQuery pageQuery) {
         List<PageQuery.SortTerm> terms = pageQuery.sortTerms(SORTABLE_PROPERTIES);
-        Sort sort = terms.isEmpty()
-                ? Sort.by(Sort.Order.asc("serviceDate"), Sort.Order.asc("orderNumber"))
-                : Sort.by(terms.stream()
-                        .map(term -> new Sort.Order(
-                                term.descending() ? Sort.Direction.DESC : Sort.Direction.ASC, term.property()))
-                        .toList());
-        return PageRequest.of(pageQuery.pageNumber(), pageQuery.pageSize(), sort);
+        return terms.isEmpty()
+                ? List.of(
+                        new PageQuery.SortTerm("serviceDate", false),
+                        new PageQuery.SortTerm("orderNumber", false))
+                : terms;
     }
 }

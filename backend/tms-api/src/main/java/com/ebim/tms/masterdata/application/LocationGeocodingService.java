@@ -1,10 +1,10 @@
 package com.ebim.tms.masterdata.application;
 
+import com.ebim.tms.masterdata.application.port.LocationStorePort;
+import com.ebim.tms.masterdata.application.port.ZoneStorePort;
 import com.ebim.tms.masterdata.domain.GeocodeDecision;
 import com.ebim.tms.masterdata.domain.Location;
 import com.ebim.tms.masterdata.domain.Zone;
-import com.ebim.tms.masterdata.infrastructure.LocationRepository;
-import com.ebim.tms.masterdata.infrastructure.ZoneRepository;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
 import com.ebim.tms.shared.audit.AuditAction;
 import com.ebim.tms.shared.audit.AuditActorProvider;
@@ -24,7 +24,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -55,8 +54,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class LocationGeocodingService {
 
-    private final LocationRepository locationRepository;
-    private final ZoneRepository zoneRepository;
+    private final LocationStorePort locationStore;
+    private final ZoneStorePort zoneStore;
     private final GeocodingPort geocodingPort;
     private final GeocodingProperties properties;
     private final AuditActorProvider auditActorProvider;
@@ -65,11 +64,11 @@ public class LocationGeocodingService {
     private final TransactionTemplate readOnly;
     private final TransactionTemplate readWrite;
 
-    public LocationGeocodingService(LocationRepository locationRepository, ZoneRepository zoneRepository,
+    public LocationGeocodingService(LocationStorePort locationStore, ZoneStorePort zoneStore,
             GeocodingPort geocodingPort, GeocodingProperties properties, AuditActorProvider auditActorProvider,
             AuditRecorder auditRecorder, Clock clock, PlatformTransactionManager transactionManager) {
-        this.locationRepository = locationRepository;
-        this.zoneRepository = zoneRepository;
+        this.locationStore = locationStore;
+        this.zoneStore = zoneStore;
         this.geocodingPort = geocodingPort;
         this.properties = properties;
         this.auditActorProvider = auditActorProvider;
@@ -100,12 +99,12 @@ public class LocationGeocodingService {
     /** Writes the chosen candidate onto the location, as GEOCODED with its precision. */
     public LocationView apply(CompanyScope scope, UUID id, GeocodeApplyRequest request) {
         return readWrite.execute(status -> {
-            Location location = locationRepository.findByIdAndCompanyId(id, scope.companyId())
+            Location location = locationStore.findByIdAndCompanyId(id, scope.companyId())
                     .orElseThrow(() -> new ResourceNotFoundException("Location not found."));
             Location saved = applyPoint(scope, location, request.latitude(), request.longitude(),
                     request.precision(), geocodingPort.providerName(), false);
             Zone zone = saved.zoneId() == null ? null
-                    : zoneRepository.findByIdAndCompanyId(saved.zoneId(), scope.companyId()).orElse(null);
+                    : zoneStore.findByIdAndCompanyId(saved.zoneId(), scope.companyId()).orElse(null);
             return LocationView.from(saved, zone);
         });
     }
@@ -115,7 +114,7 @@ public class LocationGeocodingService {
         String afterCode = request == null || request.afterCode() == null ? "" : request.afterCode().trim();
         if (!geocodingPort.isAvailable()) {
             long remaining = readOnly.execute(status ->
-                    locationRepository.countByCompanyIdAndActiveTrueAndLatitudeIsNullAndCodeGreaterThan(
+                    locationStore.countByCompanyIdAndActiveTrueAndLatitudeIsNullAndCodeGreaterThan(
                             scope.companyId(), afterCode));
             return new GeocodeMissingReport(geocodingPort.providerName(), false, 0, 0, 0, 0, List.of(),
                     afterCode.isEmpty() ? null : afterCode, remaining);
@@ -124,9 +123,9 @@ public class LocationGeocodingService {
                 ? properties.bulkBatchSize()
                 : Math.min(request.limit(), properties.bulkBatchSize());
 
-        List<Candidate> batch = readOnly.execute(status -> locationRepository
+        List<Candidate> batch = readOnly.execute(status -> locationStore
                 .findByCompanyIdAndActiveTrueAndLatitudeIsNullAndCodeGreaterThanOrderByCodeAsc(
-                        scope.companyId(), afterCode, PageRequest.of(0, limit))
+                        scope.companyId(), afterCode, limit)
                 .stream()
                 .map(location -> new Candidate(location.id(), location.code(), location.name(),
                         new GeocodeQuery(location.address(), location.district(), location.province(),
@@ -150,7 +149,7 @@ public class LocationGeocodingService {
             GeocodeDecision.Verdict verdict = GeocodeDecision.decide(result);
             if (verdict.outcome() == GeocodeDecision.Outcome.GEOCODED) {
                 GeocodeCandidate chosen = verdict.chosen();
-                boolean written = Boolean.TRUE.equals(readWrite.execute(status -> locationRepository
+                boolean written = Boolean.TRUE.equals(readWrite.execute(status -> locationStore
                         .findByIdAndCompanyId(candidate.id(), scope.companyId())
                         // Somebody placed it by hand while the batch was running: theirs wins.
                         .filter(location -> !location.hasCoordinates())
@@ -182,7 +181,7 @@ public class LocationGeocodingService {
         }
 
         String cursor = lastExamined;
-        long remaining = readOnly.execute(status -> locationRepository
+        long remaining = readOnly.execute(status -> locationStore
                 .countByCompanyIdAndActiveTrueAndLatitudeIsNullAndCodeGreaterThan(scope.companyId(), cursor));
         String next = remaining > 0 || providerWentAway ? (cursor.isEmpty() ? null : cursor) : null;
         return new GeocodeMissingReport(geocodingPort.providerName(), !providerWentAway, items.size(), geocoded,
@@ -193,7 +192,7 @@ public class LocationGeocodingService {
             GeoPrecision precision, String provider, boolean bulk) {
         UUID actorId = auditActorProvider.writerAppUserId();
         location.applyGeocodedPoint(latitude, longitude, precision, OffsetDateTime.now(clock), actorId);
-        Location saved = locationRepository.saveAndFlush(location);
+        Location saved = locationStore.saveAndFlush(location);
         auditRecorder.record(scope, AuditAggregateType.LOCATION, saved.id(), AuditAction.UPDATE, Map.of(
                 "code", saved.code(),
                 "geoSource", "GEOCODED",

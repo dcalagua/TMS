@@ -1,24 +1,24 @@
 package com.ebim.tms.planning.application;
 
-import com.ebim.tms.planning.domain.ShipmentEventType;
+import com.ebim.tms.planning.application.port.TripStorePort;
 import com.ebim.tms.planning.domain.DispatchSource;
-import com.ebim.tms.shared.api.DispatchRequiresExternalConfirmationException;
-import com.ebim.tms.shared.audit.AuditAction;
-import com.ebim.tms.shared.audit.AuditAggregateType;
-import com.ebim.tms.shared.audit.AuditRecorder;
-import com.ebim.tms.shared.security.Permission;
-import com.ebim.tms.shared.settings.CompanySettingsPort;
-import com.ebim.tms.shared.settings.DispatchConfirmationMode;
-import org.springframework.security.access.AccessDeniedException;
+import com.ebim.tms.planning.domain.ShipmentEventType;
 import com.ebim.tms.planning.domain.Trip;
 import com.ebim.tms.planning.domain.TripStatus;
 import com.ebim.tms.planning.domain.TripStop;
-import com.ebim.tms.planning.infrastructure.TripRepository;
 import com.ebim.tms.shared.api.ConflictException;
+import com.ebim.tms.shared.api.DispatchRequiresExternalConfirmationException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
+import com.ebim.tms.shared.audit.AuditAction;
 import com.ebim.tms.shared.audit.AuditActorProvider;
+import com.ebim.tms.shared.audit.AuditAggregateType;
+import com.ebim.tms.shared.audit.AuditRecorder;
 import com.ebim.tms.shared.security.CompanyScope;
+import com.ebim.tms.shared.security.Permission;
+import com.ebim.tms.shared.security.SystemJobAuthentication;
+import com.ebim.tms.shared.settings.CompanySettingsPort;
+import com.ebim.tms.shared.settings.DispatchConfirmationMode;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.EnumSet;
@@ -28,13 +28,13 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.stream.Collectors;
-import com.ebim.tms.shared.security.SystemJobAuthentication;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
-import org.springframework.transaction.support.TransactionTemplate;
-import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * The execution half of the trip lifecycle: a confirmed plan becomes a shipment that is ready,
@@ -71,7 +71,7 @@ public class TripExecutionService {
      */
     private static final Duration CLOCK_SKEW_TOLERANCE = Duration.ofMinutes(5);
 
-    private final TripRepository tripRepository;
+    private final TripStorePort tripStore;
     /** Being made ready re-checks the vehicle and the driver; the carrier and the calendar wait for the gate. */
     private static final Set<DispatchReadiness.Check> READY_CHECKS =
             EnumSet.of(DispatchReadiness.Check.VEHICLE_OPERABLE, DispatchReadiness.Check.DRIVER_OPERABLE);
@@ -95,7 +95,7 @@ public class TripExecutionService {
     static final String DRIVER_START_READINESS = "driver-start-readiness";
 
     @SuppressWarnings("java:S107")
-    public TripExecutionService(TripRepository tripRepository, DispatchReadiness readiness,
+    public TripExecutionService(TripStorePort tripStore, DispatchReadiness readiness,
             CompanySettingsPort companySettings, AuditRecorder auditRecorder, ShipmentEventPublisher events, TripTenderService tenders,
             TripAlertPublisher alerts, TripViewAssembler assembler, OrderExecutionPropagator orderExecution,
             AuditActorProvider auditActorProvider, PlatformTransactionManager transactionManager) {
@@ -106,7 +106,7 @@ public class TripExecutionService {
             this.officeViewRead.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
             this.officeViewRead.setReadOnly(true);
         }
-        this.tripRepository = tripRepository;
+        this.tripStore = tripStore;
         this.readiness = readiness;
         this.companySettings = companySettings;
         this.auditRecorder = auditRecorder;
@@ -176,7 +176,7 @@ public class TripExecutionService {
                 source == DispatchSource.OPERATOR_OVERRIDE && overrideReason != null
                         ? "Dispatch override: " + overrideReason
                         : null);
-        tripRepository.findByIdAndCompanyId(tripId, scope.companyId()).ifPresent(trip -> {
+        tripStore.findByIdAndCompanyId(tripId, scope.companyId()).ifPresent(trip -> {
             tenders.withdrawOpen(scope, trip, "Shipment " + trip.shipmentNumber()
                     + " departed before the carrier answered.");
             orderExecution.dispatched(scope, trip);
@@ -325,7 +325,7 @@ public class TripExecutionService {
                     requireNotBefore(occurredAt, trip.actualDepartureAt(), "before the vehicle departed");
                     trip.complete(occurredAt, auditActorProvider.requireAppUserId());
                 });
-        tripRepository.findByIdAndCompanyId(tripId, scope.companyId())
+        tripStore.findByIdAndCompanyId(tripId, scope.companyId())
                 .ifPresent(trip -> orderExecution.closedOut(scope, trip));
         return completed;
     }
@@ -363,7 +363,7 @@ public class TripExecutionService {
     private TripDetailView transition(CompanyScope scope, UUID tripId, TripStatus target,
             TripExecutionRequest request, ShipmentEventType eventType, BiConsumer<Trip, OffsetDateTime> apply,
             Map<String, Object> extraMetadata, String timelineNotes) {
-        Trip trip = tripRepository.findByIdAndCompanyIdForUpdate(tripId, scope.companyId())
+        Trip trip = tripStore.findByIdAndCompanyIdForUpdate(tripId, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Trip not found."));
 
         // Before the version check - see the class comment on idempotency.
@@ -505,7 +505,7 @@ public class TripExecutionService {
 
     private Trip save(Trip trip) {
         try {
-            return tripRepository.saveAndFlush(trip);
+            return tripStore.saveAndFlush(trip);
         } catch (ObjectOptimisticLockingFailureException raced) {
             throw new ConflictException(
                     "This trip was changed by someone else since it was loaded. Reload and try again.");

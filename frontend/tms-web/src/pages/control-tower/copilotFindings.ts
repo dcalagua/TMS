@@ -1,7 +1,7 @@
 import type { BriefingFindingView, FindingItem, FindingSeverity } from "../../shared/api/intelligenceApi";
 import { enumLabel } from "../../lib/enums";
 import { t, tp } from "../../lib/i18n";
-import { fmtMinutes, fmtMoney } from "../../lib/locale";
+import { fmtMinutes, formatMoney } from "../../lib/locale";
 import type { StatusTone } from "../../theme";
 
 /**
@@ -112,7 +112,7 @@ export function itemLabel(code: string, item: FindingItem): string {
     case "AWAITING_DISPATCH_CONFIRMATION":
       return item.kind ? `${reference} · ${enumLabel("advisoryType", item.kind)}` : reference;
     case "SETTLEMENT_DISCREPANCIES":
-      return item.amount != null ? `${reference} · ${fmtMoney(item.amount, item.currency)}` : reference;
+      return item.amount != null ? `${reference} · ${formatMoney(item.amount, item.currency)}` : reference;
     case "FLEET_DOCUMENTS_EXPIRED":
     case "FLEET_DOCUMENTS_EXPIRING": {
       const type = item.kind ? enumLabel("fleetDocumentType", item.kind) : "";

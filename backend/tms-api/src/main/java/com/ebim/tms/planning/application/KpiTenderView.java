@@ -9,7 +9,7 @@ import java.math.BigDecimal;
  * <p><b>Counted in attempts, not in shipments.</b> A shipment refused by two carriers and taken by
  * a third is three attempts and one shipment; an acceptance rate over shipments would report that
  * as 100% and hide the two refusals, which are the whole reason anybody looks at this. See
- * {@code TripTenderRepository.countByStatusForRange}.
+ * {@code TripTenderStorePort.countByStatusForRange}.
  *
  * <p><b>Null, not zero, when the caller may not be told.</b> The whole record is absent from the
  * report for a caller without {@code planning.tender:read}, which is the permission that already

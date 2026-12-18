@@ -2,9 +2,10 @@ package com.ebim.tms.notification.application;
 
 import com.ebim.tms.notification.application.DriverPushQueue.DeviceOutcome;
 import com.ebim.tms.notification.application.DriverPushQueue.Prepared;
-import com.ebim.tms.notification.application.PushNotificationPort.PushResult;
-import com.ebim.tms.notification.infrastructure.DriverPushOutbox.Claimed;
-import com.ebim.tms.notification.infrastructure.DriverPushOutbox.Target;
+import com.ebim.tms.notification.application.port.DriverPushOutboxPort.Claimed;
+import com.ebim.tms.notification.application.port.DriverPushOutboxPort.Target;
+import com.ebim.tms.notification.application.port.PushNotificationPort;
+import com.ebim.tms.notification.application.port.PushNotificationPort.PushResult;
 import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.security.CompanyScopeLoader;
 import com.ebim.tms.shared.security.SystemJobAuthentication;

@@ -1,11 +1,11 @@
 package com.ebim.tms.masterdata.application;
 
+import com.ebim.tms.masterdata.application.port.FrequencyStorePort;
+import com.ebim.tms.masterdata.application.port.LocationFrequencyStorePort;
+import com.ebim.tms.masterdata.application.port.LocationStorePort;
 import com.ebim.tms.masterdata.domain.Frequency;
 import com.ebim.tms.masterdata.domain.Location;
 import com.ebim.tms.masterdata.domain.LocationFrequency;
-import com.ebim.tms.masterdata.infrastructure.FrequencyRepository;
-import com.ebim.tms.masterdata.infrastructure.LocationFrequencyRepository;
-import com.ebim.tms.masterdata.infrastructure.LocationRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
@@ -30,17 +30,17 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class LocationFrequencyService {
 
-    private final LocationRepository locationRepository;
-    private final LocationFrequencyRepository locationFrequencyRepository;
-    private final FrequencyRepository frequencyRepository;
+    private final LocationStorePort locationStore;
+    private final LocationFrequencyStorePort locationFrequencyStore;
+    private final FrequencyStorePort frequencyStore;
     private final AuditActorProvider auditActorProvider;
 
-    public LocationFrequencyService(LocationRepository locationRepository,
-            LocationFrequencyRepository locationFrequencyRepository, FrequencyRepository frequencyRepository,
+    public LocationFrequencyService(LocationStorePort locationStore,
+            LocationFrequencyStorePort locationFrequencyStore, FrequencyStorePort frequencyStore,
             AuditActorProvider auditActorProvider) {
-        this.locationRepository = locationRepository;
-        this.locationFrequencyRepository = locationFrequencyRepository;
-        this.frequencyRepository = frequencyRepository;
+        this.locationStore = locationStore;
+        this.locationFrequencyStore = locationFrequencyStore;
+        this.frequencyStore = frequencyStore;
         this.auditActorProvider = auditActorProvider;
     }
 
@@ -48,7 +48,7 @@ public class LocationFrequencyService {
     public List<LocationFrequencyView> list(CompanyScope scope, UUID locationId) {
         findLocation(scope, locationId);
         List<LocationFrequency> associations =
-                locationFrequencyRepository.findByLocationIdAndCompanyIdOrderByEffectiveFromAsc(
+                locationFrequencyStore.findByLocationIdAndCompanyIdOrderByEffectiveFromAsc(
                         locationId, scope.companyId());
         Map<UUID, Frequency> frequenciesById = loadFrequencies(scope, associations);
         return associations.stream()
@@ -61,14 +61,14 @@ public class LocationFrequencyService {
         findLocation(scope, locationId);
         Frequency frequency = requireFrequencyInScope(scope, request.frequencyId());
         requireValidRange(request.effectiveFrom(), request.effectiveTo());
-        if (locationFrequencyRepository.existsByLocationIdAndFrequencyIdAndActiveTrue(locationId, request.frequencyId())) {
+        if (locationFrequencyStore.existsByLocationIdAndFrequencyIdAndActiveTrue(locationId, request.frequencyId())) {
             throw duplicateAssociation();
         }
 
         UUID actorId = auditActorProvider.requireAppUserId();
         LocationFrequency association = new LocationFrequency(scope.companyId(), locationId, request.frequencyId(),
                 request.effectiveFrom(), request.effectiveTo(), actorId);
-        return LocationFrequencyView.from(locationFrequencyRepository.save(association), frequency);
+        return LocationFrequencyView.from(locationFrequencyStore.save(association), frequency);
     }
 
     @Transactional
@@ -79,21 +79,21 @@ public class LocationFrequencyService {
         requireValidRange(request.effectiveFrom(), request.effectiveTo());
 
         association.applyChanges(request.effectiveFrom(), request.effectiveTo(), auditActorProvider.requireAppUserId());
-        Frequency frequency = frequencyRepository.findByIdAndCompanyId(association.frequencyId(), scope.companyId())
+        Frequency frequency = frequencyStore.findByIdAndCompanyId(association.frequencyId(), scope.companyId())
                 .orElse(null);
-        return LocationFrequencyView.from(locationFrequencyRepository.save(association), frequency);
+        return LocationFrequencyView.from(locationFrequencyStore.save(association), frequency);
     }
 
     @Transactional
     public LocationFrequencyView activate(CompanyScope scope, UUID locationId, UUID id) {
         findLocation(scope, locationId);
         LocationFrequency association = find(scope, locationId, id);
-        if (locationFrequencyRepository.existsByLocationIdAndFrequencyIdAndActiveTrueAndIdNot(
+        if (locationFrequencyStore.existsByLocationIdAndFrequencyIdAndActiveTrueAndIdNot(
                 locationId, association.frequencyId(), id)) {
             throw duplicateAssociation();
         }
         association.activate(auditActorProvider.requireAppUserId());
-        return toView(scope, locationFrequencyRepository.save(association));
+        return toView(scope, locationFrequencyStore.save(association));
     }
 
     @Transactional
@@ -101,34 +101,34 @@ public class LocationFrequencyService {
         findLocation(scope, locationId);
         LocationFrequency association = find(scope, locationId, id);
         association.deactivate(auditActorProvider.requireAppUserId());
-        return toView(scope, locationFrequencyRepository.save(association));
+        return toView(scope, locationFrequencyStore.save(association));
     }
 
     @Transactional
     public void delete(CompanyScope scope, UUID locationId, UUID id) {
         findLocation(scope, locationId);
         LocationFrequency association = find(scope, locationId, id);
-        locationFrequencyRepository.delete(association);
+        locationFrequencyStore.delete(association);
     }
 
     private LocationFrequencyView toView(CompanyScope scope, LocationFrequency association) {
-        Frequency frequency = frequencyRepository.findByIdAndCompanyId(association.frequencyId(), scope.companyId())
+        Frequency frequency = frequencyStore.findByIdAndCompanyId(association.frequencyId(), scope.companyId())
                 .orElse(null);
         return LocationFrequencyView.from(association, frequency);
     }
 
     private Location findLocation(CompanyScope scope, UUID locationId) {
-        return locationRepository.findByIdAndCompanyId(locationId, scope.companyId())
+        return locationStore.findByIdAndCompanyId(locationId, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Location not found."));
     }
 
     private LocationFrequency find(CompanyScope scope, UUID locationId, UUID id) {
-        return locationFrequencyRepository.findByIdAndLocationIdAndCompanyId(id, locationId, scope.companyId())
+        return locationFrequencyStore.findByIdAndLocationIdAndCompanyId(id, locationId, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Location frequency association not found."));
     }
 
     private Frequency requireFrequencyInScope(CompanyScope scope, UUID frequencyId) {
-        return frequencyRepository.findByIdAndCompanyId(frequencyId, scope.companyId())
+        return frequencyStore.findByIdAndCompanyId(frequencyId, scope.companyId())
                 .orElseThrow(() -> new InvalidRequestException("frequencyId does not reference a frequency in this company."));
     }
 
@@ -152,7 +152,7 @@ public class LocationFrequencyService {
         if (frequencyIds.isEmpty()) {
             return byId;
         }
-        for (Frequency frequency : frequencyRepository.findAllById(frequencyIds)) {
+        for (Frequency frequency : frequencyStore.findAllById(frequencyIds)) {
             if (frequency.companyId().equals(scope.companyId())) {
                 byId.put(frequency.id(), frequency);
             }

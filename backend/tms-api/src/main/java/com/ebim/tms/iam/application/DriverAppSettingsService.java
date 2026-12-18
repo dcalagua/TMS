@@ -1,6 +1,6 @@
 package com.ebim.tms.iam.application;
 
-import com.ebim.tms.iam.infrastructure.JdbcDriverAppSettingsAdapter;
+import com.ebim.tms.iam.application.port.DriverAppSettingsStorePort;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.audit.AuditAction;
 import com.ebim.tms.shared.audit.AuditActorProvider;
@@ -33,11 +33,11 @@ public class DriverAppSettingsService {
         }
     }
 
-    private final JdbcDriverAppSettingsAdapter settings;
+    private final DriverAppSettingsStorePort settings;
     private final AuditActorProvider actors;
     private final AuditRecorder audit;
 
-    public DriverAppSettingsService(JdbcDriverAppSettingsAdapter settings, AuditActorProvider actors,
+    public DriverAppSettingsService(DriverAppSettingsStorePort settings, AuditActorProvider actors,
             AuditRecorder audit) {
         this.settings = settings;
         this.actors = actors;

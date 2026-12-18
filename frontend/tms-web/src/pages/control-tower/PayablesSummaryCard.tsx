@@ -7,12 +7,8 @@ import { fetchPayableSummary } from "../../shared/api/payablesApi";
 import { useCompany } from "../../shared/company/CompanyContext";
 import { AppCard } from "../../shared/ui/components";
 import { t, tp } from "../../lib/i18n";
-import { fmtNumber } from "../../lib/locale";
+import { formatMoney } from "../../lib/locale";
 import { T } from "../../theme";
-
-function money(value: number, currency: string): string {
-  return `${fmtNumber(value, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
-}
 
 /**
  * Facturas vencidas y por vencer (fase 65), en la torre de control de quien puede leer facturas.
@@ -59,10 +55,10 @@ export function PayablesSummaryCard() {
           <Box key={row.currency} sx={{ display: "flex", gap: 2, flexWrap: "wrap", alignItems: "baseline" }}>
             <Typography variant="body2" sx={{ fontWeight: 800, minWidth: 40 }}>{row.currency}</Typography>
             <Typography variant="body2" sx={{ color: row.overdueCount > 0 ? "error.main" : "text.secondary", fontWeight: 700 }}>
-              {tp(row.overdueCount, "{{count}} vencida", "{{count}} vencidas")} · {money(row.overdueAmount, row.currency)}
+              {tp(row.overdueCount, "{{count}} vencida", "{{count}} vencidas")} · {formatMoney(row.overdueAmount, row.currency)}
             </Typography>
             <Typography variant="body2" color="text.secondary">
-              {t("Vencen en {{n}} días", { n: summary.dueSoonDays })}: {row.dueSoonCount} · {money(row.dueSoonAmount, row.currency)}
+              {t("Vencen en {{n}} días", { n: summary.dueSoonDays })}: {row.dueSoonCount} · {formatMoney(row.dueSoonAmount, row.currency)}
             </Typography>
           </Box>
         ))}

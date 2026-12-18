@@ -1,8 +1,7 @@
 package com.ebim.tms.fleet.application;
 
+import com.ebim.tms.fleet.application.port.VehicleTypeStorePort;
 import com.ebim.tms.fleet.domain.VehicleType;
-import com.ebim.tms.fleet.infrastructure.VehicleTypeRepository;
-import com.ebim.tms.fleet.infrastructure.VehicleTypeSpecifications;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.PageQuery;
@@ -16,10 +15,6 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,21 +28,20 @@ public class VehicleTypeService {
     private static final Set<String> SORTABLE_PROPERTIES =
             Set.of("code", "name", "maxWeightKg", "maxVolumeM3", "active", "createdAt", "updatedAt");
 
-    private final VehicleTypeRepository vehicleTypeRepository;
+    private final VehicleTypeStorePort vehicleTypeStore;
     private final AuditActorProvider auditActorProvider;
 
-    public VehicleTypeService(VehicleTypeRepository vehicleTypeRepository, AuditActorProvider auditActorProvider) {
-        this.vehicleTypeRepository = vehicleTypeRepository;
+    public VehicleTypeService(VehicleTypeStorePort vehicleTypeStore, AuditActorProvider auditActorProvider) {
+        this.vehicleTypeStore = vehicleTypeStore;
         this.auditActorProvider = auditActorProvider;
     }
 
     @Transactional(readOnly = true)
     public PageResponse<VehicleTypeView> list(CompanyScope scope, VehicleTypeFilter filter, PageQuery pageQuery) {
-        var specification = VehicleTypeSpecifications.matching(
-                scope.companyId(), filter.code(), filter.name(), filter.bodyType(), filter.active());
-        Page<VehicleType> page = vehicleTypeRepository.findAll(specification, toPageable(pageQuery));
-        List<VehicleTypeView> content = page.getContent().stream().map(VehicleTypeView::from).toList();
-        return new PageResponse<>(content, pageQuery.pageNumber(), pageQuery.pageSize(), page.getTotalElements());
+        PageResponse<VehicleType> page = vehicleTypeStore.findPage(scope.companyId(), filter, order(pageQuery),
+                pageQuery.pageNumber(), pageQuery.pageSize());
+        List<VehicleTypeView> content = page.content().stream().map(VehicleTypeView::from).toList();
+        return new PageResponse<>(content, pageQuery.pageNumber(), pageQuery.pageSize(), page.totalElements());
     }
 
     @Transactional(readOnly = true)
@@ -59,7 +53,7 @@ public class VehicleTypeService {
     public VehicleTypeView create(CompanyScope scope, VehicleTypeRequest request) {
         String code = normalizeCode(request.code());
         validateTemperatureRange(request);
-        if (vehicleTypeRepository.existsByCompanyIdAndCode(scope.companyId(), code)) {
+        if (vehicleTypeStore.existsByCompanyIdAndCode(scope.companyId(), code)) {
             throw duplicateCode(code);
         }
 
@@ -78,7 +72,7 @@ public class VehicleTypeService {
         VehicleType type = find(scope, id);
         String code = normalizeCode(request.code());
         validateTemperatureRange(request);
-        if (vehicleTypeRepository.existsByCompanyIdAndCodeAndIdNot(scope.companyId(), code, id)) {
+        if (vehicleTypeStore.existsByCompanyIdAndCodeAndIdNot(scope.companyId(), code, id)) {
             throw duplicateCode(code);
         }
 
@@ -96,18 +90,18 @@ public class VehicleTypeService {
     public VehicleTypeView activate(CompanyScope scope, UUID id) {
         VehicleType type = find(scope, id);
         type.activate(auditActorProvider.requireAppUserId());
-        return VehicleTypeView.from(vehicleTypeRepository.save(type));
+        return VehicleTypeView.from(vehicleTypeStore.save(type));
     }
 
     @Transactional
     public VehicleTypeView deactivate(CompanyScope scope, UUID id) {
         VehicleType type = find(scope, id);
         type.deactivate(auditActorProvider.requireAppUserId());
-        return VehicleTypeView.from(vehicleTypeRepository.save(type));
+        return VehicleTypeView.from(vehicleTypeStore.save(type));
     }
 
     VehicleType find(CompanyScope scope, UUID id) {
-        return vehicleTypeRepository.findByIdAndCompanyId(id, scope.companyId())
+        return vehicleTypeStore.findByIdAndCompanyId(id, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Vehicle type not found."));
     }
 
@@ -126,7 +120,7 @@ public class VehicleTypeService {
 
     private VehicleType saveOrConflict(VehicleType type, String code) {
         try {
-            return vehicleTypeRepository.saveAndFlush(type);
+            return vehicleTypeStore.saveAndFlush(type);
         } catch (DataIntegrityViolationException raced) {
             throw duplicateCode(code);
         }
@@ -140,14 +134,9 @@ public class VehicleTypeService {
         return code.trim().toUpperCase(Locale.ROOT);
     }
 
-    private static Pageable toPageable(PageQuery pageQuery) {
+    /** The requested order (sortable properties only); by code when none was asked for. */
+    private static List<PageQuery.SortTerm> order(PageQuery pageQuery) {
         List<PageQuery.SortTerm> terms = pageQuery.sortTerms(SORTABLE_PROPERTIES);
-        Sort sort = terms.isEmpty()
-                ? Sort.by(Sort.Direction.ASC, "code")
-                : Sort.by(terms.stream()
-                        .map(term -> new Sort.Order(
-                                term.descending() ? Sort.Direction.DESC : Sort.Direction.ASC, term.property()))
-                        .toList());
-        return PageRequest.of(pageQuery.pageNumber(), pageQuery.pageSize(), sort);
+        return terms.isEmpty() ? List.of(new PageQuery.SortTerm("code", false)) : terms;
     }
 }

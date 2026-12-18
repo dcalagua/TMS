@@ -1,10 +1,11 @@
 package com.ebim.tms.settlement.application;
 
 import com.ebim.tms.settlement.application.FreightClaimViews.AgeingBuckets;
+import com.ebim.tms.settlement.application.port.FreightClaimStorePort;
 import com.ebim.tms.settlement.domain.ClaimStatus;
 import com.ebim.tms.settlement.domain.FreightClaim;
-import com.ebim.tms.settlement.infrastructure.FreightClaimRepository;
 import com.ebim.tms.shared.api.InvalidRequestException;
+import com.ebim.tms.shared.api.PageQuery;
 import com.ebim.tms.shared.reference.TripIncidentLookupPort;
 import com.ebim.tms.shared.reference.TripIncidentLookupPort.ClaimableTrip;
 import com.ebim.tms.shared.reference.TripIncidentLookupPort.ExceptionIncident;
@@ -23,9 +24,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -60,14 +58,14 @@ public class IncidentCentreService {
     private static final Set<ClaimStatus> FILED = EnumSet.of(ClaimStatus.CLOSED, ClaimStatus.CANCELLED);
 
     private final TripIncidentLookupPort incidents;
-    private final FreightClaimRepository claimRepository;
+    private final FreightClaimStorePort claimStore;
     private final FreightClaimService claimService;
     private final Clock clock;
 
-    public IncidentCentreService(TripIncidentLookupPort incidents, FreightClaimRepository claimRepository,
+    public IncidentCentreService(TripIncidentLookupPort incidents, FreightClaimStorePort claimStore,
             FreightClaimService claimService, Clock clock) {
         this.incidents = incidents;
-        this.claimRepository = claimRepository;
+        this.claimStore = claimStore;
         this.claimService = claimService;
         this.clock = clock;
     }
@@ -146,8 +144,8 @@ public class IncidentCentreService {
         }
         List<FreightClaim> claims = List.of();
         if (wantClaims) {
-            claims = claimRepository.findAll(claimSpec(scope, group, filter.carrierId(), type, from, to),
-                    PageRequest.of(0, limit + 1, Sort.by(Sort.Order.desc("openedAt")))).getContent();
+            claims = claimStore.findFirst(scope.companyId(), claimCriteria(group, filter.carrierId(), type, from, to),
+                    List.of(new PageQuery.SortTerm("openedAt", true)), limit + 1);
             if (claims.size() > limit) {
                 truncated = true;
                 claims = claims.subList(0, limit);
@@ -165,7 +163,7 @@ public class IncidentCentreService {
         Map<UUID, ClaimableTrip> trips = incidents.findTrips(
                 claims.stream().map(FreightClaim::tripId).collect(Collectors.toSet()), scope.companyId());
         Map<UUID, List<String>> claimsByException = exceptions.isEmpty() ? Map.of()
-                : claimRepository.findByCompanyIdAndTripExceptionIdIn(scope.companyId(),
+                : claimStore.findByCompanyIdAndTripExceptionIdIn(scope.companyId(),
                                 exceptions.stream().map(ExceptionIncident::exceptionId).toList()).stream()
                         .filter(claim -> claim.status() != ClaimStatus.CANCELLED)
                         .collect(Collectors.groupingBy(FreightClaim::tripExceptionId,
@@ -213,28 +211,16 @@ public class IncidentCentreService {
                 truncated, limit);
     }
 
-    private static Specification<FreightClaim> claimSpec(CompanyScope scope, StatusGroup group, UUID carrierId,
-            String type, OffsetDateTime from, OffsetDateTime to) {
-        UUID companyId = scope.companyId();
-        Specification<FreightClaim> spec = (root, query, cb) -> cb.equal(root.get("companyId"), companyId);
-        if (group != StatusGroup.ALL) {
-            Set<ClaimStatus> statuses = group == StatusGroup.OPEN ? ACTIVE : FILED;
-            spec = spec.and((root, query, cb) -> root.get("status").in(statuses));
-        }
-        if (carrierId != null) {
-            spec = spec.and((root, query, cb) -> cb.equal(root.get("carrierId"), carrierId));
-        }
-        if (type != null) {
-            com.ebim.tms.settlement.domain.ClaimType claimType = com.ebim.tms.settlement.domain.ClaimType.valueOf(type);
-            spec = spec.and((root, query, cb) -> cb.equal(root.get("claimType"), claimType));
-        }
-        if (from != null) {
-            spec = spec.and((root, query, cb) -> cb.greaterThanOrEqualTo(root.get("openedAt"), from));
-        }
-        if (to != null) {
-            spec = spec.and((root, query, cb) -> cb.lessThan(root.get("openedAt"), to));
-        }
-        return spec;
+    private static FreightClaimStorePort.Criteria claimCriteria(StatusGroup group, UUID carrierId, String type,
+            OffsetDateTime from, OffsetDateTime to) {
+        Set<ClaimStatus> statuses = switch (group) {
+            case OPEN -> ACTIVE;
+            case CLOSED -> FILED;
+            case ALL -> null;
+        };
+        com.ebim.tms.settlement.domain.ClaimType claimType = type == null ? null
+                : com.ebim.tms.settlement.domain.ClaimType.valueOf(type);
+        return new FreightClaimStorePort.Criteria(statuses, carrierId, claimType, null, from, to, null);
     }
 
     private static boolean isClaimType(String type) {

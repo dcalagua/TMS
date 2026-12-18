@@ -19,7 +19,7 @@ import { useCompany } from "../../shared/company/CompanyContext";
 import { confirmDialog, notifyError, notifySuccess, promptDialog } from "../../lib/ui";
 import { enumLabel } from "../../lib/enums";
 import { t } from "../../lib/i18n";
-import { fmtDate, fmtDateTime, fmtDecimal } from "../../lib/locale";
+import { fmtDate, fmtDateTime, fmtDecimal, formatMoney } from "../../lib/locale";
 import { Money } from "../settlement/Money";
 import { CLAIM_STATUS_TONE, ageLabel } from "./claimUi";
 
@@ -412,7 +412,7 @@ function CloseForm({ companyId, claim, busy, onCancel, onSubmit }: {
   const options = byNote
     ? (notesQuery.data?.content ?? [])
         .filter((doc) => doc.documentKind === "CREDIT_NOTE" && doc.status !== "REJECTED" && doc.currency === claim.summary.currency)
-        .map((doc) => ({ id: doc.id, label: `${doc.invoiceNumber} · ${fmtDecimal(doc.totalAmount, 2)} ${doc.currency}` }))
+        .map((doc) => ({ id: doc.id, label: `${doc.invoiceNumber} · ${formatMoney(doc.totalAmount, doc.currency)}` }))
     : claim.penalties.map((penalty) => ({ id: penalty.invoiceId, label: penalty.invoiceNumber }));
 
   return (

@@ -2,7 +2,7 @@ package com.ebim.tms.integration.connector;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.ebim.tms.integration.connector.domain.WebhookSignature;
+import com.ebim.tms.integration.domain.connector.WebhookSignature;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

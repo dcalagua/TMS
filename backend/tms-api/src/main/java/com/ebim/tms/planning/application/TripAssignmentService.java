@@ -1,14 +1,14 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.port.TripOrderAssignmentStorePort;
 import com.ebim.tms.planning.domain.AssignmentStatus;
 import com.ebim.tms.planning.domain.Trip;
 import com.ebim.tms.planning.domain.TripOrderAssignment;
 import com.ebim.tms.planning.domain.TripStop;
-import com.ebim.tms.planning.infrastructure.TripOrderAssignmentRepository;
 import com.ebim.tms.shared.api.ConflictException;
-import com.ebim.tms.shared.reference.OrderPlanningPort;
 import com.ebim.tms.shared.reference.OrderAmounts;
 import com.ebim.tms.shared.reference.OrderGeometryProfile;
+import com.ebim.tms.shared.reference.OrderPlanningPort;
 import com.ebim.tms.shared.reference.PlannableOrder;
 import java.util.List;
 import java.util.Map;
@@ -29,24 +29,24 @@ import org.springframework.transaction.annotation.Transactional;
  * eligible pool, and bringing the trip's stop list back in line with what is left.
  *
  * <p>Every method assumes the caller already holds the trip's row lock
- * ({@code TripRepository.findByIdAndCompanyIdForUpdate}) and runs inside its transaction.
+ * ({@code TripStorePort.findByIdAndCompanyIdForUpdate}) and runs inside its transaction.
  */
 @Service
 public class TripAssignmentService {
 
-    private final TripOrderAssignmentRepository assignmentRepository;
+    private final TripOrderAssignmentStorePort assignmentStore;
     private final OrderPlanningPort orderPlanningPort;
 
     public TripAssignmentService(
-            TripOrderAssignmentRepository assignmentRepository, OrderPlanningPort orderPlanningPort) {
-        this.assignmentRepository = assignmentRepository;
+            TripOrderAssignmentStorePort assignmentStore, OrderPlanningPort orderPlanningPort) {
+        this.assignmentStore = assignmentStore;
         this.orderPlanningPort = orderPlanningPort;
     }
 
     /** The trip's current load as stored (reference height), summed by the database over active rows only. */
     @Transactional(readOnly = true)
     public CapacityLoad currentLoad(UUID tripId) {
-        return CapacityLoad.of(assignmentRepository.loadByTripId(tripId, AssignmentStatus.ACTIVE));
+        return CapacityLoad.of(assignmentStore.loadByTripId(tripId, AssignmentStatus.ACTIVE));
     }
 
     /**
@@ -78,7 +78,7 @@ public class TripAssignmentService {
 
     @Transactional(readOnly = true)
     public List<TripOrderAssignment> activeAssignments(UUID tripId) {
-        return assignmentRepository.findByTripIdAndStatusOrderByAssignedAtAsc(tripId, AssignmentStatus.ACTIVE);
+        return assignmentStore.findByTripIdAndStatusOrderByAssignedAtAsc(tripId, AssignmentStatus.ACTIVE);
     }
 
     /**
@@ -101,11 +101,11 @@ public class TripAssignmentService {
         // A reopened order (ADR-009) still has its finished attempt's whole row ACTIVE as history,
         // holding the index's slot; its second attempt is stored as a share so the two coexist.
         boolean wholeOrder = amounts.covers(OrderAmounts.wholeOf(order))
-                && !assignmentRepository.existsWholeOnFinishedTrip(order.id());
+                && !assignmentStore.existsWholeOnFinishedTrip(order.id());
         TripOrderAssignment assignment =
                 new TripOrderAssignment(trip.companyId(), trip.id(), order.id(), amounts, wholeOrder, actorId);
         try {
-            assignmentRepository.saveAndFlush(assignment);
+            assignmentStore.saveAndFlush(assignment);
         } catch (DataIntegrityViolationException raced) {
             throw new ConflictException("Order " + order.orderNumber()
                     + " was assigned to a trip by someone else. Reload the planning board and try again.");
@@ -126,7 +126,7 @@ public class TripAssignmentService {
      */
     public void close(TripOrderAssignment assignment, String reason, UUID actorId) {
         assignment.close(reason, actorId);
-        assignmentRepository.saveAndFlush(assignment);
+        assignmentStore.saveAndFlush(assignment);
     }
 
     /**

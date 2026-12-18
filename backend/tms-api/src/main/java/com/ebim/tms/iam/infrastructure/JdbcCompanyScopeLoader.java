@@ -1,17 +1,18 @@
 package com.ebim.tms.iam.infrastructure;
 
+import com.ebim.tms.iam.application.port.IdentityStorePort;
 import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.security.CompanyScopeLoader;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
-import java.util.Optional;
 
 /**
  * {@code iam}'s implementation of {@link CompanyScopeLoader}.
  *
- * <p>A separate class rather than a third method on {@link IdentityRepository}, on purpose. That
+ * <p>A separate class rather than a third method on {@link IdentityStorePort}, on purpose. That
  * interface documents that it deliberately has no "find company by id": every question it answers
  * is scoped by the caller's own {@code app_user}, so no later change can reach an unscoped one by
  * accident. This <em>is</em> the unscoped question, and it is legitimate exactly once - when a

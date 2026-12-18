@@ -1,6 +1,6 @@
 package com.ebim.tms.intelligence.application.smartimport;
 
-import com.ebim.tms.intelligence.application.AiNarrationStatus;
+import com.ebim.tms.intelligence.domain.AiNarrationStatus;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.geocoding.GeocodingPort;
 import com.ebim.tms.shared.imports.ImportFormat;

@@ -18,7 +18,7 @@ import { DetailSection, KeyFacts } from "../../shared/ui/components/DetailLayout
 import { notifySuccess, notifyWithAction } from "../../lib/ui";
 import { enumLabel } from "../../lib/enums";
 import { t } from "../../lib/i18n";
-import { fmtMoney, fmtQuantity } from "../../lib/locale";
+import { formatMoney, fmtQuantity } from "../../lib/locale";
 import { tomorrowIso, validateRescheduleFields, type RescheduleFieldValues } from "./orderAttempts";
 import { RescheduleFields } from "./RescheduleFields";
 
@@ -171,7 +171,7 @@ function RedeliveryForm({ companyId, preview, onClose, onCreated, onOpenOrder }:
         <KeyFacts columns={cod ? 3 : 2} items={[
           { label: t("Nuevo pedido"), value: preview.nextOrderNumber },
           { label: t("Intento"), value: preview.attempt },
-          ...(cod ? [{ label: t("Saldo por cobrar"), value: fmtMoney(cod.balance, cod.currency) }] : []),
+          ...(cod ? [{ label: t("Saldo por cobrar"), value: formatMoney(cod.balance, cod.currency) }] : []),
         ]} />
 
         <DetailSection title={t("Lo pendiente")}>

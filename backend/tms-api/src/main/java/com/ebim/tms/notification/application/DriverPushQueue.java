@@ -1,10 +1,10 @@
 package com.ebim.tms.notification.application;
 
-import com.ebim.tms.notification.application.PushNotificationPort.PushMessage;
-import com.ebim.tms.notification.application.PushNotificationPort.PushResult;
-import com.ebim.tms.notification.infrastructure.DriverPushOutbox;
-import com.ebim.tms.notification.infrastructure.DriverPushOutbox.QueuedPush;
-import com.ebim.tms.notification.infrastructure.DriverPushOutbox.Target;
+import com.ebim.tms.notification.application.port.DriverPushOutboxPort;
+import com.ebim.tms.notification.application.port.DriverPushOutboxPort.QueuedPush;
+import com.ebim.tms.notification.application.port.DriverPushOutboxPort.Target;
+import com.ebim.tms.notification.application.port.PushNotificationPort.PushMessage;
+import com.ebim.tms.notification.application.port.PushNotificationPort.PushResult;
 import com.ebim.tms.shared.security.CompanyScope;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
@@ -39,12 +39,12 @@ public class DriverPushQueue {
     static final String FAILED_METRIC = "tms.driver_push.failed";
     static final String DEVICE_REVOKED_METRIC = "tms.driver_push.device_revoked";
 
-    private final DriverPushOutbox outbox;
+    private final DriverPushOutboxPort outbox;
     private final PushProperties properties;
     private final MeterRegistry meterRegistry;
     private final Clock clock;
 
-    public DriverPushQueue(DriverPushOutbox outbox, PushProperties properties, MeterRegistry meterRegistry,
+    public DriverPushQueue(DriverPushOutboxPort outbox, PushProperties properties, MeterRegistry meterRegistry,
             Clock clock) {
         this.outbox = outbox;
         this.properties = properties;
@@ -54,7 +54,7 @@ public class DriverPushQueue {
 
     /** Phase one: lease what is due, across every company, and commit before anything is sent. */
     @Transactional
-    public List<DriverPushOutbox.Claimed> claim() {
+    public List<DriverPushOutboxPort.Claimed> claim() {
         OffsetDateTime now = now();
         OffsetDateTime leaseUntil = now.plus(properties.requestTimeout().multipliedBy(4)).plusMinutes(1);
         return outbox.claimDue(now, leaseUntil, properties.batchSize());

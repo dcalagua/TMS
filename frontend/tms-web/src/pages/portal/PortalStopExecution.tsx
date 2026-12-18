@@ -10,7 +10,8 @@ import { StatusChip } from "../../shared/ui/components";
 import { DELIVERY_RESULT_TONE } from "../../shared/ui/statusTones";
 import { enumLabel } from "../../lib/enums";
 import { t } from "../../lib/i18n";
-import { fmtDateTime, fmtMoney, fmtQuantity, fmtTime } from "../../lib/locale";
+import { addMoney } from "../../lib/decimal";
+import { fmtDateTime, formatMoney, fmtQuantity, fmtTime } from "../../lib/locale";
 import { R } from "../../theme";
 import type { ShownIncident, ShownOrder, ShownStop } from "./offline/overlay";
 import { PORTAL_STOP_ACTIONS } from "./portalExecution";
@@ -176,9 +177,9 @@ function OrderRow({ order, canReport, busy, onOpen, onCollect }: {
           <Typography sx={{ fontSize: 14, mt: 0.25, fontWeight: 700, fontVariantNumeric: "tabular-nums", display: "flex", alignItems: "center", gap: 0.5 }}
             color={cod.remaining > 0 ? "warning.main" : "success.main"}>
             <PaymentsRounded aria-hidden sx={{ fontSize: 16 }} />
-            {cod.paid + cod.onCredit > 0
-              ? t("Cobrado {{paid}} de {{amount}}", { paid: fmtMoney(cod.paid + cod.onCredit, cod.currency), amount: fmtMoney(cod.amount, cod.currency) })
-              : t("Cobrar {{amount}}", { amount: fmtMoney(cod.amount, cod.currency) })}
+            {addMoney(cod.paid, cod.onCredit) > 0
+              ? t("Cobrado {{paid}} de {{amount}}", { paid: formatMoney(addMoney(cod.paid, cod.onCredit), cod.currency), amount: formatMoney(cod.amount, cod.currency) })
+              : t("Cobrar {{amount}}", { amount: formatMoney(cod.amount, cod.currency) })}
           </Typography>
         )}
       </Box>

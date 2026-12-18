@@ -15,7 +15,7 @@ import { useCompany } from "../../shared/company/CompanyContext";
 import { notifyError } from "../../lib/ui";
 import { enumLabel } from "../../lib/enums";
 import { t } from "../../lib/i18n";
-import { fmtDecimal, fmtQuantity, fmtVolumeM3, fmtWeightKg } from "../../lib/locale";
+import { fmtQuantity, fmtVolumeM3, fmtWeightKg, formatMoney } from "../../lib/locale";
 import { Money } from "./Money";
 
 /** Del primer día del mes a hoy, en el reloj del navegador: sólo el valor inicial del filtro. */
@@ -28,7 +28,7 @@ function monthToDate(): { from: string; to: string } {
 
 /** Un costo unitario: cuatro decimales, porque el costo por kg de un flete suele estar bajo el céntimo. */
 function unit(value: number | null, currency: string): string {
-  return value === null ? "—" : `${fmtDecimal(value, 4)} ${currency}`;
+  return value === null ? "—" : formatMoney(value, currency, { maximumFractionDigits: 4 });
 }
 
 /**

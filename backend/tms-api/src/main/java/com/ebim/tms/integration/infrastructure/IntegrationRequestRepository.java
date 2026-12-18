@@ -1,7 +1,7 @@
 package com.ebim.tms.integration.infrastructure;
 
+import com.ebim.tms.integration.application.port.IntegrationRequestStorePort;
 import com.ebim.tms.integration.domain.IntegrationRequest;
-import com.ebim.tms.integration.domain.IntegrationRequestStatus;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -39,15 +39,8 @@ public interface IntegrationRequestRepository extends JpaRepository<IntegrationR
      */
     @Query("SELECT r.status AS status, COUNT(r) AS requestCount FROM IntegrationRequest r "
             + "WHERE r.companyId = :companyId AND r.receivedAt >= :since GROUP BY r.status")
-    List<RequestStatusCount> countByStatusSince(@Param("companyId") UUID companyId,
+    List<IntegrationRequestStorePort.RequestStatusCount> countByStatusSince(@Param("companyId") UUID companyId,
             @Param("since") OffsetDateTime since);
-
-    /** One row of {@link #countByStatusSince}. */
-    interface RequestStatusCount {
-        IntegrationRequestStatus getStatus();
-
-        long getRequestCount();
-    }
 
     Page<IntegrationRequest> findByCompanyIdAndIntegrationClientId(
             UUID companyId, UUID integrationClientId, Pageable pageable);

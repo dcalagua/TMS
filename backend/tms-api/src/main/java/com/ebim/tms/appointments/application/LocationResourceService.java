@@ -1,17 +1,17 @@
 package com.ebim.tms.appointments.application;
 
+import com.ebim.tms.appointments.application.port.LocationResourceStorePort;
+import com.ebim.tms.appointments.application.port.ResourceBlockedSlotStorePort;
+import com.ebim.tms.appointments.application.port.ResourceCalendarStorePort;
 import com.ebim.tms.appointments.domain.LocationResource;
 import com.ebim.tms.appointments.domain.ResourceBlockedSlot;
 import com.ebim.tms.appointments.domain.ResourceCalendarEntry;
-import com.ebim.tms.appointments.infrastructure.LocationResourceRepository;
-import com.ebim.tms.appointments.infrastructure.ResourceBlockedSlotRepository;
-import com.ebim.tms.appointments.infrastructure.ResourceCalendarRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
+import com.ebim.tms.shared.audit.AuditAction;
 import com.ebim.tms.shared.audit.AuditActorProvider;
 import com.ebim.tms.shared.audit.AuditAggregateType;
-import com.ebim.tms.shared.audit.AuditAction;
 import com.ebim.tms.shared.audit.AuditRecorder;
 import com.ebim.tms.shared.reference.DestinationLookupPort;
 import com.ebim.tms.shared.security.CompanyScope;
@@ -35,21 +35,21 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class LocationResourceService {
 
-    private final LocationResourceRepository resourceRepository;
-    private final ResourceCalendarRepository calendarRepository;
-    private final ResourceBlockedSlotRepository blockedSlotRepository;
+    private final LocationResourceStorePort resourceStore;
+    private final ResourceCalendarStorePort calendarStore;
+    private final ResourceBlockedSlotStorePort blockedSlotStore;
     private final DestinationLookupPort destinationLookupPort;
     private final AuditActorProvider auditActorProvider;
     private final AuditRecorder auditRecorder;
     private final Clock clock;
 
-    public LocationResourceService(LocationResourceRepository resourceRepository,
-            ResourceCalendarRepository calendarRepository, ResourceBlockedSlotRepository blockedSlotRepository,
+    public LocationResourceService(LocationResourceStorePort resourceStore,
+            ResourceCalendarStorePort calendarStore, ResourceBlockedSlotStorePort blockedSlotStore,
             DestinationLookupPort destinationLookupPort, AuditActorProvider auditActorProvider,
             AuditRecorder auditRecorder, Clock clock) {
-        this.resourceRepository = resourceRepository;
-        this.calendarRepository = calendarRepository;
-        this.blockedSlotRepository = blockedSlotRepository;
+        this.resourceStore = resourceStore;
+        this.calendarStore = calendarStore;
+        this.blockedSlotStore = blockedSlotStore;
         this.destinationLookupPort = destinationLookupPort;
         this.auditActorProvider = auditActorProvider;
         this.auditRecorder = auditRecorder;
@@ -58,10 +58,10 @@ public class LocationResourceService {
 
     @Transactional(readOnly = true)
     public List<LocationResourceView> listForLocation(CompanyScope scope, UUID locationId) {
-        return resourceRepository
+        return resourceStore
                 .findByCompanyIdAndLocationIdOrderByCodeAsc(scope.companyId(), locationId).stream()
                 .map(resource -> LocationResourceView.from(resource,
-                        calendarRepository.findByCompanyIdAndResourceIdOrderByDayOfWeekAsc(
+                        calendarStore.findByCompanyIdAndResourceIdOrderByDayOfWeekAsc(
                                 scope.companyId(), resource.id())))
                 .toList();
     }
@@ -70,14 +70,14 @@ public class LocationResourceService {
     public LocationResourceView create(CompanyScope scope, LocationResourceRequest request) {
         requireLocation(scope, request.locationId());
         String code = request.code().trim().toUpperCase(java.util.Locale.ROOT);
-        if (resourceRepository.existsByLocationIdAndCode(request.locationId(), code)) {
+        if (resourceStore.existsByLocationIdAndCode(request.locationId(), code)) {
             throw new ConflictException("This site already has a dock called " + code + ".");
         }
 
         UUID actorId = auditActorProvider.requireAppUserId();
         LocationResource resource = new LocationResource(scope.companyId(), request.locationId(), code,
                 request.name().trim(), request.resourceType(), request.defaultSlotMinutes(), actorId);
-        LocationResource saved = resourceRepository.saveAndFlush(resource);
+        LocationResource saved = resourceStore.saveAndFlush(resource);
         auditRecorder.record(scope, AuditAggregateType.LOCATION_RESOURCE, saved.id(), AuditAction.CREATE,
                 Map.of("code", saved.code(), "type", saved.resourceType().name()));
         return LocationResourceView.from(saved, List.of());
@@ -87,14 +87,14 @@ public class LocationResourceService {
     public LocationResourceView update(CompanyScope scope, UUID id, LocationResourceRequest request) {
         LocationResource resource = require(scope, id);
         String code = request.code().trim().toUpperCase(java.util.Locale.ROOT);
-        if (resourceRepository.existsByLocationIdAndCodeAndIdNot(resource.locationId(), code, id)) {
+        if (resourceStore.existsByLocationIdAndCodeAndIdNot(resource.locationId(), code, id)) {
             throw new ConflictException("This site already has a dock called " + code + ".");
         }
 
         UUID actorId = auditActorProvider.requireAppUserId();
         resource.applyChanges(code, request.name().trim(), request.resourceType(),
                 request.defaultSlotMinutes(), actorId);
-        LocationResource saved = resourceRepository.saveAndFlush(resource);
+        LocationResource saved = resourceStore.saveAndFlush(resource);
         auditRecorder.record(scope, AuditAggregateType.LOCATION_RESOURCE, saved.id(), AuditAction.UPDATE,
                 Map.of("code", saved.code()));
         return LocationResourceView.from(saved, calendar(scope, saved.id()));
@@ -112,7 +112,7 @@ public class LocationResourceService {
         LocationResource resource = require(scope, id);
         UUID actorId = auditActorProvider.requireAppUserId();
         resource.deactivate(actorId);
-        LocationResource saved = resourceRepository.saveAndFlush(resource);
+        LocationResource saved = resourceStore.saveAndFlush(resource);
         auditRecorder.record(scope, AuditAggregateType.LOCATION_RESOURCE, saved.id(), AuditAction.DEACTIVATE,
                 Map.of("code", saved.code()));
         return LocationResourceView.from(saved, calendar(scope, saved.id()));
@@ -123,7 +123,7 @@ public class LocationResourceService {
         LocationResource resource = require(scope, id);
         UUID actorId = auditActorProvider.requireAppUserId();
         resource.activate(actorId);
-        LocationResource saved = resourceRepository.saveAndFlush(resource);
+        LocationResource saved = resourceStore.saveAndFlush(resource);
         auditRecorder.record(scope, AuditAggregateType.LOCATION_RESOURCE, saved.id(), AuditAction.ACTIVATE,
                 Map.of("code", saved.code()));
         return LocationResourceView.from(saved, calendar(scope, saved.id()));
@@ -151,12 +151,12 @@ public class LocationResourceService {
             }
         }
 
-        calendarRepository.deleteByResourceId(resource.id());
-        calendarRepository.flush();
-        request.days().forEach(day -> calendarRepository.save(
+        calendarStore.deleteByResourceId(resource.id());
+        calendarStore.flush();
+        request.days().forEach(day -> calendarStore.save(
                 new ResourceCalendarEntry(scope.companyId(), resource.id(), day.day(), day.opensAt(),
                         day.closesAt())));
-        calendarRepository.flush();
+        calendarStore.flush();
 
         auditRecorder.record(scope, AuditAggregateType.LOCATION_RESOURCE, resource.id(), AuditAction.UPDATE,
                 Map.of("code", resource.code(), "openDays", String.valueOf(request.days().size())));
@@ -177,7 +177,7 @@ public class LocationResourceService {
         }
 
         UUID actorId = auditActorProvider.requireAppUserId();
-        blockedSlotRepository.saveAndFlush(new ResourceBlockedSlot(scope.companyId(), resource.id(),
+        blockedSlotStore.saveAndFlush(new ResourceBlockedSlot(scope.companyId(), resource.id(),
                 startsAt, endsAt, reason.trim(), actorId));
         auditRecorder.record(scope, AuditAggregateType.LOCATION_RESOURCE, resource.id(), AuditAction.UPDATE,
                 Map.of("code", resource.code(), "blockedFrom", startsAt.toString(),
@@ -194,7 +194,7 @@ public class LocationResourceService {
     @Transactional(readOnly = true)
     public List<ResourceBlockView> listUpcomingBlocks(CompanyScope scope, UUID id) {
         LocationResource resource = require(scope, id);
-        return blockedSlotRepository
+        return blockedSlotStore
                 .findByCompanyIdAndResourceIdAndEndsAtAfterOrderByStartsAtAsc(scope.companyId(), resource.id(),
                         OffsetDateTime.now(clock))
                 .stream()
@@ -212,22 +212,22 @@ public class LocationResourceService {
     @Transactional
     public void liftBlock(CompanyScope scope, UUID id, UUID blockId) {
         LocationResource resource = require(scope, id);
-        ResourceBlockedSlot slot = blockedSlotRepository
+        ResourceBlockedSlot slot = blockedSlotStore
                 .findByIdAndCompanyIdAndResourceId(blockId, scope.companyId(), resource.id())
                 .orElseThrow(() -> new ResourceNotFoundException("Closure not found."));
-        blockedSlotRepository.delete(slot);
-        blockedSlotRepository.flush();
+        blockedSlotStore.delete(slot);
+        blockedSlotStore.flush();
         auditRecorder.record(scope, AuditAggregateType.LOCATION_RESOURCE, resource.id(), AuditAction.UPDATE,
                 Map.of("code", resource.code(), "unblockedFrom", slot.startsAt().toString(),
                         "unblockedTo", slot.endsAt().toString(), "reason", slot.reason()));
     }
 
     private List<ResourceCalendarEntry> calendar(CompanyScope scope, UUID resourceId) {
-        return calendarRepository.findByCompanyIdAndResourceIdOrderByDayOfWeekAsc(scope.companyId(), resourceId);
+        return calendarStore.findByCompanyIdAndResourceIdOrderByDayOfWeekAsc(scope.companyId(), resourceId);
     }
 
     private LocationResource require(CompanyScope scope, UUID id) {
-        return resourceRepository.findByIdAndCompanyId(id, scope.companyId())
+        return resourceStore.findByIdAndCompanyId(id, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Dock not found."));
     }
 

@@ -1,15 +1,15 @@
 package com.ebim.tms.planning.application.review;
 
 import com.ebim.tms.planning.application.KpiExportFile;
+import com.ebim.tms.planning.application.port.ExecutionReviewStorePort;
+import com.ebim.tms.planning.application.port.PlanningRunStorePort;
+import com.ebim.tms.planning.application.port.TripStorePort;
 import com.ebim.tms.planning.application.review.ExecutionReviewAnalyzer.Place;
 import com.ebim.tms.planning.application.review.ExecutionReviewAnalyzer.StopFacts;
 import com.ebim.tms.planning.application.review.ExecutionReviewAnalyzer.TripFacts;
 import com.ebim.tms.planning.domain.PlanningRun;
 import com.ebim.tms.planning.domain.Trip;
 import com.ebim.tms.planning.domain.TripStop;
-import com.ebim.tms.planning.infrastructure.ExecutionReviewStore;
-import com.ebim.tms.planning.infrastructure.PlanningRunRepository;
-import com.ebim.tms.planning.infrastructure.TripRepository;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.PageQuery;
 import com.ebim.tms.shared.api.PageResponse;
@@ -74,9 +74,9 @@ public class ExecutionReviewService {
             ExecutionReviewAnalyzer.DEPOT_DELAY, ExecutionReviewAnalyzer.OUT_OF_SEQUENCE,
             ExecutionReviewAnalyzer.ARRIVAL_NOT_MARKED, ExecutionReviewAnalyzer.LOCATION_MISMATCH);
 
-    private final TripRepository trips;
-    private final PlanningRunRepository planningRuns;
-    private final ExecutionReviewStore store;
+    private final TripStorePort trips;
+    private final PlanningRunStorePort planningRuns;
+    private final ExecutionReviewStorePort store;
     private final LatestPositionPort positions;
     private final OriginLookupPort origins;
     private final DestinationLookupPort destinations;
@@ -88,10 +88,10 @@ public class ExecutionReviewService {
     private final Clock clock;
 
     @SuppressWarnings("java:S107")
-    public ExecutionReviewService(TripRepository trips, PlanningRunRepository planningRuns, ExecutionReviewStore store,
-            LatestPositionPort positions, OriginLookupPort origins, DestinationLookupPort destinations,
-            StopServicePort stopService, CarrierLookupPort carriers, DriverLookupPort drivers,
-            ExecutionReviewProperties properties, ObjectMapper objectMapper, Clock clock) {
+    public ExecutionReviewService(TripStorePort trips, PlanningRunStorePort planningRuns,
+            ExecutionReviewStorePort store, LatestPositionPort positions, OriginLookupPort origins,
+            DestinationLookupPort destinations, StopServicePort stopService, CarrierLookupPort carriers,
+            DriverLookupPort drivers, ExecutionReviewProperties properties, ObjectMapper objectMapper, Clock clock) {
         this.trips = trips;
         this.planningRuns = planningRuns;
         this.store = store;
@@ -139,13 +139,13 @@ public class ExecutionReviewService {
         // Never before the completion it reviews, or the next read would think it stale.
         OffsetDateTime analyzedAt = trip.actualCompletionAt() != null && trip.actualCompletionAt().isAfter(now)
                 ? trip.actualCompletionAt() : now;
-        List<ExecutionReviewStore.NewFinding> rows = computed.result().findings().stream()
-                .map(finding -> new ExecutionReviewStore.NewFinding(finding.stopId(), finding.locationId(),
+        List<ExecutionReviewStorePort.NewFinding> rows = computed.result().findings().stream()
+                .map(finding -> new ExecutionReviewStorePort.NewFinding(finding.stopId(), finding.locationId(),
                         finding.type(), finding.severity(), finding.startedAt(), finding.endedAt(),
                         finding.durationMinutes(), finding.latitude(), finding.longitude(), finding.distanceM(),
                         finding.expectedMinutes(), finding.actualMinutes(), writeDetail(finding.detail())))
                 .toList();
-        store.replace(scope.companyId(), new ExecutionReviewStore.ReviewRow(trip.id(), trip.status().name(),
+        store.replace(scope.companyId(), new ExecutionReviewStorePort.ReviewRow(trip.id(), trip.status().name(),
                 coverage.quality().name(), coverage.positionCount(), coverage.coveragePct(),
                 coverage.largestGapMinutes(), computed.plannedKm(), computed.drivenKm(), rows.size(),
                 ExecutionReviewAnalyzer.VERSION, analyzedAt), rows);
@@ -200,10 +200,12 @@ public class ExecutionReviewService {
         return new Place(id, reference == null ? null : reference.name(), point, radius == null ? 0 : radius);
     }
 
-    private ExecutionReviewViews.TripReview storedView(CompanyScope scope, Trip trip, ExecutionReviewStore.ReviewRow row) {
-        List<ExecutionReviewStore.FindingRow> findings = store.findingsOf(scope.companyId(), trip.id());
-        Map<UUID, String> names = placeNames(scope, findings.stream().map(ExecutionReviewStore.FindingRow::locationId)
-                .filter(Objects::nonNull).collect(Collectors.toSet()));
+    private ExecutionReviewViews.TripReview storedView(CompanyScope scope, Trip trip,
+            ExecutionReviewStorePort.ReviewRow row) {
+        List<ExecutionReviewStorePort.FindingRow> findings = store.findingsOf(scope.companyId(), trip.id());
+        Map<UUID, String> names = placeNames(scope, findings.stream()
+                .map(ExecutionReviewStorePort.FindingRow::locationId).filter(Objects::nonNull)
+                .collect(Collectors.toSet()));
         return new ExecutionReviewViews.TripReview(trip.id(), trip.shipmentNumber(), trip.status().name(), false,
                 row.analyzedAt(), new ExecutionReviewViews.Gps(row.gpsQuality(), row.positionCount(), row.coveragePct(),
                         row.largestGapMinutes()), row.plannedKm(), row.drivenKm(),
@@ -255,15 +257,15 @@ public class ExecutionReviewService {
     @Transactional(readOnly = true)
     public PageResponse<ExecutionReviewViews.FindingRow> findings(CompanyScope scope, LocalDate dateFrom,
             LocalDate dateTo, String type, UUID carrierId, UUID driverId, UUID locationId, PageQuery page) {
-        ExecutionReviewStore.Filter filter = filter(scope, dateFrom, dateTo, type, carrierId, driverId, locationId);
-        List<ExecutionReviewStore.FindingRow> rows = store.findingsPage(filter, page.pageSize(), page.offset());
+        ExecutionReviewStorePort.Filter filter = filter(scope, dateFrom, dateTo, type, carrierId, driverId, locationId);
+        List<ExecutionReviewStorePort.FindingRow> rows = store.findingsPage(filter, page.pageSize(), page.offset());
         return PageResponse.of(rows(scope, rows), page, store.findingsCount(filter));
     }
 
     @Transactional(readOnly = true)
     public KpiExportFile export(CompanyScope scope, LocalDate dateFrom, LocalDate dateTo, String type, UUID carrierId,
             UUID driverId, UUID locationId) {
-        ExecutionReviewStore.Filter filter = filter(scope, dateFrom, dateTo, type, carrierId, driverId, locationId);
+        ExecutionReviewStorePort.Filter filter = filter(scope, dateFrom, dateTo, type, carrierId, driverId, locationId);
         List<ExecutionReviewViews.FindingRow> rows = rows(scope, store.findingsPage(filter, EXPORT_LIMIT, 0));
         ZoneId zone = scope.zoneId();
         StringBuilder csv = new StringBuilder("﻿");
@@ -293,10 +295,10 @@ public class ExecutionReviewService {
         }
         Period period = period(scope, dateFrom, dateTo);
         UUID companyId = scope.companyId();
-        Map<UUID, ExecutionReviewStore.TripTotals> tripTotals = new LinkedHashMap<>();
+        Map<UUID, ExecutionReviewStorePort.TripTotals> tripTotals = new LinkedHashMap<>();
         store.tripTotals(companyId, period.from(), period.before(), byDriver)
                 .forEach(row -> tripTotals.put(row.keyId(), row));
-        Map<UUID, List<ExecutionReviewStore.TypeTotals>> typeTotals = store.typeTotals(companyId, period.from(),
+        Map<UUID, List<ExecutionReviewStorePort.TypeTotals>> typeTotals = store.typeTotals(companyId, period.from(),
                 period.before(), byDriver).stream().collect(Collectors.groupingBy(
                         row -> row.keyId() == null ? NONE : row.keyId()));
         Set<UUID> ids = tripTotals.keySet().stream().filter(Objects::nonNull).collect(Collectors.toSet());
@@ -308,10 +310,10 @@ public class ExecutionReviewService {
         long withFindings = 0;
         Map<String, Long> allCounts = emptyCounts();
         BigDecimal allMinutes = BigDecimal.ZERO;
-        for (ExecutionReviewStore.TripTotals totals : tripTotals.values()) {
+        for (ExecutionReviewStorePort.TripTotals totals : tripTotals.values()) {
             Map<String, Long> counts = emptyCounts();
             BigDecimal minutes = BigDecimal.ZERO;
-            for (ExecutionReviewStore.TypeTotals type : typeTotals.getOrDefault(
+            for (ExecutionReviewStorePort.TypeTotals type : typeTotals.getOrDefault(
                     totals.keyId() == null ? NONE : totals.keyId(), List.of())) {
                 counts.merge(type.type(), type.count(), Long::sum);
                 allCounts.merge(type.type(), type.count(), Long::sum);
@@ -338,9 +340,9 @@ public class ExecutionReviewService {
             boolean onlyIssues) {
         Period period = period(scope, dateFrom, dateTo);
         UUID companyId = scope.companyId();
-        Map<UUID, List<ExecutionReviewStore.Visit>> byLocation = store.visits(companyId, period.from(), period.before())
-                .stream().filter(visit -> visit.locationId() != null)
-                .collect(Collectors.groupingBy(ExecutionReviewStore.Visit::locationId, LinkedHashMap::new,
+        Map<UUID, List<ExecutionReviewStorePort.Visit>> byLocation = store.visits(companyId, period.from(),
+                period.before()).stream().filter(visit -> visit.locationId() != null)
+                .collect(Collectors.groupingBy(ExecutionReviewStorePort.Visit::locationId, LinkedHashMap::new,
                         Collectors.toList()));
         if (byLocation.isEmpty()) {
             return List.of();
@@ -351,7 +353,7 @@ public class ExecutionReviewService {
         List<ExecutionReviewViews.LocationRow> rows = new ArrayList<>();
         byLocation.forEach((locationId, visits) -> {
             MasterReference place = places.get(locationId);
-            List<ExecutionReviewStore.Visit> measured = visits.stream()
+            List<ExecutionReviewStorePort.Visit> measured = visits.stream()
                     .filter(visit -> visit.latitude() != null && visit.longitude() != null).toList();
             List<Double> distances = place == null || !place.hasCoordinates() ? List.of() : measured.stream()
                     .map(visit -> ExecutionReviewAnalyzer.haversine(visit.latitude().doubleValue(),
@@ -388,24 +390,28 @@ public class ExecutionReviewService {
         return rows;
     }
 
-    private ExecutionReviewStore.Filter filter(CompanyScope scope, LocalDate dateFrom, LocalDate dateTo, String type,
-            UUID carrierId, UUID driverId, UUID locationId) {
+    private ExecutionReviewStorePort.Filter filter(CompanyScope scope, LocalDate dateFrom, LocalDate dateTo,
+            String type, UUID carrierId, UUID driverId, UUID locationId) {
         Period period = period(scope, dateFrom, dateTo);
         String normalized = type == null || type.isBlank() ? null : type.trim().toUpperCase(java.util.Locale.ROOT);
         if (normalized != null && !TYPES.contains(normalized)) {
             throw new InvalidRequestException("type must be one of " + TYPES + ".");
         }
-        return new ExecutionReviewStore.Filter(scope.companyId(), period.from(), period.before(), normalized,
+        return new ExecutionReviewStorePort.Filter(scope.companyId(), period.from(), period.before(), normalized,
                 carrierId, driverId, locationId);
     }
 
-    private List<ExecutionReviewViews.FindingRow> rows(CompanyScope scope, List<ExecutionReviewStore.FindingRow> rows) {
-        Map<UUID, String> carrierNames = carrierNames(scope, rows.stream().map(ExecutionReviewStore.FindingRow::carrierId)
-                .filter(Objects::nonNull).collect(Collectors.toSet()));
-        Map<UUID, String> driverNames = driverNames(scope, rows.stream().map(ExecutionReviewStore.FindingRow::driverId)
-                .filter(Objects::nonNull).collect(Collectors.toSet()));
-        Map<UUID, String> placeNames = placeNames(scope, rows.stream().map(ExecutionReviewStore.FindingRow::locationId)
-                .filter(Objects::nonNull).collect(Collectors.toSet()));
+    private List<ExecutionReviewViews.FindingRow> rows(CompanyScope scope,
+            List<ExecutionReviewStorePort.FindingRow> rows) {
+        Map<UUID, String> carrierNames = carrierNames(scope, rows.stream()
+                .map(ExecutionReviewStorePort.FindingRow::carrierId).filter(Objects::nonNull)
+                .collect(Collectors.toSet()));
+        Map<UUID, String> driverNames = driverNames(scope, rows.stream()
+                .map(ExecutionReviewStorePort.FindingRow::driverId).filter(Objects::nonNull)
+                .collect(Collectors.toSet()));
+        Map<UUID, String> placeNames = placeNames(scope, rows.stream()
+                .map(ExecutionReviewStorePort.FindingRow::locationId).filter(Objects::nonNull)
+                .collect(Collectors.toSet()));
         return rows.stream().map(row -> new ExecutionReviewViews.FindingRow(row.id(), row.type(), row.severity(),
                 row.tripStopId(), row.stopSequence(), row.locationId(), placeNames.get(row.locationId()),
                 row.startedAt(), row.endedAt(), row.durationMinutes(), row.latitude(), row.longitude(),

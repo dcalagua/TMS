@@ -16,7 +16,8 @@ import {
 } from "../../shared/ui/components";
 import { enumLabel } from "../../lib/enums";
 import { t } from "../../lib/i18n";
-import { fmtDate, fmtDecimal, today } from "../../lib/locale";
+import { decimalToString, sumDecimals } from "../../lib/decimal";
+import { fmtDate, formatMoney, today } from "../../lib/locale";
 import { draftDescription } from "./claimUi";
 
 const FORM_ID = "freight-claim-form";
@@ -163,10 +164,8 @@ export function ClaimFormDrawer({ companyId, mode, onClose, onSaved }: ClaimForm
     reset({ ...getValues(), currency: fiscalCurrency }, { keepDirty: true });
   }, [fiscalCurrency, isEdit, reset, getValues]);
 
-  const linesSum = (lines ?? []).reduce((sum, line) => {
-    const value = Number(line?.amount);
-    return Number.isFinite(value) ? sum + value : sum;
-  }, 0);
+  // Exacta, sin coma flotante (F-10): el importe que se guarda lo suma el servidor.
+  const linesSum = sumDecimals((lines ?? []).map((line) => line?.amount));
   const hasLines = (lines ?? []).length > 0;
   const claimable = isEdit || (draft?.claimable ?? false);
 
@@ -190,7 +189,7 @@ export function ClaimFormDrawer({ companyId, mode, onClose, onSaved }: ClaimForm
       setFormError(t("Indica el importe reclamado, o las líneas de las que sale."));
       return;
     }
-    if (hasLines && linesSum <= 0) {
+    if (hasLines && (linesSum === null || linesSum.units <= 0n)) {
       setFormError(t("Las líneas tienen que sumar más que cero."));
       return;
     }
@@ -373,8 +372,8 @@ export function ClaimFormDrawer({ companyId, mode, onClose, onSaved }: ClaimForm
                 })}
                 {hasLines && (
                   <Typography variant="body2" sx={{ fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
-                    {t("Importe reclamado: {{sum}} {{currency}}", {
-                      sum: fmtDecimal(linesSum, 2), currency: (currency ?? "").toUpperCase(),
+                    {t("Importe reclamado: {{sum}}", {
+                      sum: formatMoney(linesSum ? decimalToString(linesSum) : "0", currency),
                     })}
                   </Typography>
                 )}

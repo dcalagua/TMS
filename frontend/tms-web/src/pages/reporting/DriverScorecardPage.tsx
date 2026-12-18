@@ -25,7 +25,7 @@ import { buildXlsx, XLSX_MIME } from "../../lib/xlsx";
 import { notifyError } from "../../lib/ui";
 import { t } from "../../lib/i18n";
 import { enumLabel } from "../../lib/enums";
-import { fmtDate, fmtDateTime, fmtDecimal, fmtKm, fmtMoney, fmtPercent, fmtQuantity } from "../../lib/locale";
+import { fmtDate, fmtDateTime, fmtDecimal, fmtKm, formatMoney, fmtPercent, fmtQuantity } from "../../lib/locale";
 
 const MAX_RANGE_DAYS = 31;
 const EMPTY = "—";
@@ -278,7 +278,7 @@ function DriverTable({ rows, codVisible, onDrill }: { rows: DriverScoreRow[]; co
                   {(row.cod ?? []).length === 0 ? EMPTY : (row.cod ?? []).map((cod) => (
                     <Typography key={cod.currency} variant="body2" sx={{ fontVariantNumeric: "tabular-nums" }}
                       color={cod.difference < 0 ? "error.main" : "text.primary"}>
-                      {cod.difference === 0 ? t("Cuadra") : fmtMoney(cod.difference, cod.currency)}
+                      {cod.difference === 0 ? t("Cuadra") : formatMoney(cod.difference, cod.currency)}
                     </Typography>
                   ))}
                 </TableCell>
@@ -349,7 +349,7 @@ function sheetRows(report: DriverScorecardView, rows: DriverScoreRow[]): (string
       row.score, row.trips, row.stops, row.onTimePercent, row.inWindowPercent, row.deliveries, row.delivered, row.partial,
       row.failed, row.deliverySuccessPercent, row.podCompletePercent, row.surveyAverage, row.loadChecksWithDiscrepancy,
       row.plannedKm, row.drivenKm];
-    if (report.codVisible) line.push((row.cod ?? []).map((cod) => `${cod.currency} ${cod.difference}`).join(" / ") || null);
+    if (report.codVisible) line.push((row.cod ?? []).map((cod) => formatMoney(cod.difference, cod.currency, { signed: true })).join(" / ") || null);
     return line;
   })];
 }

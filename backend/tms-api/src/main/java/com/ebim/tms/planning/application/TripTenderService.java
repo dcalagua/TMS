@@ -1,5 +1,8 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.port.PlanningRunStorePort;
+import com.ebim.tms.planning.application.port.TripStorePort;
+import com.ebim.tms.planning.application.port.TripTenderStorePort;
 import com.ebim.tms.planning.domain.PlanningRun;
 import com.ebim.tms.planning.domain.ShipmentEventType;
 import com.ebim.tms.planning.domain.TenderResponseSource;
@@ -7,9 +10,6 @@ import com.ebim.tms.planning.domain.TenderStatus;
 import com.ebim.tms.planning.domain.Trip;
 import com.ebim.tms.planning.domain.TripStatus;
 import com.ebim.tms.planning.domain.TripTender;
-import com.ebim.tms.planning.infrastructure.PlanningRunRepository;
-import com.ebim.tms.planning.infrastructure.TripRepository;
-import com.ebim.tms.planning.infrastructure.TripTenderRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
@@ -53,7 +53,7 @@ import org.springframework.transaction.annotation.Transactional;
  * V31 says what that costs and what widening it would need.
  *
  * <p><b>Concurrency.</b> Every mutation takes the trip's row lock first
- * ({@link TripRepository#findByIdAndCompanyIdForUpdate}), the same serialization point
+ * ({@link TripStorePort#findByIdAndCompanyIdForUpdate}), the same serialization point
  * {@code TripService} and {@code TripExecutionService} use - so a planner withdrawing an offer and
  * a carrier accepting it cannot interleave into a shipment that is both. The two partial unique
  * indexes ({@code uq_trip_tender_live}, {@code uq_trip_tender_accepted}) are the backstop for what
@@ -85,9 +85,9 @@ public class TripTenderService {
     /** Money, everywhere, at the scale {@code numeric(14,2)} stores. */
     private static final int MONEY_SCALE = 2;
 
-    private final TripRepository tripRepository;
-    private final TripTenderRepository tenderRepository;
-    private final PlanningRunRepository planningRunRepository;
+    private final TripStorePort tripStore;
+    private final TripTenderStorePort tenderStore;
+    private final PlanningRunStorePort planningRunStore;
     private final CarrierLookupPort carrierLookupPort;
     private final OriginLookupPort originLookupPort;
     private final ShipmentEventPublisher events;
@@ -105,15 +105,15 @@ public class TripTenderService {
      */
     private final org.springframework.beans.factory.ObjectProvider<TenderWaterfallService> waterfallProvider;
 
-    public TripTenderService(TripRepository tripRepository, TripTenderRepository tenderRepository,
-            PlanningRunRepository planningRunRepository, CarrierLookupPort carrierLookupPort,
+    public TripTenderService(TripStorePort tripStore, TripTenderStorePort tenderStore,
+            PlanningRunStorePort planningRunStore, CarrierLookupPort carrierLookupPort,
             OriginLookupPort originLookupPort, ShipmentEventPublisher events, TripAlertPublisher alerts,
             AuditActorProvider auditActorProvider,
             org.springframework.beans.factory.ObjectProvider<TenderWaterfallService> waterfallProvider) {
         this.waterfallProvider = waterfallProvider;
-        this.tripRepository = tripRepository;
-        this.tenderRepository = tenderRepository;
-        this.planningRunRepository = planningRunRepository;
+        this.tripStore = tripStore;
+        this.tenderStore = tenderStore;
+        this.planningRunStore = planningRunStore;
         this.carrierLookupPort = carrierLookupPort;
         this.originLookupPort = originLookupPort;
         this.events = events;
@@ -139,7 +139,7 @@ public class TripTenderService {
      */
     @Transactional(readOnly = true)
     public List<TripTenderView> list(CompanyScope scope, UUID tripId) {
-        Trip trip = tripRepository.findByIdAndCompanyId(tripId, scope.companyId())
+        Trip trip = tripStore.findByIdAndCompanyId(tripId, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Trip not found."));
         return toViews(scope, trip, OffsetDateTime.now());
     }
@@ -201,7 +201,7 @@ public class TripTenderService {
         OffsetDateTime now = OffsetDateTime.now();
 
         requireNotPlaced(scope, trip);
-        tenderRepository.findLive(scope.companyId(), trip.id()).ifPresent(live -> {
+        tenderStore.findLive(scope.companyId(), trip.id()).ifPresent(live -> {
             resolveLapse(scope, trip, live, now, actorId);
             if (live.isLive()) {
                 throw new ConflictException("Shipment " + trip.shipmentNumber() + " already has an open tender "
@@ -210,7 +210,7 @@ public class TripTenderService {
         });
 
         TripTender tender = new TripTender(scope.companyId(), trip.id(), offeredTo,
-                tenderRepository.maxAttempt(trip.id()) + 1, money(request.offeredAmount()),
+                tenderStore.maxAttempt(trip.id()) + 1, money(request.offeredAmount()),
                 normalizeCurrency(request.currency()), blankToNull(request.notes()), request.expiresAt(), actorId);
         saveWithUniquenessBackstop(tender, trip);
         return toViews(scope, trip, now);
@@ -232,7 +232,7 @@ public class TripTenderService {
 
         tender.updateTerms(money(request.offeredAmount()), normalizeCurrency(request.currency()),
                 blankToNull(request.notes()), request.expiresAt(), auditActorProvider.requireAppUserId());
-        tenderRepository.saveAndFlush(tender);
+        tenderStore.saveAndFlush(tender);
         return toViews(scope, trip, OffsetDateTime.now());
     }
 
@@ -270,7 +270,7 @@ public class TripTenderService {
 
         UUID actorId = onBehalfOf != null ? onBehalfOf : auditActorProvider.requireAppUserId();
         tender.send(now, actorId);
-        tenderRepository.saveAndFlush(tender);
+        tenderStore.saveAndFlush(tender);
         publish(scope, trip, tender, ShipmentEventType.TENDER_SENT, now);
         return toViews(scope, trip, now);
     }
@@ -312,7 +312,7 @@ public class TripTenderService {
         OffsetDateTime now = OffsetDateTime.now();
 
         tender.reject(now, TenderResponseSource.OPERATOR, actorId, null, reason);
-        tenderRepository.saveAndFlush(tender);
+        tenderStore.saveAndFlush(tender);
         publish(scope, trip, tender, ShipmentEventType.TENDER_REJECTED, now);
         // A rejection is what a waterfall exists to route around: it offers the shipment to the
         // next carrier in the same transaction, so a "no" at 19:40 does not wait for morning.
@@ -380,11 +380,11 @@ public class TripTenderService {
      */
     /** Whether a tender offer is still live on the trip - what an integration dispatch cannot withdraw. */
     boolean hasLiveOffer(CompanyScope scope, Trip trip) {
-        return tenderRepository.findLive(scope.companyId(), trip.id()).isPresent();
+        return tenderStore.findLive(scope.companyId(), trip.id()).isPresent();
     }
 
     void withdrawOpen(CompanyScope scope, Trip trip, String reason) {
-        tenderRepository.findLive(scope.companyId(), trip.id()).ifPresent(tender -> {
+        tenderStore.findLive(scope.companyId(), trip.id()).ifPresent(tender -> {
             // requireAppUserId and not writerAppUserId, even though this is a lifecycle path: a
             // withdrawal writes cancelled_by, and ck_trip_tender_cancelled_actor_pair requires it
             // beside cancelled_at. Both callers are a person's action today (they take the same
@@ -426,7 +426,7 @@ public class TripTenderService {
     @Transactional(readOnly = true)
     public List<CarrierTenderOffer> openOffers(CompanyScope scope, UUID carrierId, String shipmentNumber) {
         OffsetDateTime now = OffsetDateTime.now();
-        List<TripTender> outstanding = tenderRepository
+        List<TripTender> outstanding = tenderStore
                 .findByCompanyIdAndCarrierIdAndStatusOrderBySentAtAsc(scope.companyId(), carrierId, TenderStatus.SENT)
                 .stream()
                 .filter(tender -> tender.awaitsResponseAt(now))
@@ -435,7 +435,7 @@ public class TripTenderService {
             return List.of();
         }
 
-        Map<UUID, Trip> trips = tripRepository
+        Map<UUID, Trip> trips = tripStore
                 .findAllById(outstanding.stream().map(TripTender::tripId).collect(Collectors.toSet())).stream()
                 // Re-scoped after findAllById, which is not company-scoped. The ids came from
                 // company-scoped tenders so this can only ever be a no-op - and it is the kind of
@@ -492,7 +492,7 @@ public class TripTenderService {
     public CarrierTenderOffer respondAsCarrier(CompanyScope scope, UUID carrierId, String shipmentNumber,
             boolean accepted, String notes, UUID integrationClientId, Integer attempt) {
         Trip trip = lockedTripByShipmentNumber(scope, shipmentNumber);
-        TripTender tender = tenderRepository.findByCompanyIdAndTripIdOrderByAttemptDesc(scope.companyId(), trip.id())
+        TripTender tender = tenderStore.findByCompanyIdAndTripIdOrderByAttemptDesc(scope.companyId(), trip.id())
                 .stream()
                 .filter(candidate -> candidate.carrierId().equals(carrierId))
                 // An attempt this carrier was never offered answers with the same sentence an
@@ -536,7 +536,7 @@ public class TripTenderService {
             publish(scope, trip, tender, ShipmentEventType.TENDER_ACCEPTED, now);
         } else {
             tender.reject(now, TenderResponseSource.INTEGRATION, null, integrationClientId, requireReason(notes));
-            tenderRepository.saveAndFlush(tender);
+            tenderStore.saveAndFlush(tender);
             publish(scope, trip, tender, ShipmentEventType.TENDER_REJECTED, now);
         }
         // The waterfall hears this answer exactly as it hears the one a colleague types in. Until
@@ -573,7 +573,7 @@ public class TripTenderService {
         }
         OffsetDateTime lapsedAt = tender.expiresAt();
         tender.expire(now, actorId);
-        tenderRepository.saveAndFlush(tender);
+        tenderStore.saveAndFlush(tender);
         // Published at the deadline and not at the moment of resolution: the offer died when it said
         // it would, and a timeline that put it where somebody happened to click would be reporting
         // our own scheduling gap as a business fact.
@@ -594,7 +594,7 @@ public class TripTenderService {
      * <p>A no-op on a shipment with no live offer, and on one whose deadline has not passed.
      */
     void resolveLiveLapse(CompanyScope scope, Trip trip) {
-        tenderRepository.findLive(scope.companyId(), trip.id()).ifPresent(tender ->
+        tenderStore.findLive(scope.companyId(), trip.id()).ifPresent(tender ->
                 resolveLapse(scope, trip, tender, OffsetDateTime.now(), auditActorProvider.writerAppUserId()));
     }
 
@@ -602,7 +602,7 @@ public class TripTenderService {
             OffsetDateTime now) {
         boolean wasSent = tender.status() == TenderStatus.SENT;
         tender.cancel(reason, actorId);
-        tenderRepository.saveAndFlush(tender);
+        tenderStore.saveAndFlush(tender);
         if (wasSent) {
             publish(scope, trip, tender, ShipmentEventType.TENDER_CANCELLED, now);
         }
@@ -683,7 +683,7 @@ public class TripTenderService {
     }
 
     private TripTender requireTender(CompanyScope scope, Trip trip, UUID tenderId) {
-        return tenderRepository.findByIdAndCompanyId(tenderId, scope.companyId())
+        return tenderStore.findByIdAndCompanyId(tenderId, scope.companyId())
                 // Checked against the trip in the path too, not only against the company: a tender
                 // id from another of this company's trips must not be actionable through this one's
                 // URL, or the audit trail would name the wrong shipment. Same rule as
@@ -728,7 +728,7 @@ public class TripTenderService {
      * fires before an attempt row is created rather than after.
      */
     private void requireNotPlaced(CompanyScope scope, Trip trip) {
-        tenderRepository.findByCompanyIdAndTripIdAndStatus(scope.companyId(), trip.id(), TenderStatus.ACCEPTED)
+        tenderStore.findByCompanyIdAndTripIdAndStatus(scope.companyId(), trip.id(), TenderStatus.ACCEPTED)
                 .ifPresent(accepted -> {
                     throw new ConflictException("Shipment " + trip.shipmentNumber()
                             + " has already been accepted by its carrier (attempt " + accepted.attempt()
@@ -746,7 +746,7 @@ public class TripTenderService {
     }
 
     private Trip lockedTrip(CompanyScope scope, UUID tripId) {
-        return tripRepository.findByIdAndCompanyIdForUpdate(tripId, scope.companyId())
+        return tripStore.findByIdAndCompanyIdForUpdate(tripId, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Trip not found."));
     }
 
@@ -759,7 +759,7 @@ public class TripTenderService {
      * company does not have: a carrier must not be able to tell the two apart.
      */
     private Trip lockedTripByShipmentNumber(CompanyScope scope, String shipmentNumber) {
-        Trip trip = tripRepository.findByShipmentNumberAndCompanyId(shipmentNumber, scope.companyId())
+        Trip trip = tripStore.findByShipmentNumberAndCompanyId(shipmentNumber, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("No tender was found for this shipment."));
         return lockedTrip(scope, trip.id());
     }
@@ -784,12 +784,12 @@ public class TripTenderService {
      */
     private void recordAcceptanceOnTrip(Trip trip, TripTender tender, UUID actorId) {
         trip.recordCarrierAcceptance(tender.carrierId(), actorId);
-        tripRepository.save(trip);
+        tripStore.save(trip);
     }
 
     private void saveWithUniquenessBackstop(TripTender tender, Trip trip) {
         try {
-            tenderRepository.saveAndFlush(tender);
+            tenderStore.saveAndFlush(tender);
         } catch (DataIntegrityViolationException raced) {
             throw new ConflictException("Shipment " + trip.shipmentNumber()
                     + " was tendered by someone else at the same moment. Reload and try again.");
@@ -798,7 +798,7 @@ public class TripTenderService {
 
     private List<TripTenderView> toViews(CompanyScope scope, Trip trip, OffsetDateTime now) {
         List<TripTender> tenders =
-                tenderRepository.findByCompanyIdAndTripIdOrderByAttemptDesc(scope.companyId(), trip.id());
+                tenderStore.findByCompanyIdAndTripIdOrderByAttemptDesc(scope.companyId(), trip.id());
         if (tenders.isEmpty()) {
             return List.of();
         }
@@ -822,7 +822,7 @@ public class TripTenderService {
         if (trips.isEmpty()) {
             return Map.of();
         }
-        Map<UUID, PlanningRun> runs = planningRunRepository
+        Map<UUID, PlanningRun> runs = planningRunStore
                 .findByIdInAndCompanyId(trips.stream().map(Trip::planningRunId).collect(Collectors.toSet()), companyId)
                 .stream()
                 .collect(Collectors.toMap(PlanningRun::id, run -> run));

@@ -1,6 +1,6 @@
 package com.ebim.tms.notification.infrastructure;
 
-import com.ebim.tms.notification.application.CustomerMessagingPort;
+import com.ebim.tms.notification.application.port.CustomerMessagingPort;
 import com.ebim.tms.notification.domain.MessageChannel;
 
 /**

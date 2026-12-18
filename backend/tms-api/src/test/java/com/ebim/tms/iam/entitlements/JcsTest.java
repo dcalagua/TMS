@@ -2,7 +2,7 @@ package com.ebim.tms.iam.entitlements;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.ebim.tms.iam.entitlements.domain.Jcs;
+import com.ebim.tms.iam.domain.entitlements.Jcs;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

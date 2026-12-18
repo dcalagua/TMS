@@ -24,10 +24,11 @@ import {
   AppCard, DateRangeFilter, ErrorState, FormDrawer, KpiCard, LoadingState, PageHeader, StatusChip, dataTableSx,
 } from "../../shared/ui/components";
 import { lastDays } from "../../lib/dateRange";
+import { addMoney } from "../../lib/decimal";
 import { confirmDialog, notifyError, notifySuccess, promptDialog } from "../../lib/ui";
 import { enumLabel } from "../../lib/enums";
 import { t } from "../../lib/i18n";
-import { fmtDate, fmtDateTime, fmtMoney, fmtQuantity } from "../../lib/locale";
+import { fmtDate, fmtDateTime, formatMoney, fmtQuantity } from "../../lib/locale";
 
 const MAX_RANGE_DAYS = 31;
 const COD_KEY = "cash-on-delivery";
@@ -200,13 +201,13 @@ export function totalsOf(rows: CodTripRow[]): CodTotal[] {
       handedConfirmed: 0, handoversPending: 0, tripsWithoutHandover: 0, tripsWithDifference: 0,
     };
     total.trips += 1;
-    total.due += row.due;
-    total.pending += row.pending;
-    total.paid += row.paid;
-    total.credit += row.credit;
-    total.difference += row.difference;
-    total.toHandIn += row.toHandIn;
-    if (row.handover?.status === "CONFIRMED") total.handedConfirmed += row.handover.handedAmount;
+    total.due = addMoney(total.due, row.due);
+    total.pending = addMoney(total.pending, row.pending);
+    total.paid = addMoney(total.paid, row.paid);
+    total.credit = addMoney(total.credit, row.credit);
+    total.difference = addMoney(total.difference, row.difference);
+    total.toHandIn = addMoney(total.toHandIn, row.toHandIn);
+    if (row.handover?.status === "CONFIRMED") total.handedConfirmed = addMoney(total.handedConfirmed, row.handover.handedAmount);
     if (row.handover?.status === "PENDING") total.handoversPending += 1;
     if (!row.handover && row.toHandIn > 0) total.tripsWithoutHandover += 1;
     if (row.difference !== 0) total.tripsWithDifference += 1;
@@ -226,11 +227,11 @@ function groupRows(rows: CodTripRow[], groupBy: Exclude<GroupBy, "trip">): Group
       label: groupBy === "driver" ? (row.driverName ?? t("Sin conductor")) : fmtDate(row.planningDate),
     };
     group.trips += 1;
-    group.due += row.due;
-    group.paid += row.paid;
-    group.credit += row.credit;
-    group.difference += row.difference;
-    group.toHandIn += row.toHandIn;
+    group.due = addMoney(group.due, row.due);
+    group.paid = addMoney(group.paid, row.paid);
+    group.credit = addMoney(group.credit, row.credit);
+    group.difference = addMoney(group.difference, row.difference);
+    group.toHandIn = addMoney(group.toHandIn, row.toHandIn);
     if (row.handover?.status === "PENDING" || (!row.handover && row.toHandIn > 0)) group.pendingHandovers += 1;
     map.set(key, group);
   }
@@ -238,7 +239,7 @@ function groupRows(rows: CodTripRow[], groupBy: Exclude<GroupBy, "trip">): Group
 }
 
 function TotalTiles({ total, multi }: { total: CodTotal; multi: boolean }) {
-  const money = (value: number) => fmtMoney(value, total.currency);
+  const money = (value: number) => formatMoney(value, total.currency);
   return (
     <Box sx={{ mb: 3 }}>
       {multi && <Typography variant="overline" color="text.secondary">{total.currency}</Typography>}
@@ -250,7 +251,7 @@ function TotalTiles({ total, multi }: { total: CodTotal; multi: boolean }) {
         <KpiCard icon={<CreditScoreRounded />} color="info.main" title={t("Crédito")} value={money(total.credit)}
           sub={t("Queda en la cuenta del cliente")} />
         <KpiCard icon={<TrendingDownRounded />} color={total.difference < 0 ? "error.main" : "success.main"} title={t("Diferencia")}
-          value={signedMoney(total.difference, total.currency)}
+          value={formatMoney(total.difference, total.currency, { signed: true })}
           sub={t("{{n}} viajes con diferencia", { n: fmtQuantity(total.tripsWithDifference) })} />
         <KpiCard icon={<SavingsRounded />} color="warning.main" title={t("Por rendir")} value={money(total.toHandIn)}
           sub={t("Efectivo y cheques · {{amount}} confirmado", { amount: money(total.handedConfirmed) })} />
@@ -262,17 +263,11 @@ function TotalTiles({ total, multi }: { total: CodTotal; multi: boolean }) {
   );
 }
 
-/** Con signo explícito: «+S/ 5.00» sobra, «−S/ 20.00» falta. */
-export function signedMoney(value: number, currency: string): string {
-  if (value === 0) return fmtMoney(0, currency);
-  return `${value > 0 ? "+" : "−"}${fmtMoney(Math.abs(value), currency)}`;
-}
-
 function DifferenceChip({ value, currency }: { value: number; currency: string }) {
   if (value === 0) return <StatusChip label={t("Cuadra")} tone="done" />;
   return (
     <StatusChip
-      label={`${signedMoney(value, currency)} · ${value < 0 ? t("Faltante") : t("Sobrante")}`}
+      label={`${formatMoney(value, currency, { signed: true })} · ${value < 0 ? t("Faltante") : t("Sobrante")}`}
       tone={value < 0 ? "overdue" : "inProgress"}
     />
   );
@@ -322,16 +317,16 @@ function TripTable({ rows, onOpen }: { rows: CodTripRow[]; onOpen: (row: CodTrip
                 {row.driverName ?? "—"}
                 <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>{row.carrierName ?? t("Flota propia")}</Typography>
               </TableCell>
-              <TableCell className="numeric-col">{fmtMoney(row.due, row.currency)}</TableCell>
-              <TableCell className="numeric-col">{fmtMoney(row.paid, row.currency)}</TableCell>
-              <TableCell className="numeric-col">{fmtMoney(row.credit, row.currency)}</TableCell>
+              <TableCell className="numeric-col">{formatMoney(row.due, row.currency)}</TableCell>
+              <TableCell className="numeric-col">{formatMoney(row.paid, row.currency)}</TableCell>
+              <TableCell className="numeric-col">{formatMoney(row.credit, row.currency)}</TableCell>
               <TableCell><DifferenceChip value={row.difference} currency={row.currency} /></TableCell>
-              <TableCell className="numeric-col">{fmtMoney(row.toHandIn, row.currency)}</TableCell>
+              <TableCell className="numeric-col">{formatMoney(row.toHandIn, row.currency)}</TableCell>
               <TableCell>
                 <HandoverChip row={row} />
                 {(row.uncounted ?? 0) > 0 && row.handover?.status === "CONFIRMED" && (
                   <Typography variant="caption" color="warning.main" sx={{ display: "block", fontWeight: 600 }}>
-                    {t("Sin contar: {{amount}}", { amount: fmtMoney(row.uncounted ?? 0, row.currency) })}
+                    {t("Sin contar: {{amount}}", { amount: formatMoney(row.uncounted ?? 0, row.currency) })}
                   </Typography>
                 )}
               </TableCell>
@@ -364,11 +359,11 @@ function GroupTable({ rows, groupBy, onDrill }: { rows: GroupRow[]; groupBy: "dr
             <TableRow key={row.key} hover sx={{ cursor: row.driverId ? "pointer" : "default" }} onClick={() => onDrill(row)}>
               <TableCell sx={{ fontWeight: 600 }}>{row.label}</TableCell>
               <TableCell className="numeric-col">{fmtQuantity(row.trips)}</TableCell>
-              <TableCell className="numeric-col">{fmtMoney(row.due, row.currency)}</TableCell>
-              <TableCell className="numeric-col">{fmtMoney(row.paid, row.currency)}</TableCell>
-              <TableCell className="numeric-col">{fmtMoney(row.credit, row.currency)}</TableCell>
-              <TableCell><DifferenceChip value={Math.round(row.difference * 100) / 100} currency={row.currency} /></TableCell>
-              <TableCell className="numeric-col">{fmtMoney(row.toHandIn, row.currency)}</TableCell>
+              <TableCell className="numeric-col">{formatMoney(row.due, row.currency)}</TableCell>
+              <TableCell className="numeric-col">{formatMoney(row.paid, row.currency)}</TableCell>
+              <TableCell className="numeric-col">{formatMoney(row.credit, row.currency)}</TableCell>
+              <TableCell><DifferenceChip value={row.difference} currency={row.currency} /></TableCell>
+              <TableCell className="numeric-col">{formatMoney(row.toHandIn, row.currency)}</TableCell>
               <TableCell className="numeric-col">{fmtQuantity(row.pendingHandovers)}</TableCell>
             </TableRow>
           ))}
@@ -455,7 +450,7 @@ function CollectionList({ collections, onVoucher }: { collections: CodCollection
       {collections.map((collection) => (
         <Box component="li" key={collection.id} sx={{ display: "flex", gap: 0.75, alignItems: "center", flexWrap: "wrap" }}>
           <Typography variant="body2" sx={{ fontVariantNumeric: "tabular-nums" }}>
-            {`${enumLabel("cashPaymentMethod", collection.method)} ${signedMoney(collection.amount, collection.currency)}`}
+            {`${enumLabel("cashPaymentMethod", collection.method)} ${formatMoney(collection.amount, collection.currency, { signed: true })}`}
           </Typography>
           {collection.kind === "ADJUSTMENT" && <Chip size="small" label={t("Corrección")} />}
           {collection.source === "OFFICE" && collection.kind === "COLLECTION" && <Chip size="small" variant="outlined" label={t("Oficina")} />}
@@ -504,10 +499,10 @@ function OrdersBlock({ companyId, detail }: { companyId: string; detail: CodTrip
                 </TableCell>
                 <TableCell>{order.deliveryResult ? enumLabel("deliveryResult", order.deliveryResult) : t("Sin registrar")}</TableCell>
                 <TableCell className="numeric-col">
-                  {fmtMoney(order.expected, order.currency)}
+                  {formatMoney(order.expected, order.currency)}
                   {order.dueOnTrip != null && order.dueOnTrip !== order.expected && (
                     <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
-                      {t("En este viaje: {{amount}}", { amount: fmtMoney(order.dueOnTrip, order.currency) })}
+                      {t("En este viaje: {{amount}}", { amount: formatMoney(order.dueOnTrip, order.currency) })}
                     </Typography>
                   )}
                 </TableCell>
@@ -554,15 +549,15 @@ function TasksBlock({ companyId, detail }: { companyId: string; detail: CodTripD
                   </Typography>
                 </TableCell>
                 <TableCell className="numeric-col">
-                  {fmtMoney(task.amount, task.currency)}
+                  {formatMoney(task.amount, task.currency)}
                   {task.collectedElsewhere !== 0 && (
                     <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
-                      {t("En otros viajes: {{amount}}", { amount: fmtMoney(task.collectedElsewhere, task.currency) })}
+                      {t("En otros viajes: {{amount}}", { amount: formatMoney(task.collectedElsewhere, task.currency) })}
                     </Typography>
                   )}
                 </TableCell>
                 <TableCell><CollectionList collections={task.collections} onVoucher={(id) => void viewVoucher(id)} /></TableCell>
-                <TableCell className="numeric-col">{fmtMoney(task.remaining, task.currency)}</TableCell>
+                <TableCell className="numeric-col">{formatMoney(task.remaining, task.currency)}</TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -597,7 +592,7 @@ function HandInBlock({ companyId, tripId, handIn, canRecord, canConfirm, onAppli
   const confirmed = handIn.confirmed ?? (live?.status === "CONFIRMED" ? [live] : []);
   const supplementary = canRecordSupplementary(handIn);
   const uncounted = handIn.uncounted ?? 0;
-  const money = (value: number) => fmtMoney(value, handIn.currency);
+  const money = (value: number) => formatMoney(value, handIn.currency);
 
   async function run(action: () => Promise<CodTripDetail>, success: string) {
     setBusy(true);
@@ -721,7 +716,7 @@ function HandInBlock({ companyId, tripId, handIn, canRecord, canConfirm, onAppli
 
 /** Un conteo: esperado, entregado y diferencia, con quién y cuándo. */
 function HandoverFacts({ handover, currency }: { handover: CodHandover; currency: string }) {
-  const money = (value: number) => fmtMoney(value, currency);
+  const money = (value: number) => formatMoney(value, currency);
   return (
     <Box sx={{ display: "grid", gap: 0.5 }}>
       <Box sx={{ display: "flex", gap: 1, alignItems: "center", flexWrap: "wrap" }}>
@@ -731,7 +726,7 @@ function HandoverFacts({ handover, currency }: { handover: CodHandover; currency
       <Box sx={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 1 }}>
         <Fact label={t("Esperado")} value={money(handover.expectedAmount)} />
         <Fact label={t("Entregado")} value={money(handover.handedAmount)} />
-        <Fact label={t("Diferencia")} value={signedMoney(handover.difference, currency)} />
+        <Fact label={t("Diferencia")} value={formatMoney(handover.difference, currency, { signed: true })} />
       </Box>
       <Typography variant="caption" color="text.secondary">
         {[t("Contado {{when}}", { when: fmtDateTime(handover.recordedAt) }), handover.notes,

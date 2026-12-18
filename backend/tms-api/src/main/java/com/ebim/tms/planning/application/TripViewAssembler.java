@@ -1,5 +1,13 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.port.DeliveryEvidenceStorePort;
+import com.ebim.tms.planning.application.port.OrderDeliveryLineQueriesPort;
+import com.ebim.tms.planning.application.port.OrderDeliveryStorePort;
+import com.ebim.tms.planning.application.port.PlanningRunStorePort;
+import com.ebim.tms.planning.application.port.TripExceptionEvidenceStorePort;
+import com.ebim.tms.planning.application.port.TripExceptionStorePort;
+import com.ebim.tms.planning.application.port.TripOrderAssignmentStorePort;
+import com.ebim.tms.planning.application.port.TripStopStorePort;
 import com.ebim.tms.planning.domain.AssignmentStatus;
 import com.ebim.tms.planning.domain.DeliveryEvidence;
 import com.ebim.tms.planning.domain.OrderDelivery;
@@ -11,14 +19,6 @@ import com.ebim.tms.planning.domain.TripException;
 import com.ebim.tms.planning.domain.TripOrderAssignment;
 import com.ebim.tms.planning.domain.TripStatus;
 import com.ebim.tms.planning.domain.TripStop;
-import com.ebim.tms.planning.infrastructure.DeliveryEvidenceRepository;
-import com.ebim.tms.planning.infrastructure.OrderDeliveryLineQueries;
-import com.ebim.tms.planning.infrastructure.OrderDeliveryRepository;
-import com.ebim.tms.planning.infrastructure.PlanningRunRepository;
-import com.ebim.tms.planning.infrastructure.TripExceptionEvidenceStore;
-import com.ebim.tms.planning.infrastructure.TripExceptionRepository;
-import com.ebim.tms.planning.infrastructure.TripOrderAssignmentRepository;
-import com.ebim.tms.planning.infrastructure.TripStopRepository;
 import com.ebim.tms.shared.reference.CarrierLookupPort;
 import com.ebim.tms.shared.reference.ComplianceFinding;
 import com.ebim.tms.shared.reference.DestinationLookupPort;
@@ -71,13 +71,13 @@ import org.springframework.stereotype.Service;
 @Service
 public class TripViewAssembler {
 
-    private final PlanningRunRepository planningRunRepository;
-    private final TripOrderAssignmentRepository assignmentRepository;
-    private final TripStopRepository tripStopRepository;
-    private final TripExceptionRepository tripExceptionRepository;
-    private final OrderDeliveryRepository orderDeliveryRepository;
+    private final PlanningRunStorePort planningRunStore;
+    private final TripOrderAssignmentStorePort assignmentStore;
+    private final TripStopStorePort tripStopStore;
+    private final TripExceptionStorePort tripExceptionStore;
+    private final OrderDeliveryStorePort orderDeliveryStore;
     private final TripRoutingService tripRoutingService;
-    private final DeliveryEvidenceRepository evidenceRepository;
+    private final DeliveryEvidenceStorePort deliveryEvidenceStore;
     private final OriginLookupPort originLookupPort;
     private final VehicleLookupPort vehicleLookupPort;
     private final CarrierLookupPort carrierLookupPort;
@@ -87,34 +87,34 @@ public class TripViewAssembler {
     private final OrderPlanningPort orderPlanningPort;
     private final PlanningCapacityService capacityService;
     private final FleetCompliancePort fleetCompliancePort;
-    private final OrderDeliveryLineQueries deliveryLineQueries;
+    private final OrderDeliveryLineQueriesPort deliveryLineQueries;
     private final OrderReferencePort orderReferencePort;
 
     /** V88: how many videos each incident carries - one grouped query, and none for a trip without problems. */
-    private final TripExceptionEvidenceStore exceptionEvidence;
+    private final TripExceptionEvidenceStorePort exceptionEvidence;
 
-    public TripViewAssembler(PlanningRunRepository planningRunRepository,
-            TripOrderAssignmentRepository assignmentRepository, TripStopRepository tripStopRepository,
-            TripExceptionRepository tripExceptionRepository, OrderDeliveryRepository orderDeliveryRepository,
-            DeliveryEvidenceRepository evidenceRepository,
+    public TripViewAssembler(PlanningRunStorePort planningRunStore,
+            TripOrderAssignmentStorePort assignmentStore, TripStopStorePort tripStopStore,
+            TripExceptionStorePort tripExceptionStore, OrderDeliveryStorePort orderDeliveryStore,
+            DeliveryEvidenceStorePort deliveryEvidenceStore,
             OriginLookupPort originLookupPort, VehicleLookupPort vehicleLookupPort,
             CarrierLookupPort carrierLookupPort, DriverLookupPort driverLookupPort,
             RouteTemplateLookupPort routeTemplateLookupPort, DestinationLookupPort destinationLookupPort,
             OrderPlanningPort orderPlanningPort, PlanningCapacityService capacityService,
             TripRoutingService tripRoutingService, FleetCompliancePort fleetCompliancePort,
-            OrderDeliveryLineQueries deliveryLineQueries, OrderReferencePort orderReferencePort,
-            TripExceptionEvidenceStore exceptionEvidence) {
+            OrderDeliveryLineQueriesPort deliveryLineQueries, OrderReferencePort orderReferencePort,
+            TripExceptionEvidenceStorePort exceptionEvidence) {
         this.exceptionEvidence = exceptionEvidence;
         this.fleetCompliancePort = fleetCompliancePort;
         this.deliveryLineQueries = deliveryLineQueries;
         this.orderReferencePort = orderReferencePort;
-        this.planningRunRepository = planningRunRepository;
-        this.assignmentRepository = assignmentRepository;
-        this.tripStopRepository = tripStopRepository;
-        this.tripExceptionRepository = tripExceptionRepository;
-        this.orderDeliveryRepository = orderDeliveryRepository;
+        this.planningRunStore = planningRunStore;
+        this.assignmentStore = assignmentStore;
+        this.tripStopStore = tripStopStore;
+        this.tripExceptionStore = tripExceptionStore;
+        this.orderDeliveryStore = orderDeliveryStore;
         this.tripRoutingService = tripRoutingService;
-        this.evidenceRepository = evidenceRepository;
+        this.deliveryEvidenceStore = deliveryEvidenceStore;
         this.originLookupPort = originLookupPort;
         this.vehicleLookupPort = vehicleLookupPort;
         this.carrierLookupPort = carrierLookupPort;
@@ -147,10 +147,10 @@ public class TripViewAssembler {
      */
     public TripDetailView toDetail(Trip trip, UUID companyId) {
         List<TripException> exceptions =
-                tripExceptionRepository.findByCompanyIdAndTripIdOrderByReportedAtDesc(companyId, trip.id());
+                tripExceptionStore.findByCompanyIdAndTripIdOrderByReportedAtDesc(companyId, trip.id());
         List<TripOrderAssignment> assignments =
-                assignmentRepository.findByTripIdAndStatusOrderByAssignedAtAsc(trip.id(), AssignmentStatus.ACTIVE);
-        List<OrderDelivery> deliveries = orderDeliveryRepository.findByCompanyIdAndTripId(companyId, trip.id());
+                assignmentStore.findByTripIdAndStatusOrderByAssignedAtAsc(trip.id(), AssignmentStatus.ACTIVE);
+        List<OrderDelivery> deliveries = orderDeliveryStore.findByCompanyIdAndTripId(companyId, trip.id());
 
         // The union of the two, in one batched lookup: a delivery can name an order that has since
         // been taken off the trip - the goods were still handed over - and resolving its number
@@ -224,7 +224,7 @@ public class TripViewAssembler {
         if (trips.isEmpty()) {
             return Map.of();
         }
-        Map<UUID, PlanningRun> runs = planningRunRepository
+        Map<UUID, PlanningRun> runs = planningRunStore
                 .findByIdInAndCompanyId(idsOf(trips, Trip::planningRunId), companyId).stream()
                 .collect(Collectors.toMap(PlanningRun::id, Function.identity()));
         Map<UUID, MasterReference> origins = originLookupPort.findAllInCompany(
@@ -254,7 +254,7 @@ public class TripViewAssembler {
         if (deliveries.isEmpty()) {
             return List.of();
         }
-        Map<UUID, List<DeliveryEvidence>> evidence = evidenceRepository
+        Map<UUID, List<DeliveryEvidence>> evidence = deliveryEvidenceStore
                 .findByCompanyIdAndOrderDeliveryIdInOrderByUploadedAtAsc(companyId,
                         deliveries.stream().map(OrderDelivery::id).collect(Collectors.toSet()))
                 .stream()
@@ -294,14 +294,14 @@ public class TripViewAssembler {
      */
     private Map<UUID, List<OrderDeliveryView.DeliveryLineView>> deliveryLinesOf(List<OrderDelivery> deliveries,
             UUID companyId) {
-        Map<UUID, List<OrderDeliveryLineQueries.DeliveryLineRow>> rows = deliveryLineQueries.linesOf(companyId,
+        Map<UUID, List<OrderDeliveryLineQueriesPort.DeliveryLineRow>> rows = deliveryLineQueries.linesOf(companyId,
                 deliveries.stream().map(OrderDelivery::id).collect(Collectors.toSet()));
         if (rows.isEmpty()) {
             return Map.of();
         }
         Map<UUID, OrderLineSnapshot> orderLines = orderReferencePort.linesByIds(rows.values().stream()
                 .flatMap(List::stream)
-                .map(OrderDeliveryLineQueries.DeliveryLineRow::orderLineId)
+                .map(OrderDeliveryLineQueriesPort.DeliveryLineRow::orderLineId)
                 .collect(Collectors.toSet()), companyId);
         Map<UUID, List<OrderDeliveryView.DeliveryLineView>> byDelivery = new HashMap<>();
         rows.forEach((deliveryId, deliveryRows) -> byDelivery.put(deliveryId, deliveryRows.stream()
@@ -455,7 +455,7 @@ public class TripViewAssembler {
             Map<UUID, VehicleCapacityReference> vehicles) {
         CapacityLimits limits = limitsOf(trip, vehicles);
         if (!VehicleLoads.restacks(limits)) {
-            return CapacityLoad.of(assignmentRepository.loadByTripId(trip.id(), AssignmentStatus.ACTIVE));
+            return CapacityLoad.of(assignmentStore.loadByTripId(trip.id(), AssignmentStatus.ACTIVE));
         }
         Set<UUID> geometric = VehicleLoads.geometricOrders(active);
         Map<UUID, OrderGeometryProfile> profiles = geometric.isEmpty() ? Map.of()
@@ -486,7 +486,7 @@ public class TripViewAssembler {
         if (trips.isEmpty()) {
             return ShipmentReferences.EMPTY;
         }
-        Map<UUID, PlanningRun> runs = planningRunRepository
+        Map<UUID, PlanningRun> runs = planningRunStore
                 .findByIdInAndCompanyId(idsOf(trips, Trip::planningRunId), companyId).stream()
                 .collect(Collectors.toMap(PlanningRun::id, Function.identity()));
         Map<UUID, MasterReference> origins = originLookupPort.findAllInCompany(
@@ -528,8 +528,8 @@ public class TripViewAssembler {
             Map<UUID, VehicleCapacityReference> vehicles) {
         Map<UUID, CapacityLoad> loads = new HashMap<>();
         List<UUID> tripIds = trips.stream().map(Trip::id).toList();
-        for (TripOrderAssignmentRepository.TripLoadRow row
-                : assignmentRepository.loadByTripIds(tripIds, AssignmentStatus.ACTIVE)) {
+        for (TripOrderAssignmentStorePort.TripLoadRow row
+                : assignmentStore.loadByTripIds(tripIds, AssignmentStatus.ACTIVE)) {
             loads.put(row.getTripId(), CapacityLoad.of(row));
         }
         Map<UUID, CapacityLimits> restacking = new HashMap<>();
@@ -543,7 +543,7 @@ public class TripViewAssembler {
         if (restacking.isEmpty()) {
             return loads;
         }
-        Map<UUID, List<TripOrderAssignment>> rowsByTrip = assignmentRepository
+        Map<UUID, List<TripOrderAssignment>> rowsByTrip = assignmentStore
                 .findByCompanyIdAndTripIdInAndStatus(companyId, restacking.keySet(), AssignmentStatus.ACTIVE).stream()
                 .collect(Collectors.groupingBy(TripOrderAssignment::tripId));
         Set<UUID> geometric = VehicleLoads.geometricOrders(
@@ -592,8 +592,8 @@ public class TripViewAssembler {
 
     private Map<UUID, Long> stopCountsOf(List<Trip> trips) {
         Map<UUID, Long> counts = new HashMap<>();
-        for (TripStopRepository.TripStopCount count
-                : tripStopRepository.countByTripIds(trips.stream().map(Trip::id).toList())) {
+        for (TripStopStorePort.TripStopCount count
+                : tripStopStore.countByTripIds(trips.stream().map(Trip::id).toList())) {
             counts.put(count.getTripId(), count.getStopCount());
         }
         return counts;

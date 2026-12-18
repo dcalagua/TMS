@@ -8,19 +8,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.ebim.tms.integration.api.security.IntegrationSecurityConfig;
 import com.ebim.tms.integration.application.IntegrationAuthenticationService;
 import com.ebim.tms.integration.application.IntegrationInboxService;
 import com.ebim.tms.integration.application.IntegrationLocationService;
 import com.ebim.tms.integration.application.IntegrationOrderReadService;
 import com.ebim.tms.integration.application.IntegrationOrderService;
 import com.ebim.tms.integration.application.IntegrationRequestExecutor;
+import com.ebim.tms.integration.application.port.IntegrationClientStorePort;
+import com.ebim.tms.integration.application.port.IntegrationRequestStorePort;
 import com.ebim.tms.integration.domain.IntegrationClient;
 import com.ebim.tms.integration.domain.IntegrationRequest;
 import com.ebim.tms.integration.domain.IntegrationScope;
 import com.ebim.tms.integration.domain.IntegrationSecrets;
-import com.ebim.tms.integration.infrastructure.IntegrationClientRepository;
-import com.ebim.tms.integration.infrastructure.IntegrationRequestRepository;
-import com.ebim.tms.integration.security.IntegrationSecurityConfig;
 import com.ebim.tms.shared.api.ApiExceptionHandler;
 import com.ebim.tms.shared.api.ApiExceptionResponder;
 import com.ebim.tms.shared.api.ApiHeaders;
@@ -39,9 +39,9 @@ import com.ebim.tms.shared.reference.PublishedOrder;
 import com.ebim.tms.shared.security.CommercialAccessGate;
 import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.security.CompanyScopeLoader;
+import com.ebim.tms.shared.security.TenantOperationGate;
 import com.ebim.tms.shared.security.TmsAccessDeniedHandler;
 import com.ebim.tms.shared.security.TmsAuthenticationEntryPoint;
-import com.ebim.tms.shared.security.TenantOperationGate;
 import com.ebim.tms.shared.security.TmsJwtAuthenticationConverter;
 import com.ebim.tms.shared.web.WebConfig;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -699,12 +699,12 @@ class IntegrationApiTenancyTest {
         }
 
         @Bean
-        IntegrationClientRepository integrationClientRepository(StubClients clients) {
+        IntegrationClientStorePort integrationClientRepository(StubClients clients) {
             return clients.clientRepository();
         }
 
         @Bean
-        IntegrationRequestRepository integrationRequestRepository(StubClients clients) {
+        IntegrationRequestStorePort integrationRequestRepository(StubClients clients) {
             return clients.requestRepository();
         }
 
@@ -848,8 +848,8 @@ class IntegrationApiTenancyTest {
             }
         }
 
-        IntegrationClientRepository clientRepository() {
-            return newProxy(IntegrationClientRepository.class, (proxy, method, args) -> {
+        IntegrationClientStorePort clientRepository() {
+            return newProxy(IntegrationClientStorePort.class, (proxy, method, args) -> {
                 if ("findByClientId".equals(method.getName())) {
                     lookups++;
                     return Optional.ofNullable(byClientId.get((String) args[0]));
@@ -858,8 +858,8 @@ class IntegrationApiTenancyTest {
             });
         }
 
-        IntegrationRequestRepository requestRepository() {
-            return newProxy(IntegrationRequestRepository.class, (proxy, method, args) -> {
+        IntegrationRequestStorePort requestRepository() {
+            return newProxy(IntegrationRequestStorePort.class, (proxy, method, args) -> {
                 switch (method.getName()) {
                     case "saveAndFlush" -> {
                         inbox.add((IntegrationRequest) args[0]);

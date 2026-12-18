@@ -1,8 +1,12 @@
 package com.ebim.tms.intelligence.application.copilot;
 
 import com.ebim.tms.intelligence.application.AiBudgetExhaustedException;
-import com.ebim.tms.intelligence.application.AiNarrationStatus;
-import com.ebim.tms.intelligence.application.AiResult;
+import com.ebim.tms.intelligence.domain.AiNarrationStatus;
+import com.ebim.tms.intelligence.domain.AiResult;
+import com.ebim.tms.intelligence.domain.copilot.Finding;
+import com.ebim.tms.intelligence.domain.copilot.FindingCode;
+import com.ebim.tms.intelligence.domain.copilot.FindingItem;
+import com.ebim.tms.intelligence.domain.copilot.FindingSeverity;
 import com.ebim.tms.intelligence.evals.Check;
 import com.ebim.tms.intelligence.evals.EvalContext;
 import com.ebim.tms.intelligence.evals.EvalDataset;

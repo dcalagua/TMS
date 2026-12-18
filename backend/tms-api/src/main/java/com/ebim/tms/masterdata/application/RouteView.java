@@ -13,7 +13,7 @@ import java.util.UUID;
  * never the full stop/destination list. Deliberately a different shape from
  * {@link RouteDetailView} - the step brief is explicit that a list of routes must not load every
  * destination for each row (N+1), so the count comes from one batched {@code GROUP BY} query
- * ({@code RouteStopRepository.countByRouteIds}) instead of walking each route's stop collection.
+ * ({@code RouteStopStorePort.countByRouteIds}) instead of walking each route's stop collection.
  */
 public record RouteView(
         UUID id,

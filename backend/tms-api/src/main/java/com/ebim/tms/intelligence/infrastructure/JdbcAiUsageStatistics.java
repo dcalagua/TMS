@@ -1,6 +1,6 @@
 package com.ebim.tms.intelligence.infrastructure;
 
-import com.ebim.tms.intelligence.application.hub.AiUsageStatistics;
+import com.ebim.tms.intelligence.application.port.AiUsageStatistics;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;

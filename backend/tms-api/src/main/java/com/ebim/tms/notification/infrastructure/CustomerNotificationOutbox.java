@@ -1,5 +1,6 @@
 package com.ebim.tms.notification.infrastructure;
 
+import com.ebim.tms.notification.application.port.CustomerNotificationOutboxPort;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Savepoint;
@@ -32,7 +33,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * statement here names its rows explicitly; the per-company work after it is bound to the company.
  */
 @Repository
-public class CustomerNotificationOutbox {
+public class CustomerNotificationOutbox implements CustomerNotificationOutboxPort {
 
     private final JdbcClient jdbc;
     private final DataSource dataSource;
@@ -43,27 +44,11 @@ public class CustomerNotificationOutbox {
     }
 
     /**
-     * What the business transaction needs of a policy that is on. {@code channels} is every channel of the
-     * policy (V86), first one first; {@code channel} is that first one.
-     */
-    public record EnabledPolicy(String eventType, String channel, boolean includeTrackingLink,
-            Integer etaThresholdMinutes, List<String> channels) {
-
-        public EnabledPolicy {
-            channels = channels == null || channels.isEmpty() ? List.of(channel) : List.copyOf(channels);
-        }
-
-        public EnabledPolicy(String eventType, String channel, boolean includeTrackingLink,
-                Integer etaThresholdMinutes) {
-            this(eventType, channel, includeTrackingLink, etaThresholdMinutes, null);
-        }
-    }
-
-    /**
      * The company's policies that are switched on. JDBC rather than JPA on purpose: this runs inside the
      * caller's persistence context and savepoint, and a JPA query would flush that context's pending
      * business changes into the savepoint - where a rollback of this by-product would silently undo them.
      */
+    @Override
     public List<EnabledPolicy> enabledPolicies(UUID companyId) {
         return jdbc.sql("""
                         SELECT event_type, channel, channels, include_tracking_link, eta_threshold_minutes
@@ -85,13 +70,8 @@ public class CustomerNotificationOutbox {
         return values instanceof String[] strings ? List.of(strings) : List.of();
     }
 
-    /** A row to queue. Everything but the composition, which the worker does. */
-    public record NewMessage(UUID companyId, UUID orderId, UUID tripId, UUID stopId, String eventType, String channel,
-            boolean includeTrackingLink, OffsetDateTime etaAt, OffsetDateTime windowFrom, OffsetDateTime windowTo,
-            UUID carrierId, UUID vehicleId, String dedupeKey, OffsetDateTime occurredAt) {
-    }
-
     /** @return true when a row was written, false when that fact was already queued */
+    @Override
     public boolean insertIfAbsent(NewMessage message) {
         int inserted = jdbc.sql("""
                         INSERT INTO tms.customer_notification (
@@ -113,6 +93,7 @@ public class CustomerNotificationOutbox {
      * The estimate the customer was last given for this order on this trip - by «Tu pedido salió» or a
      * previous «Nueva hora estimada» that was not skipped - or empty when none was ever given.
      */
+    @Override
     public Optional<OffsetDateTime> lastPromisedEta(UUID companyId, UUID orderId, UUID tripId) {
         return jdbc.sql("""
                         SELECT eta_at FROM tms.customer_notification
@@ -127,14 +108,11 @@ public class CustomerNotificationOutbox {
                 .optional();
     }
 
-    /** One claimed row: which, and whose. */
-    public record Claimed(UUID id, UUID companyId) {
-    }
-
     /**
      * Leases up to {@code limit} due rows until {@code leaseUntil} and returns them, oldest first. Must run
      * in a transaction of its own that commits before anything is sent.
      */
+    @Override
     public List<Claimed> claimDue(OffsetDateTime now, OffsetDateTime leaseUntil, int limit) {
         return jdbc.sql("""
                         UPDATE tms.customer_notification n
@@ -153,6 +131,7 @@ public class CustomerNotificationOutbox {
     }
 
     /** Pushes rows further out without touching anything else - a suspended or inactive tenant. */
+    @Override
     public void defer(Collection<UUID> ids, OffsetDateTime until) {
         if (ids.isEmpty()) {
             return;
@@ -169,6 +148,7 @@ public class CustomerNotificationOutbox {
      * rethrowing. Outside a transaction it simply runs. This is what makes "a customer notice never fails
      * the business change" true at the database level, not only in Java.
      */
+    @Override
     public <T> T inSavepoint(Supplier<T> work) {
         if (!TransactionSynchronizationManager.isActualTransactionActive()) {
             return work.get();

@@ -1,5 +1,6 @@
 package com.ebim.tms.settlement.infrastructure;
 
+import com.ebim.tms.settlement.application.port.CostAllocationStorePort;
 import com.ebim.tms.settlement.domain.AllocationCostSource;
 import com.ebim.tms.settlement.domain.AllocationTrigger;
 import com.ebim.tms.settlement.domain.CostAllocationLine;
@@ -28,7 +29,7 @@ import org.springframework.stereotype.Repository;
  * column-level grant and the guard trigger both check.
  */
 @Repository
-public class CostAllocationRepository {
+public class CostAllocationRepository implements CostAllocationStorePort {
 
     private static final String RUN_COLUMNS = """
             id, trip_id, version, basis, cost_source, currency, cost_amount, allocated_amount, order_count,
@@ -43,6 +44,7 @@ public class CostAllocationRepository {
     }
 
     /** The current run of the trip, locked so two recalculations of it take turns. */
+    @Override
     public Optional<CostAllocationRun> findCurrentForUpdate(UUID companyId, UUID tripId) {
         return jdbcClient.sql("SELECT " + RUN_COLUMNS + " FROM tms.trip_cost_allocation_run"
                         + " WHERE company_id = :companyId AND trip_id = :tripId AND superseded_at IS NULL FOR UPDATE")
@@ -53,6 +55,7 @@ public class CostAllocationRepository {
     }
 
     /** The current run of each of these trips that has one. */
+    @Override
     public Map<UUID, CostAllocationRun> findCurrent(UUID companyId, Collection<UUID> tripIds) {
         Map<UUID, CostAllocationRun> byTrip = new HashMap<>();
         if (tripIds.isEmpty()) {
@@ -69,6 +72,7 @@ public class CostAllocationRepository {
     }
 
     /** Every version of the trip, newest first. */
+    @Override
     public List<CostAllocationRun> findVersions(UUID companyId, UUID tripId) {
         return jdbcClient.sql("SELECT " + RUN_COLUMNS + " FROM tms.trip_cost_allocation_run"
                         + " WHERE company_id = :companyId AND trip_id = :tripId ORDER BY version DESC")
@@ -78,6 +82,7 @@ public class CostAllocationRepository {
                 .list();
     }
 
+    @Override
     public Optional<CostAllocationRun> findVersion(UUID companyId, UUID tripId, int version) {
         return jdbcClient.sql("SELECT " + RUN_COLUMNS + " FROM tms.trip_cost_allocation_run"
                         + " WHERE company_id = :companyId AND trip_id = :tripId AND version = :version")
@@ -89,6 +94,7 @@ public class CostAllocationRepository {
     }
 
     /** The highest version the trip ever had, 0 for none. */
+    @Override
     public int lastVersion(UUID companyId, UUID tripId) {
         return jdbcClient.sql("SELECT coalesce(max(version), 0) FROM tms.trip_cost_allocation_run"
                         + " WHERE company_id = :companyId AND trip_id = :tripId")
@@ -99,6 +105,7 @@ public class CostAllocationRepository {
     }
 
     /** The only update a run ever takes. */
+    @Override
     public int supersede(UUID companyId, UUID runId, OffsetDateTime at) {
         return jdbcClient.sql("UPDATE tms.trip_cost_allocation_run SET superseded_at = :at"
                         + " WHERE company_id = :companyId AND id = :runId AND superseded_at IS NULL")
@@ -108,6 +115,7 @@ public class CostAllocationRepository {
                 .update();
     }
 
+    @Override
     public void insert(UUID companyId, CostAllocationRun run, List<CostAllocationLine> lines) {
         jdbcClient.sql("""
                         INSERT INTO tms.trip_cost_allocation_run (id, company_id, trip_id, version, basis, cost_source,
@@ -169,6 +177,7 @@ public class CostAllocationRepository {
         }
     }
 
+    @Override
     public List<CostAllocationLine> findLines(UUID companyId, UUID runId) {
         return jdbcClient.sql("""
                         SELECT order_id, assignment_id, order_number, customer_label, destination_id, destination_label,
@@ -202,6 +211,7 @@ public class CostAllocationRepository {
      * for it - net of VAT once a document is broken down (ADR-024), credit notes subtracting and debit
      * notes adding. Empty when no authorised document bills the trip.
      */
+    @Override
     public Map<String, BigDecimal> invoicedByCurrency(UUID companyId, UUID tripId) {
         Map<String, BigDecimal> byCurrency = new TreeMap<>();
         jdbcClient.sql("""

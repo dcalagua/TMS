@@ -7,7 +7,7 @@ package com.ebim.tms.tracking.domain;
  * holds the account's credential and asks for the fleet's positions on a schedule
  * ({@code GpsPollingService}). {@link #GENERIC_WEBHOOK} is <em>pushed</em>: any other vendor (Sitrack,
  * Wisetrack, Tracktec, Drivetech, a customer's middleware) posts signed positions to its connection's
- * own URL. Adding a polled vendor is one {@link GpsProviderClient} implementation and one constant.
+ * own URL. Adding a polled vendor is one {@code GpsProviderClient} implementation and one constant.
  */
 public enum GpsProvider {
 

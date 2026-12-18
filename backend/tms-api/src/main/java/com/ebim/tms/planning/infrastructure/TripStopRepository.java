@@ -1,5 +1,6 @@
 package com.ebim.tms.planning.infrastructure;
 
+import com.ebim.tms.planning.application.port.TripStopStorePort;
 import com.ebim.tms.planning.domain.StopExecutionStatus;
 import com.ebim.tms.planning.domain.TripStatus;
 import com.ebim.tms.planning.domain.TripStop;
@@ -32,13 +33,7 @@ public interface TripStopRepository extends JpaRepository<TripStop, UUID> {
      */
     @Query("SELECT s.trip.id AS tripId, COUNT(s) AS stopCount FROM TripStop s "
             + "WHERE s.trip.id IN :tripIds GROUP BY s.trip.id")
-    List<TripStopCount> countByTripIds(@Param("tripIds") Collection<UUID> tripIds);
-
-    interface TripStopCount {
-        UUID getTripId();
-
-        long getStopCount();
-    }
+    List<TripStopStorePort.TripStopCount> countByTripIds(@Param("tripIds") Collection<UUID> tripIds);
 
     // --- control tower ---------------------------------------------------------------------
 
@@ -152,23 +147,8 @@ public interface TripStopRepository extends JpaRepository<TripStop, UUID> {
                AND t.planning_date BETWEEN :from AND :to
                AND t.status <> 'CANCELLED'
             """, nativeQuery = true)
-    StopServiceTotals serviceTotalsForRange(@Param("companyId") UUID companyId,
+    TripStopStorePort.StopServiceTotals serviceTotalsForRange(@Param("companyId") UUID companyId,
             @Param("from") LocalDate from, @Param("to") LocalDate to, @Param("zone") String zone);
-
-    /** The projection behind {@link #serviceTotalsForRange}; its aliases are quoted to keep their case. */
-    interface StopServiceTotals {
-        long getStops();
-
-        long getStopsCompleted();
-
-        long getStopsSkipped();
-
-        long getStopsFailed();
-
-        long getWindowsMeasured();
-
-        long getWindowsMissed();
-    }
 
     /**
      * Stops whose <em>estimated</em> arrival falls outside their window (V43, JOB 23).

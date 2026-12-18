@@ -1,5 +1,6 @@
 package com.ebim.tms.rates.application;
 
+import com.ebim.tms.rates.application.port.RateCardStorePort;
 import com.ebim.tms.rates.domain.CostComponentStatus;
 import com.ebim.tms.rates.domain.CostEstimate;
 import com.ebim.tms.rates.domain.CostInputs;
@@ -7,9 +8,8 @@ import com.ebim.tms.rates.domain.CostQuantitySource;
 import com.ebim.tms.rates.domain.RateCard;
 import com.ebim.tms.rates.domain.RateCardSelector;
 import com.ebim.tms.rates.domain.TripCostCalculator;
-import com.ebim.tms.rates.infrastructure.RateCardRepository;
-import com.ebim.tms.shared.reference.CarrierQuote;
 import com.ebim.tms.shared.reference.CarrierQuotationPort;
+import com.ebim.tms.shared.reference.CarrierQuote;
 import com.ebim.tms.shared.reference.CostableTrip;
 import com.ebim.tms.shared.reference.RouteTemplateLookupPort;
 import com.ebim.tms.shared.reference.TripCostingLookupPort;
@@ -38,13 +38,13 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class CarrierQuotationService implements CarrierQuotationPort {
 
-    private final RateCardRepository rateCardRepository;
+    private final RateCardStorePort rateCardStore;
     private final RouteTemplateLookupPort routeTemplateLookupPort;
     private final TripCostingLookupPort tripCostingLookupPort;
 
-    public CarrierQuotationService(RateCardRepository rateCardRepository,
+    public CarrierQuotationService(RateCardStorePort rateCardStore,
             RouteTemplateLookupPort routeTemplateLookupPort, TripCostingLookupPort tripCostingLookupPort) {
-        this.rateCardRepository = rateCardRepository;
+        this.rateCardStore = rateCardStore;
         this.routeTemplateLookupPort = routeTemplateLookupPort;
         this.tripCostingLookupPort = tripCostingLookupPort;
     }
@@ -100,7 +100,7 @@ public class CarrierQuotationService implements CarrierQuotationPort {
         CostableTrip asCandidate = trip.withCarrier(carrierId);
 
         List<RateCard> candidates =
-                rateCardRepository.findByCompanyIdAndCarrierIdAndActiveTrue(companyId, carrierId);
+                rateCardStore.findByCompanyIdAndCarrierIdAndActiveTrue(companyId, carrierId);
         Optional<RateCard> card = RateCardSelector.select(asCandidate, candidates);
         if (card.isEmpty() || !card.get().hasAnyComponent()) {
             // No applicable agreement. Absent from the ranking rather than present at zero, which

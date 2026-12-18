@@ -72,10 +72,10 @@ export const EN_TAX_REGIMES: Record<string, string> = {
   "Una nota no calcula retenciones propias.": "A note computes no withholdings of its own.",
   "El régimen fiscal de la empresa no calcula retenciones.": "The company's tax regime computes no withholdings.",
   "Las retenciones sólo se calculan en {{currency}}.": "Withholdings are computed in {{currency}} only.",
-  "{{label}}{{code}} al {{rate}} %: {{amount}} {{currency}} (se calcula, no se paga).":
-    "{{label}}{{code}} at {{rate}} %: {{amount}} {{currency}} (computed, not paid).",
-  "Sin {{label}}: el total no supera {{threshold}} {{currency}}.":
-    "No {{label}}: the total does not exceed {{threshold}} {{currency}}.",
+  "{{label}}{{code}} al {{rate}} %: {{amount}} (se calcula, no se paga).":
+    "{{label}}{{code}} at {{rate}} %: {{amount}} (computed, not paid).",
+  "Sin {{label}}: el total no supera {{threshold}}.":
+    "No {{label}}: the total does not exceed {{threshold}}.",
   "No aplica ninguna retención a este documento.": "No withholding applies to this document.",
   "Registrar factura": "Record invoice",
   "La factura del transportista tal como llegó. Después se compara con lo que TMS esperaba.":
@@ -137,8 +137,8 @@ export const EN_TAX_REGIMES: Record<string, string> = {
   "Sin referencia": "No reference",
   "Este viaje ya tiene otra línea con el mismo código de cargo: se tratará como duplicado.":
     "This trip already has another line with the same charge code: it will be treated as a duplicate.",
-  "Suma de las líneas: {{sum}} {{currency}}. Lo que se compara es el subtotal (o el total sin desglose).":
-    "Sum of the lines: {{sum}} {{currency}}. What is compared is the subtotal (or the total without breakdown).",
+  "Suma de las líneas: {{sum}}. Lo que se compara es el subtotal (o el total sin desglose).":
+    "Sum of the lines: {{sum}}. What is compared is the subtotal (or the total without breakdown).",
   // La factura abierta
   "No se pudo completar": "Could not complete",
   "Comprobante e impuestos": "Document and taxes",
@@ -170,10 +170,10 @@ export const EN_TAX_REGIMES: Record<string, string> = {
   "Ningún pago manual registrado.": "No manual payment recorded.",
   "Fecha de pago": "Payment date",
   "Referencia de pago": "Payment reference",
-  "Saldo: {{amount}} {{currency}}": "Balance: {{amount}} {{currency}}",
+  "Saldo: {{amount}}": "Balance: {{amount}}",
   "La de la factura": "The invoice's",
   "{{name}}: monto": "{{name}}: amount",
-  "En la factura: {{amount}} {{currency}}": "On the invoice: {{amount}} {{currency}}",
+  "En la factura: {{amount}}": "On the invoice: {{amount}}",
   "{{name}}: comprobante nº": "{{name}}: certificate no.",
   "{{name}}: fecha del comprobante": "{{name}}: certificate date",
   "Enviar a confirmar": "Send for confirmation",

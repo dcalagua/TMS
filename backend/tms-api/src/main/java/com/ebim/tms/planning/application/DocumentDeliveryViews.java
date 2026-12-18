@@ -1,10 +1,10 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.port.DocumentDeliveryEvidenceStorePort;
+import com.ebim.tms.planning.application.port.DocumentDeliveryQueriesPort;
+import com.ebim.tms.planning.application.port.DocumentDeliveryQueriesPort.MonitorRow;
 import com.ebim.tms.planning.domain.DocumentDelivery;
 import com.ebim.tms.planning.domain.DocumentDeliveryEvidence;
-import com.ebim.tms.planning.infrastructure.DocumentDeliveryEvidenceRepository;
-import com.ebim.tms.planning.infrastructure.DocumentDeliveryQueries;
-import com.ebim.tms.planning.infrastructure.DocumentDeliveryQueries.MonitorRow;
 import com.ebim.tms.shared.reference.CarrierLookupPort;
 import com.ebim.tms.shared.reference.DriverLookupPort;
 import com.ebim.tms.shared.reference.DriverReference;
@@ -33,15 +33,15 @@ import org.springframework.stereotype.Component;
 @Component
 public class DocumentDeliveryViews {
 
-    private final DocumentDeliveryQueries queries;
-    private final DocumentDeliveryEvidenceRepository evidence;
+    private final DocumentDeliveryQueriesPort queries;
+    private final DocumentDeliveryEvidenceStorePort evidence;
     private final OrderPlanningPort orders;
     private final CarrierLookupPort carriers;
     private final VehicleLookupPort vehicles;
     private final DriverLookupPort drivers;
     private final LogisticsDocumentPort documents;
 
-    public DocumentDeliveryViews(DocumentDeliveryQueries queries, DocumentDeliveryEvidenceRepository evidence,
+    public DocumentDeliveryViews(DocumentDeliveryQueriesPort queries, DocumentDeliveryEvidenceStorePort evidence,
             OrderPlanningPort orders, CarrierLookupPort carriers, VehicleLookupPort vehicles,
             DriverLookupPort drivers, LogisticsDocumentPort documents) {
         this.queries = queries;
@@ -147,18 +147,18 @@ public class DocumentDeliveryViews {
     public record Crew(String plate, String driverName) {
     }
 
-    public Map<UUID, Crew> crews(UUID companyId, List<DocumentDeliveryQueries.PortalTripRow> trips) {
+    public Map<UUID, Crew> crews(UUID companyId, List<DocumentDeliveryQueriesPort.PortalTripRow> trips) {
         Set<UUID> vehicleIds = trips.stream().filter(trip -> trip.dispatchPlate() == null)
-                .map(DocumentDeliveryQueries.PortalTripRow::vehicleId).filter(Objects::nonNull)
+                .map(DocumentDeliveryQueriesPort.PortalTripRow::vehicleId).filter(Objects::nonNull)
                 .collect(Collectors.toSet());
         Set<UUID> driverIds = trips.stream().filter(trip -> trip.dispatchDriverName() == null)
-                .map(DocumentDeliveryQueries.PortalTripRow::driverId).filter(Objects::nonNull)
+                .map(DocumentDeliveryQueriesPort.PortalTripRow::driverId).filter(Objects::nonNull)
                 .collect(Collectors.toSet());
         Map<UUID, VehicleCapacityReference> plannedVehicles = vehicleIds.isEmpty() ? Map.of()
                 : vehicles.findAllInCompany(vehicleIds, companyId);
         Map<UUID, DriverReference> plannedDrivers = driverIds.isEmpty() ? Map.of()
                 : drivers.findAllInCompany(driverIds, companyId);
-        return trips.stream().collect(Collectors.toMap(DocumentDeliveryQueries.PortalTripRow::tripId,
+        return trips.stream().collect(Collectors.toMap(DocumentDeliveryQueriesPort.PortalTripRow::tripId,
                 trip -> new Crew(
                         trip.dispatchPlate() != null ? trip.dispatchPlate()
                                 : Optional.ofNullable(lookup(plannedVehicles, trip.vehicleId()))

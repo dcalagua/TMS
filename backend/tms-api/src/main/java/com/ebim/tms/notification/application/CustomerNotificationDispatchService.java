@@ -1,8 +1,9 @@
 package com.ebim.tms.notification.application;
 
-import com.ebim.tms.notification.application.CustomerMessagingPort.SendResult;
 import com.ebim.tms.notification.application.CustomerNotificationQueue.Prepared;
-import com.ebim.tms.notification.infrastructure.CustomerNotificationOutbox.Claimed;
+import com.ebim.tms.notification.application.port.CustomerMessagingPort;
+import com.ebim.tms.notification.application.port.CustomerMessagingPort.SendResult;
+import com.ebim.tms.notification.application.port.CustomerNotificationOutboxPort.Claimed;
 import com.ebim.tms.shared.security.CommercialAccessGate;
 import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.security.CompanyScopeLoader;

@@ -1,17 +1,17 @@
 package com.ebim.tms.intelligence.application.ask;
 
 import com.ebim.tms.intelligence.application.AiAssistant;
-import com.ebim.tms.intelligence.application.AiAvailability;
 import com.ebim.tms.intelligence.application.AiBudgetExhaustedException;
 import com.ebim.tms.intelligence.application.AiConversationRequest;
-import com.ebim.tms.intelligence.application.AiFeatures;
-import com.ebim.tms.intelligence.application.AiMessage;
-import com.ebim.tms.intelligence.application.AiNarrationStatus;
-import com.ebim.tms.intelligence.application.AiTextGuard;
-import com.ebim.tms.intelligence.application.AiToolCall;
-import com.ebim.tms.intelligence.application.AiToolDefinition;
-import com.ebim.tms.intelligence.application.AiToolResult;
-import com.ebim.tms.intelligence.application.AiTurn;
+import com.ebim.tms.intelligence.domain.AiAvailability;
+import com.ebim.tms.intelligence.domain.AiFeatures;
+import com.ebim.tms.intelligence.domain.AiMessage;
+import com.ebim.tms.intelligence.domain.AiNarrationStatus;
+import com.ebim.tms.intelligence.domain.AiTextGuard;
+import com.ebim.tms.intelligence.domain.AiToolCall;
+import com.ebim.tms.intelligence.domain.AiToolDefinition;
+import com.ebim.tms.intelligence.domain.AiToolResult;
+import com.ebim.tms.intelligence.domain.AiTurn;
 import com.ebim.tms.shared.security.CompanyScope;
 import java.time.Clock;
 import java.time.OffsetDateTime;

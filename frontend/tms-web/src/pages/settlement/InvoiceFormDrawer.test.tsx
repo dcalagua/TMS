@@ -158,7 +158,7 @@ describe("registrar una factura", () => {
     renderForm();
     const drawer = await fillHeader(user);
     // 1180 x 4 % = 47,2: se deposita en soles enteros.
-    expect(await within(drawer).findByText("Detracción (SPOT) 027 al 4 %: 47 PEN (se calcula, no se paga).")).toBeInTheDocument();
+    expect(await within(drawer).findByText("Detracción (SPOT) 027 al 4 %: 47,00 PEN (se calcula, no se paga).")).toBeInTheDocument();
   });
 
   it("un RUC con el dígito verificador mal no se envía", async () => {
@@ -242,7 +242,7 @@ describe("una factura de Ecuador (PLAPASA)", () => {
     const user = userEvent.setup();
     renderForm();
     const drawer = await fillEcuador(user);
-    expect(await within(drawer).findByText("Retención en la fuente (IR) 310 al 1 %: 12,5 USD (se calcula, no se paga).")).toBeInTheDocument();
+    expect(await within(drawer).findByText("Retención en la fuente (IR) 310 al 1 %: 12,50 US$ (se calcula, no se paga).")).toBeInTheDocument();
     expect(within(drawer).queryByText(/Retención de IVA/)).not.toBeInTheDocument();
   });
 
@@ -258,8 +258,8 @@ describe("una factura de Ecuador (PLAPASA)", () => {
     await user.clear(within(drawer).getByLabelText(/tasa iva/i));
     await user.type(within(drawer).getByLabelText(/tasa iva/i), "15");
     await user.click(within(drawer).getByRole("button", { name: /calcular iva y total/i }));
-    expect(await within(drawer).findByText("Retención de IVA al 70 %: 105 USD (se calcula, no se paga).")).toBeInTheDocument();
-    expect(within(drawer).getByText("Retención en la fuente (IR) 310 al 1 %: 10 USD (se calcula, no se paga).")).toBeInTheDocument();
+    expect(await within(drawer).findByText("Retención de IVA al 70 %: 105,00 US$ (se calcula, no se paga).")).toBeInTheDocument();
+    expect(within(drawer).getByText("Retención en la fuente (IR) 310 al 1 %: 10,00 US$ (se calcula, no se paga).")).toBeInTheDocument();
   });
 
   it("valida el RUC de 13 dígitos y el formato del número, y manda el comprobante", async () => {

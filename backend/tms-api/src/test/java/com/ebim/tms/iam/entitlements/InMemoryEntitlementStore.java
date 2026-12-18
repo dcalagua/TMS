@@ -1,7 +1,7 @@
 package com.ebim.tms.iam.entitlements;
 
-import com.ebim.tms.iam.entitlements.application.EntitlementStore;
-import com.ebim.tms.iam.entitlements.domain.EnforcementMode;
+import com.ebim.tms.iam.application.port.EntitlementStore;
+import com.ebim.tms.iam.domain.entitlements.EnforcementMode;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;

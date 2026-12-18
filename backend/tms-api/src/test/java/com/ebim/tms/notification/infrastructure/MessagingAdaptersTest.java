@@ -2,9 +2,9 @@ package com.ebim.tms.notification.infrastructure;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.ebim.tms.notification.application.CustomerMessagingPort.OutboundMessage;
-import com.ebim.tms.notification.application.CustomerMessagingPort.SendResult;
 import com.ebim.tms.notification.application.CustomerNotificationProperties;
+import com.ebim.tms.notification.application.port.CustomerMessagingPort.OutboundMessage;
+import com.ebim.tms.notification.application.port.CustomerMessagingPort.SendResult;
 import com.ebim.tms.notification.domain.MessageChannel;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;

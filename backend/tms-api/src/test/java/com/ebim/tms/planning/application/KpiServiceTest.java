@@ -9,15 +9,15 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.ebim.tms.planning.application.port.OrderDeliveryStorePort;
+import com.ebim.tms.planning.application.port.TripExceptionStorePort;
+import com.ebim.tms.planning.application.port.TripStopStorePort;
+import com.ebim.tms.planning.application.port.TripStorePort;
+import com.ebim.tms.planning.application.port.TripTenderStorePort;
 import com.ebim.tms.planning.domain.DeliveryResult;
 import com.ebim.tms.planning.domain.TenderStatus;
 import com.ebim.tms.planning.domain.TripExceptionStatus;
 import com.ebim.tms.planning.domain.TripStatus;
-import com.ebim.tms.planning.infrastructure.OrderDeliveryRepository;
-import com.ebim.tms.planning.infrastructure.TripExceptionRepository;
-import com.ebim.tms.planning.infrastructure.TripRepository;
-import com.ebim.tms.planning.infrastructure.TripStopRepository;
-import com.ebim.tms.planning.infrastructure.TripTenderRepository;
 import com.ebim.tms.shared.reference.OrderBacklogTotals;
 import com.ebim.tms.shared.reference.OrderPlanningPort;
 import com.ebim.tms.shared.reference.SettlementKpiPort;
@@ -56,11 +56,11 @@ class KpiServiceTest {
     private static final LocalDate TO = LocalDate.of(2026, 3, 3);
     private static final KpiFilter FILTER = new KpiFilter(FROM, TO);
 
-    private TripRepository tripRepository;
-    private TripStopRepository tripStopRepository;
-    private OrderDeliveryRepository orderDeliveryRepository;
-    private TripExceptionRepository tripExceptionRepository;
-    private TripTenderRepository tripTenderRepository;
+    private TripStorePort tripRepository;
+    private TripStopStorePort tripStopRepository;
+    private OrderDeliveryStorePort orderDeliveryRepository;
+    private TripExceptionStorePort tripExceptionRepository;
+    private TripTenderStorePort tripTenderRepository;
     private OrderPlanningPort orderPlanningPort;
     private TripCostAnalyticsPort tripCostAnalyticsPort;
     private SettlementKpiPort settlementKpiPort;
@@ -68,11 +68,11 @@ class KpiServiceTest {
 
     @BeforeEach
     void setUp() {
-        tripRepository = mock(TripRepository.class);
-        tripStopRepository = mock(TripStopRepository.class);
-        orderDeliveryRepository = mock(OrderDeliveryRepository.class);
-        tripExceptionRepository = mock(TripExceptionRepository.class);
-        tripTenderRepository = mock(TripTenderRepository.class);
+        tripRepository = mock(TripStorePort.class);
+        tripStopRepository = mock(TripStopStorePort.class);
+        orderDeliveryRepository = mock(OrderDeliveryStorePort.class);
+        tripExceptionRepository = mock(TripExceptionStorePort.class);
+        tripTenderRepository = mock(TripTenderStorePort.class);
         orderPlanningPort = mock(OrderPlanningPort.class);
         tripCostAnalyticsPort = mock(TripCostAnalyticsPort.class);
         settlementKpiPort = mock(SettlementKpiPort.class);
@@ -411,7 +411,7 @@ class KpiServiceTest {
      * the arrangement this file is about under the mechanics of stubbing it.
      */
     private record TripDay(LocalDate date, TripStatus status, long trips, long measured, long late)
-            implements TripRepository.TripDailyStatusCount {
+            implements TripStorePort.TripDailyStatusCount {
 
         @Override
         public LocalDate getPlanningDate() {
@@ -440,7 +440,7 @@ class KpiServiceTest {
     }
 
     private record DeliveryDay(LocalDate date, DeliveryResult result, long count)
-            implements OrderDeliveryRepository.DeliveryDailyCount {
+            implements OrderDeliveryStorePort.DeliveryDailyCount {
 
         @Override
         public LocalDate getPlanningDate() {
@@ -459,7 +459,7 @@ class KpiServiceTest {
     }
 
     private record ExceptionDay(LocalDate date, TripExceptionStatus status, long count)
-            implements TripExceptionRepository.ExceptionDailyCount {
+            implements TripExceptionStorePort.ExceptionDailyCount {
 
         @Override
         public LocalDate getPlanningDate() {
@@ -477,7 +477,7 @@ class KpiServiceTest {
         }
     }
 
-    private record Tenders(TenderStatus status, long count) implements TripTenderRepository.TenderStatusCount {
+    private record Tenders(TenderStatus status, long count) implements TripTenderStorePort.TenderStatusCount {
 
         @Override
         public TenderStatus getStatus() {
@@ -491,7 +491,7 @@ class KpiServiceTest {
     }
 
     private record Stops(long stops, long completed, long skipped, long failed, long measured, long missed)
-            implements TripStopRepository.StopServiceTotals {
+            implements TripStopStorePort.StopServiceTotals {
 
         @Override
         public long getStops() {
@@ -526,7 +526,7 @@ class KpiServiceTest {
 
     private record Utilisation(long trips, BigDecimal weightCapacity, BigDecimal weightUsed,
             BigDecimal volumeCapacity, BigDecimal volumeUsed, BigDecimal palletCapacity, BigDecimal palletsUsed)
-            implements TripRepository.TripUtilizationTotals {
+            implements TripStorePort.TripUtilizationTotals {
 
         @Override
         public long getTrips() {

@@ -1,10 +1,10 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.port.ShipmentOutboxEventStorePort;
 import com.ebim.tms.planning.domain.ShipmentEventType;
 import com.ebim.tms.planning.domain.ShipmentOutboxEvent;
 import com.ebim.tms.planning.domain.TransportEventType;
 import com.ebim.tms.planning.domain.Trip;
-import com.ebim.tms.planning.infrastructure.ShipmentOutboxEventRepository;
 import com.ebim.tms.shared.audit.AuditAction;
 import com.ebim.tms.shared.audit.AuditAggregateType;
 import com.ebim.tms.shared.audit.AuditRecorder;
@@ -48,7 +48,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class ShipmentEventPublisher {
 
-    private final ShipmentOutboxEventRepository outboxRepository;
+    private final ShipmentOutboxEventStorePort outboxStore;
     private final AuditRecorder auditRecorder;
     private final TransportEventRecorder transportEvents;
     private final EventFanoutPort eventFanout;
@@ -59,11 +59,11 @@ public class ShipmentEventPublisher {
      */
     private final ObjectProvider<CarrierTripAnnouncer> carrierAnnouncer;
 
-    public ShipmentEventPublisher(ShipmentOutboxEventRepository outboxRepository, AuditRecorder auditRecorder,
+    public ShipmentEventPublisher(ShipmentOutboxEventStorePort outboxStore, AuditRecorder auditRecorder,
             TransportEventRecorder transportEvents, EventFanoutPort eventFanout,
             ObjectProvider<CarrierTripAnnouncer> carrierAnnouncer) {
         this.carrierAnnouncer = carrierAnnouncer;
-        this.outboxRepository = outboxRepository;
+        this.outboxStore = outboxStore;
         this.auditRecorder = auditRecorder;
         this.transportEvents = transportEvents;
         this.eventFanout = eventFanout;
@@ -106,7 +106,7 @@ public class ShipmentEventPublisher {
      */
     public void publish(CompanyScope scope, Trip trip, UUID tripStopId, ShipmentEventType eventType,
             OffsetDateTime occurredAt, Map<String, Object> metadata, String timelineNotes) {
-        ShipmentOutboxEvent published = outboxRepository.saveAndFlush(new ShipmentOutboxEvent(
+        ShipmentOutboxEvent published = outboxStore.saveAndFlush(new ShipmentOutboxEvent(
                 scope.companyId(), trip.id(), trip.shipmentNumber(), eventType, occurredAt));
 
         // The fourth audience, added in V35: whoever asked to be pushed this event rather than to

@@ -1,5 +1,6 @@
 package com.ebim.tms.orders.infrastructure;
 
+import com.ebim.tms.orders.application.port.OrderAttemptsQueriesPort;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
@@ -16,7 +17,7 @@ import org.springframework.stereotype.Repository;
  * query per question for a whole page of orders, never one per row. Every query names the company.
  */
 @Repository
-public class OrderAttemptsQueries {
+public class OrderAttemptsQueries implements OrderAttemptsQueriesPort {
 
     private final JdbcClient jdbc;
 
@@ -24,15 +25,7 @@ public class OrderAttemptsQueries {
         this.jdbc = jdbc;
     }
 
-    /** How many times an order was rescheduled, and the last time. */
-    public record RescheduleRow(UUID orderId, int count, LocalDate fromServiceDate, LocalDate toServiceDate,
-            String reasonCode, OffsetDateTime createdAt) {
-    }
-
-    /** An order of the chain: its id, number, status and the order it redelivers. */
-    public record ChainRow(UUID id, String orderNumber, String status, UUID redeliveryOfOrderId) {
-    }
-
+    @Override
     public Map<UUID, RescheduleRow> reschedules(UUID companyId, Collection<UUID> orderIds) {
         Map<UUID, RescheduleRow> byOrder = new HashMap<>();
         if (orderIds.isEmpty()) {
@@ -59,6 +52,7 @@ public class OrderAttemptsQueries {
     }
 
     /** The orders with these ids (the parents a page of redeliveries points at). */
+    @Override
     public Map<UUID, ChainRow> byIds(UUID companyId, Collection<UUID> ids) {
         Map<UUID, ChainRow> byId = new HashMap<>();
         if (ids.isEmpty()) {
@@ -79,6 +73,7 @@ public class OrderAttemptsQueries {
     }
 
     /** The live (non-cancelled) redelivery of each of these orders, keyed by the order it redelivers. */
+    @Override
     public Map<UUID, ChainRow> liveRedeliveriesOf(UUID companyId, Collection<UUID> parentIds) {
         Map<UUID, ChainRow> byParent = new HashMap<>();
         if (parentIds.isEmpty()) {
@@ -100,6 +95,7 @@ public class OrderAttemptsQueries {
     }
 
     /** The highest attempt number issued in a chain so far, cancelled attempts included; 0 when none. */
+    @Override
     public int lastAttemptOf(UUID companyId, UUID rootOrderId) {
         Integer last = jdbc.sql("""
                 SELECT coalesce(max(redelivery_attempt), 0)

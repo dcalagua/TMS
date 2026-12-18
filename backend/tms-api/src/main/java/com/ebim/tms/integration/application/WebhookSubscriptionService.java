@@ -1,12 +1,12 @@
 package com.ebim.tms.integration.application;
 
+import com.ebim.tms.integration.application.port.WebhookDeliveryAttemptStorePort;
+import com.ebim.tms.integration.application.port.WebhookDeliveryStorePort;
+import com.ebim.tms.integration.application.port.WebhookSubscriptionStorePort;
 import com.ebim.tms.integration.domain.WebhookDelivery;
 import com.ebim.tms.integration.domain.WebhookDeliveryStatus;
 import com.ebim.tms.integration.domain.WebhookEventType;
 import com.ebim.tms.integration.domain.WebhookSubscription;
-import com.ebim.tms.integration.infrastructure.WebhookDeliveryAttemptRepository;
-import com.ebim.tms.integration.infrastructure.WebhookDeliveryRepository;
-import com.ebim.tms.integration.infrastructure.WebhookSubscriptionRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.PageQuery;
@@ -25,10 +25,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -55,22 +51,22 @@ public class WebhookSubscriptionService {
     private static final Set<String> DELIVERY_SORTABLE_PROPERTIES =
             Set.of("createdAt", "occurredAt", "status", "attemptCount", "nextAttemptAt");
 
-    private final WebhookSubscriptionRepository subscriptionRepository;
-    private final WebhookDeliveryRepository deliveryRepository;
-    private final WebhookDeliveryAttemptRepository attemptRepository;
+    private final WebhookSubscriptionStorePort subscriptionStore;
+    private final WebhookDeliveryStorePort deliveryStore;
+    private final WebhookDeliveryAttemptStorePort attemptStore;
     private final WebhookSecretVault secretVault;
     private final WebhookTargetPolicy targetPolicy;
     private final AuditActorProvider auditActorProvider;
     private final AuditRecorder auditRecorder;
     private final Clock clock;
 
-    public WebhookSubscriptionService(WebhookSubscriptionRepository subscriptionRepository,
-            WebhookDeliveryRepository deliveryRepository, WebhookDeliveryAttemptRepository attemptRepository,
+    public WebhookSubscriptionService(WebhookSubscriptionStorePort subscriptionStore,
+            WebhookDeliveryStorePort deliveryStore, WebhookDeliveryAttemptStorePort attemptStore,
             WebhookSecretVault secretVault, WebhookTargetPolicy targetPolicy,
             AuditActorProvider auditActorProvider, AuditRecorder auditRecorder, Clock clock) {
-        this.subscriptionRepository = subscriptionRepository;
-        this.deliveryRepository = deliveryRepository;
-        this.attemptRepository = attemptRepository;
+        this.subscriptionStore = subscriptionStore;
+        this.deliveryStore = deliveryStore;
+        this.attemptStore = attemptStore;
         this.secretVault = secretVault;
         this.targetPolicy = targetPolicy;
         this.auditActorProvider = auditActorProvider;
@@ -91,10 +87,11 @@ public class WebhookSubscriptionService {
 
     @Transactional(readOnly = true)
     public PageResponse<WebhookSubscriptionView> list(CompanyScope scope, PageQuery pageQuery) {
-        Page<WebhookSubscription> page = subscriptionRepository.findByCompanyId(scope.companyId(),
-                toPageable(pageQuery, SORTABLE_PROPERTIES, "name", Sort.Direction.ASC));
-        List<WebhookSubscriptionView> content = page.getContent().stream().map(WebhookSubscriptionView::from).toList();
-        return new PageResponse<>(content, pageQuery.pageNumber(), pageQuery.pageSize(), page.getTotalElements());
+        PageResponse<WebhookSubscription> page = subscriptionStore.findPage(scope.companyId(),
+                order(pageQuery, SORTABLE_PROPERTIES, new PageQuery.SortTerm("name", false)),
+                pageQuery.pageNumber(), pageQuery.pageSize());
+        List<WebhookSubscriptionView> content = page.content().stream().map(WebhookSubscriptionView::from).toList();
+        return new PageResponse<>(content, pageQuery.pageNumber(), pageQuery.pageSize(), page.totalElements());
     }
 
     @Transactional(readOnly = true)
@@ -112,7 +109,7 @@ public class WebhookSubscriptionService {
         String name = request.name().trim();
         Set<WebhookEventType> eventTypes = parseEventTypes(request.eventTypes());
         String targetUrl = targetPolicy.requireAllowed(request.targetUrl());
-        if (subscriptionRepository.existsByCompanyIdAndName(scope.companyId(), name)) {
+        if (subscriptionStore.existsByCompanyIdAndName(scope.companyId(), name)) {
             throw new ConflictException("A webhook subscription named '" + name + "' already exists in this company.");
         }
 
@@ -122,7 +119,7 @@ public class WebhookSubscriptionService {
                 blankToNull(request.description()), targetUrl, secret.ciphertext(), secret.hint(), actorId);
         subscription.replaceEventTypes(eventTypes, actorId);
 
-        WebhookSubscription saved = subscriptionRepository.saveAndFlush(subscription);
+        WebhookSubscription saved = subscriptionStore.saveAndFlush(subscription);
         auditRecorder.record(scope, AuditAggregateType.WEBHOOK_SUBSCRIPTION, saved.id(), AuditAction.CREATE,
                 Map.of("name", saved.name(), "targetUrl", saved.targetUrl(),
                         "eventTypes", String.join(",", viewEventTypes(saved))));
@@ -142,7 +139,7 @@ public class WebhookSubscriptionService {
         String name = request.name().trim();
         Set<WebhookEventType> eventTypes = parseEventTypes(request.eventTypes());
         String targetUrl = targetPolicy.requireAllowed(request.targetUrl());
-        if (subscriptionRepository.existsByCompanyIdAndNameAndIdNot(scope.companyId(), name, id)) {
+        if (subscriptionStore.existsByCompanyIdAndNameAndIdNot(scope.companyId(), name, id)) {
             throw new ConflictException("A webhook subscription named '" + name + "' already exists in this company.");
         }
 
@@ -151,7 +148,7 @@ public class WebhookSubscriptionService {
         subscription.edit(name, blankToNull(request.description()), targetUrl, actorId);
         subscription.replaceEventTypes(eventTypes, actorId);
 
-        WebhookSubscription saved = subscriptionRepository.saveAndFlush(subscription);
+        WebhookSubscription saved = subscriptionStore.saveAndFlush(subscription);
         auditRecorder.record(scope, AuditAggregateType.WEBHOOK_SUBSCRIPTION, saved.id(), AuditAction.UPDATE,
                 Map.of("name", saved.name(), "targetUrl", saved.targetUrl(), "previousTargetUrl", previousUrl,
                         "eventTypes", String.join(",", viewEventTypes(saved))));
@@ -174,7 +171,7 @@ public class WebhookSubscriptionService {
         WebhookSecretVault.NewSecret secret = secretVault.issue();
         subscription.rotateSecret(secret.ciphertext(), secret.hint(), OffsetDateTime.now(clock), actorId);
 
-        WebhookSubscription saved = subscriptionRepository.saveAndFlush(subscription);
+        WebhookSubscription saved = subscriptionStore.saveAndFlush(subscription);
         auditRecorder.record(scope, AuditAggregateType.WEBHOOK_SUBSCRIPTION, saved.id(),
                 AuditAction.CREDENTIAL_ROTATE, Map.of("name", saved.name()));
         return WebhookSubscriptionSecretView.of(WebhookSubscriptionView.from(saved), secret.secret());
@@ -200,7 +197,7 @@ public class WebhookSubscriptionService {
         }
         UUID actorId = auditActorProvider.requireAppUserId();
         subscription.setActive(active, actorId);
-        WebhookSubscription saved = subscriptionRepository.saveAndFlush(subscription);
+        WebhookSubscription saved = subscriptionStore.saveAndFlush(subscription);
         auditRecorder.record(scope, AuditAggregateType.WEBHOOK_SUBSCRIPTION, saved.id(),
                 active ? AuditAction.ACTIVATE : AuditAction.DEACTIVATE, Map.of("name", saved.name()));
         return WebhookSubscriptionView.from(saved);
@@ -210,23 +207,15 @@ public class WebhookSubscriptionService {
     @Transactional(readOnly = true)
     public PageResponse<WebhookDeliveryView> deliveries(CompanyScope scope, UUID subscriptionId,
             WebhookDeliveryStatus status, PageQuery pageQuery) {
-        Pageable pageable = toPageable(pageQuery, DELIVERY_SORTABLE_PROPERTIES, "createdAt", Sort.Direction.DESC);
+        List<PageQuery.SortTerm> order = order(pageQuery, DELIVERY_SORTABLE_PROPERTIES,
+                new PageQuery.SortTerm("createdAt", true));
         // find() first when a subscription is named, so asking for another company's endpoint
         // answers 404 rather than an empty page that might read as "it was never sent anything".
         UUID resolved = subscriptionId == null ? null : find(scope, subscriptionId).id();
-        Page<WebhookDelivery> page;
-        if (resolved == null && status == null) {
-            page = deliveryRepository.findByCompanyId(scope.companyId(), pageable);
-        } else if (resolved == null) {
-            page = deliveryRepository.findByCompanyIdAndStatus(scope.companyId(), status, pageable);
-        } else if (status == null) {
-            page = deliveryRepository.findByCompanyIdAndSubscriptionId(scope.companyId(), resolved, pageable);
-        } else {
-            page = deliveryRepository.findByCompanyIdAndSubscriptionIdAndStatus(
-                    scope.companyId(), resolved, status, pageable);
-        }
-        List<WebhookDeliveryView> content = page.getContent().stream().map(WebhookDeliveryView::from).toList();
-        return new PageResponse<>(content, pageQuery.pageNumber(), pageQuery.pageSize(), page.getTotalElements());
+        PageResponse<WebhookDelivery> page = deliveryStore.findPage(scope.companyId(), resolved, status, order,
+                pageQuery.pageNumber(), pageQuery.pageSize());
+        List<WebhookDeliveryView> content = page.content().stream().map(WebhookDeliveryView::from).toList();
+        return new PageResponse<>(content, pageQuery.pageNumber(), pageQuery.pageSize(), page.totalElements());
     }
 
     /** One delivery with the exact bytes that were sent and every attempt that was made. */
@@ -234,7 +223,7 @@ public class WebhookSubscriptionService {
     public WebhookDeliveryDetailView delivery(CompanyScope scope, UUID id) {
         WebhookDelivery delivery = findDelivery(scope, id);
         return WebhookDeliveryDetailView.of(delivery,
-                attemptRepository.findByWebhookDeliveryIdOrderByAttemptNumberAsc(delivery.id()));
+                attemptStore.findByWebhookDeliveryIdOrderByAttemptNumberAsc(delivery.id()));
     }
 
     /**
@@ -271,16 +260,16 @@ public class WebhookSubscriptionService {
                     "The subscription is inactive. Reactivate it first, or the delivery will simply wait.");
         }
         delivery.requeue(OffsetDateTime.now(clock));
-        return WebhookDeliveryView.from(deliveryRepository.saveAndFlush(delivery));
+        return WebhookDeliveryView.from(deliveryStore.saveAndFlush(delivery));
     }
 
     private WebhookSubscription find(CompanyScope scope, UUID id) {
-        return subscriptionRepository.findByIdAndCompanyId(id, scope.companyId())
+        return subscriptionStore.findByIdAndCompanyId(id, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Webhook subscription not found."));
     }
 
     private WebhookDelivery findDelivery(CompanyScope scope, UUID id) {
-        return deliveryRepository.findByIdAndCompanyId(id, scope.companyId())
+        return deliveryStore.findByIdAndCompanyId(id, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Webhook delivery not found."));
     }
 
@@ -297,16 +286,11 @@ public class WebhookSubscriptionService {
                 .collect(Collectors.toCollection(LinkedHashSet::new));
     }
 
-    private static Pageable toPageable(PageQuery pageQuery, Set<String> sortable, String defaultProperty,
-            Sort.Direction defaultDirection) {
+    /** The order asked for among the sortable properties, or the screen's default when none was. */
+    private static List<PageQuery.SortTerm> order(PageQuery pageQuery, Set<String> sortable,
+            PageQuery.SortTerm fallback) {
         List<PageQuery.SortTerm> terms = pageQuery.sortTerms(sortable);
-        Sort sort = terms.isEmpty()
-                ? Sort.by(defaultDirection, defaultProperty)
-                : Sort.by(terms.stream()
-                        .map(term -> new Sort.Order(
-                                term.descending() ? Sort.Direction.DESC : Sort.Direction.ASC, term.property()))
-                        .toList());
-        return PageRequest.of(pageQuery.pageNumber(), pageQuery.pageSize(), sort);
+        return terms.isEmpty() ? List.of(fallback) : terms;
     }
 
     private static String blankToNull(String value) {

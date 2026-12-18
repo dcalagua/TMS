@@ -1,12 +1,12 @@
 package com.ebim.tms.orders.application;
 
+import com.ebim.tms.orders.application.port.OrderHoldStorePort;
+import com.ebim.tms.orders.application.port.TransportOrderStorePort;
 import com.ebim.tms.orders.domain.HoldSource;
 import com.ebim.tms.orders.domain.HoldType;
 import com.ebim.tms.orders.domain.OrderHold;
 import com.ebim.tms.orders.domain.OrderStatus;
 import com.ebim.tms.orders.domain.TransportOrder;
-import com.ebim.tms.orders.infrastructure.OrderHoldRepository;
-import com.ebim.tms.orders.infrastructure.TransportOrderRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
 import com.ebim.tms.shared.audit.AuditAction;
@@ -54,15 +54,15 @@ public class OrderHoldService implements OrderHoldPort {
     /** Terminal for a hold's purposes: there is nothing left to stop. */
     private static final Set<OrderStatus> NOT_HOLDABLE = Set.of(OrderStatus.CANCELLED, OrderStatus.DELIVERED);
 
-    private final OrderHoldRepository holdRepository;
-    private final TransportOrderRepository transportOrderRepository;
+    private final OrderHoldStorePort holdStore;
+    private final TransportOrderStorePort transportOrderStore;
     private final AuditActorProvider auditActorProvider;
     private final AuditRecorder auditRecorder;
 
-    public OrderHoldService(OrderHoldRepository holdRepository, TransportOrderRepository transportOrderRepository,
+    public OrderHoldService(OrderHoldStorePort holdStore, TransportOrderStorePort transportOrderStore,
             AuditActorProvider auditActorProvider, AuditRecorder auditRecorder) {
-        this.holdRepository = holdRepository;
-        this.transportOrderRepository = transportOrderRepository;
+        this.holdStore = holdStore;
+        this.transportOrderStore = transportOrderStore;
         this.auditActorProvider = auditActorProvider;
         this.auditRecorder = auditRecorder;
     }
@@ -70,14 +70,14 @@ public class OrderHoldService implements OrderHoldPort {
     @Transactional(readOnly = true)
     public List<OrderHoldView> list(CompanyScope scope, UUID orderId) {
         requireOrder(scope, orderId);
-        return holdRepository.findByOrderIdAndCompanyIdOrderByCreatedAtDesc(orderId, scope.companyId()).stream()
+        return holdStore.findByOrderIdAndCompanyIdOrderByCreatedAtDesc(orderId, scope.companyId()).stream()
                 .map(OrderHoldView::from)
                 .toList();
     }
 
     @Transactional
     public OrderHoldView place(CompanyScope scope, UUID orderId, PlaceHoldRequest request) {
-        TransportOrder order = transportOrderRepository.findByIdAndCompanyIdForUpdate(orderId, scope.companyId())
+        TransportOrder order = transportOrderStore.findByIdAndCompanyIdForUpdate(orderId, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found."));
         if (NOT_HOLDABLE.contains(order.status())) {
             throw new ConflictException("Order " + order.orderNumber() + " is " + order.status()
@@ -87,7 +87,7 @@ public class OrderHoldService implements OrderHoldPort {
         OrderHold hold = OrderHold.byOperator(scope.companyId(), orderId, request.holdType(),
                 blankToNull(request.reasonCode()), request.reason().trim(), request.isBlocking(),
                 auditActorProvider.requireAppUserId());
-        OrderHold saved = holdRepository.saveAndFlush(hold);
+        OrderHold saved = holdStore.saveAndFlush(hold);
 
         Map<String, Object> detail = new LinkedHashMap<>();
         detail.put("orderNumber", order.orderNumber());
@@ -110,7 +110,7 @@ public class OrderHoldService implements OrderHoldPort {
     @Transactional
     public OrderHoldView release(CompanyScope scope, UUID orderId, UUID holdId, ReleaseHoldRequest request) {
         TransportOrder order = requireOrder(scope, orderId);
-        OrderHold hold = holdRepository.findByIdAndOrderIdAndCompanyId(holdId, orderId, scope.companyId())
+        OrderHold hold = holdStore.findByIdAndOrderIdAndCompanyId(holdId, orderId, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Hold not found."));
         if (!hold.isActive()) {
             throw new ConflictException("This hold was already released on " + hold.releasedAt() + ".");
@@ -123,7 +123,7 @@ public class OrderHoldService implements OrderHoldPort {
                 OffsetDateTime.now());
         OrderHold saved;
         try {
-            saved = holdRepository.saveAndFlush(hold);
+            saved = holdStore.saveAndFlush(hold);
         } catch (ObjectOptimisticLockingFailureException raced) {
             throw new ConflictException("This hold was changed by someone else since it was loaded. Reload and try again.");
         }
@@ -146,26 +146,26 @@ public class OrderHoldService implements OrderHoldPort {
     @Override
     @Transactional
     public IntegrationHoldResult placeFromIntegration(CompanyScope scope, IntegrationHoldCommand command) {
-        Optional<TransportOrder> found = transportOrderRepository.findByCompanyIdAndExternalSourceAndExternalReference(
+        Optional<TransportOrder> found = transportOrderStore.findByCompanyIdAndExternalSourceAndExternalReference(
                 scope.companyId(), command.externalSource(), command.externalReference());
         if (found.isEmpty()) {
             return new IntegrationHoldResult(IntegrationHoldOutcome.UNKNOWN_ORDER, null, null, null, false);
         }
-        TransportOrder order = transportOrderRepository.findByIdAndCompanyIdForUpdate(found.get().id(),
+        TransportOrder order = transportOrderStore.findByIdAndCompanyIdForUpdate(found.get().id(),
                 scope.companyId()).orElseThrow(() -> new ResourceNotFoundException("Order not found."));
         boolean committed = isCommitted(order);
         if (NOT_HOLDABLE.contains(order.status())) {
             return new IntegrationHoldResult(IntegrationHoldOutcome.ORDER_CLOSED, order.id(), order.orderNumber(), null,
                     committed);
         }
-        List<OrderHold> existing = holdRepository.findActiveWithReasonCode(order.id(), command.reasonCode(),
+        List<OrderHold> existing = holdStore.findActiveWithReasonCode(order.id(), command.reasonCode(),
                 scope.companyId());
         if (!existing.isEmpty()) {
             return new IntegrationHoldResult(IntegrationHoldOutcome.ALREADY_HELD, order.id(), order.orderNumber(),
                     existing.get(0).id(), committed);
         }
 
-        OrderHold saved = holdRepository.saveAndFlush(OrderHold.byIntegration(scope.companyId(), order.id(),
+        OrderHold saved = holdStore.saveAndFlush(OrderHold.byIntegration(scope.companyId(), order.id(),
                 HoldType.INTEGRATION, command.reasonCode(), command.reason(), command.blocking(),
                 command.integrationClientId()));
 
@@ -192,8 +192,8 @@ public class OrderHoldService implements OrderHoldPort {
         if (orderIds.isEmpty()) {
             return Map.of();
         }
-        return holdRepository.findActiveBlocking(orderIds, companyId).stream()
-                .collect(Collectors.groupingBy(OrderHoldRepository.ActiveBlockingHold::getOrderId,
+        return holdStore.findActiveBlocking(orderIds, companyId).stream()
+                .collect(Collectors.groupingBy(OrderHoldStorePort.ActiveBlockingHold::getOrderId,
                         Collectors.counting()));
     }
 
@@ -204,7 +204,7 @@ public class OrderHoldService implements OrderHoldPort {
             return Map.of();
         }
         Map<UUID, Set<String>> typesByOrder = new LinkedHashMap<>();
-        for (OrderHoldRepository.ActiveBlockingHold row : holdRepository.findActiveBlocking(orderIds, companyId)) {
+        for (OrderHoldStorePort.ActiveBlockingHold row : holdStore.findActiveBlocking(orderIds, companyId)) {
             typesByOrder.computeIfAbsent(row.getOrderId(), key -> new LinkedHashSet<>())
                     .add(row.getHoldType().name());
         }
@@ -212,7 +212,7 @@ public class OrderHoldService implements OrderHoldPort {
             return Map.of();
         }
         Map<UUID, String> numbers = new LinkedHashMap<>();
-        transportOrderRepository.findByIdInAndCompanyId(typesByOrder.keySet(), companyId)
+        transportOrderStore.findByIdInAndCompanyId(typesByOrder.keySet(), companyId)
                 .forEach(order -> numbers.put(order.id(), order.orderNumber()));
         Map<UUID, HeldOrder> held = new LinkedHashMap<>();
         typesByOrder.forEach((orderId, types) ->
@@ -227,7 +227,7 @@ public class OrderHoldService implements OrderHoldPort {
     }
 
     private TransportOrder requireOrder(CompanyScope scope, UUID orderId) {
-        return transportOrderRepository.findByIdAndCompanyId(orderId, scope.companyId())
+        return transportOrderStore.findByIdAndCompanyId(orderId, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found."));
     }
 

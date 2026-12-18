@@ -8,15 +8,15 @@ import com.ebim.tms.planning.application.PortalCashSummaryView.Payment;
 import com.ebim.tms.planning.application.PortalCashSummaryView.StopCash;
 import com.ebim.tms.planning.application.PortalCashSummaryView.TripCash;
 import com.ebim.tms.planning.application.PortalCashSummaryView.TripCurrency;
+import com.ebim.tms.planning.application.port.CodCollectionStorePort;
+import com.ebim.tms.planning.application.port.CodCollectionStorePort.CollectionRow;
+import com.ebim.tms.planning.application.port.CodCollectionStorePort.HandoverRow;
+import com.ebim.tms.planning.application.port.CollectionTaskStorePort;
+import com.ebim.tms.planning.application.port.CollectionTaskStorePort.TaskRow;
+import com.ebim.tms.planning.application.port.PortalCashQueriesPort;
+import com.ebim.tms.planning.application.port.TripStorePort;
 import com.ebim.tms.planning.domain.DeliveryResult;
 import com.ebim.tms.planning.domain.Trip;
-import com.ebim.tms.planning.infrastructure.CodCollectionStore;
-import com.ebim.tms.planning.infrastructure.CodCollectionStore.CollectionRow;
-import com.ebim.tms.planning.infrastructure.CodCollectionStore.HandoverRow;
-import com.ebim.tms.planning.infrastructure.CollectionTaskStore;
-import com.ebim.tms.planning.infrastructure.CollectionTaskStore.TaskRow;
-import com.ebim.tms.planning.infrastructure.PortalCashQueries;
-import com.ebim.tms.planning.infrastructure.TripRepository;
 import com.ebim.tms.shared.reference.CashOnDeliveryLookupPort;
 import com.ebim.tms.shared.reference.CashOnDeliveryLookupPort.CashOnDeliveryTerms;
 import com.ebim.tms.shared.reference.CashPaymentMethod;
@@ -51,18 +51,18 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class PortalCashSummaryService {
 
-    private final PortalCashQueries queries;
-    private final TripRepository trips;
+    private final PortalCashQueriesPort queries;
+    private final TripStorePort trips;
     private final TripViewAssembler assembler;
-    private final CodCollectionStore collections;
-    private final CollectionTaskStore tasks;
+    private final CodCollectionStorePort collections;
+    private final CollectionTaskStorePort tasks;
     private final CashOnDeliveryLookupPort terms;
     private final CashOnDeliverySettingsPort settings;
     private final CodOwnerLedger ledger;
 
     @SuppressWarnings("java:S107")
-    public PortalCashSummaryService(PortalCashQueries queries, TripRepository trips, TripViewAssembler assembler,
-            CodCollectionStore collections, CollectionTaskStore tasks, CashOnDeliveryLookupPort terms,
+    public PortalCashSummaryService(PortalCashQueriesPort queries, TripStorePort trips, TripViewAssembler assembler,
+            CodCollectionStorePort collections, CollectionTaskStorePort tasks, CashOnDeliveryLookupPort terms,
             CashOnDeliverySettingsPort settings, CodOwnerLedger ledger) {
         this.queries = queries;
         this.trips = trips;

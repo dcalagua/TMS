@@ -1,9 +1,9 @@
 package com.ebim.tms.settlement.application;
 
+import com.ebim.tms.settlement.application.port.CostAllocationStorePort;
 import com.ebim.tms.settlement.domain.AllocationCostSource;
 import com.ebim.tms.settlement.domain.AllocationTrigger;
 import com.ebim.tms.settlement.domain.CostAllocationRun;
-import com.ebim.tms.settlement.infrastructure.CostAllocationRepository;
 import com.ebim.tms.shared.reference.AccruableTripLookupPort;
 import com.ebim.tms.shared.reference.AccruableTripLookupPort.AccruableTrip;
 import com.ebim.tms.shared.reference.TripCostLookupPort;
@@ -51,7 +51,7 @@ public class CostAllocationSweep {
 
     private final AccruableTripLookupPort tripLookupPort;
     private final TripCostLookupPort tripCostLookupPort;
-    private final CostAllocationRepository repository;
+    private final CostAllocationStorePort allocationStore;
     private final CostAllocationService allocationService;
     private final CompanyScopeLoader companyScopeLoader;
     private final Clock clock;
@@ -59,14 +59,14 @@ public class CostAllocationSweep {
     private final ObjectProvider<TenantOperationGate> operationGate;
 
     public CostAllocationSweep(AccruableTripLookupPort tripLookupPort, TripCostLookupPort tripCostLookupPort,
-            CostAllocationRepository repository, CostAllocationService allocationService,
+            CostAllocationStorePort allocationStore, CostAllocationService allocationService,
             CompanyScopeLoader companyScopeLoader, Clock clock,
             @Value("${tms.finance.cost-allocation.lookback:62d}") Duration lookback,
             ObjectProvider<TenantOperationGate> operationGate) {
         this.operationGate = operationGate;
         this.tripLookupPort = tripLookupPort;
         this.tripCostLookupPort = tripCostLookupPort;
-        this.repository = repository;
+        this.allocationStore = allocationStore;
         this.allocationService = allocationService;
         this.companyScopeLoader = companyScopeLoader;
         this.clock = clock;
@@ -120,7 +120,7 @@ public class CostAllocationSweep {
             }
             after = page.get(page.size() - 1);
             Set<UUID> ids = page.stream().map(AccruableTrip::tripId).collect(Collectors.toSet());
-            Map<UUID, CostAllocationRun> runs = repository.findCurrent(scope.companyId(), ids);
+            Map<UUID, CostAllocationRun> runs = allocationStore.findCurrent(scope.companyId(), ids);
             Map<UUID, TripCostSummary> costs = tripCostLookupPort.findCosts(ids, scope.companyId());
             for (AccruableTrip trip : page) {
                 Optional<AllocationTrigger> trigger = due(runs.get(trip.tripId()), costs.get(trip.tripId()));

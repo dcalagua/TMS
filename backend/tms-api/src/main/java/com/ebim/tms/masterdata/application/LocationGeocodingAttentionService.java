@@ -1,14 +1,13 @@
 package com.ebim.tms.masterdata.application;
 
+import com.ebim.tms.masterdata.application.port.LocationStorePort;
 import com.ebim.tms.masterdata.domain.Location;
-import com.ebim.tms.masterdata.infrastructure.LocationRepository;
 import com.ebim.tms.shared.geocoding.GeoPrecision;
 import com.ebim.tms.shared.security.CompanyScope;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,10 +23,10 @@ public class LocationGeocodingAttentionService {
     /** The precisions that cannot order two stops in the same district. */
     static final Set<GeoPrecision> IMPRECISE = Set.of(GeoPrecision.LOCALITY, GeoPrecision.REGION);
 
-    private final LocationRepository locationRepository;
+    private final LocationStorePort locationStore;
 
-    public LocationGeocodingAttentionService(LocationRepository locationRepository) {
-        this.locationRepository = locationRepository;
+    public LocationGeocodingAttentionService(LocationStorePort locationStore) {
+        this.locationStore = locationStore;
     }
 
     /**
@@ -50,18 +49,18 @@ public class LocationGeocodingAttentionService {
     public GeocodingAttentionView attention(CompanyScope scope, int limit) {
         int size = Math.max(1, Math.min(limit, 20));
         UUID companyId = scope.companyId();
-        long missing = locationRepository.countByCompanyIdAndActiveTrueAndLatitudeIsNull(companyId);
-        long imprecise = locationRepository.countByCompanyIdAndActiveTrueAndGeoPrecisionIn(companyId, IMPRECISE);
+        long missing = locationStore.countByCompanyIdAndActiveTrueAndLatitudeIsNull(companyId);
+        long imprecise = locationStore.countByCompanyIdAndActiveTrueAndGeoPrecisionIn(companyId, IMPRECISE);
         List<Item> items = new ArrayList<>();
         if (missing > 0) {
-            for (Location location : locationRepository.findByCompanyIdAndActiveTrueAndLatitudeIsNullOrderByCodeAsc(
-                    companyId, PageRequest.of(0, size))) {
+            for (Location location : locationStore.findByCompanyIdAndActiveTrueAndLatitudeIsNullOrderByCodeAsc(
+                    companyId, size)) {
                 items.add(new Item(location.id(), location.code(), location.name(), "MISSING_COORDINATES", null));
             }
         }
         if (imprecise > 0 && items.size() < size) {
-            for (Location location : locationRepository.findByCompanyIdAndActiveTrueAndGeoPrecisionInOrderByCodeAsc(
-                    companyId, IMPRECISE, PageRequest.of(0, size - items.size()))) {
+            for (Location location : locationStore.findByCompanyIdAndActiveTrueAndGeoPrecisionInOrderByCodeAsc(
+                    companyId, IMPRECISE, size - items.size())) {
                 items.add(new Item(location.id(), location.code(), location.name(), "IMPRECISE",
                         location.geoPrecision()));
             }
