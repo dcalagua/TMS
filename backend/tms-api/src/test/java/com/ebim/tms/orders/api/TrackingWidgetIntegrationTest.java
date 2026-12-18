@@ -13,6 +13,7 @@ import com.ebim.tms.database.DockerAvailability;
 import com.ebim.tms.database.PostgresTestDatabase;
 import com.ebim.tms.orders.domain.TrackingToken;
 import com.ebim.tms.shared.api.ApiHeaders;
+import com.ebim.tms.shared.api.ApiProblems;
 import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.security.TenantOperationGate;
 import com.ebim.tms.shared.security.TestJwts;
@@ -209,8 +210,10 @@ class TrackingWidgetIntegrationTest {
                 .andExpect(jsonPath("$.tracking.companyName").value("Distribuidora Andina"))
                 .andReturn();
         String body = found.getResponse().getContentAsString();
-        assertThat(body).doesNotContain("987").doesNotContain("Larco").doesNotContain(order.id())
-                .doesNotContain(destinationA);
+        // The consignee phone in any of its spellings; not a bare "987", which the random token,
+        // reference and timestamps of a passing answer contain now and then.
+        assertThat(body).doesNotContain("987 654 321").doesNotContain("987654321").doesNotContain("654 321")
+                .doesNotContain("Larco").doesNotContain(order.id()).doesNotContain(destinationA);
         String token = JsonPath.read(body, "$.trackingToken");
         assertThat(token).hasSize(TrackingToken.LENGTH);
         assertThat((String) JsonPath.read(body, "$.trackingPath")).isEqualTo("/t/" + token);
@@ -267,7 +270,11 @@ class TrackingWidgetIntegrationTest {
                 detail = thisDetail;
             }
             assertThat(thisDetail).isEqualTo(detail);
-            assertThat(body).doesNotContain(order.id()).doesNotContain("locked").doesNotContain("4321");
+            // The members every problem carries are random (instant, correlation id, the key in the
+            // path) and may spell "4321" by chance; the rest of the document must not echo it.
+            String echoed = JsonPath.parse(body).delete("$." + ApiProblems.TIMESTAMP)
+                    .delete("$." + ApiProblems.CORRELATION_ID).delete("$.instance").jsonString();
+            assertThat(echoed).doesNotContain(order.id()).doesNotContain("locked").doesNotContain("4321");
         }
         // A browser on a site not on the list does not even get past CORS.
         mockMvc.perform(options(LOOKUP.formatted(key)).header(HttpHeaders.ORIGIN, "https://evil.example.com")
