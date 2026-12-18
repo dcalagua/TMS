@@ -1,5 +1,6 @@
 package com.ebim.tms.iam.infrastructure;
 
+import com.ebim.tms.iam.application.port.IdentityStorePort;
 import com.ebim.tms.shared.settings.CompanySettings;
 import com.ebim.tms.shared.settings.CompanySettingsPort;
 import java.util.UUID;
@@ -10,7 +11,7 @@ import org.springframework.stereotype.Repository;
  * {@code iam}'s implementation of {@link CompanySettingsPort} (migration V34).
  *
  * <p>Separate from {@link CompanyAdministrationRepository}, which owns the writes, for the same
- * reason {@link JdbcCompanyScopeLoader} is separate from {@link IdentityRepository}: this is the
+ * reason {@link JdbcCompanyScopeLoader} is separate from {@link IdentityStorePort}: this is the
  * read three other modules depend on through a port, and keeping it in its own class means the
  * dependency is visible in an import statement rather than buried among the administration
  * statements it has nothing to do with.

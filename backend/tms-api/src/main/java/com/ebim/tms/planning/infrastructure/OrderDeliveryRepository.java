@@ -1,6 +1,6 @@
 package com.ebim.tms.planning.infrastructure;
 
-import com.ebim.tms.planning.domain.DeliveryResult;
+import com.ebim.tms.planning.application.port.OrderDeliveryStorePort;
 import com.ebim.tms.planning.domain.OrderDelivery;
 import java.time.LocalDate;
 import java.util.Collection;
@@ -71,14 +71,6 @@ public interface OrderDeliveryRepository extends JpaRepository<OrderDelivery, UU
              GROUP BY t.planningDate, d.result
              ORDER BY t.planningDate
             """)
-    List<DeliveryDailyCount> countDailyByResultForRange(@Param("companyId") UUID companyId,
+    List<OrderDeliveryStorePort.DeliveryDailyCount> countDailyByResultForRange(@Param("companyId") UUID companyId,
             @Param("from") LocalDate from, @Param("to") LocalDate to);
-
-    interface DeliveryDailyCount {
-        LocalDate getPlanningDate();
-
-        DeliveryResult getResult();
-
-        long getDeliveryCount();
-    }
 }

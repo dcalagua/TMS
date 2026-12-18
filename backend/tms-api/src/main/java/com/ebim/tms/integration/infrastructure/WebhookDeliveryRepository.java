@@ -1,5 +1,6 @@
 package com.ebim.tms.integration.infrastructure;
 
+import com.ebim.tms.integration.application.port.WebhookDeliveryStorePort;
 import com.ebim.tms.integration.domain.WebhookDelivery;
 import com.ebim.tms.integration.domain.WebhookDeliveryStatus;
 import jakarta.persistence.LockModeType;
@@ -44,14 +45,7 @@ public interface WebhookDeliveryRepository extends JpaRepository<WebhookDelivery
      */
     @Query("SELECT d.status AS status, COUNT(d) AS deliveryCount FROM WebhookDelivery d "
             + "WHERE d.companyId = :companyId GROUP BY d.status")
-    List<DeliveryStatusCount> countByStatus(@Param("companyId") UUID companyId);
-
-    /** One row of {@link #countByStatus}. */
-    interface DeliveryStatusCount {
-        WebhookDeliveryStatus getStatus();
-
-        long getDeliveryCount();
-    }
+    List<WebhookDeliveryStorePort.DeliveryStatusCount> countByStatus(@Param("companyId") UUID companyId);
 
     /**
      * The oldest delivery still waiting, if any.

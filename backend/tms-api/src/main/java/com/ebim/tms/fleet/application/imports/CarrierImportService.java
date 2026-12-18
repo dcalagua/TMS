@@ -1,7 +1,7 @@
 package com.ebim.tms.fleet.application.imports;
 
+import com.ebim.tms.fleet.application.port.CarrierStorePort;
 import com.ebim.tms.fleet.domain.Carrier;
-import com.ebim.tms.fleet.infrastructure.CarrierRepository;
 import com.ebim.tms.shared.audit.AuditAction;
 import com.ebim.tms.shared.audit.AuditActorProvider;
 import com.ebim.tms.shared.audit.AuditAggregateType;
@@ -37,16 +37,16 @@ import org.springframework.transaction.annotation.Transactional;
 public class CarrierImportService {
 
     private final CarrierImportParser parser;
-    private final CarrierRepository carrierRepository;
+    private final CarrierStorePort carrierStore;
     private final ImportBatchRepository importBatchRepository;
     private final AuditActorProvider auditActorProvider;
     private final AuditRecorder auditRecorder;
 
-    public CarrierImportService(CarrierImportParser parser, CarrierRepository carrierRepository,
+    public CarrierImportService(CarrierImportParser parser, CarrierStorePort carrierStore,
             ImportBatchRepository importBatchRepository, AuditActorProvider auditActorProvider,
             AuditRecorder auditRecorder) {
         this.parser = parser;
-        this.carrierRepository = carrierRepository;
+        this.carrierStore = carrierStore;
         this.importBatchRepository = importBatchRepository;
         this.auditActorProvider = auditActorProvider;
         this.auditRecorder = auditRecorder;
@@ -112,7 +112,7 @@ public class CarrierImportService {
         if (referenced.isEmpty()) {
             return Set.of();
         }
-        return carrierRepository.findByCompanyIdAndCodeIn(scope.companyId(), referenced).stream()
+        return carrierStore.findByCompanyIdAndCodeIn(scope.companyId(), referenced).stream()
                 .map(Carrier::code)
                 .collect(Collectors.toUnmodifiableSet());
     }
@@ -131,8 +131,8 @@ public class CarrierImportService {
         // as a DataIntegrityViolationException, which ApiExceptionHandler turns into a 409, and
         // the whole transaction rolls back: the same all-or-nothing backstop OrderImportService
         // relies on for the same race.
-        carrierRepository.saveAll(carriers);
-        carrierRepository.flush();
+        carrierStore.saveAll(carriers);
+        carrierStore.flush();
     }
 
     private ImportReport<CarrierImportPreview> report(

@@ -6,17 +6,17 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.ebim.tms.iam.entitlements.application.JtiGuard;
-import com.ebim.tms.iam.entitlements.application.PlatformEntitlementsConfig;
-import com.ebim.tms.iam.inventory.api.PlatformTenantInventoryController;
-import com.ebim.tms.iam.inventory.application.PlatformTenantInventoryService;
-import com.ebim.tms.iam.provisioning.api.PlatformProvisioningController;
-import com.ebim.tms.iam.provisioning.application.PlatformProvisioningService;
-import com.ebim.tms.iam.provisioning.application.PlatformTenantProvisioner;
-import com.ebim.tms.iam.provisioning.security.PlatformInventoryAccess;
-import com.ebim.tms.iam.provisioning.security.PlatformM2mTestTokens;
-import com.ebim.tms.iam.provisioning.security.PlatformProvisioningSecurityConfig;
-import com.ebim.tms.iam.provisioning.security.PlatformScopes;
+import com.ebim.tms.iam.api.inventory.PlatformTenantInventoryController;
+import com.ebim.tms.iam.api.provisioning.PlatformProvisioningController;
+import com.ebim.tms.iam.api.security.PlatformInventoryAccess;
+import com.ebim.tms.iam.api.security.PlatformM2mTestTokens;
+import com.ebim.tms.iam.api.security.PlatformProvisioningSecurityConfig;
+import com.ebim.tms.iam.application.entitlements.JtiGuard;
+import com.ebim.tms.iam.application.entitlements.PlatformEntitlementsConfig;
+import com.ebim.tms.iam.application.inventory.PlatformTenantInventoryService;
+import com.ebim.tms.iam.application.provisioning.PlatformProvisioningService;
+import com.ebim.tms.iam.application.provisioning.PlatformScopes;
+import com.ebim.tms.iam.application.provisioning.PlatformTenantProvisioner;
 import com.ebim.tms.shared.api.ApiExceptionHandler;
 import com.ebim.tms.shared.api.ApiExceptionResponder;
 import com.ebim.tms.shared.config.ApplicationConfig;

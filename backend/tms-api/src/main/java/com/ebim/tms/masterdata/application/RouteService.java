@@ -1,17 +1,16 @@
 package com.ebim.tms.masterdata.application;
 
+import com.ebim.tms.masterdata.application.port.FrequencyStorePort;
+import com.ebim.tms.masterdata.application.port.LocationStorePort;
+import com.ebim.tms.masterdata.application.port.RouteStopStorePort;
+import com.ebim.tms.masterdata.application.port.RouteStorePort;
+import com.ebim.tms.masterdata.application.port.ZoneStorePort;
 import com.ebim.tms.masterdata.domain.Frequency;
 import com.ebim.tms.masterdata.domain.Location;
 import com.ebim.tms.masterdata.domain.LocationRole;
 import com.ebim.tms.masterdata.domain.Route;
 import com.ebim.tms.masterdata.domain.RouteStopInput;
 import com.ebim.tms.masterdata.domain.Zone;
-import com.ebim.tms.masterdata.infrastructure.FrequencyRepository;
-import com.ebim.tms.masterdata.infrastructure.LocationRepository;
-import com.ebim.tms.masterdata.infrastructure.RouteRepository;
-import com.ebim.tms.masterdata.infrastructure.RouteSpecifications;
-import com.ebim.tms.masterdata.infrastructure.RouteStopRepository;
-import com.ebim.tms.masterdata.infrastructure.ZoneRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.PageQuery;
@@ -30,10 +29,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -57,44 +52,43 @@ public class RouteService {
 
     private static final Set<String> SORTABLE_PROPERTIES = Set.of("code", "name", "active", "createdAt", "updatedAt");
 
-    private final RouteRepository routeRepository;
-    private final RouteStopRepository routeStopRepository;
-    private final LocationRepository locationRepository;
-    private final ZoneRepository zoneRepository;
-    private final FrequencyRepository frequencyRepository;
+    private final RouteStorePort routeStore;
+    private final RouteStopStorePort routeStopStore;
+    private final LocationStorePort locationStore;
+    private final ZoneStorePort zoneStore;
+    private final FrequencyStorePort frequencyStore;
     private final AuditActorProvider auditActorProvider;
 
-    public RouteService(RouteRepository routeRepository, RouteStopRepository routeStopRepository,
-            LocationRepository locationRepository, ZoneRepository zoneRepository,
-            FrequencyRepository frequencyRepository, AuditActorProvider auditActorProvider) {
-        this.routeRepository = routeRepository;
-        this.routeStopRepository = routeStopRepository;
-        this.locationRepository = locationRepository;
-        this.zoneRepository = zoneRepository;
-        this.frequencyRepository = frequencyRepository;
+    public RouteService(RouteStorePort routeStore, RouteStopStorePort routeStopStore,
+            LocationStorePort locationStore, ZoneStorePort zoneStore,
+            FrequencyStorePort frequencyStore, AuditActorProvider auditActorProvider) {
+        this.routeStore = routeStore;
+        this.routeStopStore = routeStopStore;
+        this.locationStore = locationStore;
+        this.zoneStore = zoneStore;
+        this.frequencyStore = frequencyStore;
         this.auditActorProvider = auditActorProvider;
     }
 
     @Transactional(readOnly = true)
     public PageResponse<RouteView> list(CompanyScope scope, RouteFilter filter, PageQuery pageQuery) {
-        var specification = RouteSpecifications.matching(
-                scope.companyId(), filter.code(), filter.name(), filter.originId(), filter.zoneId(), filter.active());
-        Page<Route> page = routeRepository.findAll(specification, toPageable(pageQuery));
-        List<Route> routes = page.getContent();
+        PageResponse<Route> page = routeStore.findPage(scope.companyId(), filter, order(pageQuery),
+                pageQuery.pageNumber(), pageQuery.pageSize());
+        List<Route> routes = page.content();
 
         Map<UUID, Location> originsById = loadByIds(routes.stream().map(Route::originId), scope,
-                locationRepository::findAllById, Location::id, Location::companyId);
-        Map<UUID, Zone> zonesById = loadByIds(routes.stream().map(Route::zoneId), scope, zoneRepository::findAllById,
+                locationStore::findAllById, Location::id, Location::companyId);
+        Map<UUID, Zone> zonesById = loadByIds(routes.stream().map(Route::zoneId), scope, zoneStore::findAllById,
                 Zone::id, Zone::companyId);
         Map<UUID, Frequency> frequenciesById = loadByIds(routes.stream().map(Route::frequencyId), scope,
-                frequencyRepository::findAllById, Frequency::id, Frequency::companyId);
+                frequencyStore::findAllById, Frequency::id, Frequency::companyId);
         Map<UUID, Long> stopCounts = loadStopCounts(routes);
 
         List<RouteView> content = routes.stream()
                 .map(route -> RouteView.from(route, originsById.get(route.originId()), zonesById.get(route.zoneId()),
                         frequenciesById.get(route.frequencyId()), stopCounts.getOrDefault(route.id(), 0L)))
                 .toList();
-        return new PageResponse<>(content, pageQuery.pageNumber(), pageQuery.pageSize(), page.getTotalElements());
+        return new PageResponse<>(content, pageQuery.pageNumber(), pageQuery.pageSize(), page.totalElements());
     }
 
     @Transactional(readOnly = true)
@@ -111,7 +105,7 @@ public class RouteService {
         Frequency frequency = requireFrequencyInScope(scope, request.frequencyId());
         List<RouteStopInput> stops = distinctOrThrow(request.stops());
         Map<UUID, Location> destinationsById = requireDestinationLocations(scope, destinationIdsOf(stops));
-        if (routeRepository.existsByCompanyIdAndCode(scope.companyId(), code)) {
+        if (routeStore.existsByCompanyIdAndCode(scope.companyId(), code)) {
             throw duplicateCode(code);
         }
 
@@ -132,7 +126,7 @@ public class RouteService {
         Frequency frequency = requireFrequencyInScope(scope, request.frequencyId());
         List<RouteStopInput> stops = distinctOrThrow(request.stops());
         Map<UUID, Location> destinationsById = requireDestinationLocations(scope, destinationIdsOf(stops));
-        if (routeRepository.existsByCompanyIdAndCodeAndIdNot(scope.companyId(), code, id)) {
+        if (routeStore.existsByCompanyIdAndCodeAndIdNot(scope.companyId(), code, id)) {
             throw duplicateCode(code);
         }
 
@@ -148,27 +142,27 @@ public class RouteService {
     public RouteDetailView activate(CompanyScope scope, UUID id) {
         Route route = find(scope, id);
         route.activate(auditActorProvider.requireAppUserId());
-        return toDetailView(scope, routeRepository.save(route));
+        return toDetailView(scope, routeStore.save(route));
     }
 
     @Transactional
     public RouteDetailView deactivate(CompanyScope scope, UUID id) {
         Route route = find(scope, id);
         route.deactivate(auditActorProvider.requireAppUserId());
-        return toDetailView(scope, routeRepository.save(route));
+        return toDetailView(scope, routeStore.save(route));
     }
 
     private RouteDetailView toDetailView(CompanyScope scope, Route route) {
-        Location origin = locationRepository.findByIdAndCompanyId(route.originId(), scope.companyId()).orElse(null);
-        Zone zone = resolveInScope(scope, route.zoneId(), zoneRepository::findByIdAndCompanyId);
-        Frequency frequency = resolveInScope(scope, route.frequencyId(), frequencyRepository::findByIdAndCompanyId);
+        Location origin = locationStore.findByIdAndCompanyId(route.originId(), scope.companyId()).orElse(null);
+        Zone zone = resolveInScope(scope, route.zoneId(), zoneStore::findByIdAndCompanyId);
+        Frequency frequency = resolveInScope(scope, route.frequencyId(), frequencyStore::findByIdAndCompanyId);
         List<UUID> destinationIds = route.stops().stream().map(stop -> stop.destinationId()).toList();
         Map<UUID, Location> destinationsById = loadStopLocations(scope, destinationIds);
         return RouteDetailView.from(route, origin, zone, frequency, destinationsById);
     }
 
     private Route find(CompanyScope scope, UUID id) {
-        return routeRepository.findByIdAndCompanyId(id, scope.companyId())
+        return routeStore.findByIdAndCompanyId(id, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Route not found."));
     }
 
@@ -179,7 +173,7 @@ public class RouteService {
      * operator has withdrawn from service or from origin duty.
      */
     private Location requireOriginLocation(CompanyScope scope, UUID originId) {
-        return locationRepository.findUsableAs(originId, scope.companyId(), LocationRole.ORIGIN)
+        return locationStore.findUsableAs(originId, scope.companyId(), LocationRole.ORIGIN)
                 .orElseThrow(() -> new InvalidRequestException(
                         "originId does not reference an active location in this company enabled as an origin."));
     }
@@ -189,7 +183,7 @@ public class RouteService {
         if (zoneId == null) {
             return null;
         }
-        return zoneRepository.findByIdAndCompanyId(zoneId, scope.companyId())
+        return zoneStore.findByIdAndCompanyId(zoneId, scope.companyId())
                 .orElseThrow(() -> new InvalidRequestException("zoneId does not reference a zone in this company."));
     }
 
@@ -198,7 +192,7 @@ public class RouteService {
         if (frequencyId == null) {
             return null;
         }
-        return frequencyRepository.findByIdAndCompanyId(frequencyId, scope.companyId())
+        return frequencyStore.findByIdAndCompanyId(frequencyId, scope.companyId())
                 .orElseThrow(() -> new InvalidRequestException("frequencyId does not reference a frequency in this company."));
     }
 
@@ -213,7 +207,7 @@ public class RouteService {
         if (destinationIds.isEmpty()) {
             return byId;
         }
-        for (Location location : locationRepository.findUsableAsByIds(
+        for (Location location : locationStore.findUsableAsByIds(
                 Set.copyOf(destinationIds), scope.companyId(), LocationRole.DESTINATION)) {
             byId.put(location.id(), location);
         }
@@ -236,7 +230,7 @@ public class RouteService {
         if (destinationIds.isEmpty()) {
             return byId;
         }
-        for (Location location : locationRepository.findByIdInAndCompanyId(
+        for (Location location : locationStore.findByIdInAndCompanyId(
                 Set.copyOf(destinationIds), scope.companyId())) {
             byId.put(location.id(), location);
         }
@@ -253,9 +247,7 @@ public class RouteService {
         for (Route route : routes) {
             routeIds.add(route.id());
         }
-        for (RouteStopRepository.RouteStopCount count : routeStopRepository.countByRouteIds(routeIds)) {
-            counts.put(count.getRouteId(), count.getStopCount());
-        }
+        counts.putAll(routeStopStore.countByRouteIds(routeIds));
         return counts;
     }
 
@@ -314,7 +306,7 @@ public class RouteService {
     /** Saves and translates a race with a concurrent duplicate write into the same conflict a pre-check would give. */
     private Route saveOrConflict(Route route, String code) {
         try {
-            return routeRepository.saveAndFlush(route);
+            return routeStore.saveAndFlush(route);
         } catch (DataIntegrityViolationException raced) {
             throw duplicateCode(code);
         }
@@ -328,14 +320,9 @@ public class RouteService {
         return code.trim().toUpperCase(Locale.ROOT);
     }
 
-    private static Pageable toPageable(PageQuery pageQuery) {
+    /** The requested order (sortable properties only); by code when none was asked for. */
+    private static List<PageQuery.SortTerm> order(PageQuery pageQuery) {
         List<PageQuery.SortTerm> terms = pageQuery.sortTerms(SORTABLE_PROPERTIES);
-        Sort sort = terms.isEmpty()
-                ? Sort.by(Sort.Direction.ASC, "code")
-                : Sort.by(terms.stream()
-                        .map(term -> new Sort.Order(
-                                term.descending() ? Sort.Direction.DESC : Sort.Direction.ASC, term.property()))
-                        .toList());
-        return PageRequest.of(pageQuery.pageNumber(), pageQuery.pageSize(), sort);
+        return terms.isEmpty() ? List.of(new PageQuery.SortTerm("code", false)) : terms;
     }
 }

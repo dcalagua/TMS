@@ -1,6 +1,6 @@
 package com.ebim.tms.planning.application;
 
-import com.ebim.tms.planning.infrastructure.TripOrderAssignmentRepository;
+import com.ebim.tms.planning.application.port.TripOrderAssignmentStorePort;
 import com.ebim.tms.shared.reference.OrderAmounts;
 import com.ebim.tms.shared.reference.PlannableOrder;
 import java.math.BigDecimal;
@@ -58,7 +58,7 @@ public record CapacityLoad(BigDecimal weightKg, BigDecimal volumeM3, BigDecimal 
     }
 
     /** The database's grouped answer for one trip, mapped straight through. */
-    public static CapacityLoad of(TripOrderAssignmentRepository.TripLoad load) {
+    public static CapacityLoad of(TripOrderAssignmentStorePort.TripLoad load) {
         if (load == null) {
             return EMPTY;
         }

@@ -1,11 +1,11 @@
 package com.ebim.tms.orders.application;
 
+import com.ebim.tms.orders.application.port.TransportOrderStorePort;
 import com.ebim.tms.orders.domain.OrderLineInput;
 import com.ebim.tms.orders.domain.OrderPriority;
 import com.ebim.tms.orders.domain.OrderStatus;
 import com.ebim.tms.orders.domain.SchedulingReason;
 import com.ebim.tms.orders.domain.TransportOrder;
-import com.ebim.tms.orders.infrastructure.TransportOrderRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.geometry.PhysicalBlock;
@@ -48,18 +48,18 @@ import org.springframework.transaction.annotation.Transactional;
 public class OrderIntakeService implements OrderIntakePort {
 
     private final OrderService orderService;
-    private final TransportOrderRepository transportOrderRepository;
+    private final TransportOrderStorePort transportOrderStore;
     private final OriginLookupPort originLookupPort;
     private final DestinationLookupPort destinationLookupPort;
     private final Validator validator;
     private final CashOnDeliveryService cashOnDelivery;
 
-    public OrderIntakeService(OrderService orderService, TransportOrderRepository transportOrderRepository,
+    public OrderIntakeService(OrderService orderService, TransportOrderStorePort transportOrderStore,
             OriginLookupPort originLookupPort, DestinationLookupPort destinationLookupPort, Validator validator,
             CashOnDeliveryService cashOnDelivery) {
         this.cashOnDelivery = cashOnDelivery;
         this.orderService = orderService;
-        this.transportOrderRepository = transportOrderRepository;
+        this.transportOrderStore = transportOrderStore;
         this.originLookupPort = originLookupPort;
         this.destinationLookupPort = destinationLookupPort;
         this.validator = validator;
@@ -73,7 +73,7 @@ public class OrderIntakeService implements OrderIntakePort {
         UUID originId = resolveOrigin(scope, command.originCode());
         UUID destinationId = resolveDestination(scope, command.destinationCode());
 
-        Optional<TransportOrder> existing = transportOrderRepository
+        Optional<TransportOrder> existing = transportOrderStore
                 .findByCompanyIdAndExternalSourceAndExternalReference(scope.companyId(), externalSource, externalReference);
 
         if (existing.isEmpty()) {

@@ -1,12 +1,12 @@
 package com.ebim.tms.fleet.application;
 
+import com.ebim.tms.fleet.application.port.CarrierStorePort;
+import com.ebim.tms.fleet.application.port.VehicleStorePort;
+import com.ebim.tms.fleet.application.port.VehicleTypeStorePort;
 import com.ebim.tms.fleet.domain.Carrier;
 import com.ebim.tms.fleet.domain.Vehicle;
 import com.ebim.tms.fleet.domain.VehicleAvailabilityStatus;
 import com.ebim.tms.fleet.domain.VehicleType;
-import com.ebim.tms.fleet.infrastructure.CarrierRepository;
-import com.ebim.tms.fleet.infrastructure.VehicleRepository;
-import com.ebim.tms.fleet.infrastructure.VehicleTypeRepository;
 import com.ebim.tms.shared.reference.VehicleCapacityReference;
 import com.ebim.tms.shared.reference.VehicleLookupPort;
 import com.ebim.tms.shared.settings.LoadGeometrySettings;
@@ -40,26 +40,26 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class VehicleLookupService implements VehicleLookupPort {
 
-    private final VehicleRepository vehicleRepository;
-    private final VehicleTypeRepository vehicleTypeRepository;
-    private final CarrierRepository carrierRepository;
+    private final VehicleStorePort vehicleStore;
+    private final VehicleTypeStorePort vehicleTypeStore;
+    private final CarrierStorePort carrierStore;
     private final EffectiveCapacityResolver effectiveCapacityResolver;
     private final LoadGeometrySettings geometrySettings;
 
-    public VehicleLookupService(VehicleRepository vehicleRepository, VehicleTypeRepository vehicleTypeRepository,
-            CarrierRepository carrierRepository, EffectiveCapacityResolver effectiveCapacityResolver,
+    public VehicleLookupService(VehicleStorePort vehicleStore, VehicleTypeStorePort vehicleTypeStore,
+            CarrierStorePort carrierStore, EffectiveCapacityResolver effectiveCapacityResolver,
             LoadGeometrySettings geometrySettings) {
         this.geometrySettings = geometrySettings;
-        this.vehicleRepository = vehicleRepository;
-        this.vehicleTypeRepository = vehicleTypeRepository;
-        this.carrierRepository = carrierRepository;
+        this.vehicleStore = vehicleStore;
+        this.vehicleTypeStore = vehicleTypeStore;
+        this.carrierStore = carrierStore;
         this.effectiveCapacityResolver = effectiveCapacityResolver;
     }
 
     @Override
     @Transactional(readOnly = true)
     public Optional<VehicleCapacityReference> findAssignable(UUID vehicleId, UUID companyId) {
-        return vehicleRepository.findByIdAndCompanyId(vehicleId, companyId)
+        return vehicleStore.findByIdAndCompanyId(vehicleId, companyId)
                 .filter(Vehicle::active)
                 .filter(vehicle -> vehicle.availabilityStatus() == VehicleAvailabilityStatus.AVAILABLE)
                 .map(vehicle -> toReference(vehicle, requireType(vehicle, companyId), carrierName(vehicle, companyId),
@@ -75,7 +75,7 @@ public class VehicleLookupService implements VehicleLookupPort {
     @Override
     @Transactional(readOnly = true)
     public List<VehicleCapacityReference> findActiveInCompany(UUID companyId) {
-        List<Vehicle> vehicles = vehicleRepository.findByCompanyIdAndActiveTrue(companyId);
+        List<Vehicle> vehicles = vehicleStore.findByCompanyIdAndActiveTrue(companyId);
         if (vehicles.isEmpty()) {
             return List.of();
         }
@@ -87,7 +87,7 @@ public class VehicleLookupService implements VehicleLookupPort {
     @Override
     @Transactional(readOnly = true)
     public List<VehicleCapacityReference> findAssignableInCompany(UUID companyId) {
-        List<Vehicle> vehicles = vehicleRepository.findByCompanyIdAndActiveTrueAndAvailabilityStatus(
+        List<Vehicle> vehicles = vehicleStore.findByCompanyIdAndActiveTrueAndAvailabilityStatus(
                 companyId, VehicleAvailabilityStatus.AVAILABLE);
         if (vehicles.isEmpty()) {
             return List.of();
@@ -110,7 +110,7 @@ public class VehicleLookupService implements VehicleLookupPort {
             return byId;
         }
 
-        List<Vehicle> vehicles = vehicleRepository.findByIdInAndCompanyId(ids, companyId);
+        List<Vehicle> vehicles = vehicleStore.findByIdInAndCompanyId(ids, companyId);
         if (vehicles.isEmpty()) {
             return byId;
         }
@@ -121,7 +121,7 @@ public class VehicleLookupService implements VehicleLookupPort {
     private Map<UUID, VehicleCapacityReference> toReferences(List<Vehicle> vehicles, UUID companyId) {
         Map<UUID, VehicleCapacityReference> byId = new HashMap<>();
         BigDecimal companyFillFactor = geometrySettings.floorFillFactorOf(companyId);
-        Map<UUID, VehicleType> types = vehicleTypeRepository
+        Map<UUID, VehicleType> types = vehicleTypeStore
                 .findByIdInAndCompanyId(vehicles.stream().map(Vehicle::vehicleTypeId).collect(Collectors.toSet()),
                         companyId).stream()
                 .collect(Collectors.toMap(VehicleType::id, type -> type));
@@ -129,7 +129,7 @@ public class VehicleLookupService implements VehicleLookupPort {
                 vehicles.stream().map(Vehicle::carrierId).filter(Objects::nonNull).collect(Collectors.toSet());
         Map<UUID, String> carrierNames = carrierIds.isEmpty()
                 ? Map.of()
-                : carrierRepository.findByIdInAndCompanyId(carrierIds, companyId).stream()
+                : carrierStore.findByIdInAndCompanyId(carrierIds, companyId).stream()
                         .collect(Collectors.toMap(Carrier::id, Carrier::businessName));
 
         for (Vehicle vehicle : vehicles) {
@@ -146,7 +146,7 @@ public class VehicleLookupService implements VehicleLookupPort {
     }
 
     private VehicleType requireType(Vehicle vehicle, UUID companyId) {
-        return vehicleTypeRepository.findByIdAndCompanyId(vehicle.vehicleTypeId(), companyId)
+        return vehicleTypeStore.findByIdAndCompanyId(vehicle.vehicleTypeId(), companyId)
                 .orElseThrow(() -> new IllegalStateException(
                         "vehicle " + vehicle.id() + " references a vehicle type outside its own company"));
     }
@@ -155,7 +155,7 @@ public class VehicleLookupService implements VehicleLookupPort {
         if (vehicle.carrierId() == null) {
             return null;
         }
-        return carrierRepository.findByIdAndCompanyId(vehicle.carrierId(), companyId)
+        return carrierStore.findByIdAndCompanyId(vehicle.carrierId(), companyId)
                 .map(Carrier::businessName)
                 .orElse(null);
     }

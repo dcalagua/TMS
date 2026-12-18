@@ -1,24 +1,25 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.port.CodCollectionStorePort;
+import com.ebim.tms.planning.application.port.CollectionTaskStorePort;
+import com.ebim.tms.planning.application.port.DocumentDeliveryEvidenceStorePort;
+import com.ebim.tms.planning.application.port.DocumentDeliveryQueriesPort;
+import com.ebim.tms.planning.application.port.DocumentDeliveryQueriesPort.PortalTripRow;
+import com.ebim.tms.planning.application.port.DocumentDeliveryStorePort;
+import com.ebim.tms.planning.application.port.PlanningRunStorePort;
+import com.ebim.tms.planning.application.port.TripStorePort;
 import com.ebim.tms.planning.domain.DocumentDelivery;
 import com.ebim.tms.planning.domain.DocumentDeliveryEvidence;
 import com.ebim.tms.planning.domain.PlanningRun;
 import com.ebim.tms.planning.domain.Trip;
-import com.ebim.tms.planning.infrastructure.DocumentDeliveryEvidenceRepository;
-import com.ebim.tms.planning.infrastructure.DocumentDeliveryQueries;
-import com.ebim.tms.planning.infrastructure.DocumentDeliveryQueries.PortalTripRow;
-import com.ebim.tms.planning.infrastructure.DocumentDeliveryRepository;
-import com.ebim.tms.planning.infrastructure.PlanningRunRepository;
-import com.ebim.tms.planning.infrastructure.CodCollectionStore;
-import com.ebim.tms.planning.infrastructure.TripRepository;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
 import com.ebim.tms.shared.reference.CashOnDeliveryLookupPort;
 import com.ebim.tms.shared.reference.LatestPositionPort;
-import com.ebim.tms.shared.reference.ReportedPosition;
 import com.ebim.tms.shared.reference.MasterReference;
 import com.ebim.tms.shared.reference.OrderReferencePort;
 import com.ebim.tms.shared.reference.OriginLookupPort;
+import com.ebim.tms.shared.reference.ReportedPosition;
 import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.storage.StoredObjectContent;
 import java.time.Clock;
@@ -52,37 +53,37 @@ public class PortalTripService {
     static final int MAX_DAYS = 90;
     static final int MAX_TRIPS = 200;
 
-    private final DocumentDeliveryQueries queries;
-    private final DocumentDeliveryRepository deliveries;
-    private final DocumentDeliveryEvidenceRepository evidence;
+    private final DocumentDeliveryQueriesPort queries;
+    private final DocumentDeliveryStorePort deliveries;
+    private final DocumentDeliveryEvidenceStorePort evidence;
     private final DocumentDeliveryViews views;
     private final DocumentEvidenceStore evidenceStore;
-    private final TripRepository trips;
-    private final PlanningRunRepository planningRuns;
+    private final TripStorePort trips;
+    private final PlanningRunStorePort planningRuns;
     private final OriginLookupPort origins;
     private final TripViewAssembler assembler;
     private final Clock clock;
     private final OrderReferencePort orderReferencePort;
     private final CashOnDeliveryLookupPort cashOnDeliveryTerms;
-    private final CodCollectionStore codCollections;
+    private final CodCollectionStorePort codCollections;
     private final LatestPositionPort positions;
     private final TripStartPolicy startPolicy;
     private final com.ebim.tms.shared.settings.CashOnDeliverySettingsPort codSettings;
     private final CodOwnerLedger codLedger;
-    private final com.ebim.tms.planning.infrastructure.CollectionTaskStore collectionTasks;
+    private final CollectionTaskStorePort collectionTasks;
 
     /** A vendor position older than this no longer counts as «the truck's GPS is reporting». */
     static final java.time.Duration GPS_FEED_FRESH = java.time.Duration.ofMinutes(30);
 
     @SuppressWarnings("java:S107")
-    public PortalTripService(DocumentDeliveryQueries queries, DocumentDeliveryRepository deliveries,
-            DocumentDeliveryEvidenceRepository evidence, DocumentDeliveryViews views,
-            DocumentEvidenceStore evidenceStore, TripRepository trips, PlanningRunRepository planningRuns,
+    public PortalTripService(DocumentDeliveryQueriesPort queries, DocumentDeliveryStorePort deliveries,
+            DocumentDeliveryEvidenceStorePort evidence, DocumentDeliveryViews views,
+            DocumentEvidenceStore evidenceStore, TripStorePort trips, PlanningRunStorePort planningRuns,
             OriginLookupPort origins, TripViewAssembler assembler, Clock clock, OrderReferencePort orderReferencePort,
-            CashOnDeliveryLookupPort cashOnDeliveryTerms, CodCollectionStore codCollections,
+            CashOnDeliveryLookupPort cashOnDeliveryTerms, CodCollectionStorePort codCollections,
             LatestPositionPort positions, TripStartPolicy startPolicy,
             com.ebim.tms.shared.settings.CashOnDeliverySettingsPort codSettings, CodOwnerLedger codLedger,
-            com.ebim.tms.planning.infrastructure.CollectionTaskStore collectionTasks) {
+            CollectionTaskStorePort collectionTasks) {
         this.codSettings = codSettings;
         this.codLedger = codLedger;
         this.collectionTasks = collectionTasks;
@@ -237,19 +238,19 @@ public class PortalTripService {
         if (terms.isEmpty()) {
             return Map.of();
         }
-        Map<UUID, List<CodCollectionStore.CollectionRow>> onTrip = codCollections.forTrip(scope.companyId(), tripId)
+        Map<UUID, List<CodCollectionStorePort.CollectionRow>> onTrip = codCollections.forTrip(scope.companyId(), tripId)
                 .stream().filter(row -> row.orderId() != null)
-                .collect(Collectors.groupingBy(CodCollectionStore.CollectionRow::orderId));
+                .collect(Collectors.groupingBy(CodCollectionStorePort.CollectionRow::orderId));
         Map<UUID, PortalStopOrderView.PortalCashOnDeliveryView> byOrder = new HashMap<>();
         // V98 (E12): covered on every trip as the office sees it - another carrier's earlier attempt included -
         // so the driver is never asked for money already paid. Split money / credit on this trip only.
         Map<UUID, java.math.BigDecimal> covered = codLedger.coveredByOrders(scope, terms.keySet(), tripId);
         terms.forEach((orderId, term) -> {
-            List<CodCollectionStore.CollectionRow> here = onTrip.getOrDefault(orderId, List.of());
+            List<CodCollectionStorePort.CollectionRow> here = onTrip.getOrDefault(orderId, List.of());
             java.math.BigDecimal coveredEverywhere = covered.getOrDefault(orderId, java.math.BigDecimal.ZERO);
             // Credit as recorded on this trip; paid is the rest of what is covered, so paid + credit is exact.
             java.math.BigDecimal credit = here.stream().filter(row -> !row.method().isMoney())
-                    .map(CodCollectionStore.CollectionRow::amount).reduce(java.math.BigDecimal.ZERO,
+                    .map(CodCollectionStorePort.CollectionRow::amount).reduce(java.math.BigDecimal.ZERO,
                             java.math.BigDecimal::add);
             java.math.BigDecimal paid = coveredEverywhere.subtract(credit);
             java.math.BigDecimal remaining = term.amount().subtract(coveredEverywhere).max(java.math.BigDecimal.ZERO);
@@ -270,19 +271,19 @@ public class PortalTripService {
      */
     private Map<UUID, List<PortalStopOrderView.PortalCollectionTaskView>> collectionTasksOf(CompanyScope scope,
             UUID tripId) {
-        List<com.ebim.tms.planning.infrastructure.CollectionTaskStore.TaskRow> assigned =
+        List<CollectionTaskStorePort.TaskRow> assigned =
                 collectionTasks.forTrip(scope.companyId(), tripId).stream().filter(task -> !task.cancelled()).toList();
         if (assigned.isEmpty()) {
             return Map.of();
         }
         Map<UUID, java.math.BigDecimal> covered = codLedger.coveredByTasks(scope,
-                assigned.stream().map(com.ebim.tms.planning.infrastructure.CollectionTaskStore.TaskRow::id).toList(),
+                assigned.stream().map(CollectionTaskStorePort.TaskRow::id).toList(),
                 tripId);
-        Map<UUID, List<CodCollectionStore.CollectionRow>> onTrip = codCollections.forTrip(scope.companyId(), tripId)
-                .stream().filter(CodCollectionStore.CollectionRow::isTask)
-                .collect(Collectors.groupingBy(CodCollectionStore.CollectionRow::collectionTaskId));
+        Map<UUID, List<CodCollectionStorePort.CollectionRow>> onTrip = codCollections.forTrip(scope.companyId(), tripId)
+                .stream().filter(CodCollectionStorePort.CollectionRow::isTask)
+                .collect(Collectors.groupingBy(CodCollectionStorePort.CollectionRow::collectionTaskId));
         Map<UUID, List<PortalStopOrderView.PortalCollectionTaskView>> byStop = new LinkedHashMap<>();
-        for (com.ebim.tms.planning.infrastructure.CollectionTaskStore.TaskRow task : assigned) {
+        for (CollectionTaskStorePort.TaskRow task : assigned) {
             java.math.BigDecimal collected = covered.getOrDefault(task.id(), java.math.BigDecimal.ZERO);
             byStop.computeIfAbsent(task.tripStopId(), key -> new ArrayList<>())
                     .add(new PortalStopOrderView.PortalCollectionTaskView(task.id(), task.customerName(),

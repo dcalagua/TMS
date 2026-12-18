@@ -1,7 +1,7 @@
 package com.ebim.tms.planning.application;
 
-import com.ebim.tms.planning.infrastructure.DocumentDeliveryQueries;
-import com.ebim.tms.planning.infrastructure.DocumentDeliveryQueries.TripOrder;
+import com.ebim.tms.planning.application.port.DocumentDeliveryQueriesPort;
+import com.ebim.tms.planning.application.port.DocumentDeliveryQueriesPort.TripOrder;
 import com.ebim.tms.shared.reference.LogisticsDocumentLinkListener;
 import com.ebim.tms.shared.security.CompanyScope;
 import java.util.LinkedHashMap;
@@ -23,9 +23,9 @@ import org.springframework.stereotype.Component;
 @Component
 public class DocumentDeliveryLinkListener implements LogisticsDocumentLinkListener {
 
-    private final DocumentDeliveryQueries queries;
+    private final DocumentDeliveryQueriesPort queries;
 
-    public DocumentDeliveryLinkListener(DocumentDeliveryQueries queries) {
+    public DocumentDeliveryLinkListener(DocumentDeliveryQueriesPort queries) {
         this.queries = queries;
     }
 

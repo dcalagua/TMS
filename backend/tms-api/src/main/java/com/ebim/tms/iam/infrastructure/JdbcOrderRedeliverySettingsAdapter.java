@@ -1,5 +1,6 @@
 package com.ebim.tms.iam.infrastructure;
 
+import com.ebim.tms.iam.application.port.OrderRedeliverySettingsStorePort;
 import com.ebim.tms.shared.settings.OrderRedeliverySettingsPort;
 import com.ebim.tms.shared.settings.RedeliveryMode;
 import java.util.UUID;
@@ -13,7 +14,7 @@ import org.springframework.stereotype.Repository;
  * screen's upsert is not widened for one flag.
  */
 @Repository
-public class JdbcOrderRedeliverySettingsAdapter implements OrderRedeliverySettingsPort {
+public class JdbcOrderRedeliverySettingsAdapter implements OrderRedeliverySettingsStorePort {
 
     private final JdbcClient jdbc;
 
@@ -32,6 +33,7 @@ public class JdbcOrderRedeliverySettingsAdapter implements OrderRedeliverySettin
     }
 
     /** Insert-or-update (V34 section 4: the row may not exist yet); an insert takes the other defaults. */
+    @Override
     public void saveRedeliveryMode(UUID companyId, RedeliveryMode mode, UUID actorId) {
         jdbc.sql("""
                 INSERT INTO tms.company_settings (company_id, redelivery_mode, created_by, updated_by)

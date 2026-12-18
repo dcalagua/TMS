@@ -1,15 +1,15 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.port.DocumentDeliveryEventStorePort;
+import com.ebim.tms.planning.application.port.DocumentDeliveryEvidenceStorePort;
+import com.ebim.tms.planning.application.port.DocumentDeliveryQueriesPort.PortalTripRow;
+import com.ebim.tms.planning.application.port.DocumentDeliveryStorePort;
 import com.ebim.tms.planning.domain.DocumentDelivery;
 import com.ebim.tms.planning.domain.DocumentDeliveryEvent;
 import com.ebim.tms.planning.domain.DocumentDeliveryEvidence;
 import com.ebim.tms.planning.domain.DocumentDeliveryReason;
 import com.ebim.tms.planning.domain.DocumentDeliveryStatus;
 import com.ebim.tms.planning.domain.DocumentEvidenceType;
-import com.ebim.tms.planning.infrastructure.DocumentDeliveryEventRepository;
-import com.ebim.tms.planning.infrastructure.DocumentDeliveryEvidenceRepository;
-import com.ebim.tms.planning.infrastructure.DocumentDeliveryQueries.PortalTripRow;
-import com.ebim.tms.planning.infrastructure.DocumentDeliveryRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.IdempotencyConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
@@ -58,9 +58,9 @@ public class DocumentReportService {
     private static final Duration CLOCK_SKEW_TOLERANCE = Duration.ofMinutes(5);
 
     private final PortalTripService portal;
-    private final DocumentDeliveryRepository deliveries;
-    private final DocumentDeliveryEventRepository events;
-    private final DocumentDeliveryEvidenceRepository evidence;
+    private final DocumentDeliveryStorePort deliveries;
+    private final DocumentDeliveryEventStorePort events;
+    private final DocumentDeliveryEvidenceStorePort evidence;
     private final DocumentEvidenceStore evidenceStore;
     private final DocumentDeliveryViews views;
     private final AuditActorProvider actors;
@@ -68,8 +68,8 @@ public class DocumentReportService {
     private final Clock clock;
 
     @SuppressWarnings("java:S107")
-    public DocumentReportService(PortalTripService portal, DocumentDeliveryRepository deliveries,
-            DocumentDeliveryEventRepository events, DocumentDeliveryEvidenceRepository evidence,
+    public DocumentReportService(PortalTripService portal, DocumentDeliveryStorePort deliveries,
+            DocumentDeliveryEventStorePort events, DocumentDeliveryEvidenceStorePort evidence,
             DocumentEvidenceStore evidenceStore, DocumentDeliveryViews views, AuditActorProvider actors,
             AuditRecorder audit, Clock clock) {
         this.portal = portal;

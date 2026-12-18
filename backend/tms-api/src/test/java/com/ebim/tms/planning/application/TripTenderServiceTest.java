@@ -11,15 +11,15 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.ebim.tms.planning.application.port.PlanningRunStorePort;
+import com.ebim.tms.planning.application.port.TripStorePort;
+import com.ebim.tms.planning.application.port.TripTenderStorePort;
 import com.ebim.tms.planning.domain.ShipmentEventType;
 import com.ebim.tms.planning.domain.TenderResponseSource;
 import com.ebim.tms.planning.domain.TenderStatus;
 import com.ebim.tms.planning.domain.Trip;
 import com.ebim.tms.planning.domain.TripStatus;
 import com.ebim.tms.planning.domain.TripTender;
-import com.ebim.tms.planning.infrastructure.PlanningRunRepository;
-import com.ebim.tms.planning.infrastructure.TripRepository;
-import com.ebim.tms.planning.infrastructure.TripTenderRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
@@ -75,16 +75,16 @@ class TripTenderServiceTest {
     private static final CompanyScope SCOPE = new CompanyScope(COMPANY, "CO-A", "Company A", "America/Lima",
             UUID.randomUUID(), "ORG", "Organization", Set.of());
 
-    private TripRepository tripRepository;
-    private TripTenderRepository tenderRepository;
+    private TripStorePort tripRepository;
+    private TripTenderStorePort tenderRepository;
     private ShipmentEventPublisher events;
     private TripTenderService service;
     private TenderWaterfallService waterfall;
 
     @BeforeEach
     void setUp() {
-        tripRepository = mock(TripRepository.class);
-        tenderRepository = mock(TripTenderRepository.class);
+        tripRepository = mock(TripStorePort.class);
+        tenderRepository = mock(TripTenderStorePort.class);
         events = mock(ShipmentEventPublisher.class);
         AuditActorProvider actors = mock(AuditActorProvider.class);
         when(actors.requireAppUserId()).thenReturn(PLANNER);
@@ -97,7 +97,7 @@ class TripTenderServiceTest {
                 mock(org.springframework.beans.factory.ObjectProvider.class);
         when(waterfallProvider.getObject()).thenReturn(waterfall);
 
-        service = new TripTenderService(tripRepository, tenderRepository, mock(PlanningRunRepository.class),
+        service = new TripTenderService(tripRepository, tenderRepository, mock(PlanningRunStorePort.class),
                 mock(CarrierLookupPort.class), mock(OriginLookupPort.class), events,
                 mock(TripAlertPublisher.class), actors,
                 waterfallProvider);

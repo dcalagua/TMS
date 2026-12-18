@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -11,8 +12,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.ebim.tms.notification.application.port.NotificationStorePort;
 import com.ebim.tms.notification.domain.Notification;
-import com.ebim.tms.notification.infrastructure.NotificationRepository;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
 import com.ebim.tms.shared.audit.AuditActorProvider;
 import com.ebim.tms.shared.notification.NotificationEntityType;
@@ -30,7 +31,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.springframework.data.domain.Pageable;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -49,12 +49,12 @@ class NotificationServiceTest {
     private static final UUID ALERT_ID = UUID.randomUUID();
     private static final OffsetDateTime NOW = OffsetDateTime.parse("2026-08-20T09:35:00Z");
 
-    private NotificationRepository repository;
+    private NotificationStorePort repository;
     private NotificationService service;
 
     @BeforeEach
     void setUp() {
-        repository = mock(NotificationRepository.class);
+        repository = mock(NotificationStorePort.class);
         AuditActorProvider actors = mock(AuditActorProvider.class);
         when(actors.requireAppUserId()).thenReturn(ACTOR);
         // A real mapper, not a mock: half of what this service does to an alert on the way out is
@@ -108,7 +108,7 @@ class NotificationServiceTest {
         void queryIsFilteredByPermission() {
             CompanyScope scope = scopeWith(Permission.FLEET_DRIVER_READ);
             when(repository.findByCompanyIdAndTypeInOrderByOccurredAtDescCreatedAtDesc(
-                    eq(COMPANY), anyCollection(), any(Pageable.class))).thenReturn(List.of());
+                    eq(COMPANY), anyCollection(), anyInt())).thenReturn(List.of());
 
             service.feed(scope, null);
 
@@ -116,7 +116,7 @@ class NotificationServiceTest {
             // AbstractSet's contract, and asserting equality says "these and nothing else", which
             // is the whole claim.
             verify(repository).findByCompanyIdAndTypeInOrderByOccurredAtDescCreatedAtDesc(
-                    eq(COMPANY), eq(Set.of(NotificationType.DRIVER_LICENSE_EXPIRING)), any(Pageable.class));
+                    eq(COMPANY), eq(Set.of(NotificationType.DRIVER_LICENSE_EXPIRING)), anyInt());
         }
 
         @Test
@@ -168,28 +168,28 @@ class NotificationServiceTest {
         @DisplayName("caps an oversized limit instead of refusing a top-bar control over a query parameter")
         void limitIsCapped() {
             when(repository.findByCompanyIdAndTypeInOrderByOccurredAtDescCreatedAtDesc(
-                    eq(COMPANY), anyCollection(), any(Pageable.class))).thenReturn(List.of());
+                    eq(COMPANY), anyCollection(), anyInt())).thenReturn(List.of());
 
             service.feed(scope, 5_000);
 
-            ArgumentCaptor<Pageable> page = ArgumentCaptor.forClass(Pageable.class);
+            ArgumentCaptor<Integer> limit = ArgumentCaptor.forClass(Integer.class);
             verify(repository).findByCompanyIdAndTypeInOrderByOccurredAtDescCreatedAtDesc(
-                    eq(COMPANY), anyCollection(), page.capture());
-            assertThat(page.getValue().getPageSize()).isEqualTo(NotificationService.MAX_FEED_SIZE);
+                    eq(COMPANY), anyCollection(), limit.capture());
+            assertThat(limit.getValue()).isEqualTo(NotificationService.MAX_FEED_SIZE);
         }
 
         @Test
         @DisplayName("falls back to the default size for an absent or nonsensical limit")
         void limitDefaults() {
             when(repository.findByCompanyIdAndTypeInOrderByOccurredAtDescCreatedAtDesc(
-                    eq(COMPANY), anyCollection(), any(Pageable.class))).thenReturn(List.of());
+                    eq(COMPANY), anyCollection(), anyInt())).thenReturn(List.of());
 
             service.feed(scope, 0);
 
-            ArgumentCaptor<Pageable> page = ArgumentCaptor.forClass(Pageable.class);
+            ArgumentCaptor<Integer> limit = ArgumentCaptor.forClass(Integer.class);
             verify(repository).findByCompanyIdAndTypeInOrderByOccurredAtDescCreatedAtDesc(
-                    eq(COMPANY), anyCollection(), page.capture());
-            assertThat(page.getValue().getPageSize()).isEqualTo(NotificationService.DEFAULT_FEED_SIZE);
+                    eq(COMPANY), anyCollection(), limit.capture());
+            assertThat(limit.getValue()).isEqualTo(NotificationService.DEFAULT_FEED_SIZE);
         }
 
         @Test
@@ -198,7 +198,7 @@ class NotificationServiceTest {
             Notification delayed = alert(NotificationType.TRIP_DELAYED,
                     "{\"shipmentNumber\":\"SH-00000042\",\"minutes\":95}");
             when(repository.findByCompanyIdAndTypeInOrderByOccurredAtDescCreatedAtDesc(
-                    eq(COMPANY), anyCollection(), any(Pageable.class)))
+                    eq(COMPANY), anyCollection(), anyInt()))
                     .thenReturn(List.of(delayed));
             when(repository.countByCompanyIdAndTypeInAndReadAtIsNull(eq(COMPANY), anyCollection())).thenReturn(3L);
 
@@ -225,7 +225,7 @@ class NotificationServiceTest {
         void malformedArgumentsDegrade() {
             Notification truncated = alert(NotificationType.TRIP_DELAYED, "{\"shipmentNumber\":");
             when(repository.findByCompanyIdAndTypeInOrderByOccurredAtDescCreatedAtDesc(
-                    eq(COMPANY), anyCollection(), any(Pageable.class)))
+                    eq(COMPANY), anyCollection(), anyInt()))
                     .thenReturn(List.of(truncated));
 
             NotificationFeedView feed = service.feed(scope, null);
@@ -239,7 +239,7 @@ class NotificationServiceTest {
         void badgeIsNotThePageSize() {
             Notification completed = alert(NotificationType.TRIP_COMPLETED, null);
             when(repository.findByCompanyIdAndTypeInOrderByOccurredAtDescCreatedAtDesc(
-                    eq(COMPANY), anyCollection(), any(Pageable.class)))
+                    eq(COMPANY), anyCollection(), anyInt()))
                     .thenReturn(List.of(completed));
             when(repository.countByCompanyIdAndTypeInAndReadAtIsNull(eq(COMPANY), anyCollection())).thenReturn(137L);
 

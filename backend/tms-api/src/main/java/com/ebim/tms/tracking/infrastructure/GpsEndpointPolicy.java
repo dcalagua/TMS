@@ -2,6 +2,7 @@ package com.ebim.tms.tracking.infrastructure;
 
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.tracking.application.GpsProperties;
+import com.ebim.tms.tracking.application.port.GpsEndpointPolicyPort;
 import com.ebim.tms.tracking.domain.GpsProvider;
 import java.net.InetAddress;
 import java.net.URI;
@@ -28,7 +29,7 @@ import org.springframework.stereotype.Component;
  * </ul>
  */
 @Component
-public class GpsEndpointPolicy {
+public class GpsEndpointPolicy implements GpsEndpointPolicyPort {
 
     private static final Logger log = LoggerFactory.getLogger(GpsEndpointPolicy.class);
 
@@ -55,6 +56,7 @@ public class GpsEndpointPolicy {
      * The normalised base URL ({@code scheme://host[:port][/path]}, no trailing slash), or an
      * {@link InvalidRequestException} saying what is wrong with it.
      */
+    @Override
     public String require(String url, GpsProvider provider) {
         String candidate = url == null || url.isBlank() ? defaultEndpoint(provider) : url.trim();
         if (candidate == null) {

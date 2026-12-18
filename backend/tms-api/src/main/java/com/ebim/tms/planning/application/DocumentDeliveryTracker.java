@@ -1,9 +1,9 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.port.DocumentDeliveryQueriesPort;
+import com.ebim.tms.planning.application.port.TripOrderAssignmentStorePort;
 import com.ebim.tms.planning.domain.AssignmentStatus;
 import com.ebim.tms.planning.domain.TripOrderAssignment;
-import com.ebim.tms.planning.infrastructure.DocumentDeliveryQueries;
-import com.ebim.tms.planning.infrastructure.TripOrderAssignmentRepository;
 import com.ebim.tms.shared.reference.LogisticsDocumentPort;
 import com.ebim.tms.shared.security.CompanyScope;
 import java.util.LinkedHashMap;
@@ -23,11 +23,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class DocumentDeliveryTracker {
 
-    private final DocumentDeliveryQueries queries;
-    private final TripOrderAssignmentRepository assignments;
+    private final DocumentDeliveryQueriesPort queries;
+    private final TripOrderAssignmentStorePort assignments;
     private final LogisticsDocumentPort documents;
 
-    public DocumentDeliveryTracker(DocumentDeliveryQueries queries, TripOrderAssignmentRepository assignments,
+    public DocumentDeliveryTracker(DocumentDeliveryQueriesPort queries, TripOrderAssignmentStorePort assignments,
             LogisticsDocumentPort documents) {
         this.queries = queries;
         this.assignments = assignments;

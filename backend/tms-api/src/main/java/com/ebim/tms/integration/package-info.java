@@ -12,7 +12,7 @@
  * <ul>
  *   <li><b>Independent of any browser session.</b> A partner authenticates with an
  *       {@code integration_client} credential on its own security chain
- *       ({@code security.IntegrationSecurityConfig}). No Supabase token is accepted here, and no
+ *       ({@code api.security.IntegrationSecurityConfig}). No Supabase token is accepted here, and no
  *       integration credential is accepted anywhere else.</li>
  *   <li><b>Tenant-scoped by construction.</b> A credential belongs to exactly one company, so the
  *       tenant comes from the credential rather than from a header there would be no way to

@@ -1,5 +1,6 @@
 package com.ebim.tms.iam.infrastructure;
 
+import com.ebim.tms.iam.application.port.IdentityStorePort;
 import com.ebim.tms.iam.domain.AppUserProfile;
 import com.ebim.tms.iam.domain.CompanyPermissionRow;
 import java.util.List;
@@ -19,7 +20,7 @@ import org.springframework.stereotype.Repository;
  * <p>Business modules from Step 05 onwards use JPA as the architecture of record specifies.
  */
 @Repository
-public class JdbcIdentityRepository implements IdentityRepository {
+public class JdbcIdentityRepository implements IdentityStorePort {
 
     private static final String PROFILE_SQL = """
             SELECT id, auth_user_id, email, full_name

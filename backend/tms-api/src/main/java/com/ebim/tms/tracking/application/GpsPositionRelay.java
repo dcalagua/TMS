@@ -6,10 +6,10 @@ import com.ebim.tms.shared.reference.TrackingIntakeResult;
 import com.ebim.tms.shared.reference.TrackingReport;
 import com.ebim.tms.shared.reference.TripTrackingLookupPort;
 import com.ebim.tms.shared.security.CompanyScope;
+import com.ebim.tms.tracking.application.port.GpsDeviceMappingStorePort;
+import com.ebim.tms.tracking.application.port.GpsProviderClient.Fix;
 import com.ebim.tms.tracking.domain.GpsDeviceMapping;
-import com.ebim.tms.tracking.domain.GpsProviderClient.Fix;
 import com.ebim.tms.tracking.domain.GpsProviderConnection;
-import com.ebim.tms.tracking.infrastructure.GpsDeviceMappingRepository;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.math.BigDecimal;
@@ -49,12 +49,12 @@ public class GpsPositionRelay {
     private static final int MAX_ERRORS = 20;
     private static final BigDecimal FULL_TURN = new BigDecimal("360");
 
-    private final GpsDeviceMappingRepository mappings;
+    private final GpsDeviceMappingStorePort mappings;
     private final TripTrackingLookupPort trips;
     private final TrackingIntakePort intake;
     private final MeterRegistry meterRegistry;
 
-    public GpsPositionRelay(GpsDeviceMappingRepository mappings, TripTrackingLookupPort trips,
+    public GpsPositionRelay(GpsDeviceMappingStorePort mappings, TripTrackingLookupPort trips,
             TrackingIntakePort intake, MeterRegistry meterRegistry) {
         this.mappings = mappings;
         this.trips = trips;

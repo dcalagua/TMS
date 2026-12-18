@@ -1,5 +1,6 @@
 package com.ebim.tms.planning.infrastructure;
 
+import com.ebim.tms.planning.application.port.TripExceptionStorePort;
 import com.ebim.tms.planning.domain.TripException;
 import com.ebim.tms.planning.domain.TripExceptionStatus;
 import com.ebim.tms.planning.domain.TripExceptionType;
@@ -83,14 +84,8 @@ public interface TripExceptionRepository extends JpaRepository<TripException, UU
     @Query("SELECT e.tripId AS tripId, COUNT(e) AS exceptionCount FROM TripException e "
             + "WHERE e.companyId = :companyId AND e.status = :status AND e.tripId IN :tripIds "
             + "GROUP BY e.tripId")
-    List<TripExceptionCount> countByStatusAndTripIds(@Param("companyId") UUID companyId,
+    List<TripExceptionStorePort.TripExceptionCount> countByStatusAndTripIds(@Param("companyId") UUID companyId,
             @Param("status") TripExceptionStatus status, @Param("tripIds") Collection<UUID> tripIds);
-
-    interface TripExceptionCount {
-        UUID getTripId();
-
-        long getExceptionCount();
-    }
 
     // --- KPI report ------------------------------------------------------------------------
 
@@ -117,14 +112,6 @@ public interface TripExceptionRepository extends JpaRepository<TripException, UU
              GROUP BY t.planningDate, e.status
              ORDER BY t.planningDate
             """)
-    List<ExceptionDailyCount> countDailyByStatusForRange(@Param("companyId") UUID companyId,
+    List<TripExceptionStorePort.ExceptionDailyCount> countDailyByStatusForRange(@Param("companyId") UUID companyId,
             @Param("from") LocalDate from, @Param("to") LocalDate to);
-
-    interface ExceptionDailyCount {
-        LocalDate getPlanningDate();
-
-        TripExceptionStatus getStatus();
-
-        long getExceptionCount();
-    }
 }

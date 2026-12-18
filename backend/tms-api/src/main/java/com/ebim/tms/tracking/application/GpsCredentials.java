@@ -2,7 +2,7 @@ package com.ebim.tms.tracking.application;
 
 import com.ebim.tms.shared.api.FeatureNotConfiguredException;
 import com.ebim.tms.shared.reference.CredentialSealPort;
-import com.ebim.tms.tracking.domain.GpsProviderClient.Account;
+import com.ebim.tms.tracking.application.port.GpsProviderClient.Account;
 import com.ebim.tms.tracking.domain.GpsProviderConnection;
 import java.util.LinkedHashMap;
 import java.util.Map;

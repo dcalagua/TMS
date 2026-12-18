@@ -3,13 +3,18 @@ package com.ebim.tms.audit.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.ebim.tms.audit.application.port.AuditEventStorePort;
 import com.ebim.tms.audit.domain.AuditEvent;
-import com.ebim.tms.audit.infrastructure.AuditEventRepository;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.PageQuery;
+import com.ebim.tms.shared.api.PageQuery.SortTerm;
 import com.ebim.tms.shared.api.PageResponse;
 import com.ebim.tms.shared.audit.AuditAction;
 import com.ebim.tms.shared.audit.AuditAggregateType;
@@ -25,24 +30,18 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
-import org.springframework.data.jpa.domain.Specification;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The read side of the audit trail: what a compliance screen is allowed to ask for, what it gets
  * back, and - the part worth a suite of its own - what it can never be talked into.
  *
- * <p>No database. The specification the service builds cannot be executed here, so the tenancy
- * assertions check the shape of what leaves the service (which company it was built for, what page
- * and sort it asked for) rather than the rows a query would return; the query itself is covered by
- * the Testcontainers suite, which is skipped where Docker is unavailable. That split is the point:
- * "the company predicate was applied" is provable without a database and is the assertion that
- * matters most.
+ * <p>No database. The store is a mock, so the tenancy assertions check what leaves the service
+ * (which company it asked for, what page and order) rather than the rows a query would return; the
+ * query itself is covered by the Testcontainers suite, which is skipped where Docker is unavailable,
+ * and the translation into Spring Data by {@code AuditEventStoreAdapterTest}. That split is the
+ * point: "the company predicate was applied" is provable without a database and is the assertion
+ * that matters most.
  */
 class AuditQueryServiceTest {
 
@@ -50,17 +49,17 @@ class AuditQueryServiceTest {
     private static final UUID OTHER_COMPANY = id("other-company");
     private static final OffsetDateTime NOW = OffsetDateTime.of(2026, 8, 21, 9, 0, 0, 0, ZoneOffset.UTC);
 
-    private AuditEventRepository repository;
+    private AuditEventStorePort store;
     private AuditQueryService service;
 
     @BeforeEach
     void setUp() {
-        repository = mock(AuditEventRepository.class);
+        store = mock(AuditEventStorePort.class);
         // A real mapper: half of what this service does on the way out is parse stored metadata,
         // and a stubbed parser would test nothing.
-        service = new AuditQueryService(repository, JsonMapper.builder().build());
-        when(repository.findAll(any(Specification.class), any(Pageable.class)))
-                .thenReturn(new PageImpl<>(List.of()));
+        service = new AuditQueryService(store, JsonMapper.builder().build());
+        when(store.findPage(any(), any(), anyList(), anyInt(), anyInt()))
+                .thenReturn(new PageResponse<>(List.of(), 0, PageQuery.DEFAULT_SIZE, 0));
     }
 
     private static UUID id(String label) {
@@ -78,14 +77,20 @@ class AuditQueryServiceTest {
     }
 
     private void returns(AuditEvent... events) {
-        Page<AuditEvent> page = new PageImpl<>(List.of(events), PageRequest.of(0, 25), events.length);
-        when(repository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(page);
+        when(store.findPage(any(), any(), anyList(), anyInt(), anyInt()))
+                .thenReturn(new PageResponse<>(List.of(events), 0, PageQuery.DEFAULT_SIZE, events.length));
     }
 
-    private Pageable capturedPageable() {
-        ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
-        org.mockito.Mockito.verify(repository).findAll(any(Specification.class), pageable.capture());
-        return pageable.getValue();
+    private List<SortTerm> capturedOrder() {
+        ArgumentCaptor<List<SortTerm>> order = ArgumentCaptor.captor();
+        verify(store).findPage(any(), any(), order.capture(), anyInt(), anyInt());
+        return order.getValue();
+    }
+
+    private int capturedSize() {
+        ArgumentCaptor<Integer> size = ArgumentCaptor.forClass(Integer.class);
+        verify(store).findPage(any(), any(), anyList(), anyInt(), size.capture());
+        return size.getValue();
     }
 
     // --- tenancy ------------------------------------------------------------------------------
@@ -106,16 +111,14 @@ class AuditQueryServiceTest {
         }
 
         @Test
-        @DisplayName("two scopes produce two different queries")
-        void scopesDoNotShareASpecification() {
+        @DisplayName("each query is asked for the scope's company")
+        void queriesTheScopesCompany() {
             service.list(scope(COMPANY), AuditFilter.none(), PageQuery.unpaged());
             service.list(scope(OTHER_COMPANY), AuditFilter.none(), PageQuery.unpaged());
 
-            ArgumentCaptor<Specification<AuditEvent>> specifications = ArgumentCaptor.captor();
-            org.mockito.Mockito.verify(repository, org.mockito.Mockito.times(2))
-                    .findAll(specifications.capture(), any(Pageable.class));
-            assertThat(specifications.getAllValues()).hasSize(2);
-            assertThat(specifications.getAllValues().get(0)).isNotSameAs(specifications.getAllValues().get(1));
+            ArgumentCaptor<UUID> companies = ArgumentCaptor.forClass(UUID.class);
+            verify(store, times(2)).findPage(companies.capture(), any(), anyList(), anyInt(), anyInt());
+            assertThat(companies.getAllValues()).containsExactly(COMPANY, OTHER_COMPANY);
         }
     }
 
@@ -130,8 +133,8 @@ class AuditQueryServiceTest {
         void defaultsToNewestFirst() {
             service.list(scope(COMPANY), AuditFilter.none(), PageQuery.unpaged());
 
-            Sort sort = capturedPageable().getSort();
-            assertThat(sort).containsExactly(Sort.Order.desc("occurredAt"), Sort.Order.desc("id"));
+            assertThat(capturedOrder())
+                    .containsExactly(new SortTerm("occurredAt", true), new SortTerm("id", true));
         }
 
         @Test
@@ -139,8 +142,8 @@ class AuditQueryServiceTest {
         void keepsTheTieBreakerUnderAnExplicitSort() {
             service.list(scope(COMPANY), AuditFilter.none(), new PageQuery(0, 25, "action,asc"));
 
-            assertThat(capturedPageable().getSort())
-                    .containsExactly(Sort.Order.asc("action"), Sort.Order.desc("id"));
+            assertThat(capturedOrder())
+                    .containsExactly(new SortTerm("action", false), new SortTerm("id", true));
         }
 
         @Test
@@ -155,14 +158,14 @@ class AuditQueryServiceTest {
         void clampsThePageSize() {
             service.list(scope(COMPANY), AuditFilter.none(), new PageQuery(0, 10_000, null));
 
-            assertThat(capturedPageable().getPageSize()).isEqualTo(PageQuery.MAX_SIZE);
+            assertThat(capturedSize()).isEqualTo(PageQuery.MAX_SIZE);
         }
 
         @Test
-        @DisplayName("the total is the repository's count, not the page's length")
+        @DisplayName("the total is the store's count, not the page's length")
         void reportsTheRealTotal() {
-            Page<AuditEvent> page = new PageImpl<>(List.of(event(null)), PageRequest.of(0, 25), 4_231);
-            when(repository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(page);
+            when(store.findPage(any(), any(), anyList(), anyInt(), anyInt()))
+                    .thenReturn(new PageResponse<>(List.of(event(null)), 0, PageQuery.DEFAULT_SIZE, 4_231));
 
             PageResponse<AuditEventView> response =
                     service.list(scope(COMPANY), AuditFilter.none(), PageQuery.unpaged());
@@ -196,8 +199,7 @@ class AuditQueryServiceTest {
             service.list(scope(COMPANY), new AuditFilter(null, null, null, null, null, NOW, null),
                     PageQuery.unpaged());
 
-            org.mockito.Mockito.verify(repository, org.mockito.Mockito.times(2))
-                    .findAll(any(Specification.class), any(Pageable.class));
+            verify(store, times(2)).findPage(any(), any(), anyList(), anyInt(), anyInt());
         }
 
         @Test
@@ -206,7 +208,7 @@ class AuditQueryServiceTest {
             service.list(scope(COMPANY), new AuditFilter(null, null, null, null, NOW, NOW, null),
                     PageQuery.unpaged());
 
-            org.mockito.Mockito.verify(repository).findAll(any(Specification.class), any(Pageable.class));
+            verify(store).findPage(any(), any(), anyList(), anyInt(), anyInt());
         }
     }
 

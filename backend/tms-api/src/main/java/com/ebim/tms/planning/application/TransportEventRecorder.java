@@ -1,9 +1,9 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.port.TransportEventStorePort;
 import com.ebim.tms.planning.domain.TransportEvent;
 import com.ebim.tms.planning.domain.TransportEventSource;
 import com.ebim.tms.planning.domain.TransportEventType;
-import com.ebim.tms.planning.infrastructure.TransportEventRepository;
 import com.ebim.tms.shared.audit.AuditActor;
 import com.ebim.tms.shared.audit.AuditActorProvider;
 import com.ebim.tms.shared.reference.GeoPoint;
@@ -45,13 +45,13 @@ public class TransportEventRecorder {
     /** The scale of {@code transport_event.latitude/longitude}, {@code numeric(9,6)} (migration V27). */
     private static final int COORDINATE_SCALE = 6;
 
-    private final TransportEventRepository repository;
+    private final TransportEventStorePort transportEventStore;
     private final AuditActorProvider auditActorProvider;
     private final ObjectMapper objectMapper;
 
-    public TransportEventRecorder(TransportEventRepository repository, AuditActorProvider auditActorProvider,
+    public TransportEventRecorder(TransportEventStorePort transportEventStore, AuditActorProvider auditActorProvider,
             ObjectMapper objectMapper) {
-        this.repository = repository;
+        this.transportEventStore = transportEventStore;
         this.auditActorProvider = auditActorProvider;
         this.objectMapper = objectMapper;
     }
@@ -87,7 +87,7 @@ public class TransportEventRecorder {
             OffsetDateTime eventTime, String notes, Map<String, Object> metadata, GeoPoint position) {
         AuditActor actor = auditActorProvider.current().orElseThrow(() -> new IllegalStateException(
                 "no authenticated actor: a transport event must be recorded inside an authenticated request"));
-        return repository.saveAndFlush(new TransportEvent(
+        return transportEventStore.saveAndFlush(new TransportEvent(
                 scope.companyId(), tripId, tripStopId, eventType, eventTime, sourceOf(scope, actor),
                 actor.appUserId(), actor.email(), actor.machineActorLabel(),
                 position == null ? null : position.latitude().setScale(COORDINATE_SCALE, RoundingMode.HALF_UP),

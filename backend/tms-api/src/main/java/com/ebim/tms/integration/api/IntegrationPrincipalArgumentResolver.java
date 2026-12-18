@@ -1,7 +1,7 @@
 package com.ebim.tms.integration.api;
 
+import com.ebim.tms.integration.application.IntegrationAuthenticationToken;
 import com.ebim.tms.integration.application.IntegrationPrincipal;
-import com.ebim.tms.integration.security.IntegrationAuthenticationToken;
 import org.springframework.core.MethodParameter;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;

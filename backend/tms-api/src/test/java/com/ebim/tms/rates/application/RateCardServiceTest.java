@@ -8,17 +8,17 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.ebim.tms.rates.application.port.RateCardStorePort;
 import com.ebim.tms.rates.domain.RateCard;
 import com.ebim.tms.rates.domain.RateCardScope;
 import com.ebim.tms.rates.domain.RateComponents;
-import com.ebim.tms.rates.infrastructure.RateCardRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.audit.AuditActorProvider;
 import com.ebim.tms.shared.audit.AuditRecorder;
 import com.ebim.tms.shared.reference.CarrierLookupPort;
-import com.ebim.tms.shared.reference.MasterReference;
 import com.ebim.tms.shared.reference.DestinationLookupPort;
+import com.ebim.tms.shared.reference.MasterReference;
 import com.ebim.tms.shared.reference.OriginLookupPort;
 import com.ebim.tms.shared.reference.RouteTemplate;
 import com.ebim.tms.shared.reference.RouteTemplateLookupPort;
@@ -54,12 +54,12 @@ class RateCardServiceTest {
     private static final CompanyScope SCOPE = new CompanyScope(COMPANY, "CO-A", "Company A", "America/Lima",
             UUID.randomUUID(), "ORG", "Organization", Set.of());
 
-    private RateCardRepository rateCardRepository;
+    private RateCardStorePort rateCardStore;
     private RateCardService service;
 
     @BeforeEach
     void setUp() {
-        rateCardRepository = mock(RateCardRepository.class);
+        rateCardStore = mock(RateCardStorePort.class);
         CarrierLookupPort carriers = mock(CarrierLookupPort.class);
         OriginLookupPort origins = mock(OriginLookupPort.class);
         DestinationLookupPort destinations = mock(DestinationLookupPort.class);
@@ -68,7 +68,7 @@ class RateCardServiceTest {
         AuditActorProvider actors = mock(AuditActorProvider.class);
         when(actors.requireAppUserId()).thenReturn(ACTOR);
 
-        service = new RateCardService(rateCardRepository, carriers, origins, destinations, routes,
+        service = new RateCardService(rateCardStore, carriers, origins, destinations, routes,
                 vehicleTypes, actors, mock(AuditRecorder.class));
 
         when(carriers.findActiveInCompany(CARRIER, COMPANY))
@@ -86,9 +86,9 @@ class RateCardServiceTest {
         when(routes.findAllInCompany(anySet(), eq(COMPANY))).thenReturn(Map.of());
         when(vehicleTypes.findAllInCompany(anySet(), eq(COMPANY))).thenReturn(Map.of());
 
-        when(rateCardRepository.existsByCompanyIdAndCode(eq(COMPANY), any())).thenReturn(false);
-        when(rateCardRepository.findByCompanyIdAndCarrierIdAndActiveTrue(COMPANY, CARRIER)).thenReturn(List.of());
-        when(rateCardRepository.saveAndFlush(any(RateCard.class))).thenAnswer(call -> call.getArgument(0));
+        when(rateCardStore.existsByCompanyIdAndCode(eq(COMPANY), any())).thenReturn(false);
+        when(rateCardStore.findByCompanyIdAndCarrierIdAndActiveTrue(COMPANY, CARRIER)).thenReturn(List.of());
+        when(rateCardStore.saveAndFlush(any(RateCard.class))).thenAnswer(call -> call.getArgument(0));
     }
 
     @Nested
@@ -177,7 +177,7 @@ class RateCardServiceTest {
         @Test
         @DisplayName("two agreements for the same carrier and scope may not be in force at once")
         void refusesAnOverlap() {
-            when(rateCardRepository.findByCompanyIdAndCarrierIdAndActiveTrue(COMPANY, CARRIER))
+            when(rateCardStore.findByCompanyIdAndCarrierIdAndActiveTrue(COMPANY, CARRIER))
                     .thenReturn(List.of(existing(RateCardScope.CARRIER, null, null, null, JANUARY, null)));
 
             assertThatExceptionOfType(ConflictException.class)
@@ -189,7 +189,7 @@ class RateCardServiceTest {
         @Test
         @DisplayName("consecutive periods are not an overlap")
         void allowsASuccessor() {
-            when(rateCardRepository.findByCompanyIdAndCarrierIdAndActiveTrue(COMPANY, CARRIER))
+            when(rateCardStore.findByCompanyIdAndCarrierIdAndActiveTrue(COMPANY, CARRIER))
                     .thenReturn(List.of(existing(RateCardScope.CARRIER, null, null, null, JANUARY,
                             JANUARY.plusMonths(6).minusDays(1))));
 
@@ -202,7 +202,7 @@ class RateCardServiceTest {
         @Test
         @DisplayName("a different scope, target or vehicle type is a different agreement")
         void differentAgreementsCoexist() {
-            when(rateCardRepository.findByCompanyIdAndCarrierIdAndActiveTrue(COMPANY, CARRIER))
+            when(rateCardStore.findByCompanyIdAndCarrierIdAndActiveTrue(COMPANY, CARRIER))
                     .thenReturn(List.of(existing(RateCardScope.CARRIER, null, null, null, JANUARY, null)));
 
             assertThat(service.create(SCOPE,
@@ -218,7 +218,7 @@ class RateCardServiceTest {
     void carrierIsImmutable() {
         RateCard card = existing(RateCardScope.CARRIER, null, null, null, JANUARY, null);
         UUID id = UUID.randomUUID();
-        when(rateCardRepository.findByIdAndCompanyId(id, COMPANY)).thenReturn(Optional.of(card));
+        when(rateCardStore.findByIdAndCompanyId(id, COMPANY)).thenReturn(Optional.of(card));
 
         RateCardRequest moved = new RateCardRequest("EXISTING", "Existing", OTHER_CARRIER, RateCardScope.CARRIER,
                 null, null, null, "PEN", JANUARY, null, new BigDecimal("100.00"), null, null, null, null, null);

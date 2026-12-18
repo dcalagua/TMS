@@ -1,7 +1,7 @@
 package com.ebim.tms.costing.application;
 
+import com.ebim.tms.costing.application.port.OwnFleetCostProfileStorePort;
 import com.ebim.tms.costing.domain.OwnFleetCostProfile;
-import com.ebim.tms.costing.infrastructure.OwnFleetCostProfileRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
@@ -34,16 +34,16 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class OwnFleetCostProfileService {
 
-    private final OwnFleetCostProfileRepository repository;
+    private final OwnFleetCostProfileStorePort profileStore;
     private final VehicleLookupPort vehicleLookupPort;
     private final VehicleTypeLookupPort vehicleTypeLookupPort;
     private final AuditRecorder auditRecorder;
     private final AuditActorProvider auditActorProvider;
 
-    public OwnFleetCostProfileService(OwnFleetCostProfileRepository repository,
+    public OwnFleetCostProfileService(OwnFleetCostProfileStorePort profileStore,
             VehicleLookupPort vehicleLookupPort, VehicleTypeLookupPort vehicleTypeLookupPort,
             AuditRecorder auditRecorder, AuditActorProvider auditActorProvider) {
-        this.repository = repository;
+        this.profileStore = profileStore;
         this.vehicleLookupPort = vehicleLookupPort;
         this.vehicleTypeLookupPort = vehicleTypeLookupPort;
         this.auditRecorder = auditRecorder;
@@ -53,7 +53,7 @@ public class OwnFleetCostProfileService {
     @Transactional(readOnly = true)
     public List<OwnFleetCostProfileView> list(CompanyScope scope) {
         List<OwnFleetCostProfile> profiles =
-                repository.findByCompanyIdOrderByEffectiveFromDesc(scope.companyId());
+                profileStore.findByCompanyIdOrderByEffectiveFromDesc(scope.companyId());
         Map<UUID, VehicleCapacityReference> vehicles = vehicleLookupPort.findAllInCompany(
                 profiles.stream().map(OwnFleetCostProfile::vehicleId).filter(java.util.Objects::nonNull)
                         .collect(java.util.stream.Collectors.toSet()), scope.companyId());
@@ -131,7 +131,7 @@ public class OwnFleetCostProfileService {
 
     private OwnFleetCostProfile save(OwnFleetCostProfile profile) {
         try {
-            return repository.saveAndFlush(profile);
+            return profileStore.saveAndFlush(profile);
         } catch (org.springframework.dao.DataIntegrityViolationException e) {
             String message = String.valueOf(e.getMostSpecificCause().getMessage());
             if (message.contains("ex_own_fleet_profile_")) {
@@ -176,7 +176,7 @@ public class OwnFleetCostProfileService {
     }
 
     private OwnFleetCostProfile require(CompanyScope scope, UUID id) {
-        return repository.findByIdAndCompanyId(id, scope.companyId())
+        return profileStore.findByIdAndCompanyId(id, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("No cost profile " + id + " in this company"));
     }
 

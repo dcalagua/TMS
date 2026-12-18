@@ -1,7 +1,7 @@
 package com.ebim.tms.notification.application;
 
-import com.ebim.tms.notification.infrastructure.PushDeviceStore;
-import com.ebim.tms.notification.infrastructure.PushDeviceStore.DeviceRow;
+import com.ebim.tms.notification.application.port.PushDeviceStorePort;
+import com.ebim.tms.notification.application.port.PushDeviceStorePort.DeviceRow;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
@@ -56,11 +56,11 @@ public class PushDeviceService {
         }
     }
 
-    private final PushDeviceStore devices;
+    private final PushDeviceStorePort devices;
     private final AuditActorProvider actors;
     private final Clock clock;
 
-    public PushDeviceService(PushDeviceStore devices, AuditActorProvider actors, Clock clock) {
+    public PushDeviceService(PushDeviceStorePort devices, AuditActorProvider actors, Clock clock) {
         this.devices = devices;
         this.actors = actors;
         this.clock = clock;

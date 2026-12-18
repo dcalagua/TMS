@@ -12,6 +12,12 @@ import com.ebim.tms.settlement.application.FreightClaimViews.DraftLine;
 import com.ebim.tms.settlement.application.FreightClaimViews.ExistingClaim;
 import com.ebim.tms.settlement.application.FreightClaimViews.PenaltyLineView;
 import com.ebim.tms.settlement.application.FreightClaimViews.PenaltySuggestion;
+import com.ebim.tms.settlement.application.port.CarrierInvoiceStorePort;
+import com.ebim.tms.settlement.application.port.FreightClaimEvidenceStorePort;
+import com.ebim.tms.settlement.application.port.FreightClaimLineStorePort;
+import com.ebim.tms.settlement.application.port.FreightClaimQueriesPort;
+import com.ebim.tms.settlement.application.port.FreightClaimQueriesPort.PenaltyApplication;
+import com.ebim.tms.settlement.application.port.FreightClaimStorePort;
 import com.ebim.tms.settlement.domain.CarrierInvoice;
 import com.ebim.tms.settlement.domain.ClaimStatus;
 import com.ebim.tms.settlement.domain.ClaimType;
@@ -20,12 +26,6 @@ import com.ebim.tms.settlement.domain.FreightClaimLine;
 import com.ebim.tms.settlement.domain.InvoiceStatus;
 import com.ebim.tms.settlement.domain.RecoveryMethod;
 import com.ebim.tms.settlement.domain.tax.DocumentKind;
-import com.ebim.tms.settlement.infrastructure.CarrierInvoiceRepository;
-import com.ebim.tms.settlement.infrastructure.FreightClaimEvidenceRepository;
-import com.ebim.tms.settlement.infrastructure.FreightClaimLineRepository;
-import com.ebim.tms.settlement.infrastructure.FreightClaimQueries;
-import com.ebim.tms.settlement.infrastructure.FreightClaimQueries.PenaltyApplication;
-import com.ebim.tms.settlement.infrastructure.FreightClaimRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.PageQuery;
@@ -62,10 +62,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -94,13 +90,17 @@ public class FreightClaimService {
     /** A decided claim the carrier owes on: what an invoice can deduct, and what is awaiting recovery. */
     static final Set<ClaimStatus> RECOVERABLE = EnumSet.of(ClaimStatus.ACCEPTED, ClaimStatus.PARTIALLY_ACCEPTED);
 
+    /** The list's order when none is asked for: newest opened first, the number as tie-breaker. */
+    private static final List<PageQuery.SortTerm> NEWEST_FIRST =
+            List.of(new PageQuery.SortTerm("openedAt", true), new PageQuery.SortTerm("claimNumber", true));
+
     private static final Set<String> SORTABLE = Set.of("openedAt", "claimNumber", "claimedAmount", "incidentDate");
 
-    private final FreightClaimRepository claimRepository;
-    private final FreightClaimLineRepository lineRepository;
-    private final FreightClaimEvidenceRepository evidenceRepository;
-    private final FreightClaimQueries queries;
-    private final CarrierInvoiceRepository invoiceRepository;
+    private final FreightClaimStorePort claimStore;
+    private final FreightClaimLineStorePort lineStore;
+    private final FreightClaimEvidenceStorePort evidenceStore;
+    private final FreightClaimQueriesPort queries;
+    private final CarrierInvoiceStorePort invoiceStore;
     private final TripIncidentLookupPort incidents;
     private final OrderReferencePort orders;
     private final CarrierLookupPort carriers;
@@ -108,16 +108,16 @@ public class FreightClaimService {
     private final AuditRecorder auditRecorder;
     private final Clock clock;
 
-    public FreightClaimService(FreightClaimRepository claimRepository, FreightClaimLineRepository lineRepository,
-            FreightClaimEvidenceRepository evidenceRepository, FreightClaimQueries queries,
-            CarrierInvoiceRepository invoiceRepository, TripIncidentLookupPort incidents, OrderReferencePort orders,
+    public FreightClaimService(FreightClaimStorePort claimStore, FreightClaimLineStorePort lineStore,
+            FreightClaimEvidenceStorePort evidenceStore, FreightClaimQueriesPort queries,
+            CarrierInvoiceStorePort invoiceStore, TripIncidentLookupPort incidents, OrderReferencePort orders,
             CarrierLookupPort carriers, AuditActorProvider auditActorProvider, AuditRecorder auditRecorder,
             Clock clock) {
-        this.claimRepository = claimRepository;
-        this.lineRepository = lineRepository;
-        this.evidenceRepository = evidenceRepository;
+        this.claimStore = claimStore;
+        this.lineStore = lineStore;
+        this.evidenceStore = evidenceStore;
         this.queries = queries;
-        this.invoiceRepository = invoiceRepository;
+        this.invoiceStore = invoiceStore;
         this.incidents = incidents;
         this.orders = orders;
         this.carriers = carriers;
@@ -135,17 +135,12 @@ public class FreightClaimService {
 
     @Transactional(readOnly = true)
     public PageResponse<ClaimSummary> list(CompanyScope scope, ClaimFilter filter, PageQuery pageQuery) {
-        Specification<FreightClaim> spec = specificationOf(scope, filter);
-        Sort sort = Sort.by(Sort.Order.desc("openedAt"), Sort.Order.desc("claimNumber"));
         List<PageQuery.SortTerm> terms = pageQuery.sortTerms(SORTABLE);
-        if (!terms.isEmpty()) {
-            sort = Sort.by(terms.stream().map(term -> term.descending()
-                    ? Sort.Order.desc(term.property()) : Sort.Order.asc(term.property())).toList());
-        }
-        Page<FreightClaim> page = claimRepository.findAll(spec,
-                PageRequest.of(pageQuery.pageNumber(), pageQuery.pageSize(), sort));
-        return new PageResponse<>(summaries(scope, page.getContent()), pageQuery.pageNumber(), pageQuery.pageSize(),
-                page.getTotalElements());
+        List<PageQuery.SortTerm> order = terms.isEmpty() ? NEWEST_FIRST : terms;
+        PageResponse<FreightClaim> page = claimStore.findPage(scope.companyId(), criteriaOf(scope, filter),
+                order, pageQuery.pageNumber(), pageQuery.pageSize());
+        return new PageResponse<>(summaries(scope, page.content()), pageQuery.pageNumber(), pageQuery.pageSize(),
+                page.totalElements());
     }
 
     /** The company's active claims: how many, how much per currency, and how old. */
@@ -157,7 +152,7 @@ public class FreightClaimService {
         long awaiting = 0;
         Map<String, BigDecimal[]> byCurrency = new LinkedHashMap<>();
         Map<String, Long> countByCurrency = new LinkedHashMap<>();
-        for (FreightClaimQueries.StatusTotals row : queries.activeTotals(scope.companyId())) {
+        for (FreightClaimQueriesPort.StatusTotals row : queries.activeTotals(scope.companyId())) {
             active += row.count();
             ClaimStatus status = ClaimStatus.valueOf(row.status());
             if (status == ClaimStatus.OPEN) {
@@ -247,7 +242,7 @@ public class FreightClaimService {
                         line.notes()));
             }
         }
-        List<ExistingClaim> existing = claimRepository
+        List<ExistingClaim> existing = claimStore
                 .findByCompanyIdAndTripIdOrderByOpenedAtDesc(scope.companyId(), trip.tripId()).stream()
                 .filter(claim -> claim.status() != ClaimStatus.CANCELLED)
                 .map(claim -> new ExistingClaim(claim.id(), claim.claimNumber(), claim.status(), claim.claimType()))
@@ -296,8 +291,8 @@ public class FreightClaimService {
                 request.claimedAmount(), request.currency(), lines);
         requireLinesBelongTo(scope, orderId, lines);
 
-        String number = "RC-%06d".formatted(claimRepository.nextClaimNumberValue());
-        FreightClaim claim = claimRepository.saveAndFlush(new FreightClaim(scope.companyId(), number,
+        String number = "RC-%06d".formatted(claimStore.nextClaimNumberValue());
+        FreightClaim claim = claimStore.saveAndFlush(new FreightClaim(scope.companyId(), number,
                 new FreightClaim.Subject(trip.carrierId(), trip.tripId(), orderId, request.orderDeliveryId(),
                         request.tripExceptionId()),
                 terms, actor, OffsetDateTime.now(clock)));
@@ -330,9 +325,9 @@ public class FreightClaimService {
                 request.claimedAmount(), request.currency(), lines);
         requireLinesBelongTo(scope, claim.orderId(), lines);
         claim.update(terms);
-        claimRepository.saveAndFlush(claim);
-        lineRepository.deleteAllOfClaim(scope.companyId(), claim.id());
-        lineRepository.flush();
+        claimStore.saveAndFlush(claim);
+        lineStore.deleteAllOfClaim(scope.companyId(), claim.id());
+        lineStore.flush();
         writeLines(scope, claim, lines);
         audit(scope, claim, AuditAction.CLAIM_UPDATED, Map.of("claimNumber", claim.claimNumber(),
                 "claimedAmount", claim.claimedAmount().toPlainString(), "currency", claim.currency(),
@@ -345,7 +340,7 @@ public class FreightClaimService {
         UUID actor = auditActorProvider.requireAppUserId();
         FreightClaim claim = locked(scope, claimId);
         claim.submit(actor, OffsetDateTime.now(clock));
-        claimRepository.saveAndFlush(claim);
+        claimStore.saveAndFlush(claim);
         audit(scope, claim, AuditAction.CLAIM_SUBMITTED, Map.of("claimNumber", claim.claimNumber()));
         return detailOf(scope, claim);
     }
@@ -379,7 +374,7 @@ public class FreightClaimService {
                 yield AuditAction.CLAIM_REJECTED;
             }
         };
-        claimRepository.saveAndFlush(claim);
+        claimStore.saveAndFlush(claim);
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("claimNumber", claim.claimNumber());
         details.put("claimedAmount", claim.claimedAmount().toPlainString());
@@ -410,7 +405,7 @@ public class FreightClaimService {
         UUID invoiceId = request.settlementInvoiceId();
         CarrierInvoice document = null;
         if (invoiceId != null && claim.resolution() != null && claim.resolution().recovers()) {
-            document = invoiceRepository.findByIdAndCompanyId(invoiceId, scope.companyId())
+            document = invoiceStore.findByIdAndCompanyId(invoiceId, scope.companyId())
                     .filter(found -> found.carrierId().equals(claim.carrierId()))
                     .orElseThrow(() -> new InvalidRequestException(
                             "The document does not exist for this claim's carrier."));
@@ -438,7 +433,7 @@ public class FreightClaimService {
             }
         }
         claim.close(actor, invoiceId, request.notes(), OffsetDateTime.now(clock));
-        claimRepository.saveAndFlush(claim);
+        claimStore.saveAndFlush(claim);
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("claimNumber", claim.claimNumber());
         details.put("resolution", claim.resolution().name());
@@ -455,7 +450,7 @@ public class FreightClaimService {
         auditActorProvider.requireAppUserId();
         FreightClaim claim = locked(scope, claimId);
         claim.cancel(request.reason());
-        claimRepository.saveAndFlush(claim);
+        claimStore.saveAndFlush(claim);
         audit(scope, claim, AuditAction.CLAIM_CANCELLED, Map.of("claimNumber", claim.claimNumber(),
                 "reason", claim.cancellationReason()));
         return detailOf(scope, claim);
@@ -475,7 +470,7 @@ public class FreightClaimService {
             throw new InvalidRequestException("Penalty suggestions are for one carrier and one currency.");
         }
         String code = currency.trim().toUpperCase(Locale.ROOT);
-        List<FreightClaim> candidates = claimRepository
+        List<FreightClaim> candidates = claimStore
                 .findByCompanyIdAndCarrierIdAndCurrencyAndRecoveryMethodAndStatusInOrderByDecidedAtAsc(
                         scope.companyId(), carrierId, code, RecoveryMethod.PENALTY, RECOVERABLE);
         if (tripIds != null && !tripIds.isEmpty()) {
@@ -528,7 +523,7 @@ public class FreightClaimService {
             if (!seen.add(line.penaltyReferenceId())) {
                 throw new InvalidRequestException(prefix + "the same claim is deducted twice on this document.");
             }
-            FreightClaim claim = claimRepository.findByIdAndCompanyIdForUpdate(line.penaltyReferenceId(),
+            FreightClaim claim = claimStore.findByIdAndCompanyIdForUpdate(line.penaltyReferenceId(),
                             scope.companyId())
                     .orElseThrow(() -> new InvalidRequestException(prefix + "the freight claim does not exist."));
             String name = "Claim " + claim.claimNumber();
@@ -561,45 +556,22 @@ public class FreightClaimService {
     // ------------------------------------------------------------------ helpers
 
     FreightClaim find(CompanyScope scope, UUID claimId) {
-        return claimRepository.findByIdAndCompanyId(claimId, scope.companyId())
+        return claimStore.findByIdAndCompanyId(claimId, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Claim not found."));
     }
 
     private FreightClaim locked(CompanyScope scope, UUID claimId) {
-        return claimRepository.findByIdAndCompanyIdForUpdate(claimId, scope.companyId())
+        return claimStore.findByIdAndCompanyIdForUpdate(claimId, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Claim not found."));
     }
 
-    private Specification<FreightClaim> specificationOf(CompanyScope scope, ClaimFilter filter) {
-        UUID companyId = scope.companyId();
-        Specification<FreightClaim> spec = (root, query, cb) -> cb.equal(root.get("companyId"), companyId);
-        if (filter.statuses() != null && !filter.statuses().isEmpty()) {
-            List<ClaimStatus> statuses = List.copyOf(filter.statuses());
-            spec = spec.and((root, query, cb) -> root.get("status").in(statuses));
-        }
-        if (filter.carrierId() != null) {
-            spec = spec.and((root, query, cb) -> cb.equal(root.get("carrierId"), filter.carrierId()));
-        }
-        if (filter.claimType() != null) {
-            spec = spec.and((root, query, cb) -> cb.equal(root.get("claimType"), filter.claimType()));
-        }
-        if (filter.tripId() != null) {
-            spec = spec.and((root, query, cb) -> cb.equal(root.get("tripId"), filter.tripId()));
-        }
-        if (filter.from() != null) {
-            OffsetDateTime from = filter.from().atStartOfDay(scope.zoneId()).toOffsetDateTime();
-            spec = spec.and((root, query, cb) -> cb.greaterThanOrEqualTo(root.get("openedAt"), from));
-        }
-        if (filter.to() != null) {
-            OffsetDateTime to = filter.to().plusDays(1).atStartOfDay(scope.zoneId()).toOffsetDateTime();
-            spec = spec.and((root, query, cb) -> cb.lessThan(root.get("openedAt"), to));
-        }
-        if (filter.search() != null && !filter.search().isBlank()) {
-            String pattern = "%" + filter.search().trim().toUpperCase(Locale.ROOT)
-                    .replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
-            spec = spec.and((root, query, cb) -> cb.like(cb.upper(root.get("claimNumber")), pattern, '\\'));
-        }
-        return spec;
+    private static FreightClaimStorePort.Criteria criteriaOf(CompanyScope scope, ClaimFilter filter) {
+        OffsetDateTime from = filter.from() == null ? null
+                : filter.from().atStartOfDay(scope.zoneId()).toOffsetDateTime();
+        OffsetDateTime to = filter.to() == null ? null
+                : filter.to().plusDays(1).atStartOfDay(scope.zoneId()).toOffsetDateTime();
+        return new FreightClaimStorePort.Criteria(filter.statuses(), filter.carrierId(), filter.claimType(),
+                filter.tripId(), from, to, filter.search());
     }
 
     List<ClaimSummary> summaries(CompanyScope scope, List<FreightClaim> claims) {
@@ -631,7 +603,7 @@ public class FreightClaimService {
 
     private ClaimDetail detailOf(CompanyScope scope, FreightClaim claim) {
         ClaimSummary summary = summaries(scope, List.of(claim)).getFirst();
-        List<FreightClaimLine> lines = lineRepository
+        List<FreightClaimLine> lines = lineStore
                 .findByCompanyIdAndFreightClaimIdOrderByLineNumberAsc(scope.companyId(), claim.id());
         Set<UUID> orderLineIds = lines.stream().map(FreightClaimLine::orderLineId).filter(Objects::nonNull)
                 .collect(Collectors.toSet());
@@ -643,7 +615,7 @@ public class FreightClaimService {
                     snapshot == null ? null : snapshot.lineNumber(), snapshot == null ? null : snapshot.materialCode(),
                     line.description(), line.quantity(), line.uom(), line.amount());
         }).toList();
-        List<ClaimEvidenceView> evidence = evidenceRepository
+        List<ClaimEvidenceView> evidence = evidenceStore
                 .findByCompanyIdAndFreightClaimIdOrderByCreatedAtAsc(scope.companyId(), claim.id()).stream()
                 .map(item -> new ClaimEvidenceView(item.id(), item.contentType(), item.sizeBytes(),
                         item.originalFilename(), item.description(), item.uploadedBy(), item.createdAt()))
@@ -653,7 +625,7 @@ public class FreightClaimService {
                         application.invoiceStatus(), application.lineId(), application.lineAmount()))
                 .toList();
         String settlementNumber = claim.settlementInvoiceId() == null ? null
-                : invoiceRepository.findByIdAndCompanyId(claim.settlementInvoiceId(), scope.companyId())
+                : invoiceStore.findByIdAndCompanyId(claim.settlementInvoiceId(), scope.companyId())
                         .map(CarrierInvoice::invoiceNumber).orElse(null);
         UUID caller = auditActorProvider.current().map(actor -> actor.appUserId()).orElse(null);
         return new ClaimDetail(summary, claim.description(), claim.orderDeliveryId(), claim.tripExceptionId(),
@@ -719,7 +691,7 @@ public class FreightClaimService {
                     line.quantity(), uom, line.amount()));
         }
         if (!rows.isEmpty()) {
-            lineRepository.saveAllAndFlush(rows);
+            lineStore.saveAllAndFlush(rows);
         }
     }
 

@@ -1,8 +1,8 @@
 package com.ebim.tms.planning.infrastructure;
 
+import com.ebim.tms.planning.application.port.TripLoadCheckStorePort;
 import com.ebim.tms.planning.domain.DriverAppVocabulary.LoadCheckOutcome;
 import com.ebim.tms.planning.domain.DriverAppVocabulary.LoadDiscrepancyKind;
-import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
@@ -14,25 +14,7 @@ import org.springframework.stereotype.Repository;
 
 /** {@code tms.trip_load_check} and its lines (V82). Every statement names the company. */
 @Repository
-public class TripLoadCheckStore {
-
-    public record CheckRow(UUID id, UUID tripId, UUID checkedByAppUserId, String checkedByName,
-            LoadCheckOutcome outcome, String notes, String photoStorageKey, String photoContentType,
-            OffsetDateTime checkedAt, UUID tripExceptionId, String idempotencyKey) {
-    }
-
-    public record LineRow(UUID orderId, String orderNumber, UUID orderLineId, String materialCode,
-            String materialDescription, String uom, LoadDiscrepancyKind kind, BigDecimal quantity, String reason) {
-    }
-
-    public record NewCheck(UUID companyId, UUID tripId, UUID checkedByAppUserId, LoadCheckOutcome outcome,
-            String notes, String photoStorageKey, String photoContentType, Long photoSizeBytes, String photoChecksum,
-            OffsetDateTime checkedAt, UUID tripExceptionId, String idempotencyKey) {
-    }
-
-    public record NewLine(UUID orderId, UUID orderLineId, LoadDiscrepancyKind kind, BigDecimal quantity,
-            String reason) {
-    }
+public class TripLoadCheckStore implements TripLoadCheckStorePort {
 
     private static final String COLUMNS = """
             SELECT c.id, c.trip_id, c.checked_by_app_user_id, u.full_name AS checked_by_name, c.outcome, c.notes,
@@ -47,6 +29,7 @@ public class TripLoadCheckStore {
         this.jdbc = jdbc;
     }
 
+    @Override
     public Optional<CheckRow> forTrip(UUID companyId, UUID tripId) {
         return jdbc.sql(COLUMNS + " WHERE c.company_id = :companyId AND c.trip_id = :tripId")
                 .param("companyId", companyId).param("tripId", tripId)
@@ -54,6 +37,7 @@ public class TripLoadCheckStore {
                 .optional();
     }
 
+    @Override
     public Optional<CheckRow> findByKey(UUID companyId, UUID userId, String key) {
         return jdbc.sql(COLUMNS + """
                  WHERE c.company_id = :companyId AND c.checked_by_app_user_id = :userId AND c.idempotency_key = :key
@@ -63,6 +47,7 @@ public class TripLoadCheckStore {
                 .optional();
     }
 
+    @Override
     public List<LineRow> lines(UUID companyId, UUID checkId) {
         return jdbc.sql("""
                 SELECT l.order_id, o.order_number, l.order_line_id, ol.material_code, ol.material_description,
@@ -82,6 +67,7 @@ public class TripLoadCheckStore {
                 .list();
     }
 
+    @Override
     public UUID insert(NewCheck check) {
         return jdbc.sql("""
                 INSERT INTO tms.trip_load_check (company_id, trip_id, checked_by_app_user_id, outcome, notes,
@@ -101,6 +87,7 @@ public class TripLoadCheckStore {
                 .single();
     }
 
+    @Override
     public void insertLine(UUID companyId, UUID checkId, NewLine line) {
         jdbc.sql("""
                 INSERT INTO tms.trip_load_check_line (company_id, load_check_id, order_id, order_line_id, kind,
@@ -118,6 +105,7 @@ public class TripLoadCheckStore {
      * one already open that {@code TripExceptionService} answered with. Read before the check is
      * inserted, because the check is written once and never updated.
      */
+    @Override
     public Optional<UUID> openLoadDiscrepancy(UUID companyId, UUID tripId) {
         return jdbc.sql("""
                 SELECT id FROM tms.trip_exception
@@ -132,6 +120,7 @@ public class TripLoadCheckStore {
     }
 
     /** Which of these lines belong to which order: the order line ids of the given orders. */
+    @Override
     public List<UUID[]> orderLinePairs(List<UUID> orderIds) {
         if (orderIds.isEmpty()) {
             return List.of();

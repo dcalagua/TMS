@@ -1,5 +1,6 @@
 package com.ebim.tms.planning.infrastructure;
 
+import com.ebim.tms.planning.application.port.StopPunctualityQueriesPort;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
@@ -24,19 +25,7 @@ import org.springframework.stereotype.Repository;
  * {@code uq_trip_stop_trip_sequence}.
  */
 @Repository
-public class StopPunctualityQueries {
-
-    /**
-     * One stop of a trip, with the departure that precedes it: the previous stop's, or the trip's own
-     * for the first stop - planned (the stamped ADR-011 schedule) and actual.
-     */
-    public record StopRow(UUID tripId, String shipmentNumber, String tripStatus, LocalDate planningDate,
-            UUID routeId, UUID vehicleId, UUID carrierId, UUID stopId, int sequence, UUID destinationId,
-            String executionStatus, LocalTime windowStart, LocalTime windowEnd, OffsetDateTime etaArrivalAt,
-            OffsetDateTime etaDepartureAt, OffsetDateTime actualArrivalAt, OffsetDateTime actualDepartureAt,
-            OffsetDateTime previousPlannedDepartureAt, OffsetDateTime previousActualDepartureAt,
-            OffsetDateTime tripPlannedDepartureAt, OffsetDateTime tripActualDepartureAt, int incidents) {
-    }
+public class StopPunctualityQueries implements StopPunctualityQueriesPort {
 
     private static final String SELECT_STOPS = """
             SELECT t.id AS trip_id, t.shipment_number, t.status AS trip_status, t.planning_date, t.route_id,
@@ -106,6 +95,7 @@ public class StopPunctualityQueries {
     }
 
     /** Served stops of trips planned between {@code from} and {@code to}, newest days first, at most {@code limit}. */
+    @Override
     public List<StopRow> served(UUID companyId, LocalDate from, LocalDate to, int limit) {
         return jdbc.sql(SERVED)
                 .param("companyId", companyId)
@@ -117,6 +107,7 @@ public class StopPunctualityQueries {
     }
 
     /** The stops of the day's trips still ahead (and of every trip on the road when asked), at most {@code limit}. */
+    @Override
     public List<StopRow> open(UUID companyId, LocalDate date, boolean includeOnRoad, int limit) {
         return jdbc.sql(OPEN)
                 .param("companyId", companyId)
@@ -133,6 +124,7 @@ public class StopPunctualityQueries {
      * {@link LiveFleetQueries#companiesWithTripsOnRoad}; the fit itself then runs bound to each
      * company.
      */
+    @Override
     public List<UUID> companiesWithTripsRunSince(LocalDate since) {
         return jdbc.sql("""
                 SELECT DISTINCT company_id FROM tms.trip

@@ -1,7 +1,7 @@
 package com.ebim.tms.settlement.application;
 
+import com.ebim.tms.settlement.application.port.TolerancePolicyStorePort;
 import com.ebim.tms.settlement.domain.TolerancePolicy;
-import com.ebim.tms.settlement.infrastructure.TolerancePolicyRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
@@ -41,14 +41,14 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class TolerancePolicyService {
 
-    private final TolerancePolicyRepository repository;
+    private final TolerancePolicyStorePort policyStore;
     private final CarrierLookupPort carrierLookupPort;
     private final AuditActorProvider auditActorProvider;
     private final AuditRecorder auditRecorder;
 
-    public TolerancePolicyService(TolerancePolicyRepository repository, CarrierLookupPort carrierLookupPort,
+    public TolerancePolicyService(TolerancePolicyStorePort policyStore, CarrierLookupPort carrierLookupPort,
             AuditActorProvider auditActorProvider, AuditRecorder auditRecorder) {
-        this.repository = repository;
+        this.policyStore = policyStore;
         this.carrierLookupPort = carrierLookupPort;
         this.auditActorProvider = auditActorProvider;
         this.auditRecorder = auditRecorder;
@@ -58,8 +58,8 @@ public class TolerancePolicyService {
     @Transactional(readOnly = true)
     public List<TolerancePolicyView> list(CompanyScope scope, boolean includeInactive) {
         List<TolerancePolicy> policies = includeInactive
-                ? repository.findByCompanyId(scope.companyId())
-                : repository.findByCompanyIdAndActiveTrue(scope.companyId());
+                ? policyStore.findByCompanyId(scope.companyId())
+                : policyStore.findByCompanyIdAndActiveTrue(scope.companyId());
         Map<UUID, String> names = carrierNames(scope, policies);
         return policies.stream()
                 .map(policy -> TolerancePolicyView.of(policy,
@@ -81,8 +81,8 @@ public class TolerancePolicyService {
         requireBounds(request);
         // Checked so the refusal names the scope; uq_tolerance_policy_active_* close the race.
         boolean taken = request.carrierId() == null
-                ? repository.findByCompanyIdAndCarrierIdIsNullAndActiveTrue(scope.companyId()).isPresent()
-                : repository.findByCompanyIdAndCarrierIdAndActiveTrue(scope.companyId(), request.carrierId())
+                ? policyStore.findByCompanyIdAndCarrierIdIsNullAndActiveTrue(scope.companyId()).isPresent()
+                : policyStore.findByCompanyIdAndCarrierIdAndActiveTrue(scope.companyId(), request.carrierId())
                         .isPresent();
         if (taken) {
             throw alreadyActive(request.carrierId());
@@ -108,7 +108,7 @@ public class TolerancePolicyService {
         requireBounds(request);
         String before = bounds(policy);
         policy.update(request.absoluteAmount(), request.percentage(), currencyOf(request), actorId);
-        TolerancePolicy saved = repository.saveAndFlush(policy);
+        TolerancePolicy saved = policyStore.saveAndFlush(policy);
         audit(scope, saved, "UPDATED", before);
         return view(scope, saved);
     }
@@ -122,7 +122,7 @@ public class TolerancePolicyService {
             return view(scope, policy);
         }
         policy.deactivate(actorId);
-        TolerancePolicy saved = repository.saveAndFlush(policy);
+        TolerancePolicy saved = policyStore.saveAndFlush(policy);
         audit(scope, saved, "DEACTIVATED", null);
         return view(scope, saved);
     }
@@ -130,7 +130,7 @@ public class TolerancePolicyService {
     // ------------------------------------------------------------------ internals
 
     private TolerancePolicy find(CompanyScope scope, UUID id) {
-        return repository.findByIdAndCompanyId(id, scope.companyId())
+        return policyStore.findByIdAndCompanyId(id, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Tolerance policy not found."));
     }
 
@@ -152,7 +152,7 @@ public class TolerancePolicyService {
 
     private TolerancePolicy saveWithBackstop(TolerancePolicy policy, UUID carrierId) {
         try {
-            return repository.saveAndFlush(policy);
+            return policyStore.saveAndFlush(policy);
         } catch (DataIntegrityViolationException e) {
             String message = String.valueOf(e.getMostSpecificCause().getMessage());
             if (message.contains("uq_tolerance_policy_active")) {

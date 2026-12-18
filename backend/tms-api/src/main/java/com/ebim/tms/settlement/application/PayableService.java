@@ -1,18 +1,18 @@
 package com.ebim.tms.settlement.application;
 
+import com.ebim.tms.settlement.application.port.CarrierInvoiceStorePort;
+import com.ebim.tms.settlement.application.port.CarrierPaymentRequestStorePort;
+import com.ebim.tms.settlement.application.port.CarrierPaymentStorePort;
+import com.ebim.tms.settlement.application.port.PayableReportQueriesPort;
 import com.ebim.tms.settlement.domain.CarrierInvoice;
 import com.ebim.tms.settlement.domain.CarrierPayment;
 import com.ebim.tms.settlement.domain.CarrierPaymentRequest;
-import com.ebim.tms.settlement.domain.tax.DocumentKind;
 import com.ebim.tms.settlement.domain.InvoiceStatus;
 import com.ebim.tms.settlement.domain.PayableBalance;
-import com.ebim.tms.settlement.domain.ReportedWithholding;
 import com.ebim.tms.settlement.domain.PaymentDetail;
 import com.ebim.tms.settlement.domain.PaymentRequestStatus;
-import com.ebim.tms.settlement.infrastructure.CarrierInvoiceRepository;
-import com.ebim.tms.settlement.infrastructure.CarrierPaymentRepository;
-import com.ebim.tms.settlement.infrastructure.CarrierPaymentRequestRepository;
-import com.ebim.tms.settlement.infrastructure.PayableReportQueries;
+import com.ebim.tms.settlement.domain.ReportedWithholding;
+import com.ebim.tms.settlement.domain.tax.DocumentKind;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ProblemType;
@@ -42,7 +42,6 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -89,10 +88,10 @@ public class PayableService implements PayablePaymentIntakePort {
     static final int MAX_PENDING_ROWS = 200;
     static final int MAX_DUE_WITHIN_DAYS = 365;
 
-    private final CarrierInvoiceRepository invoiceRepository;
-    private final CarrierPaymentRepository paymentRepository;
-    private final CarrierPaymentRequestRepository requestRepository;
-    private final PayableReportQueries reportQueries;
+    private final CarrierInvoiceStorePort invoiceStore;
+    private final CarrierPaymentStorePort paymentStore;
+    private final CarrierPaymentRequestStorePort requestStore;
+    private final PayableReportQueriesPort reportQueries;
     private final SettlementService settlementService;
     private final CarrierLookupPort carrierLookupPort;
     private final BusinessEventPublisher businessEventPublisher;
@@ -101,14 +100,14 @@ public class PayableService implements PayablePaymentIntakePort {
     private final Clock clock;
     private final FiscalSettingsResolver fiscalSettingsResolver;
 
-    public PayableService(CarrierInvoiceRepository invoiceRepository, CarrierPaymentRepository paymentRepository,
-            CarrierPaymentRequestRepository requestRepository, PayableReportQueries reportQueries,
+    public PayableService(CarrierInvoiceStorePort invoiceStore, CarrierPaymentStorePort paymentStore,
+            CarrierPaymentRequestStorePort requestStore, PayableReportQueriesPort reportQueries,
             SettlementService settlementService, CarrierLookupPort carrierLookupPort,
             BusinessEventPublisher businessEventPublisher, AuditActorProvider auditActorProvider,
             AuditRecorder auditRecorder, Clock clock, FiscalSettingsResolver fiscalSettingsResolver) {
-        this.invoiceRepository = invoiceRepository;
-        this.paymentRepository = paymentRepository;
-        this.requestRepository = requestRepository;
+        this.invoiceStore = invoiceStore;
+        this.paymentStore = paymentStore;
+        this.requestStore = requestStore;
         this.reportQueries = reportQueries;
         this.settlementService = settlementService;
         this.carrierLookupPort = carrierLookupPort;
@@ -134,14 +133,14 @@ public class PayableService implements PayablePaymentIntakePort {
                         .toList());
         CarrierInvoice invoice = lockedInvoice(scope, resolveInvoiceId(scope, command.invoice()));
 
-        Optional<CarrierPayment> existing = paymentRepository.findByCompanyIdAndCarrierInvoiceIdAndPaymentReference(
+        Optional<CarrierPayment> existing = paymentStore.findByCompanyIdAndCarrierInvoiceIdAndPaymentReference(
                 scope.companyId(), invoice.id(), detail.paymentReference());
         if (existing.isPresent()) {
             return repeatOf(scope, invoice, existing.get(), detail);
         }
 
         PayableBalance balance = requireAdmissible(scope, invoice, detail);
-        CarrierPayment payment = paymentRepository.saveAndFlush(
+        CarrierPayment payment = paymentStore.saveAndFlush(
                 CarrierPayment.reportedBy(command.integrationClientId(), invoice, detail));
         apply(scope, invoice, payment, balance, null);
         PayableBalance after = balanceOf(scope, invoice);
@@ -180,7 +179,7 @@ public class PayableService implements PayablePaymentIntakePort {
         }
         Optional<CarrierInvoice> found;
         if (byId) {
-            found = invoiceRepository.findByIdAndCompanyId(key.invoiceId(), scope.companyId());
+            found = invoiceStore.findByIdAndCompanyId(key.invoiceId(), scope.companyId());
         } else if (byFiscal) {
             if (!notBlank(key.issuerTaxId()) || !notBlank(key.documentNumber())) {
                 throw new InvalidRequestException("A fiscal document is named by carrierTaxId and documentNumber"
@@ -197,7 +196,7 @@ public class PayableService implements PayablePaymentIntakePort {
             String number = regime.normalizeDocumentNumber(key.documentNumber()).orElseThrow(() ->
                     new InvalidRequestException("documentNumber " + key.documentNumber().trim() + " is not in the "
                             + rules.country() + " format: " + regime.documentNumberHint() + "."));
-            found = invoiceRepository.findByCompanyIdAndFiscalCountryAndIssuerTaxIdAndDocumentKindAndFiscalDocumentNumber(
+            found = invoiceStore.findByCompanyIdAndFiscalCountryAndIssuerTaxIdAndDocumentKindAndFiscalDocumentNumber(
                     scope.companyId(), rules.country(), key.issuerTaxId().trim().toUpperCase(Locale.ROOT), type,
                     number);
         } else {
@@ -206,7 +205,7 @@ public class PayableService implements PayablePaymentIntakePort {
                         + " together.");
             }
             found = carrierLookupPort.findIdByCode(key.carrierCode(), scope.companyId())
-                    .flatMap(carrierId -> invoiceRepository.findByCompanyIdAndCarrierIdAndInvoiceNumber(
+                    .flatMap(carrierId -> invoiceStore.findByCompanyIdAndCarrierIdAndInvoiceNumber(
                             scope.companyId(), carrierId, key.invoiceNumber().trim()));
         }
         return found.map(CarrierInvoice::id)
@@ -226,13 +225,13 @@ public class PayableService implements PayablePaymentIntakePort {
                         .toList());
         CarrierInvoice invoice = lockedInvoice(scope, invoiceId);
         requireReferenceUnused(scope, invoice, detail.paymentReference());
-        if (requestRepository.existsByCompanyIdAndCarrierInvoiceIdAndPaymentReferenceAndStatus(scope.companyId(),
+        if (requestStore.existsByCompanyIdAndCarrierInvoiceIdAndPaymentReferenceAndStatus(scope.companyId(),
                 invoice.id(), detail.paymentReference(), PaymentRequestStatus.PENDING)) {
             throw new ConflictException("Payment " + detail.paymentReference() + " is already waiting for confirmation.");
         }
         requireAdmissible(scope, invoice, detail);
 
-        CarrierPaymentRequest request = requestRepository.saveAndFlush(
+        CarrierPaymentRequest request = requestStore.saveAndFlush(
                 new CarrierPaymentRequest(invoice, detail, actorId));
         auditRecorder.record(scope, AuditAggregateType.CARRIER_INVOICE, invoice.id(), AuditAction.PAYMENT_REQUESTED,
                 paymentDetails(detail, Map.of("paymentRequestId", request.id().toString())));
@@ -254,9 +253,9 @@ public class PayableService implements PayablePaymentIntakePort {
         requireReferenceUnused(scope, invoice, detail.paymentReference());
         PayableBalance balance = requireAdmissible(scope, invoice, detail);
 
-        CarrierPayment payment = paymentRepository.saveAndFlush(CarrierPayment.confirmed(request, invoice, actorId));
+        CarrierPayment payment = paymentStore.saveAndFlush(CarrierPayment.confirmed(request, invoice, actorId));
         request.confirm(actorId, payment.id());
-        requestRepository.save(request);
+        requestStore.save(request);
         apply(scope, invoice, payment, balance, actorId);
         return view(scope, invoice);
     }
@@ -267,7 +266,7 @@ public class PayableService implements PayablePaymentIntakePort {
         CarrierInvoice invoice = lockedInvoice(scope, invoiceId);
         CarrierPaymentRequest request = requestOf(scope, invoice, requestId);
         request.reject(actorId, comment);
-        requestRepository.save(request);
+        requestStore.save(request);
         auditRecorder.record(scope, AuditAggregateType.CARRIER_INVOICE, invoice.id(),
                 AuditAction.PAYMENT_REQUEST_REJECTED, Map.of("paymentRequestId", request.id().toString(),
                         "paymentReference", request.paymentReference(), "reason", request.decisionComment()));
@@ -281,7 +280,7 @@ public class PayableService implements PayablePaymentIntakePort {
         UUID actorId = auditActorProvider.requireAppUserId();
         CarrierInvoice invoice = lockedInvoice(scope, invoiceId);
         invoice.schedule(date, actorId);
-        invoiceRepository.save(invoice);
+        invoiceStore.save(invoice);
         auditRecorder.record(scope, AuditAggregateType.CARRIER_INVOICE, invoice.id(), AuditAction.PAYABLE_SCHEDULED,
                 Map.of("invoiceNumber", invoice.invoiceNumber(), "scheduledPaymentDate", date.toString()));
         return view(scope, invoice);
@@ -292,7 +291,7 @@ public class PayableService implements PayablePaymentIntakePort {
         UUID actorId = auditActorProvider.requireAppUserId();
         CarrierInvoice invoice = lockedInvoice(scope, invoiceId);
         invoice.placeOnHold(reason, actorId);
-        invoiceRepository.save(invoice);
+        invoiceStore.save(invoice);
         auditRecorder.record(scope, AuditAggregateType.CARRIER_INVOICE, invoice.id(), AuditAction.PAYABLE_HOLD_PLACED,
                 Map.of("invoiceNumber", invoice.invoiceNumber(), "reason", invoice.onHoldReason()));
         return view(scope, invoice);
@@ -303,7 +302,7 @@ public class PayableService implements PayablePaymentIntakePort {
         UUID actorId = auditActorProvider.requireAppUserId();
         CarrierInvoice invoice = lockedInvoice(scope, invoiceId);
         invoice.releaseHold(reason, actorId);
-        invoiceRepository.save(invoice);
+        invoiceStore.save(invoice);
         auditRecorder.record(scope, AuditAggregateType.CARRIER_INVOICE, invoice.id(),
                 AuditAction.PAYABLE_HOLD_RELEASED, Map.of("invoiceNumber", invoice.invoiceNumber(),
                         "reason", reason.trim(), "status", invoice.status().name()));
@@ -314,15 +313,15 @@ public class PayableService implements PayablePaymentIntakePort {
 
     @Transactional(readOnly = true)
     public PayableView get(CompanyScope scope, UUID invoiceId) {
-        return view(scope, invoiceRepository.findByIdAndCompanyId(invoiceId, scope.companyId())
+        return view(scope, invoiceStore.findByIdAndCompanyId(invoiceId, scope.companyId())
                 .orElseThrow(PayableService::invoiceNotFound));
     }
 
     @Transactional(readOnly = true)
     public PayableReportViews.AgingView aging(CompanyScope scope, LocalDate asOf) {
         LocalDate date = asOf != null ? asOf : today(scope);
-        List<PayableReportQueries.AgingRow> rows = reportQueries.aging(scope.companyId(), date);
-        Map<UUID, String> names = carrierNames(scope, rows.stream().map(PayableReportQueries.AgingRow::carrierId)
+        List<PayableReportQueriesPort.AgingRow> rows = reportQueries.aging(scope.companyId(), date);
+        Map<UUID, String> names = carrierNames(scope, rows.stream().map(PayableReportQueriesPort.AgingRow::carrierId)
                 .collect(Collectors.toSet()));
 
         Map<String, Map<String, BigDecimal>> totals = new TreeMap<>();
@@ -330,7 +329,7 @@ public class PayableService implements PayablePaymentIntakePort {
         Map<String, PayableReportViews.AgingCarrier> carriers = new LinkedHashMap<>();
         Map<String, Map<String, BigDecimal>> carrierAmounts = new LinkedHashMap<>();
         Map<String, Long> carrierCounts = new LinkedHashMap<>();
-        for (PayableReportQueries.AgingRow row : rows) {
+        for (PayableReportQueriesPort.AgingRow row : rows) {
             totals.computeIfAbsent(row.currency(), currency -> emptyBuckets())
                     .merge(row.bucket(), row.amount(), BigDecimal::add);
             totalCounts.merge(row.currency(), row.invoices(), Long::sum);
@@ -363,9 +362,9 @@ public class PayableService implements PayablePaymentIntakePort {
             throw new InvalidRequestException("within is 0 to " + MAX_DUE_WITHIN_DAYS + " days.");
         }
         LocalDate today = today(scope);
-        List<PayableReportQueries.DueRow> rows = reportQueries.due(scope.companyId(), today.plusDays(withinDays),
+        List<PayableReportQueriesPort.DueRow> rows = reportQueries.due(scope.companyId(), today.plusDays(withinDays),
                 carrierId, MAX_DUE_ROWS);
-        Map<UUID, String> names = carrierNames(scope, rows.stream().map(PayableReportQueries.DueRow::carrierId)
+        Map<UUID, String> names = carrierNames(scope, rows.stream().map(PayableReportQueriesPort.DueRow::carrierId)
                 .collect(Collectors.toSet()));
         return rows.stream()
                 .map(row -> new PayableReportViews.DuePayableView(row.invoiceId(), row.invoiceNumber(), row.carrierId(),
@@ -385,15 +384,15 @@ public class PayableService implements PayablePaymentIntakePort {
                         SettlementService.money(row.overdueAmount()), row.dueSoonCount(),
                         SettlementService.money(row.dueSoonAmount())))
                 .toList();
-        long pending = requestRepository.countByCompanyIdAndStatus(scope.companyId(), PaymentRequestStatus.PENDING);
+        long pending = requestStore.countByCompanyIdAndStatus(scope.companyId(), PaymentRequestStatus.PENDING);
         return new PayableReportViews.SummaryView(today, DUE_SOON_DAYS, pending, currencies);
     }
 
     @Transactional(readOnly = true)
     public List<PayableReportViews.PendingPaymentRequestView> pendingRequests(CompanyScope scope) {
-        List<CarrierPaymentRequest> requests = requestRepository.findByCompanyIdAndStatusOrderByRequestedAtAsc(
-                scope.companyId(), PaymentRequestStatus.PENDING, PageRequest.of(0, MAX_PENDING_ROWS));
-        Map<UUID, CarrierInvoice> invoices = invoiceRepository.findByCompanyIdAndIdIn(scope.companyId(),
+        List<CarrierPaymentRequest> requests = requestStore.findByCompanyIdAndStatusOrderByRequestedAtAsc(
+                scope.companyId(), PaymentRequestStatus.PENDING, MAX_PENDING_ROWS);
+        Map<UUID, CarrierInvoice> invoices = invoiceStore.findByCompanyIdAndIdIn(scope.companyId(),
                         requests.stream().map(CarrierPaymentRequest::carrierInvoiceId).collect(Collectors.toSet()))
                 .stream().collect(Collectors.toMap(CarrierInvoice::id, invoice -> invoice));
         Map<UUID, String> names = carrierNames(scope, requests.stream().map(CarrierPaymentRequest::carrierId)
@@ -473,7 +472,7 @@ public class PayableService implements PayablePaymentIntakePort {
                         withholding.certificateDate());
             }
         }
-        invoiceRepository.save(invoice);
+        invoiceStore.save(invoice);
 
         Map<String, Object> details = paymentDetails(payment.detail(), Map.of(
                 "paymentId", payment.id().toString(),
@@ -498,7 +497,7 @@ public class PayableService implements PayablePaymentIntakePort {
     }
 
     private void requireReferenceUnused(CompanyScope scope, CarrierInvoice invoice, String reference) {
-        if (paymentRepository.findByCompanyIdAndCarrierInvoiceIdAndPaymentReference(scope.companyId(), invoice.id(),
+        if (paymentStore.findByCompanyIdAndCarrierInvoiceIdAndPaymentReference(scope.companyId(), invoice.id(),
                 reference).isPresent()) {
             throw new ConflictException("Payment " + reference + " of invoice " + invoice.invoiceNumber()
                     + " is already recorded.");
@@ -519,9 +518,9 @@ public class PayableService implements PayablePaymentIntakePort {
                 balance.netAmount(), CarrierInvoiceView.WithholdingView.of(invoice), balance.withholdingAmount(),
                 balance.payableAmount(),
                 balance.paidAmount(), balance.openBalance(), daysOverdue, allowedActions(invoice, balance),
-                paymentRepository.findByCompanyIdAndCarrierInvoiceIdOrderByPaidOnAscCreatedAtAsc(scope.companyId(),
+                paymentStore.findByCompanyIdAndCarrierInvoiceIdOrderByPaidOnAscCreatedAtAsc(scope.companyId(),
                         invoice.id()).stream().map(PayableView.PaymentView::of).toList(),
-                requestRepository.findByCompanyIdAndCarrierInvoiceIdOrderByRequestedAtAsc(scope.companyId(),
+                requestStore.findByCompanyIdAndCarrierInvoiceIdOrderByRequestedAtAsc(scope.companyId(),
                         invoice.id()).stream().map(PayableView.PaymentRequestView::of).toList());
     }
 
@@ -546,12 +545,12 @@ public class PayableService implements PayablePaymentIntakePort {
     }
 
     private CarrierInvoice lockedInvoice(CompanyScope scope, UUID invoiceId) {
-        return invoiceRepository.findByIdAndCompanyIdForUpdate(invoiceId, scope.companyId())
+        return invoiceStore.findByIdAndCompanyIdForUpdate(invoiceId, scope.companyId())
                 .orElseThrow(PayableService::invoiceNotFound);
     }
 
     private CarrierPaymentRequest requestOf(CompanyScope scope, CarrierInvoice invoice, UUID requestId) {
-        return requestRepository.findByIdAndCompanyIdAndCarrierInvoiceId(requestId, scope.companyId(), invoice.id())
+        return requestStore.findByIdAndCompanyIdAndCarrierInvoiceId(requestId, scope.companyId(), invoice.id())
                 .orElseThrow(() -> new ResourceNotFoundException("Payment request not found on this invoice."));
     }
 

@@ -1,5 +1,6 @@
 package com.ebim.tms.orders.infrastructure;
 
+import com.ebim.tms.orders.application.port.OrderCashOnDeliveryStorePort;
 import com.ebim.tms.shared.reference.CashPaymentMethod;
 import java.math.BigDecimal;
 import java.sql.Array;
@@ -24,7 +25,7 @@ import org.springframework.stereotype.Repository;
  * again (ADR-005) and, for a carrier session, to the orders of its own trips.
  */
 @Repository
-public class OrderCashOnDeliveryStore {
+public class OrderCashOnDeliveryStore implements OrderCashOnDeliveryStorePort {
 
     /** A batch bound to one statement; a report never asks for more orders than a range of trips holds. */
     static final int MAX_ORDERS = 5000;
@@ -35,11 +36,7 @@ public class OrderCashOnDeliveryStore {
         this.jdbc = jdbc;
     }
 
-    /** One order's terms as stored. */
-    public record Row(UUID id, UUID orderId, String currency, BigDecimal amount, List<CashPaymentMethod> acceptedMethods,
-            String source, String notes, long version, OffsetDateTime updatedAt, UUID updatedBy) {
-    }
-
+    @Override
     public Optional<Row> find(UUID companyId, UUID orderId) {
         return jdbc.sql("""
                 SELECT id, order_id, currency, amount, accepted_methods, source, notes, version, updated_at, updated_by
@@ -89,6 +86,7 @@ public class OrderCashOnDeliveryStore {
     }
 
     /** Insert or replace the order's terms; the version moves on every replacement. */
+    @Override
     public Row upsert(UUID companyId, UUID orderId, String currency, BigDecimal amount,
             List<CashPaymentMethod> methods, String source, String notes, UUID actor) {
         String joined = methods.stream().map(Enum::name).collect(Collectors.joining(","));
@@ -121,6 +119,7 @@ public class OrderCashOnDeliveryStore {
     }
 
     /** @return whether there was something to remove */
+    @Override
     public boolean delete(UUID companyId, UUID orderId) {
         return jdbc.sql("DELETE FROM tms.order_cash_on_delivery WHERE company_id = :companyId AND order_id = :orderId")
                 .param("companyId", companyId)

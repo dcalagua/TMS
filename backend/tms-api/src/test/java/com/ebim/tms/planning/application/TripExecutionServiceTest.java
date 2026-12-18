@@ -12,24 +12,24 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.ebim.tms.planning.application.port.TripStorePort;
 import com.ebim.tms.planning.domain.ShipmentEventType;
 import com.ebim.tms.planning.domain.Trip;
 import com.ebim.tms.planning.domain.TripStatus;
-import com.ebim.tms.planning.infrastructure.TripRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
 import com.ebim.tms.shared.audit.AuditActorProvider;
+import com.ebim.tms.shared.audit.AuditRecorder;
 import com.ebim.tms.shared.reference.DriverLookupPort;
 import com.ebim.tms.shared.reference.DriverReference;
-import com.ebim.tms.shared.reference.VehicleCapacityReference;
 import com.ebim.tms.shared.reference.ResourceAvailabilityPort;
 import com.ebim.tms.shared.reference.ResourceBlock;
-import com.ebim.tms.shared.audit.AuditRecorder;
-import com.ebim.tms.shared.settings.CompanySettings;
-import com.ebim.tms.shared.settings.CompanySettingsPort;
+import com.ebim.tms.shared.reference.VehicleCapacityReference;
 import com.ebim.tms.shared.reference.VehicleLookupPort;
 import com.ebim.tms.shared.security.CompanyScope;
+import com.ebim.tms.shared.settings.CompanySettings;
+import com.ebim.tms.shared.settings.CompanySettingsPort;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -83,7 +83,7 @@ class TripExecutionServiceTest {
 
     private final CompanyScope scope = SCOPE;
 
-    private TripRepository tripRepository;
+    private TripStorePort tripRepository;
     private VehicleLookupPort vehicleLookupPort;
     private DriverLookupPort driverLookupPort;
     private ShipmentEventPublisher events;
@@ -96,7 +96,7 @@ class TripExecutionServiceTest {
 
     @BeforeEach
     void setUp() {
-        tripRepository = mock(TripRepository.class);
+        tripRepository = mock(TripStorePort.class);
         vehicleLookupPort = mock(VehicleLookupPort.class);
         driverLookupPort = mock(DriverLookupPort.class);
         events = mock(ShipmentEventPublisher.class);

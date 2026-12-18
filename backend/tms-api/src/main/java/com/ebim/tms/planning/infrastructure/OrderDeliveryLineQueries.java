@@ -1,6 +1,6 @@
 package com.ebim.tms.planning.infrastructure;
 
-import java.math.BigDecimal;
+import com.ebim.tms.planning.application.port.OrderDeliveryLineQueriesPort;
 import java.sql.ResultSet;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -21,7 +21,7 @@ import org.springframework.stereotype.Repository;
  * batched call for the whole set, as {@link DocumentDeliveryQueries} does for its names.
  */
 @Repository
-public class OrderDeliveryLineQueries {
+public class OrderDeliveryLineQueries implements OrderDeliveryLineQueriesPort {
 
     private final JdbcClient jdbc;
 
@@ -29,12 +29,8 @@ public class OrderDeliveryLineQueries {
         this.jdbc = jdbc;
     }
 
-    /** One delivery line as stored; {@code uom} is the unit snapshotted when it was recorded. */
-    public record DeliveryLineRow(UUID orderDeliveryId, UUID orderLineId, String uom, BigDecimal quantityAttempted,
-            BigDecimal quantityDelivered, BigDecimal quantityRefused, String notes) {
-    }
-
     /** The lines of each delivery in {@code orderDeliveryIds}, one query. A delivery with none is absent. */
+    @Override
     public Map<UUID, List<DeliveryLineRow>> linesOf(UUID companyId, Collection<UUID> orderDeliveryIds) {
         Map<UUID, List<DeliveryLineRow>> byDelivery = new HashMap<>();
         if (orderDeliveryIds.isEmpty()) {
@@ -71,6 +67,7 @@ public class OrderDeliveryLineQueries {
      * Never deletes: the table grants no DELETE (V45) because what was signed for is corrected, not
      * erased, so a correction sends every line of the order - with zeros where nothing happened.
      */
+    @Override
     public void upsert(UUID companyId, UUID orderDeliveryId, UUID orderId, List<DeliveryLineWrite> lines,
             UUID actorId) {
         for (DeliveryLineWrite line : lines) {
@@ -97,8 +94,4 @@ public class OrderDeliveryLineQueries {
         }
     }
 
-    /** One line result to write; {@code uom} is the line's unit at the moment of the delivery. */
-    public record DeliveryLineWrite(UUID orderLineId, String uom, BigDecimal quantityAttempted,
-            BigDecimal quantityDelivered, BigDecimal quantityRefused, String notes) {
-    }
 }

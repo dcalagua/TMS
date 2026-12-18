@@ -2,7 +2,7 @@ package com.ebim.tms.notification.infrastructure;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.ebim.tms.notification.application.CustomerMessagingPort.OutboundMessage;
+import com.ebim.tms.notification.application.port.CustomerMessagingPort.OutboundMessage;
 import com.ebim.tms.notification.domain.CustomerMessageTemplates;
 import com.ebim.tms.notification.domain.MessageChannel;
 import com.ebim.tms.notification.domain.WhatsAppTemplatePack;

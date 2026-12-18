@@ -1,9 +1,9 @@
 package com.ebim.tms.orders.application;
 
+import com.ebim.tms.orders.application.port.TrackingWidgetDirectoryPort;
+import com.ebim.tms.orders.application.port.TrackingWidgetDirectoryPort.ResolvedWidget;
 import com.ebim.tms.orders.domain.TrackingWidget;
 import com.ebim.tms.orders.domain.WidgetOrigins;
-import com.ebim.tms.orders.infrastructure.TrackingWidgetDirectory;
-import com.ebim.tms.orders.infrastructure.TrackingWidgetDirectory.ResolvedWidget;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
 import com.ebim.tms.shared.reference.TrackingLinkIssuerPort.IssuedLink;
 import com.ebim.tms.shared.security.CommercialAccessGate;
@@ -20,7 +20,7 @@ import org.springframework.stereotype.Service;
  * The anonymous tracking widget lookup (V86, ADR-029 addendum 2), in the two steps of a tracking link read:
  *
  * <ol>
- *   <li><b>Resolve</b> - the widget key to {@code (widget, company)} through {@link TrackingWidgetDirectory},
+ *   <li><b>Resolve</b> - the widget key to {@code (widget, company)} through {@link TrackingWidgetDirectoryPort},
  *       the one statement on the owner connection; the embedding origin against the widget's list; the
  *       company's scope through {@link CompanyScopeLoader}.</li>
  *   <li><b>Look up and project</b> - under {@link PublicTrackingAuthentication}, after the commercial gate
@@ -40,7 +40,7 @@ public class TrackingWidgetLookupService {
 
     private static final int MAX_ORDER_NUMBER_LENGTH = 100;
 
-    private final TrackingWidgetDirectory directory;
+    private final TrackingWidgetDirectoryPort directory;
     private final CompanyScopeLoader companyScopeLoader;
     private final ObjectProvider<CommercialAccessGate> commercialAccessGate;
     private final ObjectProvider<TenantOperationGate> tenantOperationGate;
@@ -48,7 +48,7 @@ public class TrackingWidgetLookupService {
     private final PublicTrackingProjector projector;
     private final TmsSecurityProperties securityProperties;
 
-    public TrackingWidgetLookupService(TrackingWidgetDirectory directory, CompanyScopeLoader companyScopeLoader,
+    public TrackingWidgetLookupService(TrackingWidgetDirectoryPort directory, CompanyScopeLoader companyScopeLoader,
             ObjectProvider<CommercialAccessGate> commercialAccessGate,
             ObjectProvider<TenantOperationGate> tenantOperationGate, TrackingWidgetLookupProcessor processor,
             PublicTrackingProjector projector, TmsSecurityProperties securityProperties) {

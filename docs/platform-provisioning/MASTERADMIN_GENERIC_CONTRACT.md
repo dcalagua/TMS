@@ -2,7 +2,7 @@
 
 How EBIM MasterAdmin (the suite control plane, product code `tms`) creates a TMS tenant.
 Decision record: [ADR-012](../architecture/ADR-012-masteradmin-platform-provisioning.md).
-Migration: `V51__platform_provisioning.sql`. Code: `com.ebim.tms.iam.provisioning`.
+Migration: `V51__platform_provisioning.sql`. Code: `com.ebim.tms.iam.<layer>.provisioning` and `com.ebim.tms.iam.api.security`.
 
 TMS speaks MasterAdmin's **GENERIC** contract (MasterAdmin `adapter_key = GENERIC`), the suite
 standard. It does not speak EWM's `EWM_V1`.

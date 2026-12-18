@@ -1,8 +1,8 @@
 package com.ebim.tms.integration.application;
 
+import com.ebim.tms.integration.application.port.IntegrationRequestStorePort;
 import com.ebim.tms.integration.domain.IntegrationOperation;
 import com.ebim.tms.integration.domain.IntegrationRequest;
-import com.ebim.tms.integration.infrastructure.IntegrationRequestRepository;
 import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -26,16 +26,16 @@ public class IntegrationInboxService {
 
     private static final Logger log = LoggerFactory.getLogger(IntegrationInboxService.class);
 
-    private final IntegrationRequestRepository requestRepository;
+    private final IntegrationRequestStorePort requestStore;
 
-    public IntegrationInboxService(IntegrationRequestRepository requestRepository) {
-        this.requestRepository = requestRepository;
+    public IntegrationInboxService(IntegrationRequestStorePort requestStore) {
+        this.requestStore = requestStore;
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
     public Optional<IntegrationRequest> findByIdempotencyKey(UUID companyId, UUID integrationClientId,
             IntegrationOperation operation, String idempotencyKey) {
-        return requestRepository.findByCompanyIdAndIntegrationClientIdAndOperationAndIdempotencyKey(
+        return requestStore.findByCompanyIdAndIntegrationClientIdAndOperationAndIdempotencyKey(
                 companyId, integrationClientId, operation.code(), idempotencyKey);
     }
 
@@ -52,7 +52,7 @@ public class IntegrationInboxService {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void record(IntegrationRequest request) {
         try {
-            requestRepository.saveAndFlush(request);
+            requestStore.saveAndFlush(request);
         } catch (DataIntegrityViolationException raced) {
             log.warn("Integration inbox row not written for client {} operation {}: a concurrent delivery with the "
                             + "same idempotency key won the race", request.integrationClientId(), request.operation());

@@ -1,7 +1,7 @@
 package com.ebim.tms.notification.application;
 
+import com.ebim.tms.notification.application.port.NotificationStorePort;
 import com.ebim.tms.notification.domain.Notification;
-import com.ebim.tms.notification.infrastructure.NotificationRepository;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
 import com.ebim.tms.shared.audit.AuditActorProvider;
 import com.ebim.tms.shared.notification.NotificationType;
@@ -13,7 +13,6 @@ import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.JacksonException;
@@ -58,13 +57,13 @@ public class NotificationService {
     /** What the panel opens with when the caller asks for no particular number. */
     public static final int DEFAULT_FEED_SIZE = 20;
 
-    private final NotificationRepository repository;
+    private final NotificationStorePort notificationStore;
     private final AuditActorProvider auditActorProvider;
     private final ObjectMapper objectMapper;
 
-    public NotificationService(NotificationRepository repository, AuditActorProvider auditActorProvider,
+    public NotificationService(NotificationStorePort notificationStore, AuditActorProvider auditActorProvider,
             ObjectMapper objectMapper) {
-        this.repository = repository;
+        this.notificationStore = notificationStore;
         this.auditActorProvider = auditActorProvider;
         this.objectMapper = objectMapper;
     }
@@ -76,9 +75,9 @@ public class NotificationService {
         if (visible.isEmpty()) {
             return new NotificationFeedView(0, List.of());
         }
-        List<Notification> latest = repository.findByCompanyIdAndTypeInOrderByOccurredAtDescCreatedAtDesc(
-                scope.companyId(), visible, PageRequest.of(0, resolveLimit(requestedLimit)));
-        long unread = repository.countByCompanyIdAndTypeInAndReadAtIsNull(scope.companyId(), visible);
+        List<Notification> latest = notificationStore.findByCompanyIdAndTypeInOrderByOccurredAtDescCreatedAtDesc(
+                scope.companyId(), visible, resolveLimit(requestedLimit));
+        long unread = notificationStore.countByCompanyIdAndTypeInAndReadAtIsNull(scope.companyId(), visible);
         return new NotificationFeedView(unread, latest.stream().map(this::toView).toList());
     }
 
@@ -95,7 +94,7 @@ public class NotificationService {
      */
     @Transactional
     public NotificationFeedView markRead(CompanyScope scope, UUID notificationId, Integer requestedLimit) {
-        Notification notification = repository.findByIdAndCompanyId(notificationId, scope.companyId())
+        Notification notification = notificationStore.findByIdAndCompanyId(notificationId, scope.companyId())
                 // Filtered by visibility as well as by tenant. Inside this company the row exists,
                 // but this caller was never entitled to be told about it, and letting them clear it
                 // would let an account act on an alert it cannot see. "Not found" is the honest
@@ -105,7 +104,7 @@ public class NotificationService {
                 .orElseThrow(() -> new ResourceNotFoundException("Alert not found."));
 
         notification.markRead(OffsetDateTime.now(), auditActorProvider.requireAppUserId());
-        repository.save(notification);
+        notificationStore.save(notification);
         return feed(scope, requestedLimit);
     }
 
@@ -120,7 +119,7 @@ public class NotificationService {
     public NotificationFeedView markAllRead(CompanyScope scope, Integer requestedLimit) {
         Set<NotificationType> visible = NotificationType.visibleTo(scope.permissions());
         if (!visible.isEmpty()) {
-            repository.markAllRead(scope.companyId(), visible, OffsetDateTime.now(),
+            notificationStore.markAllRead(scope.companyId(), visible, OffsetDateTime.now(),
                     auditActorProvider.requireAppUserId());
         }
         return feed(scope, requestedLimit);

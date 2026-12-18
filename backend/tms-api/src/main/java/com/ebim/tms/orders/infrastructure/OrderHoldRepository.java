@@ -1,6 +1,6 @@
 package com.ebim.tms.orders.infrastructure;
 
-import com.ebim.tms.orders.domain.HoldType;
+import com.ebim.tms.orders.application.port.OrderHoldStorePort;
 import com.ebim.tms.orders.domain.OrderHold;
 import java.util.Collection;
 import java.util.List;
@@ -44,7 +44,7 @@ public interface OrderHoldRepository extends JpaRepository<OrderHold, UUID> {
              where h.companyId = :companyId and h.orderId in :orderIds
                and h.releasedAt is null and h.blocking = true
             """)
-    List<ActiveBlockingHold> findActiveBlocking(@Param("orderIds") Collection<UUID> orderIds,
+    List<OrderHoldStorePort.ActiveBlockingHold> findActiveBlocking(@Param("orderIds") Collection<UUID> orderIds,
             @Param("companyId") UUID companyId);
 
     @Query("""
@@ -63,10 +63,4 @@ public interface OrderHoldRepository extends JpaRepository<OrderHold, UUID> {
             """)
     List<OrderHold> findActiveWithReasonCode(@Param("orderId") UUID orderId, @Param("reasonCode") String reasonCode,
             @Param("companyId") UUID companyId);
-
-    interface ActiveBlockingHold {
-        UUID getOrderId();
-
-        HoldType getHoldType();
-    }
 }

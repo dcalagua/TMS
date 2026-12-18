@@ -11,11 +11,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.ebim.tms.planning.application.port.PlanningRunStorePort;
+import com.ebim.tms.planning.application.port.TripOrderAssignmentStorePort;
+import com.ebim.tms.planning.application.port.TripStorePort;
 import com.ebim.tms.planning.domain.Trip;
 import com.ebim.tms.planning.domain.TripStatus;
-import com.ebim.tms.planning.infrastructure.PlanningRunRepository;
-import com.ebim.tms.planning.infrastructure.TripOrderAssignmentRepository;
-import com.ebim.tms.planning.infrastructure.TripRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
@@ -70,7 +70,7 @@ class TripDriverAssignmentTest {
     private static final CompanyScope SCOPE = new CompanyScope(COMPANY, "CO-A", "Company A", "America/Lima",
             UUID.randomUUID(), "ORG", "Organization", Set.of());
 
-    private TripRepository tripRepository;
+    private TripStorePort tripRepository;
     private DriverLookupPort driverLookupPort;
     private AuditRecorder auditRecorder;
     private TripService service;
@@ -78,7 +78,7 @@ class TripDriverAssignmentTest {
 
     @BeforeEach
     void setUp() {
-        tripRepository = mock(TripRepository.class);
+        tripRepository = mock(TripStorePort.class);
         driverLookupPort = mock(DriverLookupPort.class);
         auditRecorder = mock(AuditRecorder.class);
         TripViewAssembler assembler = mock(TripViewAssembler.class);
@@ -90,8 +90,8 @@ class TripDriverAssignmentTest {
         events = mock(ShipmentEventPublisher.class);
         OriginShipmentNumberingService numbering = mock(OriginShipmentNumberingService.class);
         when(numbering.nextNumber(any(), any())).thenReturn(java.util.Optional.empty());
-        service = new TripService(tripRepository, mock(PlanningRunRepository.class),
-                mock(TripOrderAssignmentRepository.class), mock(TripAssignmentService.class),
+        service = new TripService(tripRepository, mock(PlanningRunStorePort.class),
+                mock(TripOrderAssignmentStorePort.class), mock(TripAssignmentService.class),
                 mock(OrderPlanningPort.class), mock(VehicleLookupPort.class), driverLookupPort,
                 mock(RouteTemplateLookupPort.class), mock(PlanningCapacityService.class), assembler,
                 events, mock(TripTenderService.class),

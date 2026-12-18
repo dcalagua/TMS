@@ -1,5 +1,6 @@
 package com.ebim.tms.settlement.application;
 
+import com.ebim.tms.settlement.application.port.CostAllocationStorePort;
 import com.ebim.tms.settlement.domain.AllocationCostSource;
 import com.ebim.tms.settlement.domain.AllocationTrigger;
 import com.ebim.tms.settlement.domain.CarrierInvoice;
@@ -7,7 +8,6 @@ import com.ebim.tms.settlement.domain.CarrierInvoiceLine;
 import com.ebim.tms.settlement.domain.CostAllocationLine;
 import com.ebim.tms.settlement.domain.CostAllocationRun;
 import com.ebim.tms.settlement.domain.CostAllocator;
-import com.ebim.tms.settlement.infrastructure.CostAllocationRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
 import com.ebim.tms.shared.audit.AuditAction;
@@ -80,7 +80,7 @@ public class CostAllocationService {
 
     private static final Logger log = LoggerFactory.getLogger(CostAllocationService.class);
 
-    private final CostAllocationRepository repository;
+    private final CostAllocationStorePort allocationStore;
     private final TripSettlementLookupPort tripLookupPort;
     private final TripCostLookupPort tripCostLookupPort;
     private final OrderReferencePort orderReferencePort;
@@ -92,7 +92,7 @@ public class CostAllocationService {
     private final CostAllocationBasis defaultBasis;
     private final TransactionTemplate ownTransaction;
 
-    public CostAllocationService(CostAllocationRepository repository,
+    public CostAllocationService(CostAllocationStorePort allocationStore,
             TripSettlementLookupPort tripLookupPort, TripCostLookupPort tripCostLookupPort,
             OrderReferencePort orderReferencePort, DestinationLookupPort destinationLookupPort,
             RouteTemplateLookupPort routeLookupPort, CompanySettingsPort companySettingsPort,
@@ -101,7 +101,7 @@ public class CostAllocationService {
             PlatformTransactionManager transactionManager) {
         this.ownTransaction = new TransactionTemplate(transactionManager);
         this.ownTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
-        this.repository = repository;
+        this.allocationStore = allocationStore;
         this.tripLookupPort = tripLookupPort;
         this.tripCostLookupPort = tripCostLookupPort;
         this.orderReferencePort = orderReferencePort;
@@ -220,7 +220,7 @@ public class CostAllocationService {
         if (trip.isEmpty() || trip.get().cancelled()) {
             return false;
         }
-        Optional<CostAllocationRun> before = repository.findCurrentForUpdate(scope.companyId(), tripId);
+        Optional<CostAllocationRun> before = allocationStore.findCurrentForUpdate(scope.companyId(), tripId);
         Optional<CostAllocationRun> after = allocate(scope, trip.get(), trigger, null);
         return after.isPresent() && (before.isEmpty() || !before.get().id().equals(after.get().id()));
     }
@@ -234,7 +234,7 @@ public class CostAllocationService {
     Optional<CostAllocationRun> allocate(CompanyScope scope, TripAllocationSource trip, AllocationTrigger trigger,
             UUID actorId) {
         UUID companyId = scope.companyId();
-        Optional<CostAllocationRun> current = repository.findCurrentForUpdate(companyId, trip.tripId());
+        Optional<CostAllocationRun> current = allocationStore.findCurrentForUpdate(companyId, trip.tripId());
         Optional<ResolvedCost> cost = resolveCost(companyId, trip.tripId());
         if (cost.isEmpty()) {
             return Optional.empty();
@@ -278,9 +278,9 @@ public class CostAllocationService {
         }
 
         OffsetDateTime now = OffsetDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
-        current.ifPresent(run -> repository.supersede(companyId, run.id(), now));
+        current.ifPresent(run -> allocationStore.supersede(companyId, run.id(), now));
         int version = Math.max(current.map(CostAllocationRun::version).orElse(0),
-                repository.lastVersion(companyId, trip.tripId())) + 1;
+                allocationStore.lastVersion(companyId, trip.tripId())) + 1;
         String routeLabel = null;
         if (trip.routeId() != null) {
             RouteTemplate route = routeLookupPort.findAllInCompany(Set.of(trip.routeId()), companyId).get(trip.routeId());
@@ -290,7 +290,7 @@ public class CostAllocationService {
                 cost.get().source(), cost.get().currency(), cost.get().amount(), result.allocatedAmount(),
                 trip.loads().size(), result.unallocatedCount(), result.reason(), serviceDate(scope, trip),
                 trip.shipmentNumber(), trip.carrierId(), trip.routeId(), routeLabel, now, actorId, trigger, null);
-        repository.insert(companyId, run, lines);
+        allocationStore.insert(companyId, run, lines);
 
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("version", version);
@@ -314,9 +314,9 @@ public class CostAllocationService {
         if (tripLookupPort.findAllocationSource(tripId, scope.companyId()).isEmpty()) {
             throw new ResourceNotFoundException("Trip not found.");
         }
-        List<CostAllocationRun> versions = repository.findVersions(scope.companyId(), tripId);
+        List<CostAllocationRun> versions = allocationStore.findVersions(scope.companyId(), tripId);
         CostAllocationView.RunView current = versions.stream().filter(CostAllocationRun::current).findFirst()
-                .map(run -> CostAllocationView.RunView.of(run, repository.findLines(scope.companyId(), run.id())))
+                .map(run -> CostAllocationView.RunView.of(run, allocationStore.findLines(scope.companyId(), run.id())))
                 .orElse(null);
         return new CostAllocationView(tripId, current,
                 versions.stream().map(run -> CostAllocationView.RunView.of(run, List.of())).toList());
@@ -325,9 +325,9 @@ public class CostAllocationService {
     /** One version, with its rows: the earlier versions stay readable as they were. */
     @Transactional(readOnly = true)
     public CostAllocationView.RunView version(CompanyScope scope, UUID tripId, int version) {
-        CostAllocationRun run = repository.findVersion(scope.companyId(), tripId, version)
+        CostAllocationRun run = allocationStore.findVersion(scope.companyId(), tripId, version)
                 .orElseThrow(() -> new ResourceNotFoundException("Allocation version not found."));
-        return CostAllocationView.RunView.of(run, repository.findLines(scope.companyId(), run.id()));
+        return CostAllocationView.RunView.of(run, allocationStore.findLines(scope.companyId(), run.id()));
     }
 
     // ------------------------------------------------------------------ helpers
@@ -338,7 +338,7 @@ public class CostAllocationService {
 
     Optional<ResolvedCost> resolveCost(UUID companyId, UUID tripId) {
         TripCostSummary cost = tripCostLookupPort.findCosts(Set.of(tripId), companyId).get(tripId);
-        Map<String, BigDecimal> invoiced = repository.invoicedByCurrency(companyId, tripId);
+        Map<String, BigDecimal> invoiced = allocationStore.invoicedByCurrency(companyId, tripId);
         if (!invoiced.isEmpty()) {
             // The trip cost's currency when the carrier billed in it; otherwise the first, deterministically.
             String currency = cost != null && cost.currency() != null && invoiced.containsKey(cost.currency().trim())
@@ -370,7 +370,7 @@ public class CostAllocationService {
             return false;
         }
         Map<UUID, BigDecimal> before = new HashMap<>();
-        for (CostAllocationLine line : repository.findLines(companyId, current.id())) {
+        for (CostAllocationLine line : allocationStore.findLines(companyId, current.id())) {
             before.put(line.assignmentId(), line.allocatedAmount());
         }
         for (CostAllocator.Allocation allocation : result.allocations()) {

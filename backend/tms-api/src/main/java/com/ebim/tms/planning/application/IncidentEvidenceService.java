@@ -1,11 +1,11 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.port.TripExceptionEvidenceStorePort;
+import com.ebim.tms.planning.application.port.TripExceptionEvidenceStorePort.EvidenceRow;
+import com.ebim.tms.planning.application.port.TripExceptionStorePort;
 import com.ebim.tms.planning.domain.TripException;
 import com.ebim.tms.planning.domain.TripExceptionStatus;
 import com.ebim.tms.planning.domain.TripExceptionType;
-import com.ebim.tms.planning.infrastructure.TripExceptionEvidenceStore;
-import com.ebim.tms.planning.infrastructure.TripExceptionEvidenceStore.EvidenceRow;
-import com.ebim.tms.planning.infrastructure.TripExceptionRepository;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
 import com.ebim.tms.shared.audit.AuditActorProvider;
@@ -41,13 +41,13 @@ public class IncidentEvidenceService {
             String checksumSha256, String originalFilename, OffsetDateTime uploadedAt) {
     }
 
-    private final TripExceptionRepository exceptions;
-    private final TripExceptionEvidenceStore store;
+    private final TripExceptionStorePort exceptions;
+    private final TripExceptionEvidenceStorePort store;
     private final EvidenceStoragePort storage;
     private final VideoEvidenceGate videoGate;
     private final AuditActorProvider actors;
 
-    public IncidentEvidenceService(TripExceptionRepository exceptions, TripExceptionEvidenceStore store,
+    public IncidentEvidenceService(TripExceptionStorePort exceptions, TripExceptionEvidenceStorePort store,
             EvidenceStoragePort storage, VideoEvidenceGate videoGate, AuditActorProvider actors) {
         this.exceptions = exceptions;
         this.store = store;

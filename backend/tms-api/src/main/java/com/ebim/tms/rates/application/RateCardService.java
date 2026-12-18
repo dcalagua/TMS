@@ -1,10 +1,9 @@
 package com.ebim.tms.rates.application;
 
+import com.ebim.tms.rates.application.port.RateCardStorePort;
 import com.ebim.tms.rates.domain.RateCard;
 import com.ebim.tms.rates.domain.RateCardScope;
 import com.ebim.tms.rates.domain.RateComponents;
-import com.ebim.tms.rates.infrastructure.RateCardRepository;
-import com.ebim.tms.rates.infrastructure.RateCardSpecifications;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.PageQuery;
@@ -33,10 +32,6 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -64,7 +59,7 @@ public class RateCardService {
     private static final Set<String> SORTABLE_PROPERTIES =
             Set.of("code", "name", "currency", "validFrom", "validTo", "active", "createdAt", "updatedAt");
 
-    private final RateCardRepository rateCardRepository;
+    private final RateCardStorePort rateCardStore;
     private final CarrierLookupPort carrierLookupPort;
     private final OriginLookupPort originLookupPort;
     private final DestinationLookupPort destinationLookupPort;
@@ -73,12 +68,12 @@ public class RateCardService {
     private final AuditActorProvider auditActorProvider;
     private final AuditRecorder auditRecorder;
 
-    public RateCardService(RateCardRepository rateCardRepository, CarrierLookupPort carrierLookupPort,
+    public RateCardService(RateCardStorePort rateCardStore, CarrierLookupPort carrierLookupPort,
             OriginLookupPort originLookupPort,
             DestinationLookupPort destinationLookupPort, RouteTemplateLookupPort routeTemplateLookupPort,
             VehicleTypeLookupPort vehicleTypeLookupPort, AuditActorProvider auditActorProvider,
             AuditRecorder auditRecorder) {
-        this.rateCardRepository = rateCardRepository;
+        this.rateCardStore = rateCardStore;
         this.carrierLookupPort = carrierLookupPort;
         this.originLookupPort = originLookupPort;
         this.destinationLookupPort = destinationLookupPort;
@@ -90,12 +85,10 @@ public class RateCardService {
 
     @Transactional(readOnly = true)
     public PageResponse<RateCardView> list(CompanyScope scope, RateCardFilter filter, PageQuery pageQuery) {
-        var specification = RateCardSpecifications.matching(scope.companyId(), filter.code(), filter.name(),
-                filter.carrierId(), filter.scope(), filter.vehicleTypeId(), filter.currency(), filter.onDate(),
-                filter.active());
-        Page<RateCard> page = rateCardRepository.findAll(specification, toPageable(pageQuery));
-        List<RateCardView> content = toViews(page.getContent(), scope.companyId());
-        return new PageResponse<>(content, pageQuery.pageNumber(), pageQuery.pageSize(), page.getTotalElements());
+        PageResponse<RateCard> page = rateCardStore.findPage(scope.companyId(), filter, order(pageQuery),
+                pageQuery.pageNumber(), pageQuery.pageSize());
+        List<RateCardView> content = toViews(page.content(), scope.companyId());
+        return new PageResponse<>(content, page.page(), page.size(), page.totalElements());
     }
 
     @Transactional(readOnly = true)
@@ -112,7 +105,7 @@ public class RateCardService {
         RateComponents components = requireComponents(request);
         requireActiveCarrier(scope, request.carrierId());
         requireActiveVehicleType(scope, request.vehicleTypeId());
-        if (rateCardRepository.existsByCompanyIdAndCode(scope.companyId(), code)) {
+        if (rateCardStore.existsByCompanyIdAndCode(scope.companyId(), code)) {
             throw duplicateCode(code);
         }
         requireNoOverlap(scope, request, target, null);
@@ -142,7 +135,7 @@ public class RateCardService {
             throw new ConflictException("A rate card cannot be moved to another carrier. Create a new card instead.");
         }
         requireActiveVehicleType(scope, request.vehicleTypeId());
-        if (rateCardRepository.existsByCompanyIdAndCodeAndIdNot(scope.companyId(), code, id)) {
+        if (rateCardStore.existsByCompanyIdAndCodeAndIdNot(scope.companyId(), code, id)) {
             throw duplicateCode(code);
         }
         requireNoOverlap(scope, request, target, id);
@@ -168,7 +161,7 @@ public class RateCardService {
         RateCard card = find(scope, id);
         requireNoOverlapWith(scope, card);
         card.activate(auditActorProvider.requireAppUserId());
-        RateCard saved = rateCardRepository.saveAndFlush(card);
+        RateCard saved = rateCardStore.saveAndFlush(card);
         auditRecorder.record(scope, AuditAggregateType.RATE_CARD, saved.id(), AuditAction.ACTIVATE,
                 Map.of("code", saved.code()));
         return toViews(List.of(saved), scope.companyId()).getFirst();
@@ -183,14 +176,14 @@ public class RateCardService {
     public RateCardView deactivate(CompanyScope scope, UUID id) {
         RateCard card = find(scope, id);
         card.deactivate(auditActorProvider.requireAppUserId());
-        RateCard saved = rateCardRepository.saveAndFlush(card);
+        RateCard saved = rateCardStore.saveAndFlush(card);
         auditRecorder.record(scope, AuditAggregateType.RATE_CARD, saved.id(), AuditAction.DEACTIVATE,
                 Map.of("code", saved.code()));
         return toViews(List.of(saved), scope.companyId()).getFirst();
     }
 
     RateCard find(CompanyScope scope, UUID id) {
-        return rateCardRepository.findByIdAndCompanyId(id, scope.companyId())
+        return rateCardStore.findByIdAndCompanyId(id, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Rate card not found."));
     }
 
@@ -379,7 +372,7 @@ public class RateCardService {
      */
     private void findOverlapping(CompanyScope scope, UUID carrierId, RateCardScope cardScope, UUID originId,
             UUID routeId, UUID vehicleTypeId, LocalDate validFrom, LocalDate validTo, UUID exceptId) {
-        rateCardRepository.findByCompanyIdAndCarrierIdAndActiveTrue(scope.companyId(), carrierId).stream()
+        rateCardStore.findByCompanyIdAndCarrierIdAndActiveTrue(scope.companyId(), carrierId).stream()
                 // exceptId is null on create, when there is nothing to exclude. Written this way
                 // round rather than !existing.id().equals(exceptId) so that a card whose id has
                 // not been assigned yet is still compared instead of raising.
@@ -396,7 +389,7 @@ public class RateCardService {
 
     private RateCard saveOrConflict(RateCard card, String code) {
         try {
-            return rateCardRepository.saveAndFlush(card);
+            return rateCardStore.saveAndFlush(card);
         } catch (DataIntegrityViolationException raced) {
             // Either uq_rate_card_company_code or uq_rate_card_active_agreement: both mean somebody
             // else entered the same agreement between this transaction's check and its write.
@@ -429,15 +422,10 @@ public class RateCardService {
         return value.trim().toUpperCase(Locale.ROOT);
     }
 
-    private static Pageable toPageable(PageQuery pageQuery) {
+    /** The requested order, from the sortable properties only; by code when none was asked for. */
+    private static List<PageQuery.SortTerm> order(PageQuery pageQuery) {
         List<PageQuery.SortTerm> terms = pageQuery.sortTerms(SORTABLE_PROPERTIES);
-        Sort sort = terms.isEmpty()
-                ? Sort.by(Sort.Direction.ASC, "code")
-                : Sort.by(terms.stream()
-                        .map(term -> new Sort.Order(
-                                term.descending() ? Sort.Direction.DESC : Sort.Direction.ASC, term.property()))
-                        .toList());
-        return PageRequest.of(pageQuery.pageNumber(), pageQuery.pageSize(), sort);
+        return terms.isEmpty() ? List.of(new PageQuery.SortTerm("code", false)) : terms;
     }
 
     /** The scope's resolved target: exactly one of the two is non-null, or neither for {@code CARRIER}. */

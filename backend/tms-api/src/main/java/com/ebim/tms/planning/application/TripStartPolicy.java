@@ -1,6 +1,6 @@
 package com.ebim.tms.planning.application;
 
-import com.ebim.tms.planning.infrastructure.TripLoadCheckStore;
+import com.ebim.tms.planning.application.port.TripLoadCheckStorePort;
 import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.settings.CompanySettingsPort;
 import com.ebim.tms.shared.settings.DispatchConfirmationMode;
@@ -37,10 +37,10 @@ public class TripStartPolicy {
 
     private final CompanySettingsPort companySettings;
     private final DriverAppSettingsPort driverApp;
-    private final TripLoadCheckStore loadChecks;
+    private final TripLoadCheckStorePort loadChecks;
 
     public TripStartPolicy(CompanySettingsPort companySettings, DriverAppSettingsPort driverApp,
-            TripLoadCheckStore loadChecks) {
+            TripLoadCheckStorePort loadChecks) {
         this.companySettings = companySettings;
         this.driverApp = driverApp;
         this.loadChecks = loadChecks;

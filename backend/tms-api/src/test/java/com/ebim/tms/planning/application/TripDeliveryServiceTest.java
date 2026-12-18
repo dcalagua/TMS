@@ -11,6 +11,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.ebim.tms.planning.application.port.OrderDeliveryLineQueriesPort.DeliveryLineWrite;
+import com.ebim.tms.planning.application.port.OrderDeliveryLineQueriesPort;
+import com.ebim.tms.planning.application.port.OrderDeliveryStorePort;
+import com.ebim.tms.planning.application.port.TripOrderAssignmentStorePort;
+import com.ebim.tms.planning.application.port.TripStorePort;
 import com.ebim.tms.planning.domain.AssignmentStatus;
 import com.ebim.tms.planning.domain.DeliveryResult;
 import com.ebim.tms.planning.domain.OrderDelivery;
@@ -21,20 +26,15 @@ import com.ebim.tms.planning.domain.Trip;
 import com.ebim.tms.planning.domain.TripOrderAssignment;
 import com.ebim.tms.planning.domain.TripStatus;
 import com.ebim.tms.planning.domain.TripStop;
-import com.ebim.tms.planning.infrastructure.OrderDeliveryLineQueries;
-import com.ebim.tms.planning.infrastructure.OrderDeliveryLineQueries.DeliveryLineWrite;
-import com.ebim.tms.planning.infrastructure.OrderDeliveryRepository;
-import com.ebim.tms.planning.infrastructure.TripOrderAssignmentRepository;
-import com.ebim.tms.planning.infrastructure.TripRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
 import com.ebim.tms.shared.audit.AuditActor;
 import com.ebim.tms.shared.audit.AuditActorProvider;
+import com.ebim.tms.shared.reference.OrderAmounts;
 import com.ebim.tms.shared.reference.OrderLineReference;
 import com.ebim.tms.shared.reference.OrderPlanningPort;
 import com.ebim.tms.shared.reference.OrderReferencePort;
-import com.ebim.tms.shared.reference.OrderAmounts;
 import com.ebim.tms.shared.reference.PlannableOrder;
 import com.ebim.tms.shared.security.CompanyScope;
 import java.math.BigDecimal;
@@ -77,23 +77,23 @@ class TripDeliveryServiceTest {
     private static final CompanyScope SCOPE = new CompanyScope(COMPANY, "CO-A", "Company A", "America/Lima",
             UUID.randomUUID(), "ORG", "Organization", Set.of());
 
-    private TripRepository tripRepository;
-    private OrderDeliveryRepository deliveryRepository;
-    private TripOrderAssignmentRepository assignmentRepository;
+    private TripStorePort tripRepository;
+    private OrderDeliveryStorePort deliveryRepository;
+    private TripOrderAssignmentStorePort assignmentRepository;
     private OrderPlanningPort orderPlanningPort;
     private ShipmentEventPublisher eventPublisher;
     private OrderExecutionPropagator orderExecution;
     private OrderReferencePort orderReferencePort;
-    private OrderDeliveryLineQueries deliveryLines;
+    private OrderDeliveryLineQueriesPort deliveryLines;
     private TripDeliveryService service;
     private Trip trip;
     private TripStop stop;
 
     @BeforeEach
     void setUp() {
-        tripRepository = mock(TripRepository.class);
-        deliveryRepository = mock(OrderDeliveryRepository.class);
-        assignmentRepository = mock(TripOrderAssignmentRepository.class);
+        tripRepository = mock(TripStorePort.class);
+        deliveryRepository = mock(OrderDeliveryStorePort.class);
+        assignmentRepository = mock(TripOrderAssignmentStorePort.class);
         orderPlanningPort = mock(OrderPlanningPort.class);
         eventPublisher = mock(ShipmentEventPublisher.class);
         TripViewAssembler assembler = mock(TripViewAssembler.class);
@@ -103,7 +103,7 @@ class TripDeliveryServiceTest {
 
         orderExecution = mock(OrderExecutionPropagator.class);
         orderReferencePort = mock(OrderReferencePort.class);
-        deliveryLines = mock(OrderDeliveryLineQueries.class);
+        deliveryLines = mock(OrderDeliveryLineQueriesPort.class);
         service = new TripDeliveryService(tripRepository, deliveryRepository, assignmentRepository,
                 orderPlanningPort, eventPublisher, mock(TripAlertPublisher.class), assembler, orderExecution,
                 actors, orderReferencePort, deliveryLines);

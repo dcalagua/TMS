@@ -14,15 +14,15 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.ebim.tms.planning.application.port.TransportEventStorePort;
+import com.ebim.tms.planning.application.port.TripExceptionStorePort;
+import com.ebim.tms.planning.application.port.TripStorePort;
 import com.ebim.tms.planning.domain.TransportEventType;
 import com.ebim.tms.planning.domain.Trip;
 import com.ebim.tms.planning.domain.TripException;
 import com.ebim.tms.planning.domain.TripExceptionStatus;
 import com.ebim.tms.planning.domain.TripExceptionType;
 import com.ebim.tms.planning.domain.TripStop;
-import com.ebim.tms.planning.infrastructure.TransportEventRepository;
-import com.ebim.tms.planning.infrastructure.TripExceptionRepository;
-import com.ebim.tms.planning.infrastructure.TripRepository;
 import com.ebim.tms.shared.audit.AuditActorProvider;
 import com.ebim.tms.shared.security.CompanyScope;
 import java.time.OffsetDateTime;
@@ -64,8 +64,8 @@ class TripExceptionServiceTest {
     private static final CompanyScope SCOPE = new CompanyScope(COMPANY, "CO-A", "Company A", "America/Lima",
             UUID.randomUUID(), "ORG", "Organization", Set.of());
 
-    private TripRepository tripRepository;
-    private TripExceptionRepository exceptionRepository;
+    private TripStorePort tripRepository;
+    private TripExceptionStorePort exceptionRepository;
     private TransportEventRecorder transportEvents;
     private TripAlertPublisher alerts;
     private TripExceptionService service;
@@ -74,8 +74,8 @@ class TripExceptionServiceTest {
 
     @BeforeEach
     void setUp() {
-        tripRepository = mock(TripRepository.class);
-        exceptionRepository = mock(TripExceptionRepository.class);
+        tripRepository = mock(TripStorePort.class);
+        exceptionRepository = mock(TripExceptionStorePort.class);
         transportEvents = mock(TransportEventRecorder.class);
         alerts = mock(TripAlertPublisher.class);
         TripViewAssembler assembler = mock(TripViewAssembler.class);
@@ -83,7 +83,7 @@ class TripExceptionServiceTest {
         when(actors.requireAppUserId()).thenReturn(ACTOR);
 
         service = new TripExceptionService(tripRepository, exceptionRepository,
-                mock(TransportEventRepository.class), transportEvents, alerts, assembler, actors);
+                mock(TransportEventStorePort.class), transportEvents, alerts, assembler, actors);
 
         stop = mock(TripStop.class);
         when(stop.id()).thenReturn(STOP_ID);

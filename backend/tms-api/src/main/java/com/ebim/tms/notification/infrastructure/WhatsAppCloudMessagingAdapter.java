@@ -1,7 +1,7 @@
 package com.ebim.tms.notification.infrastructure;
 
-import com.ebim.tms.notification.application.CustomerMessagingPort;
 import com.ebim.tms.notification.application.CustomerNotificationProperties;
+import com.ebim.tms.notification.application.port.CustomerMessagingPort;
 import com.ebim.tms.notification.domain.MessageChannel;
 import java.io.IOException;
 import java.net.URI;

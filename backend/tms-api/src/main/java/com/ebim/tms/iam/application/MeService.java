@@ -1,11 +1,11 @@
 package com.ebim.tms.iam.application;
 
-import com.ebim.tms.iam.lifecycle.application.TenantLifecycleService;
+import com.ebim.tms.iam.application.lifecycle.TenantLifecycleService;
 import com.ebim.tms.shared.reference.CarrierLookupPort;
 import com.ebim.tms.shared.reference.DriverLookupPort;
 import com.ebim.tms.shared.security.CompanyScope;
-import com.ebim.tms.shared.settings.CompanySettingsPort;
 import com.ebim.tms.shared.security.TmsPrincipal;
+import com.ebim.tms.shared.settings.CompanySettingsPort;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -29,7 +29,7 @@ public class MeService {
 
     /** Optional: the label is a convenience, and a context without fleet still answers {@code /me}. */
     private final ObjectProvider<CarrierLookupPort> carriers;
-    /** Optional too: a context without iam.lifecycle reports every organization ACTIVE. */
+    /** Optional too: a context without {@code iam.<layer>.lifecycle} reports every organization ACTIVE. */
     private final ObjectProvider<TenantLifecycleService> lifecycle;
 
     /** Optional too: the default country is a form default, and without it {@code /me} answers {@code PE}. */

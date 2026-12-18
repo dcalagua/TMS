@@ -1,13 +1,13 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.port.DocumentDeliveryQueriesPort;
+import com.ebim.tms.planning.application.port.PlanningRunStorePort;
+import com.ebim.tms.planning.application.port.ShipmentTrackingQueriesPort;
+import com.ebim.tms.planning.application.port.ShipmentTrackingQueriesPort.Row;
+import com.ebim.tms.planning.application.port.ShipmentTrackingQueriesPort.Stop;
+import com.ebim.tms.planning.application.port.ShipmentTrackingQueriesPort.Totals;
+import com.ebim.tms.planning.application.port.ShipmentTrackingQueriesPort.TrackedDocument;
 import com.ebim.tms.planning.domain.PlanningRun;
-import com.ebim.tms.planning.infrastructure.DocumentDeliveryQueries;
-import com.ebim.tms.planning.infrastructure.PlanningRunRepository;
-import com.ebim.tms.planning.infrastructure.ShipmentTrackingQueries;
-import com.ebim.tms.planning.infrastructure.ShipmentTrackingQueries.Row;
-import com.ebim.tms.planning.infrastructure.ShipmentTrackingQueries.Stop;
-import com.ebim.tms.planning.infrastructure.ShipmentTrackingQueries.TrackedDocument;
-import com.ebim.tms.planning.infrastructure.ShipmentTrackingQueries.Totals;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.PageQuery;
 import com.ebim.tms.shared.api.PageResponse;
@@ -47,10 +47,10 @@ public class ShipmentTrackingService {
 
     static final long MAX_RANGE_DAYS = 31;
 
-    private final ShipmentTrackingQueries queries;
-    private final DocumentDeliveryQueries documentQueries;
+    private final ShipmentTrackingQueriesPort queries;
+    private final DocumentDeliveryQueriesPort documentQueries;
     private final DocumentDeliveryViews views;
-    private final PlanningRunRepository planningRuns;
+    private final PlanningRunStorePort planningRuns;
     private final OriginLookupPort origins;
     private final DestinationLookupPort destinations;
     private final OrderPlanningPort orders;
@@ -58,8 +58,8 @@ public class ShipmentTrackingService {
     private final DriverLookupPort drivers;
 
     @SuppressWarnings("java:S107")
-    public ShipmentTrackingService(ShipmentTrackingQueries queries, DocumentDeliveryQueries documentQueries,
-            DocumentDeliveryViews views, PlanningRunRepository planningRuns, OriginLookupPort origins,
+    public ShipmentTrackingService(ShipmentTrackingQueriesPort queries, DocumentDeliveryQueriesPort documentQueries,
+            DocumentDeliveryViews views, PlanningRunStorePort planningRuns, OriginLookupPort origins,
             DestinationLookupPort destinations, OrderPlanningPort orders, VehicleLookupPort vehicles,
             DriverLookupPort drivers) {
         this.queries = queries;
@@ -76,7 +76,7 @@ public class ShipmentTrackingService {
     @Transactional(readOnly = true)
     public PageResponse<ShipmentTrackingRowView> list(CompanyScope scope, ShipmentTrackingFilter filter,
             PageQuery pageQuery) {
-        ShipmentTrackingQueries.Filter resolved = resolve(scope, filter);
+        ShipmentTrackingQueriesPort.Filter resolved = resolve(scope, filter);
         List<Row> rows = queries.page(resolved, pageQuery.pageSize(), pageQuery.offset());
         return PageResponse.of(assemble(scope, rows), pageQuery, queries.count(resolved));
     }
@@ -180,7 +180,7 @@ public class ShipmentTrackingService {
         return result;
     }
 
-    private static ShipmentTrackingQueries.Filter resolve(CompanyScope scope, ShipmentTrackingFilter filter) {
+    private static ShipmentTrackingQueriesPort.Filter resolve(CompanyScope scope, ShipmentTrackingFilter filter) {
         ZoneId zone = scope.zoneId();
         LocalDate from = filter == null ? null : filter.dateFrom();
         LocalDate to = filter == null ? null : filter.dateTo();
@@ -198,7 +198,7 @@ public class ShipmentTrackingService {
         if (ChronoUnit.DAYS.between(from, to) > MAX_RANGE_DAYS) {
             throw new InvalidRequestException("The date range may span at most " + MAX_RANGE_DAYS + " days.");
         }
-        return new ShipmentTrackingQueries.Filter(scope.companyId(), from.atStartOfDay(zone).toOffsetDateTime(),
+        return new ShipmentTrackingQueriesPort.Filter(scope.companyId(), from.atStartOfDay(zone).toOffsetDateTime(),
                 to.plusDays(1).atStartOfDay(zone).toOffsetDateTime(), filter == null ? null : filter.carrierId(),
                 filter == null ? null : filter.status(), filter == null ? null : filter.documents(),
                 filter == null ? null : DocumentDeliveryMonitorService.searchPattern(filter.q()));

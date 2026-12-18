@@ -1,6 +1,6 @@
 package com.ebim.tms.iam.application;
 
-import com.ebim.tms.iam.lifecycle.application.TenantLifecycleService;
+import com.ebim.tms.iam.application.lifecycle.TenantLifecycleService;
 import com.ebim.tms.shared.reference.CarrierLookupPort;
 import com.ebim.tms.shared.reference.DriverLookupPort;
 import com.ebim.tms.shared.security.CompanyScope;

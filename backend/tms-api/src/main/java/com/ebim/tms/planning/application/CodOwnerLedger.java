@@ -1,6 +1,6 @@
 package com.ebim.tms.planning.application;
 
-import com.ebim.tms.planning.infrastructure.CodCollectionStore;
+import com.ebim.tms.planning.application.port.CodCollectionStorePort;
 import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.security.SystemJobAuthentication;
 import java.math.BigDecimal;
@@ -40,10 +40,10 @@ public class CodOwnerLedger {
     /** The label the owner-level read runs under (a machine context with no permission). */
     static final String LABEL = "cod-owner-ledger";
 
-    private final CodCollectionStore store;
+    private final CodCollectionStorePort store;
     private final TransactionTemplate officeRead;
 
-    public CodOwnerLedger(CodCollectionStore store, ObjectProvider<PlatformTransactionManager> transactionManager) {
+    public CodOwnerLedger(CodCollectionStorePort store, ObjectProvider<PlatformTransactionManager> transactionManager) {
         this.store = store;
         PlatformTransactionManager manager = transactionManager.getIfAvailable();
         if (manager == null) {

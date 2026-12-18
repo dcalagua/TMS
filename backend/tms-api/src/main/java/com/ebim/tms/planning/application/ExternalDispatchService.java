@@ -2,6 +2,13 @@ package com.ebim.tms.planning.application;
 
 import com.ebim.tms.planning.application.DispatchReconciler.Code;
 import com.ebim.tms.planning.application.DispatchReconciler.Discrepancy;
+import com.ebim.tms.planning.application.port.ExternalDispatchOrderStorePort;
+import com.ebim.tms.planning.application.port.ExternalDispatchStorePort;
+import com.ebim.tms.planning.application.port.PlanningRunStorePort;
+import com.ebim.tms.planning.application.port.TripOrderAssignmentStorePort;
+import com.ebim.tms.planning.application.port.TripStorePort;
+import com.ebim.tms.planning.application.port.WarehouseMilestoneStorePort;
+import com.ebim.tms.planning.domain.AssignmentStatus;
 import com.ebim.tms.planning.domain.DispatchVerificationStatus;
 import com.ebim.tms.planning.domain.ExternalDispatch;
 import com.ebim.tms.planning.domain.ExternalDispatchOrder;
@@ -12,16 +19,9 @@ import com.ebim.tms.planning.domain.Trip;
 import com.ebim.tms.planning.domain.TripOrderAssignment;
 import com.ebim.tms.planning.domain.TripStatus;
 import com.ebim.tms.planning.domain.WarehouseMilestone;
-import com.ebim.tms.planning.infrastructure.ExternalDispatchOrderRepository;
-import com.ebim.tms.planning.infrastructure.ExternalDispatchRepository;
-import com.ebim.tms.planning.infrastructure.PlanningRunRepository;
-import com.ebim.tms.planning.infrastructure.TripOrderAssignmentRepository;
-import com.ebim.tms.planning.infrastructure.TripRepository;
-import com.ebim.tms.planning.infrastructure.WarehouseMilestoneRepository;
-import com.ebim.tms.planning.domain.AssignmentStatus;
 import com.ebim.tms.shared.api.ConflictException;
-import com.ebim.tms.shared.api.ProblemTimes;
 import com.ebim.tms.shared.api.InvalidRequestException;
+import com.ebim.tms.shared.api.ProblemTimes;
 import com.ebim.tms.shared.geometry.LoadGeometryCalculator;
 import com.ebim.tms.shared.reference.CarrierLookupPort;
 import com.ebim.tms.shared.reference.DispatchConfirmationCommand;
@@ -82,12 +82,12 @@ public class ExternalDispatchService implements WarehouseExecutionPort {
     /** The same future tolerance a person's recorded time gets (TripExecutionService). */
     private static final Duration CLOCK_SKEW_TOLERANCE = Duration.ofMinutes(5);
 
-    private final ExternalDispatchRepository dispatches;
-    private final ExternalDispatchOrderRepository dispatchOrders;
-    private final WarehouseMilestoneRepository milestones;
-    private final TripRepository tripRepository;
-    private final PlanningRunRepository planningRunRepository;
-    private final TripOrderAssignmentRepository assignmentRepository;
+    private final ExternalDispatchStorePort dispatches;
+    private final ExternalDispatchOrderStorePort dispatchOrders;
+    private final WarehouseMilestoneStorePort milestones;
+    private final TripStorePort tripStore;
+    private final PlanningRunStorePort planningRunStore;
+    private final TripOrderAssignmentStorePort assignmentStore;
     private final TripExecutionService tripExecution;
     private final TripTenderService tenders;
     private final DispatchReadiness readiness;
@@ -107,10 +107,10 @@ public class ExternalDispatchService implements WarehouseExecutionPort {
     private final DriverPushTrigger driverPush;
 
     @SuppressWarnings("java:S107")
-    public ExternalDispatchService(ExternalDispatchRepository dispatches, ExternalDispatchOrderRepository dispatchOrders,
-            WarehouseMilestoneRepository milestones, TripRepository tripRepository,
-            PlanningRunRepository planningRunRepository,
-            TripOrderAssignmentRepository assignmentRepository, TripExecutionService tripExecution,
+    public ExternalDispatchService(ExternalDispatchStorePort dispatches, ExternalDispatchOrderStorePort dispatchOrders,
+            WarehouseMilestoneStorePort milestones, TripStorePort tripStore,
+            PlanningRunStorePort planningRunStore,
+            TripOrderAssignmentStorePort assignmentStore, TripExecutionService tripExecution,
             TripTenderService tenders, DispatchReadiness readiness, TransportEventRecorder transportEvents,
             CompanySettingsPort companySettings, OrderPlanningPort orderPlanningPort,
             OrderReferencePort orderReferencePort, CarrierLookupPort carrierLookupPort,
@@ -121,9 +121,9 @@ public class ExternalDispatchService implements WarehouseExecutionPort {
         this.dispatches = dispatches;
         this.dispatchOrders = dispatchOrders;
         this.milestones = milestones;
-        this.tripRepository = tripRepository;
-        this.planningRunRepository = planningRunRepository;
-        this.assignmentRepository = assignmentRepository;
+        this.tripStore = tripStore;
+        this.planningRunStore = planningRunStore;
+        this.assignmentStore = assignmentStore;
         this.tripExecution = tripExecution;
         this.tenders = tenders;
         this.readiness = readiness;
@@ -255,7 +255,7 @@ public class ExternalDispatchService implements WarehouseExecutionPort {
 
     private DispatchReconciler.Plan planOf(CompanyScope scope, Trip trip, Optional<ExternalDispatch> current) {
         List<TripOrderAssignment> active =
-                assignmentRepository.findByTripIdAndStatusOrderByAssignedAtAsc(trip.id(), AssignmentStatus.ACTIVE);
+                assignmentStore.findByTripIdAndStatusOrderByAssignedAtAsc(trip.id(), AssignmentStatus.ACTIVE);
         Set<UUID> orderIds = active.stream().map(TripOrderAssignment::orderId).collect(Collectors.toSet());
         Map<UUID, PlannableOrder> orders = orderPlanningPort.findAllInCompany(orderIds, scope.companyId());
         Map<UUID, List<OrderLineSnapshot>> lines = orderReferencePort.linesOf(orderIds, scope.companyId());
@@ -331,7 +331,7 @@ public class ExternalDispatchService implements WarehouseExecutionPort {
     }
 
     private UUID originOf(CompanyScope scope, Trip trip) {
-        return planningRunRepository.findByIdAndCompanyId(trip.planningRunId(), scope.companyId())
+        return planningRunStore.findByIdAndCompanyId(trip.planningRunId(), scope.companyId())
                 .map(PlanningRun::originId)
                 .orElse(null);
     }
@@ -415,7 +415,7 @@ public class ExternalDispatchService implements WarehouseExecutionPort {
                 command.eventId())) {
             return "DUPLICATE";
         }
-        Optional<Trip> trip = tripRepository.findByShipmentNumberAndCompanyId(command.transportReference(),
+        Optional<Trip> trip = tripStore.findByShipmentNumberAndCompanyId(command.transportReference(),
                 scope.companyId());
         try {
             milestones.saveAndFlush(new WarehouseMilestone(scope.companyId(), command.integrationClientId(),
@@ -457,7 +457,7 @@ public class ExternalDispatchService implements WarehouseExecutionPort {
     // -----------------------------------------------------------------------------------------
 
     private Optional<Trip> lockedTrip(CompanyScope scope, String shipmentNumber) {
-        return tripRepository.findByShipmentNumberAndCompanyIdForUpdate(shipmentNumber, scope.companyId());
+        return tripStore.findByShipmentNumberAndCompanyIdForUpdate(shipmentNumber, scope.companyId());
     }
 
     private void requireNotInTheFuture(OffsetDateTime actualDispatchAt) {

@@ -5,13 +5,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.ebim.tms.integration.api.security.IntegrationSecurityConfig;
 import com.ebim.tms.integration.application.IntegrationAuthenticationService;
 import com.ebim.tms.integration.application.IntegrationShipmentService;
+import com.ebim.tms.integration.application.port.IntegrationClientStorePort;
 import com.ebim.tms.integration.domain.IntegrationClient;
 import com.ebim.tms.integration.domain.IntegrationScope;
 import com.ebim.tms.integration.domain.IntegrationSecrets;
-import com.ebim.tms.integration.infrastructure.IntegrationClientRepository;
-import com.ebim.tms.integration.security.IntegrationSecurityConfig;
 import com.ebim.tms.shared.api.ApiExceptionHandler;
 import com.ebim.tms.shared.api.ApiExceptionResponder;
 import com.ebim.tms.shared.api.PageQuery;
@@ -304,7 +304,7 @@ class IntegrationShipmentApiTest {
         }
 
         @Bean
-        IntegrationClientRepository integrationClientRepository(StubClients clients) {
+        IntegrationClientStorePort integrationClientRepository(StubClients clients) {
             return clients.clientRepository();
         }
 
@@ -351,8 +351,8 @@ class IntegrationShipmentApiTest {
             }
         }
 
-        IntegrationClientRepository clientRepository() {
-            return newProxy(IntegrationClientRepository.class, (proxy, method, args) -> {
+        IntegrationClientStorePort clientRepository() {
+            return newProxy(IntegrationClientStorePort.class, (proxy, method, args) -> {
                 if ("findByClientId".equals(method.getName())) {
                     return Optional.ofNullable(byClientId.get((String) args[0]));
                 }

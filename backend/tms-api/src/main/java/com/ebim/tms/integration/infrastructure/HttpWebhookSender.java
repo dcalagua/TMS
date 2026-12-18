@@ -2,7 +2,7 @@ package com.ebim.tms.integration.infrastructure;
 
 import com.ebim.tms.integration.application.WebhookProperties;
 import com.ebim.tms.integration.application.WebhookSendResult;
-import com.ebim.tms.integration.application.WebhookSender;
+import com.ebim.tms.integration.application.port.WebhookSender;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;

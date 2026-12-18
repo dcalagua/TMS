@@ -4,11 +4,11 @@ import com.ebim.tms.planning.application.EnRoutePlanner.StopState;
 import com.ebim.tms.planning.application.SequenceOptimizationView.Place;
 import com.ebim.tms.planning.application.SequenceOptimizationView.Plan;
 import com.ebim.tms.planning.application.UrgentInsertionPlanner.Insertion;
+import com.ebim.tms.planning.application.port.PlanningRunStorePort;
+import com.ebim.tms.planning.application.port.TripStorePort;
 import com.ebim.tms.planning.domain.PlanningRun;
 import com.ebim.tms.planning.domain.Trip;
 import com.ebim.tms.planning.domain.TripStatus;
-import com.ebim.tms.planning.infrastructure.PlanningRunRepository;
-import com.ebim.tms.planning.infrastructure.TripRepository;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
 import com.ebim.tms.shared.reference.DestinationLookupPort;
@@ -44,7 +44,6 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -80,8 +79,8 @@ public class UrgentInsertionService {
     private static final DateTimeFormatter HOUR = DateTimeFormatter.ofPattern("HH:mm");
     private static final int MAX_TRIPS_OF_A_DAY = 1000;
 
-    private final TripRepository tripRepository;
-    private final PlanningRunRepository planningRunRepository;
+    private final TripStorePort tripStore;
+    private final PlanningRunStorePort planningRunStore;
     private final OrderPlanningPort orderPlanningPort;
     private final DestinationLookupPort destinationLookupPort;
     private final VehicleLookupPort vehicleLookupPort;
@@ -96,14 +95,14 @@ public class UrgentInsertionService {
     private final MeterRegistry meterRegistry;
 
     @SuppressWarnings("java:S107")
-    public UrgentInsertionService(TripRepository tripRepository, PlanningRunRepository planningRunRepository,
+    public UrgentInsertionService(TripStorePort tripStore, PlanningRunStorePort planningRunStore,
             OrderPlanningPort orderPlanningPort, DestinationLookupPort destinationLookupPort,
             VehicleLookupPort vehicleLookupPort, LatestPositionPort positions, TripAssignmentService assignments,
             RouteFrameLoader frames, TripService tripService, StopEtaService stopEtaService,
             TripMessageService messages, ObjectProvider<CustomerNoticeTrigger> customerNotices,
             DynamicPlanningProperties properties, MeterRegistry meterRegistry) {
-        this.tripRepository = tripRepository;
-        this.planningRunRepository = planningRunRepository;
+        this.tripStore = tripStore;
+        this.planningRunStore = planningRunStore;
         this.orderPlanningPort = orderPlanningPort;
         this.destinationLookupPort = destinationLookupPort;
         this.vehicleLookupPort = vehicleLookupPort;
@@ -157,7 +156,7 @@ public class UrgentInsertionService {
      */
     @Transactional
     public TripDetailView apply(CompanyScope scope, UUID orderId, InsertionApplyRequest request) {
-        Trip trip = tripRepository.findByIdAndCompanyId(request.tripId(), scope.companyId())
+        Trip trip = tripStore.findByIdAndCompanyId(request.tripId(), scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Trip not found."));
         PlannableOrder order = orderPlanningPort.findAssignable(orderId, scope.companyId())
                 .orElseThrow(() -> new InvalidRequestException(
@@ -187,7 +186,7 @@ public class UrgentInsertionService {
             OffsetDateTime now = frames.now();
             List<UUID> pendingOrder = chosen.after().destinationIds();
             EnRouteOptimizationService.restamp(saved, frame, pendingOrder, fixedCount + 1, now);
-            tripRepository.saveAndFlush(saved);
+            tripStore.saveAndFlush(saved);
             CustomerNoticeTrigger notices = customerNotices.getIfAvailable();
             if (notices != null) {
                 notices.etaRecomputed(scope, saved, frame.schedule(pendingOrder, fixedCount + 1), now);
@@ -222,10 +221,10 @@ public class UrgentInsertionService {
     /** Today's open trips that leave from the order's origin. */
     private List<Trip> candidatesOf(CompanyScope scope, PlannableOrder order) {
         LocalDate today = scope.today();
-        List<Trip> trips = tripRepository.findByCompanyIdAndPlanningDateAndStatusIn(scope.companyId(), today,
+        List<Trip> trips = tripStore.findByCompanyIdAndPlanningDateAndStatusIn(scope.companyId(), today,
                 EnumSet.of(TripStatus.DRAFT, TripStatus.CONFIRMED, TripStatus.READY_FOR_DISPATCH,
                         TripStatus.IN_TRANSIT),
-                PageRequest.of(0, MAX_TRIPS_OF_A_DAY));
+                MAX_TRIPS_OF_A_DAY);
         Map<UUID, PlanningRun> runs = runsOf(scope, trips);
         return trips.stream()
                 .filter(trip -> UrgentInsertionPolicy.isCandidate(trip.status()))
@@ -410,7 +409,7 @@ public class UrgentInsertionService {
         if (ids.isEmpty()) {
             return Map.of();
         }
-        return planningRunRepository.findAllById(ids).stream()
+        return planningRunStore.findAllById(ids).stream()
                 .filter(run -> scope.companyId().equals(run.companyId()))
                 .collect(Collectors.toMap(PlanningRun::id, Function.identity()));
     }

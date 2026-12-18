@@ -1,7 +1,7 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.port.DocumentDeliveryQueriesPort.PortalTripRow;
 import com.ebim.tms.planning.domain.TripStatus;
-import com.ebim.tms.planning.infrastructure.DocumentDeliveryQueries.PortalTripRow;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.reference.TrackingIntakeOutcome;

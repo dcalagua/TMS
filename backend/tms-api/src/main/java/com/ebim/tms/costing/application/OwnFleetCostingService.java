@@ -1,5 +1,6 @@
 package com.ebim.tms.costing.application;
 
+import com.ebim.tms.costing.application.port.OwnFleetCostProfileStorePort;
 import com.ebim.tms.costing.domain.OwnFleetCostCalculator;
 import com.ebim.tms.costing.domain.OwnFleetCostEstimate;
 import com.ebim.tms.costing.domain.OwnFleetCostInputs;
@@ -7,7 +8,6 @@ import com.ebim.tms.costing.domain.OwnFleetCostLine;
 import com.ebim.tms.costing.domain.OwnFleetCostProfile;
 import com.ebim.tms.costing.domain.OwnFleetProfileResolver;
 import com.ebim.tms.costing.domain.OwnFleetQuantitySource;
-import com.ebim.tms.costing.infrastructure.OwnFleetCostProfileRepository;
 import com.ebim.tms.shared.reference.OwnFleetTripLookupPort;
 import com.ebim.tms.shared.reference.OwnFleetTripLookupPort.OwnFleetCostableTrip;
 import com.ebim.tms.shared.reference.ResourceDutyLookupPort;
@@ -63,15 +63,15 @@ public class OwnFleetCostingService {
      */
     private static final String QUOTE_METRIC = "tms.costing.own_fleet.quotes";
 
-    private final OwnFleetCostProfileRepository profileRepository;
+    private final OwnFleetCostProfileStorePort profileStore;
     private final OwnFleetTripLookupPort tripLookupPort;
     private final ResourceDutyLookupPort resourceDutyLookupPort;
     private final io.micrometer.core.instrument.MeterRegistry meterRegistry;
 
-    public OwnFleetCostingService(OwnFleetCostProfileRepository profileRepository,
+    public OwnFleetCostingService(OwnFleetCostProfileStorePort profileStore,
             OwnFleetTripLookupPort tripLookupPort, ResourceDutyLookupPort resourceDutyLookupPort,
             io.micrometer.core.instrument.MeterRegistry meterRegistry) {
-        this.profileRepository = profileRepository;
+        this.profileStore = profileStore;
         this.tripLookupPort = tripLookupPort;
         this.resourceDutyLookupPort = resourceDutyLookupPort;
         this.meterRegistry = meterRegistry;
@@ -102,7 +102,7 @@ public class OwnFleetCostingService {
 
         LocalDate on = costingDate(trip);
         Optional<OwnFleetCostProfile> resolved = OwnFleetProfileResolver.resolve(
-                profileRepository.findCandidates(scope.companyId(), trip.vehicleId(), trip.vehicleTypeId()),
+                profileStore.findCandidates(scope.companyId(), trip.vehicleId(), trip.vehicleTypeId()),
                 trip.vehicleId(), trip.vehicleTypeId(), on);
 
         if (resolved.isEmpty()) {

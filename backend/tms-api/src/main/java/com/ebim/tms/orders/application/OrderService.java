@@ -1,20 +1,19 @@
 package com.ebim.tms.orders.application;
 
+import com.ebim.tms.orders.application.port.TransportOrderLineStorePort;
+import com.ebim.tms.orders.application.port.TransportOrderStorePort;
 import com.ebim.tms.orders.domain.DeclaredTotals;
 import com.ebim.tms.orders.domain.Eligibility;
 import com.ebim.tms.orders.domain.OrderLineInput;
 import com.ebim.tms.orders.domain.OrderNumbers;
-import com.ebim.tms.orders.domain.OrderType;
 import com.ebim.tms.orders.domain.OrderStatus;
 import com.ebim.tms.orders.domain.OrderTotals;
+import com.ebim.tms.orders.domain.OrderType;
 import com.ebim.tms.orders.domain.PhysicalSource;
 import com.ebim.tms.orders.domain.SchedulingAssessment;
 import com.ebim.tms.orders.domain.SchedulingReason;
 import com.ebim.tms.orders.domain.TransportOrder;
 import com.ebim.tms.orders.domain.TransportOrderLine;
-import com.ebim.tms.orders.infrastructure.TransportOrderLineRepository;
-import com.ebim.tms.orders.infrastructure.TransportOrderRepository;
-import com.ebim.tms.orders.infrastructure.TransportOrderSpecifications;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.PageQuery;
@@ -53,10 +52,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -75,8 +70,8 @@ public class OrderService {
     private static final Set<String> SORTABLE_PROPERTIES =
             Set.of("orderNumber", "serviceDate", "priority", "status", "createdAt", "updatedAt");
 
-    private final TransportOrderRepository transportOrderRepository;
-    private final TransportOrderLineRepository transportOrderLineRepository;
+    private final TransportOrderStorePort transportOrderStore;
+    private final TransportOrderLineStorePort transportOrderLineStore;
     private final OriginLookupPort originLookupPort;
     private final DestinationLookupPort destinationLookupPort;
     private final OrderFulfillmentPort orderFulfillmentPort;
@@ -95,8 +90,8 @@ public class OrderService {
     private final OrderRedeliverySettingsPort redeliverySettings;
 
     @SuppressWarnings("java:S107")
-    public OrderService(TransportOrderRepository transportOrderRepository,
-            TransportOrderLineRepository transportOrderLineRepository, OriginLookupPort originLookupPort,
+    public OrderService(TransportOrderStorePort transportOrderStore,
+            TransportOrderLineStorePort transportOrderLineStore, OriginLookupPort originLookupPort,
             DestinationLookupPort destinationLookupPort, OrderFulfillmentPort orderFulfillmentPort,
             CompanySettingsPort companySettingsPort, AuditActorProvider auditActorProvider,
             AuditRecorder auditRecorder, OrderSchedulingService orderSchedulingService,
@@ -113,8 +108,8 @@ public class OrderService {
         this.geometrySettings = geometrySettings;
         this.orderSchedulingService = orderSchedulingService;
         this.physicalResolver = physicalResolver;
-        this.transportOrderRepository = transportOrderRepository;
-        this.transportOrderLineRepository = transportOrderLineRepository;
+        this.transportOrderStore = transportOrderStore;
+        this.transportOrderLineStore = transportOrderLineStore;
         this.originLookupPort = originLookupPort;
         this.destinationLookupPort = destinationLookupPort;
         this.orderFulfillmentPort = orderFulfillmentPort;
@@ -125,17 +120,15 @@ public class OrderService {
 
     @Transactional(readOnly = true)
     public PageResponse<OrderView> list(CompanyScope scope, OrderFilter filter, PageQuery pageQuery) {
-        var specification = TransportOrderSpecifications.matching(scope.companyId(), filter.orderNumber(),
-                filter.originId(), filter.destinationId(), filter.serviceDateFrom(), filter.serviceDateTo(),
-                filter.status(), filter.priority());
-        Page<TransportOrder> page = transportOrderRepository.findAll(specification, toPageable(pageQuery));
-        List<TransportOrder> orders = page.getContent();
+        PageResponse<TransportOrder> page = transportOrderStore.findPage(scope.companyId(), filter, order(pageQuery),
+                pageQuery.pageNumber(), pageQuery.pageSize());
+        List<TransportOrder> orders = page.content();
 
         Set<UUID> originIds = orders.stream().map(TransportOrder::originId).collect(Collectors.toSet());
         Set<UUID> destinationIds = orders.stream().map(TransportOrder::destinationId).collect(Collectors.toSet());
         Map<UUID, MasterReference> origins = originLookupPort.findAllInCompany(originIds, scope.companyId());
         Map<UUID, MasterReference> destinations = destinationLookupPort.findAllInCompany(destinationIds, scope.companyId());
-        Map<UUID, TransportOrderLineRepository.OrderLineCount> lineCounts = loadLineCounts(orders);
+        Map<UUID, TransportOrderLineStorePort.OrderLineCount> lineCounts = loadLineCounts(orders);
         // One call for the whole page, like the two lookups above it. What happened to the goods
         // is planning's to answer (OrderFulfillmentPort), and it is a second dimension beside
         // `status`, never a replacement for it - see OrderFulfillmentStatus.
@@ -169,7 +162,7 @@ public class OrderService {
                             attempts.getOrDefault(order.id(), OrderAttempts.NONE));
                 })
                 .toList();
-        return new PageResponse<>(content, pageQuery.pageNumber(), pageQuery.pageSize(), page.getTotalElements());
+        return new PageResponse<>(content, pageQuery.pageNumber(), pageQuery.pageSize(), page.totalElements());
     }
 
     @Transactional(readOnly = true)
@@ -186,7 +179,7 @@ public class OrderService {
         String externalReference = blankToNull(request.externalReference());
         validateExternalPair(externalSource, externalReference);
         if (externalReference != null
-                && transportOrderRepository.existsByCompanyIdAndExternalSourceAndExternalReference(
+                && transportOrderStore.existsByCompanyIdAndExternalSourceAndExternalReference(
                         scope.companyId(), externalSource, externalReference)) {
             throw duplicateExternalReference(externalSource, externalReference);
         }
@@ -226,7 +219,7 @@ public class OrderService {
         String externalReference = blankToNull(request.externalReference());
         validateExternalPair(externalSource, externalReference);
         if (externalReference != null
-                && transportOrderRepository.existsByCompanyIdAndExternalSourceAndExternalReferenceAndIdNot(
+                && transportOrderStore.existsByCompanyIdAndExternalSourceAndExternalReferenceAndIdNot(
                         scope.companyId(), externalSource, externalReference, id)) {
             throw duplicateExternalReference(externalSource, externalReference);
         }
@@ -349,7 +342,7 @@ public class OrderService {
     }
 
     private TransportOrder findForRelease(CompanyScope scope, UUID id) {
-        TransportOrder order = transportOrderRepository.findByIdAndCompanyIdForUpdate(id, scope.companyId())
+        TransportOrder order = transportOrderStore.findByIdAndCompanyIdForUpdate(id, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found."));
         if (order.status() != OrderStatus.NOT_READY) {
             throw new ConflictException(
@@ -527,7 +520,7 @@ public class OrderService {
     }
 
     private TransportOrder find(CompanyScope scope, UUID id) {
-        return transportOrderRepository.findByIdAndCompanyId(id, scope.companyId())
+        return transportOrderStore.findByIdAndCompanyId(id, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found."));
     }
 
@@ -681,27 +674,27 @@ public class OrderService {
         String prefix = orderType != null
                 ? orderType.numberPrefix()
                 : companySettingsPort.settingsOf(scope.companyId()).orderNumberPrefix();
-        return OrderNumbers.format(prefix, transportOrderRepository.nextOrderNumberValue());
+        return OrderNumbers.format(prefix, transportOrderStore.nextOrderNumberValue());
     }
 
     /** One batched {@code GROUP BY} query for the whole page, never one COUNT per order row. */
-    private Map<UUID, TransportOrderLineRepository.OrderLineCount> loadLineCounts(List<TransportOrder> orders) {
-        Map<UUID, TransportOrderLineRepository.OrderLineCount> counts = new HashMap<>();
+    private Map<UUID, TransportOrderLineStorePort.OrderLineCount> loadLineCounts(List<TransportOrder> orders) {
+        Map<UUID, TransportOrderLineStorePort.OrderLineCount> counts = new HashMap<>();
         if (orders.isEmpty()) {
             return counts;
         }
         Set<UUID> orderIds = orders.stream().map(TransportOrder::id).collect(Collectors.toSet());
-        for (TransportOrderLineRepository.OrderLineCount count : transportOrderLineRepository.countByOrderIds(orderIds)) {
+        for (TransportOrderLineStorePort.OrderLineCount count : transportOrderLineStore.countByOrderIds(orderIds)) {
             counts.put(count.getOrderId(), count);
         }
         return counts;
     }
 
-    private static long lineCountOf(TransportOrderLineRepository.OrderLineCount count) {
+    private static long lineCountOf(TransportOrderLineStorePort.OrderLineCount count) {
         return count == null ? 0L : count.getLineCount();
     }
 
-    private static Integer stacksOf(TransportOrderLineRepository.OrderLineCount count) {
+    private static Integer stacksOf(TransportOrderLineStorePort.OrderLineCount count) {
         return count == null || count.getStacks() == null ? null : count.getStacks().intValue();
     }
 
@@ -712,7 +705,7 @@ public class OrderService {
      */
     private TransportOrder saveOrConflict(TransportOrder order) {
         try {
-            return transportOrderRepository.saveAndFlush(order);
+            return transportOrderStore.saveAndFlush(order);
         } catch (ObjectOptimisticLockingFailureException raced) {
             throw new ConflictException("This order was changed by someone else since it was loaded. Reload and try again.");
         } catch (DataIntegrityViolationException raced) {
@@ -729,14 +722,9 @@ public class OrderService {
         return (value == null || value.isBlank()) ? null : value.trim();
     }
 
-    private static Pageable toPageable(PageQuery pageQuery) {
+    /** The requested order (sortable properties only); by serviceDate desc when none was asked for. */
+    private static List<PageQuery.SortTerm> order(PageQuery pageQuery) {
         List<PageQuery.SortTerm> terms = pageQuery.sortTerms(SORTABLE_PROPERTIES);
-        Sort sort = terms.isEmpty()
-                ? Sort.by(Sort.Direction.DESC, "serviceDate")
-                : Sort.by(terms.stream()
-                        .map(term -> new Sort.Order(
-                                term.descending() ? Sort.Direction.DESC : Sort.Direction.ASC, term.property()))
-                        .toList());
-        return PageRequest.of(pageQuery.pageNumber(), pageQuery.pageSize(), sort);
+        return terms.isEmpty() ? List.of(new PageQuery.SortTerm("serviceDate", true)) : terms;
     }
 }

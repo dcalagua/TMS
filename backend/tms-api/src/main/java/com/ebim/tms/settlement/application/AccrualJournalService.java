@@ -1,12 +1,12 @@
 package com.ebim.tms.settlement.application;
 
+import com.ebim.tms.settlement.application.port.CarrierInvoiceStorePort;
+import com.ebim.tms.settlement.application.port.FreightAccrualEntryStorePort;
+import com.ebim.tms.settlement.application.port.FreightAccrualStorePort;
+import com.ebim.tms.settlement.application.port.GlAccountMappingStorePort;
 import com.ebim.tms.settlement.domain.CarrierInvoice;
 import com.ebim.tms.settlement.domain.FreightAccrual;
 import com.ebim.tms.settlement.domain.FreightAccrualEntry;
-import com.ebim.tms.settlement.infrastructure.CarrierInvoiceRepository;
-import com.ebim.tms.settlement.infrastructure.FreightAccrualEntryRepository;
-import com.ebim.tms.settlement.infrastructure.FreightAccrualRepository;
-import com.ebim.tms.settlement.infrastructure.GlAccountMappingRepository;
 import com.ebim.tms.shared.audit.AuditAction;
 import com.ebim.tms.shared.audit.AuditAggregateType;
 import com.ebim.tms.shared.audit.AuditRecorder;
@@ -38,24 +38,24 @@ public class AccrualJournalService {
 
     public enum Format { JSON, CSV }
 
-    private final FreightAccrualEntryRepository entryRepository;
-    private final FreightAccrualRepository accrualRepository;
-    private final CarrierInvoiceRepository invoiceRepository;
-    private final GlAccountMappingRepository mappingRepository;
+    private final FreightAccrualEntryStorePort entryStore;
+    private final FreightAccrualStorePort accrualStore;
+    private final CarrierInvoiceStorePort invoiceStore;
+    private final GlAccountMappingStorePort mappingStore;
     private final AccruableTripLookupPort tripLookupPort;
     private final RouteTemplateLookupPort routeLookupPort;
     private final CarrierLookupPort carrierLookupPort;
     private final AuditRecorder auditRecorder;
 
-    public AccrualJournalService(FreightAccrualEntryRepository entryRepository,
-            FreightAccrualRepository accrualRepository, CarrierInvoiceRepository invoiceRepository,
-            GlAccountMappingRepository mappingRepository, AccruableTripLookupPort tripLookupPort,
+    public AccrualJournalService(FreightAccrualEntryStorePort entryStore,
+            FreightAccrualStorePort accrualStore, CarrierInvoiceStorePort invoiceStore,
+            GlAccountMappingStorePort mappingStore, AccruableTripLookupPort tripLookupPort,
             RouteTemplateLookupPort routeLookupPort, CarrierLookupPort carrierLookupPort,
             AuditRecorder auditRecorder) {
-        this.entryRepository = entryRepository;
-        this.accrualRepository = accrualRepository;
-        this.invoiceRepository = invoiceRepository;
-        this.mappingRepository = mappingRepository;
+        this.entryStore = entryStore;
+        this.accrualStore = accrualStore;
+        this.invoiceStore = invoiceStore;
+        this.mappingStore = mappingStore;
         this.tripLookupPort = tripLookupPort;
         this.routeLookupPort = routeLookupPort;
         this.carrierLookupPort = carrierLookupPort;
@@ -66,9 +66,9 @@ public class AccrualJournalService {
     public AccrualJournalView journal(CompanyScope scope, YearMonth period, Format format) {
         UUID companyId = scope.companyId();
         List<FreightAccrualEntry> entries =
-                entryRepository.findByCompanyIdAndPeriodOrderByCreatedAtAscIdAsc(companyId, period.atDay(1));
+                entryStore.findByCompanyIdAndPeriodOrderByCreatedAtAscIdAsc(companyId, period.atDay(1));
 
-        Map<UUID, FreightAccrual> accruals = accrualRepository.findByCompanyIdAndIdIn(companyId,
+        Map<UUID, FreightAccrual> accruals = accrualStore.findByCompanyIdAndIdIn(companyId,
                 entries.stream().map(FreightAccrualEntry::accrualId).collect(Collectors.toSet())).stream()
                 .collect(Collectors.toMap(FreightAccrual::id, Function.identity()));
         Map<UUID, AccruableTrip> trips = tripLookupPort.findByIds(accruals.values().stream()
@@ -84,7 +84,7 @@ public class AccrualJournalService {
         Set<UUID> invoiceIds = entries.stream().map(FreightAccrualEntry::carrierInvoiceId).filter(Objects::nonNull)
                 .collect(Collectors.toSet());
         Map<UUID, String> invoices = invoiceIds.isEmpty() ? Map.of()
-                : invoiceRepository.findByCompanyIdAndIdIn(companyId, invoiceIds).stream()
+                : invoiceStore.findByCompanyIdAndIdIn(companyId, invoiceIds).stream()
                         .collect(Collectors.toMap(CarrierInvoice::id, CarrierInvoice::invoiceNumber));
 
         List<AccrualJournal.Movement> movements = new ArrayList<>();
@@ -103,7 +103,7 @@ public class AccrualJournalService {
                     accrual.currency()));
         }
         AccrualJournalView journal = AccrualJournal.build(period, movements,
-                mappingRepository.findByCompanyIdAndActiveTrue(companyId));
+                mappingStore.findByCompanyIdAndActiveTrue(companyId));
         auditRecorder.record(scope, AuditAggregateType.FREIGHT_ACCRUAL, companyId,
                 AuditAction.ACCRUAL_JOURNAL_EXPORTED,
                 Map.of("period", period.toString(), "format", format.name(),

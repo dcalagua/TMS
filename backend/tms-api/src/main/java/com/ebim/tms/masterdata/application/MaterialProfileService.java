@@ -1,8 +1,7 @@
 package com.ebim.tms.masterdata.application;
 
+import com.ebim.tms.masterdata.application.port.MaterialProfileStorePort;
 import com.ebim.tms.masterdata.domain.MaterialProfile;
-import com.ebim.tms.masterdata.infrastructure.MaterialProfileRepository;
-import com.ebim.tms.masterdata.infrastructure.MaterialProfileSpecifications;
 import com.ebim.tms.shared.api.PageQuery;
 import com.ebim.tms.shared.api.PageResponse;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
@@ -10,10 +9,6 @@ import com.ebim.tms.shared.security.CompanyScope;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,36 +23,31 @@ public class MaterialProfileService {
     private static final Set<String> SORTABLE_PROPERTIES =
             Set.of("materialCode", "sourceUpdatedAt", "updatedAt");
 
-    private final MaterialProfileRepository repository;
+    private final MaterialProfileStorePort profileStore;
 
-    public MaterialProfileService(MaterialProfileRepository repository) {
-        this.repository = repository;
+    public MaterialProfileService(MaterialProfileStorePort profileStore) {
+        this.profileStore = profileStore;
     }
 
     @Transactional(readOnly = true)
     public PageResponse<MaterialProfileView> list(CompanyScope scope, MaterialProfileFilter filter,
             PageQuery pageQuery) {
-        Page<MaterialProfile> page = repository.findAll(
-                MaterialProfileSpecifications.matching(scope.companyId(), filter.search()), toPageable(pageQuery));
-        List<MaterialProfileView> content = page.getContent().stream().map(MaterialProfileView::from).toList();
-        return new PageResponse<>(content, pageQuery.pageNumber(), pageQuery.pageSize(), page.getTotalElements());
+        PageResponse<MaterialProfile> page = profileStore.findPage(scope.companyId(), filter, order(pageQuery),
+                pageQuery.pageNumber(), pageQuery.pageSize());
+        List<MaterialProfileView> content = page.content().stream().map(MaterialProfileView::from).toList();
+        return new PageResponse<>(content, pageQuery.pageNumber(), pageQuery.pageSize(), page.totalElements());
     }
 
     @Transactional(readOnly = true)
     public MaterialProfileView get(CompanyScope scope, UUID id) {
-        return repository.findByIdAndCompanyId(id, scope.companyId())
+        return profileStore.findByIdAndCompanyId(id, scope.companyId())
                 .map(MaterialProfileView::from)
                 .orElseThrow(() -> new ResourceNotFoundException("Material profile " + id + " was not found."));
     }
 
-    private static Pageable toPageable(PageQuery pageQuery) {
+    /** The requested order (sortable properties only); by materialCode when none was asked for. */
+    private static List<PageQuery.SortTerm> order(PageQuery pageQuery) {
         List<PageQuery.SortTerm> terms = pageQuery.sortTerms(SORTABLE_PROPERTIES);
-        Sort sort = terms.isEmpty()
-                ? Sort.by(Sort.Direction.ASC, "materialCode")
-                : Sort.by(terms.stream()
-                        .map(term -> new Sort.Order(
-                                term.descending() ? Sort.Direction.DESC : Sort.Direction.ASC, term.property()))
-                        .toList());
-        return PageRequest.of(pageQuery.pageNumber(), pageQuery.pageSize(), sort);
+        return terms.isEmpty() ? List.of(new PageQuery.SortTerm("materialCode", false)) : terms;
     }
 }

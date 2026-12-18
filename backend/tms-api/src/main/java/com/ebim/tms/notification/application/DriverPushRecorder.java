@@ -1,6 +1,6 @@
 package com.ebim.tms.notification.application;
 
-import com.ebim.tms.notification.infrastructure.DriverPushOutbox;
+import com.ebim.tms.notification.application.port.DriverPushOutboxPort;
 import com.ebim.tms.shared.notification.DriverPush;
 import com.ebim.tms.shared.notification.DriverPushPublisher;
 import com.ebim.tms.shared.security.CompanyScope;
@@ -22,10 +22,10 @@ public class DriverPushRecorder implements DriverPushPublisher {
     static final String QUEUED_METRIC = "tms.driver_push.queued";
     static final String QUEUE_FAILED_METRIC = "tms.driver_push.queue_failed";
 
-    private final DriverPushOutbox outbox;
+    private final DriverPushOutboxPort outbox;
     private final MeterRegistry meterRegistry;
 
-    public DriverPushRecorder(DriverPushOutbox outbox, MeterRegistry meterRegistry) {
+    public DriverPushRecorder(DriverPushOutboxPort outbox, MeterRegistry meterRegistry) {
         this.outbox = outbox;
         this.meterRegistry = meterRegistry;
     }
@@ -36,7 +36,7 @@ public class DriverPushRecorder implements DriverPushPublisher {
             return;
         }
         try {
-            boolean queued = outbox.inSavepoint(() -> outbox.insertIfAbsent(new DriverPushOutbox.NewPush(
+            boolean queued = outbox.inSavepoint(() -> outbox.insertIfAbsent(new DriverPushOutboxPort.NewPush(
                     scope.companyId(), push.carrierId(), push.tripId(), push.stopId(), push.type().name(),
                     push.title(), push.body(), push.dedupeKey(), push.occurredAt())));
             if (queued) {

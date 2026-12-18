@@ -2,9 +2,9 @@ package com.ebim.tms.iam.entitlements;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.ebim.tms.iam.entitlements.domain.CommercialAccess;
-import com.ebim.tms.iam.entitlements.domain.CommercialAccess.Reason;
-import com.ebim.tms.iam.entitlements.domain.EnforcementMode;
+import com.ebim.tms.iam.domain.entitlements.CommercialAccess;
+import com.ebim.tms.iam.domain.entitlements.CommercialAccess.Reason;
+import com.ebim.tms.iam.domain.entitlements.EnforcementMode;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 

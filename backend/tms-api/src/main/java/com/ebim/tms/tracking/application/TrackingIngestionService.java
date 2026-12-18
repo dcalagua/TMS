@@ -6,8 +6,8 @@ import com.ebim.tms.shared.reference.TrackingIntakeResult;
 import com.ebim.tms.shared.reference.TrackingReport;
 import com.ebim.tms.shared.reference.TripTrackingLookupPort;
 import com.ebim.tms.shared.security.CompanyScope;
+import com.ebim.tms.tracking.application.port.TrackingPositionStorePort;
 import com.ebim.tms.tracking.domain.TrackingPosition;
-import com.ebim.tms.tracking.infrastructure.TrackingPositionRepository;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.math.BigDecimal;
@@ -97,16 +97,16 @@ public class TrackingIngestionService {
      */
     private static final String POSITIONS_METRIC = "tms.tracking.positions";
 
-    private final TrackingPositionRepository positionRepository;
+    private final TrackingPositionStorePort positionStore;
     private final TripTrackingLookupPort tripLookup;
     private final TrackingProperties properties;
     private final MeterRegistry meterRegistry;
     private final Clock clock;
 
-    public TrackingIngestionService(TrackingPositionRepository positionRepository,
+    public TrackingIngestionService(TrackingPositionStorePort positionStore,
             TripTrackingLookupPort tripLookup, TrackingProperties properties, MeterRegistry meterRegistry,
             Clock clock) {
-        this.positionRepository = positionRepository;
+        this.positionStore = positionStore;
         this.tripLookup = tripLookup;
         this.properties = properties;
         this.meterRegistry = meterRegistry;
@@ -226,7 +226,7 @@ public class TrackingIngestionService {
         // difference between this endpoint costing a round trip per position and costing one for
         // the delivery. The returned list is in the order it was given, which is what lets each
         // generated id be handed back to the report that produced it.
-        List<TrackingPosition> saved = positionRepository.saveAll(
+        List<TrackingPosition> saved = positionStore.saveAll(
                 kept.stream().map(candidate -> candidate.toPosition(scope.companyId())).toList());
         for (int i = 0; i < kept.size(); i++) {
             results.add(TrackingIntakeResult.recorded(kept.get(i).index(), saved.get(i).id()));
@@ -264,7 +264,7 @@ public class TrackingIngestionService {
             ordered.sort((left, right) -> left.occurredAt().compareTo(right.occurredAt()));
             OffsetDateTime from = ordered.getFirst().occurredAt().minus(interval);
             OffsetDateTime to = ordered.getLast().occurredAt().plus(interval);
-            TreeSet<OffsetDateTime> neighbours = new TreeSet<>(positionRepository.findInstantsBetween(
+            TreeSet<OffsetDateTime> neighbours = new TreeSet<>(positionStore.findInstantsBetween(
                     scope.companyId(), feed.getKey().tripId(), feed.getKey().provider(), from, to));
             for (Candidate candidate : ordered) {
                 OffsetDateTime at = candidate.occurredAt();
@@ -285,7 +285,7 @@ public class TrackingIngestionService {
             }
         }
 
-        List<TrackingPosition> saved = positionRepository.saveAll(
+        List<TrackingPosition> saved = positionStore.saveAll(
                 kept.stream().map(candidate -> candidate.toPosition(scope.companyId())).toList());
         for (int i = 0; i < kept.size(); i++) {
             results.add(TrackingIntakeResult.recorded(kept.get(i).index(), saved.get(i).id()));
@@ -317,9 +317,9 @@ public class TrackingIngestionService {
         }
 
         Map<FeedKey, OffsetDateTime> watermarks = new HashMap<>();
-        tripsByProvider.forEach((provider, tripIds) -> positionRepository
+        tripsByProvider.forEach((provider, tripIds) -> positionStore
                 .findWatermarks(scope.companyId(), new LinkedHashSet<>(tripIds), provider)
-                .forEach(row -> watermarks.put(new FeedKey(row.getTripId(), row.getProvider()), row.getLatest())));
+                .forEach(row -> watermarks.put(new FeedKey(row.tripId(), row.provider()), row.latest())));
         return watermarks;
     }
 

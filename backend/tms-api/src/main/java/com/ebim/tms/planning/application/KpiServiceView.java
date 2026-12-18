@@ -21,7 +21,7 @@ import java.math.BigDecimal;
  *                              {@code KpiShipmentsView.departuresMeasured} gives about departures
  * @param serviceWindowsMissed  of those, the ones the vehicle reached after the window had closed.
  *                              Judged in the company's own time zone against the shipment's
- *                              planning date, in SQL - see {@code TripStopRepository.serviceTotalsForRange}
+ *                              planning date, in SQL - see {@code TripStopStorePort.serviceTotalsForRange}
  * @param onTimeServicePercent  {@code (measured - missed) / measured}, or null when nothing was
  *                              measured
  * @param deliveriesRecorded    order-level outcomes recorded against the range's shipments

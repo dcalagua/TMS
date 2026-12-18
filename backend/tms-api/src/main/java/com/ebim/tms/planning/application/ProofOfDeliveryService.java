@@ -1,15 +1,15 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.port.CodCollectionStorePort;
+import com.ebim.tms.planning.application.port.DeliveryEvidenceStorePort;
+import com.ebim.tms.planning.application.port.OrderDeliveryStorePort;
+import com.ebim.tms.planning.application.port.TripStorePort;
 import com.ebim.tms.planning.domain.DeliveryEvidence;
 import com.ebim.tms.planning.domain.DeliveryResult;
 import com.ebim.tms.planning.domain.EvidenceType;
 import com.ebim.tms.planning.domain.OrderDelivery;
 import com.ebim.tms.planning.domain.Trip;
 import com.ebim.tms.planning.domain.TripStop;
-import com.ebim.tms.planning.infrastructure.CodCollectionStore;
-import com.ebim.tms.planning.infrastructure.DeliveryEvidenceRepository;
-import com.ebim.tms.planning.infrastructure.OrderDeliveryRepository;
-import com.ebim.tms.planning.infrastructure.TripRepository;
 import com.ebim.tms.shared.reference.CashCollectionLookupPort;
 import com.ebim.tms.shared.reference.CashPaymentMethod;
 import com.ebim.tms.shared.reference.ProofOfDeliveryPort;
@@ -44,15 +44,15 @@ public class ProofOfDeliveryService implements ProofOfDeliveryPort, CashCollecti
     static final long MAX_IMAGE_BYTES = 15L * 1024 * 1024;
     private static final Set<DeliveryResult> HANDED_OVER = EnumSet.of(DeliveryResult.DELIVERED, DeliveryResult.PARTIAL);
 
-    private final OrderDeliveryRepository deliveries;
-    private final DeliveryEvidenceRepository evidence;
-    private final TripRepository trips;
+    private final OrderDeliveryStorePort deliveries;
+    private final DeliveryEvidenceStorePort evidence;
+    private final TripStorePort trips;
     private final EvidenceStoragePort storage;
-    private final CodCollectionStore collections;
+    private final CodCollectionStorePort collections;
     private final CodCollectionService codCollections;
 
-    public ProofOfDeliveryService(OrderDeliveryRepository deliveries, DeliveryEvidenceRepository evidence,
-            TripRepository trips, EvidenceStoragePort storage, CodCollectionStore collections,
+    public ProofOfDeliveryService(OrderDeliveryStorePort deliveries, DeliveryEvidenceStorePort evidence,
+            TripStorePort trips, EvidenceStoragePort storage, CodCollectionStorePort collections,
             CodCollectionService codCollections) {
         this.codCollections = codCollections;
         this.deliveries = deliveries;
@@ -115,22 +115,22 @@ public class ProofOfDeliveryService implements ProofOfDeliveryPort, CashCollecti
     @Override
     @Transactional(readOnly = true)
     public Optional<CollectedAmount> collectedFor(UUID orderId, UUID tripId, UUID companyId) {
-        List<CodCollectionStore.MethodTotal> totals = collections.netByMethod(companyId, orderId, tripId);
+        List<CodCollectionStorePort.MethodTotal> totals = collections.netByMethod(companyId, orderId, tripId);
         if (totals.isEmpty()) {
             return Optional.empty();
         }
         String currency = totals.get(0).currency();
         BigDecimal paid = totals.stream().filter(total -> total.currency().equals(currency) && total.method().isMoney())
-                .map(CodCollectionStore.MethodTotal::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
+                .map(CodCollectionStorePort.MethodTotal::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal credit = totals.stream()
                 .filter(total -> total.currency().equals(currency) && total.method() == CashPaymentMethod.CREDIT)
-                .map(CodCollectionStore.MethodTotal::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
+                .map(CodCollectionStorePort.MethodTotal::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
         if (paid.signum() <= 0 && credit.signum() <= 0) {
             return Optional.empty();
         }
         return Optional.of(new CollectedAmount(currency, paid, credit,
                 totals.stream().filter(total -> total.amount().signum() > 0)
-                        .map(CodCollectionStore.MethodTotal::method).toList()));
+                        .map(CodCollectionStorePort.MethodTotal::method).toList()));
     }
 
     /** V95 (ADR-043): the same net the collection ceiling uses - {@link CodCollectionService#coveredFor}. */

@@ -1,8 +1,7 @@
 package com.ebim.tms.orders.application;
 
+import com.ebim.tms.orders.application.port.TransportOrderStorePort;
 import com.ebim.tms.orders.domain.OrderStatus;
-import com.ebim.tms.orders.infrastructure.TransportOrderSpecifications;
-import com.ebim.tms.orders.infrastructure.TransportOrderStatusCounts;
 import com.ebim.tms.shared.security.CompanyScope;
 import java.util.Map;
 import org.springframework.stereotype.Service;
@@ -17,18 +16,16 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class OrderStatusCountService {
 
-    private final TransportOrderStatusCounts statusCounts;
+    private final TransportOrderStorePort transportOrderStore;
 
-    public OrderStatusCountService(TransportOrderStatusCounts statusCounts) {
-        this.statusCounts = statusCounts;
+    public OrderStatusCountService(TransportOrderStorePort transportOrderStore) {
+        this.transportOrderStore = transportOrderStore;
     }
 
     @Transactional(readOnly = true)
     public OrderStatusCountsView counts(CompanyScope scope, OrderFilter filter) {
         OrderFilter effective = filter == null ? new OrderFilter(null, null, null, null, null, null, null) : filter;
-        Map<OrderStatus, Long> counts = statusCounts.count(TransportOrderSpecifications.matching(scope.companyId(),
-                effective.orderNumber(), effective.originId(), effective.destinationId(),
-                effective.serviceDateFrom(), effective.serviceDateTo(), null, effective.priority()));
+        Map<OrderStatus, Long> counts = transportOrderStore.countByStatus(scope.companyId(), effective);
         return new OrderStatusCountsView(counts, counts.values().stream().mapToLong(Long::longValue).sum());
     }
 }

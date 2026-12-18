@@ -1,11 +1,11 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.port.ExternalDispatchStorePort;
+import com.ebim.tms.planning.application.port.TripStorePort;
 import com.ebim.tms.planning.domain.DispatchVerificationStatus;
 import com.ebim.tms.planning.domain.ExternalDispatch;
 import com.ebim.tms.planning.domain.Trip;
 import com.ebim.tms.planning.domain.TripStatus;
-import com.ebim.tms.planning.infrastructure.ExternalDispatchRepository;
-import com.ebim.tms.planning.infrastructure.TripRepository;
 import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.settings.CompanySettingsPort;
 import com.ebim.tms.shared.settings.DispatchConfirmationMode;
@@ -19,7 +19,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 
 /**
@@ -41,20 +40,20 @@ public class WarehouseDispatchAdvisories {
     private static final Set<TripStatus> AWAITING_STATES =
             EnumSet.of(TripStatus.CONFIRMED, TripStatus.READY_FOR_DISPATCH);
 
-    private final ExternalDispatchRepository dispatches;
-    private final TripRepository tripRepository;
+    private final ExternalDispatchStorePort dispatches;
+    private final TripStorePort tripStore;
     private final CompanySettingsPort companySettings;
 
-    public WarehouseDispatchAdvisories(ExternalDispatchRepository dispatches, TripRepository tripRepository,
+    public WarehouseDispatchAdvisories(ExternalDispatchStorePort dispatches, TripStorePort tripStore,
             CompanySettingsPort companySettings) {
         this.dispatches = dispatches;
-        this.tripRepository = tripRepository;
+        this.tripStore = tripStore;
         this.companySettings = companySettings;
     }
 
     List<ControlTowerAdvisoryView> advisories(CompanyScope scope, LocalDate date, OffsetDateTime now, int limit) {
-        List<Trip> tripsOfDay = tripRepository.findByCompanyIdAndPlanningDateAndStatusIn(scope.companyId(), date,
-                EnumSet.allOf(TripStatus.class), PageRequest.of(0, 1000));
+        List<Trip> tripsOfDay = tripStore.findByCompanyIdAndPlanningDateAndStatusIn(scope.companyId(), date,
+                EnumSet.allOf(TripStatus.class), 1000);
         Map<UUID, Trip> byId = tripsOfDay.stream()
                 .collect(Collectors.toMap(Trip::id, Function.identity(), (first, second) -> first));
         List<ExternalDispatch> current = byId.isEmpty()

@@ -1,10 +1,10 @@
 package com.ebim.tms.orders.application;
 
+import com.ebim.tms.orders.application.port.OrderRescheduleStorePort;
+import com.ebim.tms.orders.application.port.TransportOrderStorePort;
 import com.ebim.tms.orders.domain.OrderReschedule;
 import com.ebim.tms.orders.domain.OrderStatus;
 import com.ebim.tms.orders.domain.TransportOrder;
-import com.ebim.tms.orders.infrastructure.OrderRescheduleRepository;
-import com.ebim.tms.orders.infrastructure.TransportOrderRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
 import com.ebim.tms.shared.audit.AuditAction;
@@ -51,18 +51,18 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class OrderRescheduleService {
 
-    private final TransportOrderRepository transportOrderRepository;
-    private final OrderRescheduleRepository rescheduleRepository;
+    private final TransportOrderStorePort transportOrderStore;
+    private final OrderRescheduleStorePort rescheduleStore;
     private final OrderTripReleasePort tripReleasePort;
     private final OrderService orderService;
     private final AuditActorProvider auditActorProvider;
     private final AuditRecorder auditRecorder;
 
-    public OrderRescheduleService(TransportOrderRepository transportOrderRepository,
-            OrderRescheduleRepository rescheduleRepository, OrderTripReleasePort tripReleasePort,
+    public OrderRescheduleService(TransportOrderStorePort transportOrderStore,
+            OrderRescheduleStorePort rescheduleStore, OrderTripReleasePort tripReleasePort,
             OrderService orderService, AuditActorProvider auditActorProvider, AuditRecorder auditRecorder) {
-        this.transportOrderRepository = transportOrderRepository;
-        this.rescheduleRepository = rescheduleRepository;
+        this.transportOrderStore = transportOrderStore;
+        this.rescheduleStore = rescheduleStore;
         this.tripReleasePort = tripReleasePort;
         this.orderService = orderService;
         this.auditActorProvider = auditActorProvider;
@@ -101,16 +101,16 @@ public class OrderRescheduleService {
 
     @Transactional(readOnly = true)
     public List<OrderRescheduleView> history(CompanyScope scope, UUID orderId) {
-        transportOrderRepository.findByIdAndCompanyId(orderId, scope.companyId())
+        transportOrderStore.findByIdAndCompanyId(orderId, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found."));
-        return rescheduleRepository.findByOrderIdAndCompanyIdOrderByCreatedAtDesc(orderId, scope.companyId())
+        return rescheduleStore.findByOrderIdAndCompanyIdOrderByCreatedAtDesc(orderId, scope.companyId())
                 .stream().map(OrderRescheduleView::from).toList();
     }
 
     private Outcome apply(CompanyScope scope, UUID orderId, RescheduleRequests.RescheduleRequest request) {
         RescheduleRequests.Reason reason = RescheduleRequests.reason(request.reasonCode(), request.note());
         RescheduleRequests.requireNotPast(request.serviceDate(), scope.today());
-        TransportOrder order = transportOrderRepository.findByIdAndCompanyId(orderId, scope.companyId())
+        TransportOrder order = transportOrderStore.findByIdAndCompanyId(orderId, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found."));
         requireReschedulable(order, request.serviceDate());
 
@@ -119,7 +119,7 @@ public class OrderRescheduleService {
         TripRelease release = tripReleasePort.releaseFromUndispatchedTrips(scope, orderId,
                 "Rescheduled to " + request.serviceDate() + " (" + reason.code() + ")");
 
-        transportOrderRepository.lockAndRefresh(Set.of(orderId), scope.companyId());
+        transportOrderStore.lockAndRefresh(Set.of(orderId), scope.companyId());
         requireReschedulable(order, request.serviceDate());
         if (!order.allocated().isZero()) {
             throw new ConflictException("Part of order " + order.orderNumber() + " has already left on a trip: it is"
@@ -130,7 +130,7 @@ public class OrderRescheduleService {
         LocalDate from = order.serviceDate();
         order.reschedule(request.serviceDate(), actorId);
         TransportOrder saved = save(order);
-        rescheduleRepository.saveAndFlush(new OrderReschedule(scope.companyId(), orderId, from, request.serviceDate(),
+        rescheduleStore.saveAndFlush(new OrderReschedule(scope.companyId(), orderId, from, request.serviceDate(),
                 reason.code(), reason.note(), release.firstTripId(), release.shipmentNumbers(), actorId, null));
 
         Map<String, Object> detail = new LinkedHashMap<>();
@@ -173,7 +173,7 @@ public class OrderRescheduleService {
 
     private TransportOrder save(TransportOrder order) {
         try {
-            return transportOrderRepository.saveAndFlush(order);
+            return transportOrderStore.saveAndFlush(order);
         } catch (ObjectOptimisticLockingFailureException raced) {
             throw new ConflictException("This order was changed by someone else since it was loaded. Reload and try again.");
         } catch (DataIntegrityViolationException raced) {

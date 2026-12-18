@@ -1,7 +1,7 @@
 package com.ebim.tms.planning.application;
 
-import com.ebim.tms.planning.infrastructure.StopPunctualityQueries;
-import com.ebim.tms.planning.infrastructure.StopPunctualityQueries.StopRow;
+import com.ebim.tms.planning.application.port.StopPunctualityQueriesPort;
+import com.ebim.tms.planning.application.port.StopPunctualityQueriesPort.StopRow;
 import com.ebim.tms.shared.reference.CarrierLookupPort;
 import com.ebim.tms.shared.reference.DestinationLookupPort;
 import com.ebim.tms.shared.reference.MasterReference;
@@ -85,13 +85,13 @@ public class StopPunctualityService {
             int incidents) {
     }
 
-    private final StopPunctualityQueries queries;
+    private final StopPunctualityQueriesPort queries;
     private final CarrierLookupPort carriers;
     private final VehicleLookupPort vehicles;
     private final DestinationLookupPort destinations;
     private final RouteReferenceLookupPort routes;
 
-    public StopPunctualityService(StopPunctualityQueries queries, CarrierLookupPort carriers,
+    public StopPunctualityService(StopPunctualityQueriesPort queries, CarrierLookupPort carriers,
             VehicleLookupPort vehicles, DestinationLookupPort destinations, RouteReferenceLookupPort routes) {
         this.queries = queries;
         this.carriers = carriers;

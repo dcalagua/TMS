@@ -1,8 +1,8 @@
 package com.ebim.tms.masterdata.application;
 
+import com.ebim.tms.masterdata.application.port.LocationStorePort;
 import com.ebim.tms.masterdata.domain.Location;
 import com.ebim.tms.masterdata.domain.LocationRole;
-import com.ebim.tms.masterdata.infrastructure.LocationRepository;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ProblemType;
 import com.ebim.tms.shared.api.ProblemTypedException;
@@ -54,14 +54,14 @@ public class RouteStopOptimizationService {
     /** A route master with more stops than this is not a corridor a model should be sequencing in one go. */
     public static final int MAX_STOPS = 40;
 
-    private final LocationRepository locations;
+    private final LocationStorePort locationStore;
     private final RoutingPort routingPort;
     private final StopSequenceAdvisorPort advisor;
     private final TransactionTemplate readOnly;
 
-    public RouteStopOptimizationService(LocationRepository locations, RoutingPort routingPort,
+    public RouteStopOptimizationService(LocationStorePort locationStore, RoutingPort routingPort,
             StopSequenceAdvisorPort advisor, PlatformTransactionManager transactionManager) {
-        this.locations = locations;
+        this.locationStore = locationStore;
         this.routingPort = routingPort;
         this.advisor = advisor;
         this.readOnly = new TransactionTemplate(transactionManager);
@@ -105,7 +105,7 @@ public class RouteStopOptimizationService {
         List<UUID> stopIds = request.destinationIds();
         Set<UUID> wanted = new LinkedHashSet<>(stopIds);
         wanted.add(request.originId());
-        Map<UUID, Location> byId = locations.findByIdInAndCompanyId(wanted, scope.companyId()).stream()
+        Map<UUID, Location> byId = locationStore.findByIdInAndCompanyId(wanted, scope.companyId()).stream()
                 .collect(Collectors.toMap(Location::id, Function.identity()));
 
         Location origin = byId.get(request.originId());

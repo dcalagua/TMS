@@ -1,11 +1,11 @@
 package com.ebim.tms.integration.application;
 
+import com.ebim.tms.integration.application.port.IntegrationClientStorePort;
+import com.ebim.tms.integration.application.port.IntegrationRequestStorePort;
 import com.ebim.tms.integration.domain.IntegrationClient;
 import com.ebim.tms.integration.domain.IntegrationRequest;
 import com.ebim.tms.integration.domain.IntegrationScope;
 import com.ebim.tms.integration.domain.IntegrationSecrets;
-import com.ebim.tms.integration.infrastructure.IntegrationClientRepository;
-import com.ebim.tms.integration.infrastructure.IntegrationRequestRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.PageQuery;
@@ -27,10 +27,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -55,20 +51,20 @@ public class IntegrationClientService {
     private static final Set<String> HISTORY_SORTABLE_PROPERTIES =
             Set.of("receivedAt", "status", "operation");
 
-    private final IntegrationClientRepository clientRepository;
-    private final IntegrationRequestRepository requestRepository;
+    private final IntegrationClientStorePort clientStore;
+    private final IntegrationRequestStorePort requestStore;
     private final IntegrationProperties properties;
     private final CarrierLookupPort carrierLookupPort;
     private final AuditActorProvider auditActorProvider;
     private final AuditRecorder auditRecorder;
     private final Clock clock;
 
-    public IntegrationClientService(IntegrationClientRepository clientRepository,
-            IntegrationRequestRepository requestRepository, IntegrationProperties properties,
+    public IntegrationClientService(IntegrationClientStorePort clientStore,
+            IntegrationRequestStorePort requestStore, IntegrationProperties properties,
             CarrierLookupPort carrierLookupPort, AuditActorProvider auditActorProvider,
             AuditRecorder auditRecorder, Clock clock) {
-        this.clientRepository = clientRepository;
-        this.requestRepository = requestRepository;
+        this.clientStore = clientStore;
+        this.requestStore = requestStore;
         this.properties = properties;
         this.carrierLookupPort = carrierLookupPort;
         this.auditActorProvider = auditActorProvider;
@@ -87,10 +83,11 @@ public class IntegrationClientService {
 
     @Transactional(readOnly = true)
     public PageResponse<IntegrationClientView> list(CompanyScope scope, PageQuery pageQuery) {
-        Page<IntegrationClient> page = clientRepository.findByCompanyId(scope.companyId(),
-                toPageable(pageQuery, SORTABLE_PROPERTIES, "name", Sort.Direction.ASC));
-        List<IntegrationClientView> content = page.getContent().stream().map(IntegrationClientView::from).toList();
-        return new PageResponse<>(content, pageQuery.pageNumber(), pageQuery.pageSize(), page.getTotalElements());
+        PageResponse<IntegrationClient> page = clientStore.findPage(scope.companyId(),
+                order(pageQuery, SORTABLE_PROPERTIES, new PageQuery.SortTerm("name", false)),
+                pageQuery.pageNumber(), pageQuery.pageSize());
+        List<IntegrationClientView> content = page.content().stream().map(IntegrationClientView::from).toList();
+        return new PageResponse<>(content, pageQuery.pageNumber(), pageQuery.pageSize(), page.totalElements());
     }
 
     @Transactional(readOnly = true)
@@ -106,7 +103,7 @@ public class IntegrationClientService {
     public IntegrationClientSecretView create(CompanyScope scope, IntegrationClientRequest request) {
         String name = request.name().trim();
         Set<IntegrationScope> scopes = parseScopes(request.scopes());
-        if (clientRepository.existsByCompanyIdAndName(scope.companyId(), name)) {
+        if (clientStore.existsByCompanyIdAndName(scope.companyId(), name)) {
             throw new ConflictException("An integration credential named '" + name + "' already exists in this company.");
         }
 
@@ -120,7 +117,7 @@ public class IntegrationClientService {
         client.replaceScopes(scopes, actorId);
         client.assignCarrier(carrierId, actorId);
 
-        IntegrationClient saved = clientRepository.saveAndFlush(client);
+        IntegrationClient saved = clientStore.saveAndFlush(client);
         auditRecorder.record(scope, AuditAggregateType.INTEGRATION_CLIENT, saved.id(), AuditAction.CREDENTIAL_CREATE,
                 Map.of("name", saved.name()));
         return IntegrationClientSecretView.of(IntegrationClientView.from(saved), clientId, secret,
@@ -137,7 +134,7 @@ public class IntegrationClientService {
         requireNotRevoked(client);
         String name = request.name().trim();
         Set<IntegrationScope> scopes = parseScopes(request.scopes());
-        if (clientRepository.existsByCompanyIdAndNameAndIdNot(scope.companyId(), name, id)) {
+        if (clientStore.existsByCompanyIdAndNameAndIdNot(scope.companyId(), name, id)) {
             throw new ConflictException("An integration credential named '" + name + "' already exists in this company.");
         }
 
@@ -149,7 +146,7 @@ public class IntegrationClientService {
         // has to be able to fix it without re-issuing a secret the partner has already deployed.
         // See IntegrationClient.carrierId for why the two differ.
         client.assignCarrier(carrierId, actorId);
-        return IntegrationClientView.from(clientRepository.saveAndFlush(client));
+        return IntegrationClientView.from(clientStore.saveAndFlush(client));
     }
 
     /**
@@ -175,7 +172,7 @@ public class IntegrationClientService {
         String secret = IntegrationSecrets.newSecret();
         client.rotateSecret(IntegrationSecrets.hash(secret), graceUntil, now, actorId);
 
-        IntegrationClient saved = clientRepository.saveAndFlush(client);
+        IntegrationClient saved = clientStore.saveAndFlush(client);
         auditRecorder.record(scope, AuditAggregateType.INTEGRATION_CLIENT, saved.id(), AuditAction.CREDENTIAL_ROTATE,
                 Map.of("name", saved.name(), "graceHours", grace.toHours()));
         return IntegrationClientSecretView.of(IntegrationClientView.from(saved), saved.clientId(), secret,
@@ -194,7 +191,7 @@ public class IntegrationClientService {
             throw new ConflictException("This credential is already revoked.");
         }
         client.revoke(OffsetDateTime.now(clock), auditActorProvider.requireAppUserId());
-        IntegrationClient saved = clientRepository.saveAndFlush(client);
+        IntegrationClient saved = clientStore.saveAndFlush(client);
         auditRecorder.record(scope, AuditAggregateType.INTEGRATION_CLIENT, saved.id(), AuditAction.CREDENTIAL_REVOKE,
                 Map.of("name", saved.name()));
         return IntegrationClientView.from(saved);
@@ -203,20 +200,19 @@ public class IntegrationClientService {
     /** Every delivery this company received, newest first - the integration inbox as a screen. */
     @Transactional(readOnly = true)
     public PageResponse<IntegrationRequestView> history(CompanyScope scope, UUID clientId, PageQuery pageQuery) {
-        Pageable pageable = toPageable(pageQuery, HISTORY_SORTABLE_PROPERTIES, "receivedAt",
-                Sort.Direction.DESC);
-        Page<IntegrationRequest> page = clientId == null
-                ? requestRepository.findByCompanyId(scope.companyId(), pageable)
-                // find() first, so asking for the history of another company's credential answers
-                // 404 rather than an empty page that might read as "it sent nothing".
-                : requestRepository.findByCompanyIdAndIntegrationClientId(
-                        scope.companyId(), find(scope, clientId).id(), pageable);
-        List<IntegrationRequestView> content = page.getContent().stream().map(IntegrationRequestView::from).toList();
-        return new PageResponse<>(content, pageQuery.pageNumber(), pageQuery.pageSize(), page.getTotalElements());
+        List<PageQuery.SortTerm> order = order(pageQuery, HISTORY_SORTABLE_PROPERTIES,
+                new PageQuery.SortTerm("receivedAt", true));
+        // find() first, so asking for the history of another company's credential answers
+        // 404 rather than an empty page that might read as "it sent nothing".
+        UUID resolved = clientId == null ? null : find(scope, clientId).id();
+        PageResponse<IntegrationRequest> page = requestStore.findPage(scope.companyId(), resolved, order,
+                pageQuery.pageNumber(), pageQuery.pageSize());
+        List<IntegrationRequestView> content = page.content().stream().map(IntegrationRequestView::from).toList();
+        return new PageResponse<>(content, pageQuery.pageNumber(), pageQuery.pageSize(), page.totalElements());
     }
 
     private IntegrationClient find(CompanyScope scope, UUID id) {
-        return clientRepository.findByIdAndCompanyId(id, scope.companyId())
+        return clientStore.findByIdAndCompanyId(id, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Integration credential not found."));
     }
 
@@ -287,16 +283,11 @@ public class IntegrationClientService {
                 .collect(Collectors.toCollection(LinkedHashSet::new));
     }
 
-    private static Pageable toPageable(PageQuery pageQuery, Set<String> sortable, String defaultProperty,
-            Sort.Direction defaultDirection) {
+    /** The order asked for among the sortable properties, or the screen's default when none was. */
+    private static List<PageQuery.SortTerm> order(PageQuery pageQuery, Set<String> sortable,
+            PageQuery.SortTerm fallback) {
         List<PageQuery.SortTerm> terms = pageQuery.sortTerms(sortable);
-        Sort sort = terms.isEmpty()
-                ? Sort.by(defaultDirection, defaultProperty)
-                : Sort.by(terms.stream()
-                        .map(term -> new Sort.Order(
-                                term.descending() ? Sort.Direction.DESC : Sort.Direction.ASC, term.property()))
-                        .toList());
-        return PageRequest.of(pageQuery.pageNumber(), pageQuery.pageSize(), sort);
+        return terms.isEmpty() ? List.of(fallback) : terms;
     }
 
     private static String blankToNull(String value) {

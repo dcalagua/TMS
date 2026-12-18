@@ -6,12 +6,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.ebim.tms.iam.application.CompanyContextService;
 import com.ebim.tms.iam.application.MeService;
+import com.ebim.tms.iam.application.entitlements.CommercialAccessGateAdapter;
+import com.ebim.tms.iam.application.entitlements.CommercialEntitlementService;
+import com.ebim.tms.iam.application.entitlements.ReceiverProfile;
+import com.ebim.tms.iam.application.port.EntitlementStore.AccessFacts;
+import com.ebim.tms.iam.domain.entitlements.EnforcementMode;
 import com.ebim.tms.iam.entitlements.InMemoryEntitlementStore;
-import com.ebim.tms.iam.entitlements.application.CommercialAccessGateAdapter;
-import com.ebim.tms.iam.entitlements.application.CommercialEntitlementService;
-import com.ebim.tms.iam.entitlements.application.EntitlementStore.AccessFacts;
-import com.ebim.tms.iam.entitlements.application.ReceiverProfile;
-import com.ebim.tms.iam.entitlements.domain.EnforcementMode;
 import com.ebim.tms.shared.api.ApiExceptionHandler;
 import com.ebim.tms.shared.api.ApiExceptionResponder;
 import com.ebim.tms.shared.api.ApiHeaders;

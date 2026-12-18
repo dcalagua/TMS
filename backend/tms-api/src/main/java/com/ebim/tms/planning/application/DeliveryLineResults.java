@@ -1,7 +1,7 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.port.OrderDeliveryLineQueriesPort.DeliveryLineWrite;
 import com.ebim.tms.planning.domain.DeliveryResult;
-import com.ebim.tms.planning.infrastructure.OrderDeliveryLineQueries.DeliveryLineWrite;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.reference.OrderAmounts;
 import com.ebim.tms.shared.reference.OrderLineReference;

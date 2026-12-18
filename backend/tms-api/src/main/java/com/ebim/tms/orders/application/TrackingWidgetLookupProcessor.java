@@ -1,10 +1,10 @@
 package com.ebim.tms.orders.application;
 
+import com.ebim.tms.orders.application.port.TrackingWidgetLockoutStorePort;
+import com.ebim.tms.orders.application.port.TrackingWidgetStorePort;
+import com.ebim.tms.orders.application.port.TransportOrderStorePort;
 import com.ebim.tms.orders.domain.TrackingWidget;
 import com.ebim.tms.orders.domain.TransportOrder;
-import com.ebim.tms.orders.infrastructure.TrackingWidgetLockoutStore;
-import com.ebim.tms.orders.infrastructure.TrackingWidgetRepository;
-import com.ebim.tms.orders.infrastructure.TransportOrderRepository;
 import com.ebim.tms.shared.reference.DestinationLookupPort;
 import com.ebim.tms.shared.reference.MasterReference;
 import com.ebim.tms.shared.reference.OrderNoticeContactPort;
@@ -21,7 +21,6 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,17 +41,17 @@ public class TrackingWidgetLookupProcessor {
     /** How many orders one typed number may mean (a number, or a reference shared by a few). */
     static final int MAX_CANDIDATES = 5;
 
-    private final TrackingWidgetRepository widgets;
-    private final TransportOrderRepository orders;
-    private final TrackingWidgetLockoutStore lockouts;
+    private final TrackingWidgetStorePort widgets;
+    private final TransportOrderStorePort orders;
+    private final TrackingWidgetLockoutStorePort lockouts;
     private final OrderNoticeContactPort orderContacts;
     private final DestinationLookupPort destinations;
     private final TrackingLinkService links;
     private final TrackingWidgetProperties properties;
     private final Clock clock;
 
-    public TrackingWidgetLookupProcessor(TrackingWidgetRepository widgets, TransportOrderRepository orders,
-            TrackingWidgetLockoutStore lockouts, OrderNoticeContactPort orderContacts,
+    public TrackingWidgetLookupProcessor(TrackingWidgetStorePort widgets, TransportOrderStorePort orders,
+            TrackingWidgetLockoutStorePort lockouts, OrderNoticeContactPort orderContacts,
             DestinationLookupPort destinations, TrackingLinkService links, TrackingWidgetProperties properties,
             Clock clock) {
         this.widgets = widgets;
@@ -79,7 +78,7 @@ public class TrackingWidgetLookupProcessor {
         }
         String typed = orderNumber.trim();
         List<TransportOrder> candidates = orders.findWidgetCandidates(companyId, typed.toUpperCase(Locale.ROOT),
-                typed, PageRequest.of(0, MAX_CANDIDATES));
+                typed, MAX_CANDIDATES);
         if (candidates.isEmpty()) {
             return Optional.empty();
         }

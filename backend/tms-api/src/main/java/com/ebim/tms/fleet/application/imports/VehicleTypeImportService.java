@@ -1,7 +1,7 @@
 package com.ebim.tms.fleet.application.imports;
 
+import com.ebim.tms.fleet.application.port.VehicleTypeStorePort;
 import com.ebim.tms.fleet.domain.VehicleType;
-import com.ebim.tms.fleet.infrastructure.VehicleTypeRepository;
 import com.ebim.tms.shared.audit.AuditAction;
 import com.ebim.tms.shared.audit.AuditActorProvider;
 import com.ebim.tms.shared.audit.AuditAggregateType;
@@ -37,16 +37,16 @@ import org.springframework.transaction.annotation.Transactional;
 public class VehicleTypeImportService {
 
     private final VehicleTypeImportParser parser;
-    private final VehicleTypeRepository vehicleTypeRepository;
+    private final VehicleTypeStorePort vehicleTypeStore;
     private final ImportBatchRepository importBatchRepository;
     private final AuditActorProvider auditActorProvider;
     private final AuditRecorder auditRecorder;
 
-    public VehicleTypeImportService(VehicleTypeImportParser parser, VehicleTypeRepository vehicleTypeRepository,
+    public VehicleTypeImportService(VehicleTypeImportParser parser, VehicleTypeStorePort vehicleTypeStore,
             ImportBatchRepository importBatchRepository, AuditActorProvider auditActorProvider,
             AuditRecorder auditRecorder) {
         this.parser = parser;
-        this.vehicleTypeRepository = vehicleTypeRepository;
+        this.vehicleTypeStore = vehicleTypeStore;
         this.importBatchRepository = importBatchRepository;
         this.auditActorProvider = auditActorProvider;
         this.auditRecorder = auditRecorder;
@@ -112,7 +112,7 @@ public class VehicleTypeImportService {
         if (referenced.isEmpty()) {
             return Set.of();
         }
-        return vehicleTypeRepository.findByCompanyIdAndCodeIn(scope.companyId(), referenced).stream()
+        return vehicleTypeStore.findByCompanyIdAndCodeIn(scope.companyId(), referenced).stream()
                 .map(VehicleType::code)
                 .collect(Collectors.toUnmodifiableSet());
     }
@@ -128,8 +128,8 @@ public class VehicleTypeImportService {
                     candidate.widthM(), candidate.heightM(), candidate.bodyType(), candidate.temperatureControlled(),
                     candidate.minTemperatureCelsius(), candidate.maxTemperatureCelsius(), candidate.axles(), actorId));
         }
-        vehicleTypeRepository.saveAll(vehicleTypes);
-        vehicleTypeRepository.flush();
+        vehicleTypeStore.saveAll(vehicleTypes);
+        vehicleTypeStore.flush();
     }
 
     private ImportReport<VehicleTypeImportPreview> report(

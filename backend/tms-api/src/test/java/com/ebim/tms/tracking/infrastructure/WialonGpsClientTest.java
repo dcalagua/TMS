@@ -4,9 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.ebim.tms.tracking.application.GpsProperties;
-import com.ebim.tms.tracking.domain.GpsProviderClient.Account;
-import com.ebim.tms.tracking.domain.GpsProviderClient.Device;
-import com.ebim.tms.tracking.domain.GpsProviderClient.Fix;
+import com.ebim.tms.tracking.application.port.GpsProviderClient.Account;
+import com.ebim.tms.tracking.application.port.GpsProviderClient.Device;
+import com.ebim.tms.tracking.application.port.GpsProviderClient.Fix;
 import com.ebim.tms.tracking.domain.GpsProviderException;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;

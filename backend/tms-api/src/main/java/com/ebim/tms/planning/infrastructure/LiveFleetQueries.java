@@ -1,5 +1,6 @@
 package com.ebim.tms.planning.infrastructure;
 
+import com.ebim.tms.planning.application.port.LiveFleetQueriesPort;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalTime;
@@ -21,26 +22,7 @@ import org.springframework.stereotype.Repository;
  * service through the ports, one batched call each.
  */
 @Repository
-public class LiveFleetQueries {
-
-    /** A trip on the road, with what the map needs from planning's side. */
-    public record OnRoadTrip(UUID tripId, String shipmentNumber, UUID carrierId, UUID vehicleId, UUID driverId,
-            UUID planningRunId, OffsetDateTime actualDepartureAt, OffsetDateTime plannedDepartureAt,
-            String dispatchPlate, String dispatchDriverName, int stopsTotal, int stopsDone, int openIncidents,
-            NextStop nextStop) {
-    }
-
-    /** The first unresolved stop by sequence, or {@code null} when every stop is resolved. */
-    public record NextStop(UUID stopId, int sequence, UUID destinationId, String executionStatus,
-            LocalTime windowStart, LocalTime windowEnd, OffsetDateTime plannedEtaAt, String plannedEtaSource,
-            OffsetDateTime actualArrivalAt) {
-    }
-
-    /** One stop of one trip, for the detail drawer and the simulator. */
-    public record StopRow(UUID stopId, UUID tripId, int sequence, UUID destinationId, String executionStatus,
-            LocalTime windowStart, LocalTime windowEnd, OffsetDateTime plannedEtaAt, OffsetDateTime actualArrivalAt,
-            OffsetDateTime actualDepartureAt) {
-    }
+public class LiveFleetQueries implements LiveFleetQueriesPort {
 
     private static final String ON_ROAD = """
             SELECT t.id, t.shipment_number, t.carrier_id, t.vehicle_id, t.driver_id, t.planning_run_id,
@@ -87,6 +69,7 @@ public class LiveFleetQueries {
     }
 
     /** This company's trips on the road, by shipment number, at most {@code limit}. */
+    @Override
     public List<OnRoadTrip> onRoad(UUID companyId, int limit) {
         return jdbc.sql(ON_ROAD + " ORDER BY t.shipment_number LIMIT :limit")
                 .param("companyId", companyId)
@@ -96,6 +79,7 @@ public class LiveFleetQueries {
     }
 
     /** One trip on the road, or empty when it is not on the road (or not this company's). */
+    @Override
     public java.util.Optional<OnRoadTrip> onRoadTrip(UUID companyId, UUID tripId) {
         return jdbc.sql(ON_ROAD + " AND t.id = :tripId")
                 .param("companyId", companyId)
@@ -110,6 +94,7 @@ public class LiveFleetQueries {
      * {@code TenderWaterfallRepository.findCompaniesWithDueWaterfalls}; the work itself then runs
      * bound to each company.
      */
+    @Override
     public List<UUID> companiesWithTripsOnRoad() {
         return jdbc.sql("SELECT DISTINCT company_id FROM tms.trip WHERE status = 'IN_TRANSIT'")
                 .query((rs, n) -> rs.getObject("company_id", UUID.class))
@@ -117,6 +102,7 @@ public class LiveFleetQueries {
     }
 
     /** Every stop of the listed trips, by trip and sequence. */
+    @Override
     public List<StopRow> stopsOf(UUID companyId, java.util.Collection<UUID> tripIds) {
         if (tripIds.isEmpty()) {
             return List.of();

@@ -9,8 +9,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.ebim.tms.database.DockerAvailability;
 import com.ebim.tms.database.PostgresTestDatabase;
-import com.ebim.tms.notification.application.CustomerMessagingPort;
 import com.ebim.tms.notification.application.CustomerNotificationDispatchService;
+import com.ebim.tms.notification.application.port.CustomerMessagingPort;
 import com.ebim.tms.notification.domain.MessageChannel;
 import com.ebim.tms.orders.domain.TrackingToken;
 import com.ebim.tms.shared.api.ApiHeaders;

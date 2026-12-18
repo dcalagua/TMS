@@ -9,26 +9,26 @@ import com.ebim.tms.planning.application.CodViews.OrderView;
 import com.ebim.tms.planning.application.CodViews.ReportView;
 import com.ebim.tms.planning.application.CodViews.TotalView;
 import com.ebim.tms.planning.application.CodViews.TripRowView;
+import com.ebim.tms.planning.application.port.CodCollectionStorePort;
+import com.ebim.tms.planning.application.port.CodCollectionStorePort.CollectionRow;
+import com.ebim.tms.planning.application.port.CodCollectionStorePort.HandoverRow;
+import com.ebim.tms.planning.application.port.CodCollectionStorePort.OrderRow;
+import com.ebim.tms.planning.application.port.CodCollectionStorePort.TaskRow;
+import com.ebim.tms.planning.application.port.CodCollectionStorePort.TripRow;
+import com.ebim.tms.planning.application.port.TripStorePort;
 import com.ebim.tms.planning.domain.Trip;
-import com.ebim.tms.planning.infrastructure.CodCollectionStore;
-import com.ebim.tms.planning.infrastructure.CodCollectionStore.CollectionRow;
-import com.ebim.tms.planning.infrastructure.CodCollectionStore.HandoverRow;
-import com.ebim.tms.planning.infrastructure.CodCollectionStore.OrderRow;
-import com.ebim.tms.planning.infrastructure.CodCollectionStore.TaskRow;
-import com.ebim.tms.planning.infrastructure.CodCollectionStore.TripRow;
-import com.ebim.tms.planning.infrastructure.TripRepository;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
 import com.ebim.tms.shared.audit.AuditActorProvider;
 import com.ebim.tms.shared.io.DelimitedTextWriter;
 import com.ebim.tms.shared.reference.CarrierLookupPort;
 import com.ebim.tms.shared.reference.CashOnDeliveryLookupPort;
 import com.ebim.tms.shared.reference.CashOnDeliveryLookupPort.CashOnDeliveryTerms;
+import com.ebim.tms.shared.reference.DestinationLookupPort;
 import com.ebim.tms.shared.reference.DriverLookupPort;
 import com.ebim.tms.shared.reference.DriverReference;
+import com.ebim.tms.shared.reference.MasterReference;
 import com.ebim.tms.shared.reference.OrderReferencePort;
 import com.ebim.tms.shared.reference.OrderReferencePort.OrderCostReference;
-import com.ebim.tms.shared.reference.DestinationLookupPort;
-import com.ebim.tms.shared.reference.MasterReference;
 import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.settings.CashOnDeliverySettingsPort;
 import java.math.BigDecimal;
@@ -55,7 +55,7 @@ import org.springframework.transaction.annotation.Transactional;
  * driver's cash hand-over, and the export the ERP books from. Read-only; the writes are
  * {@link CodCollectionService}'s.
  *
- * <p>Two grouped statements for the range ({@link CodCollectionStore#tripRows}), plus the driver and
+ * <p>Two grouped statements for the range ({@link CodCollectionStorePort#tripRows}), plus the driver and
  * carrier names in one batched lookup each. The range is the KPI report's ({@link KpiRange}).
  */
 @Service
@@ -63,8 +63,8 @@ public class CodReportService {
 
     private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ISO_OFFSET_DATE_TIME;
 
-    private final CodCollectionStore store;
-    private final TripRepository trips;
+    private final CodCollectionStorePort store;
+    private final TripStorePort trips;
     private final TripViewAssembler assembler;
     private final CashOnDeliveryLookupPort terms;
     private final OrderReferencePort orders;
@@ -75,7 +75,7 @@ public class CodReportService {
     private final DestinationLookupPort destinations;
 
     @SuppressWarnings("java:S107")
-    public CodReportService(CodCollectionStore store, TripRepository trips, TripViewAssembler assembler,
+    public CodReportService(CodCollectionStorePort store, TripStorePort trips, TripViewAssembler assembler,
             CashOnDeliveryLookupPort terms, OrderReferencePort orders, DriverLookupPort drivers,
             CarrierLookupPort carriers, AuditActorProvider actors, CashOnDeliverySettingsPort settings,
             DestinationLookupPort destinations) {

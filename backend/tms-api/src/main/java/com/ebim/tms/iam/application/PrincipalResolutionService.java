@@ -1,8 +1,8 @@
 package com.ebim.tms.iam.application;
 
+import com.ebim.tms.iam.application.port.IdentityStorePort;
 import com.ebim.tms.iam.domain.AppUserProfile;
 import com.ebim.tms.iam.domain.CompanyPermissionRow;
-import com.ebim.tms.iam.infrastructure.IdentityRepository;
 import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.security.Permission;
 import com.ebim.tms.shared.security.PrincipalLoader;
@@ -37,22 +37,22 @@ public class PrincipalResolutionService implements PrincipalLoader {
 
     private static final Logger log = LoggerFactory.getLogger(PrincipalResolutionService.class);
 
-    private final IdentityRepository identityRepository;
+    private final IdentityStorePort identityStore;
 
-    public PrincipalResolutionService(IdentityRepository identityRepository) {
-        this.identityRepository = identityRepository;
+    public PrincipalResolutionService(IdentityStorePort identityStore) {
+        this.identityStore = identityStore;
     }
 
     @Override
     @Transactional(readOnly = true)
     public Optional<TmsPrincipal> loadByAuthUserId(UUID authUserId) {
-        Optional<AppUserProfile> profile = identityRepository.findActiveProfileByAuthUserId(authUserId);
+        Optional<AppUserProfile> profile = identityStore.findActiveProfileByAuthUserId(authUserId);
         if (profile.isEmpty()) {
             return Optional.empty();
         }
 
         AppUserProfile user = profile.get();
-        List<CompanyScope> scopes = toCompanyScopes(identityRepository.findCompanyPermissions(user.id()));
+        List<CompanyScope> scopes = toCompanyScopes(identityStore.findCompanyPermissions(user.id()));
         return Optional.of(new TmsPrincipal(user.id(), user.authUserId(), user.email(), user.fullName(), scopes));
     }
 

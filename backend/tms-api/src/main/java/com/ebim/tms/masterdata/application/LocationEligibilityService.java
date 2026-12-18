@@ -1,5 +1,9 @@
 package com.ebim.tms.masterdata.application;
 
+import com.ebim.tms.masterdata.application.port.FrequencyExceptionStorePort;
+import com.ebim.tms.masterdata.application.port.FrequencyStorePort;
+import com.ebim.tms.masterdata.application.port.LocationFrequencyStorePort;
+import com.ebim.tms.masterdata.application.port.LocationStorePort;
 import com.ebim.tms.masterdata.domain.EligibilityDecision;
 import com.ebim.tms.masterdata.domain.Frequency;
 import com.ebim.tms.masterdata.domain.FrequencyCalendar;
@@ -9,10 +13,6 @@ import com.ebim.tms.masterdata.domain.Location;
 import com.ebim.tms.masterdata.domain.LocationEligibilityEvaluator;
 import com.ebim.tms.masterdata.domain.LocationEligibilityEvaluator.Candidate;
 import com.ebim.tms.masterdata.domain.LocationFrequency;
-import com.ebim.tms.masterdata.infrastructure.FrequencyExceptionRepository;
-import com.ebim.tms.masterdata.infrastructure.FrequencyRepository;
-import com.ebim.tms.masterdata.infrastructure.LocationFrequencyRepository;
-import com.ebim.tms.masterdata.infrastructure.LocationRepository;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
 import com.ebim.tms.shared.reference.CalendarVerdict;
 import com.ebim.tms.shared.reference.RouteResolution;
@@ -49,28 +49,28 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class LocationEligibilityService implements ServiceCalendarPort {
 
-    private final LocationRepository locationRepository;
-    private final LocationFrequencyRepository locationFrequencyRepository;
-    private final FrequencyRepository frequencyRepository;
-    private final FrequencyExceptionRepository frequencyExceptionRepository;
+    private final LocationStorePort locationStore;
+    private final LocationFrequencyStorePort locationFrequencyStore;
+    private final FrequencyStorePort frequencyStore;
+    private final FrequencyExceptionStorePort frequencyExceptionStore;
     private final RouteResolutionPort routeResolutionPort;
 
-    public LocationEligibilityService(LocationRepository locationRepository,
-            LocationFrequencyRepository locationFrequencyRepository, FrequencyRepository frequencyRepository,
-            FrequencyExceptionRepository frequencyExceptionRepository, RouteResolutionPort routeResolutionPort) {
-        this.locationRepository = locationRepository;
-        this.locationFrequencyRepository = locationFrequencyRepository;
-        this.frequencyRepository = frequencyRepository;
-        this.frequencyExceptionRepository = frequencyExceptionRepository;
+    public LocationEligibilityService(LocationStorePort locationStore,
+            LocationFrequencyStorePort locationFrequencyStore, FrequencyStorePort frequencyStore,
+            FrequencyExceptionStorePort frequencyExceptionStore, RouteResolutionPort routeResolutionPort) {
+        this.locationStore = locationStore;
+        this.locationFrequencyStore = locationFrequencyStore;
+        this.frequencyStore = frequencyStore;
+        this.frequencyExceptionStore = frequencyExceptionStore;
         this.routeResolutionPort = routeResolutionPort;
     }
 
     @Transactional(readOnly = true)
     public EligibilityView evaluate(CompanyScope scope, UUID locationId, LocalDate date) {
-        Location location = locationRepository.findByIdAndCompanyId(locationId, scope.companyId())
+        Location location = locationStore.findByIdAndCompanyId(locationId, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Location not found."));
 
-        List<LocationFrequency> associations = locationFrequencyRepository
+        List<LocationFrequency> associations = locationFrequencyStore
                 .findByLocationIdAndCompanyIdOrderByEffectiveFromAsc(locationId, scope.companyId());
 
         List<Candidate> candidates = associations.stream()
@@ -98,12 +98,12 @@ public class LocationEligibilityService implements ServiceCalendarPort {
             return Set.of();
         }
         Set<UUID> serviceable = new LinkedHashSet<>();
-        for (Location location : locationRepository.findByIdInAndCompanyId(locationIds, companyId)) {
+        for (Location location : locationStore.findByIdInAndCompanyId(locationIds, companyId)) {
             if (!location.active()) {
                 // A place that is out of service is not serviceable on any date, calendar or not.
                 continue;
             }
-            List<LocationFrequency> associations = locationFrequencyRepository
+            List<LocationFrequency> associations = locationFrequencyStore
                     .findByLocationIdAndCompanyIdOrderByEffectiveFromAsc(location.id(), companyId);
             if (associations.isEmpty()) {
                 // No calendar configured is not a refusal - see ServiceCalendarPort.
@@ -134,9 +134,9 @@ public class LocationEligibilityService implements ServiceCalendarPort {
         if (locationIds.isEmpty()) {
             return verdicts;
         }
-        Map<UUID, Location> locations = locationRepository.findByIdInAndCompanyId(locationIds, companyId).stream()
+        Map<UUID, Location> locations = locationStore.findByIdInAndCompanyId(locationIds, companyId).stream()
                 .collect(Collectors.toMap(Location::id, Function.identity()));
-        Map<UUID, List<LocationFrequency>> associations = locationFrequencyRepository
+        Map<UUID, List<LocationFrequency>> associations = locationFrequencyStore
                 .findByLocationIdInAndCompanyIdOrderByEffectiveFromAsc(locationIds, companyId).stream()
                 .collect(Collectors.groupingBy(LocationFrequency::locationId, LinkedHashMap::new, Collectors.toList()));
         Set<UUID> frequencyIds = associations.values().stream().flatMap(List::stream)
@@ -236,7 +236,7 @@ public class LocationEligibilityService implements ServiceCalendarPort {
         if (frequencyIds.isEmpty()) {
             return Map.of();
         }
-        return frequencyRepository.findByIdInAndCompanyId(frequencyIds, companyId).stream()
+        return frequencyStore.findByIdInAndCompanyId(frequencyIds, companyId).stream()
                 .collect(Collectors.toMap(Frequency::id, Function.identity(), (first, second) -> first));
     }
 
@@ -245,20 +245,20 @@ public class LocationEligibilityService implements ServiceCalendarPort {
         if (frequencyIds.isEmpty()) {
             return Map.of();
         }
-        return frequencyExceptionRepository.findByFrequencyIdInAndExceptionDate(frequencyIds, date).stream()
+        return frequencyExceptionStore.findByFrequencyIdInAndExceptionDate(frequencyIds, date).stream()
                 .collect(Collectors.toMap(FrequencyException::frequencyId, Function.identity(),
                         (first, second) -> first));
     }
 
     /** {@code null} when the association's frequency no longer resolves in this company (a stale link). */
     private Candidate toCandidate(UUID companyId, LocationFrequency association, LocalDate date) {
-        Frequency frequency = frequencyRepository.findByIdAndCompanyId(association.frequencyId(), companyId)
+        Frequency frequency = frequencyStore.findByIdAndCompanyId(association.frequencyId(), companyId)
                 .orElse(null);
         if (frequency == null) {
             return null;
         }
         FrequencyException exceptionOnDate =
-                frequencyExceptionRepository.findByFrequencyIdAndExceptionDate(frequency.id(), date).orElse(null);
+                frequencyExceptionStore.findByFrequencyIdAndExceptionDate(frequency.id(), date).orElse(null);
         return new Candidate(association, frequency, exceptionOnDate);
     }
 }

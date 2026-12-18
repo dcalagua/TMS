@@ -1,5 +1,8 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.port.PlanningRunStorePort;
+import com.ebim.tms.planning.application.port.TripOrderAssignmentStorePort;
+import com.ebim.tms.planning.application.port.TripStorePort;
 import com.ebim.tms.planning.domain.AssignmentStatus;
 import com.ebim.tms.planning.domain.PlanningRun;
 import com.ebim.tms.planning.domain.ShipmentEventType;
@@ -7,10 +10,6 @@ import com.ebim.tms.planning.domain.Trip;
 import com.ebim.tms.planning.domain.TripOrderAssignment;
 import com.ebim.tms.planning.domain.TripStatus;
 import com.ebim.tms.planning.domain.TripStop;
-import com.ebim.tms.planning.infrastructure.PlanningRunRepository;
-import com.ebim.tms.planning.infrastructure.TripOrderAssignmentRepository;
-import com.ebim.tms.planning.infrastructure.TripRepository;
-import com.ebim.tms.planning.infrastructure.TripSpecifications;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.PageQuery;
@@ -25,6 +24,8 @@ import com.ebim.tms.shared.reference.DriverLicenseStatus;
 import com.ebim.tms.shared.reference.DriverLookupPort;
 import com.ebim.tms.shared.reference.DriverReference;
 import com.ebim.tms.shared.reference.FleetCompliancePort;
+import com.ebim.tms.shared.reference.OrderAllocation;
+import com.ebim.tms.shared.reference.OrderAmounts;
 import com.ebim.tms.shared.reference.OrderPlanningPort;
 import com.ebim.tms.shared.reference.PlannableOrder;
 import com.ebim.tms.shared.reference.RouteTemplate;
@@ -32,14 +33,12 @@ import com.ebim.tms.shared.reference.RouteTemplateLookupPort;
 import com.ebim.tms.shared.reference.VehicleCapacityReference;
 import com.ebim.tms.shared.reference.VehicleLookupPort;
 import com.ebim.tms.shared.security.CompanyScope;
-import com.ebim.tms.shared.reference.OrderAllocation;
-import com.ebim.tms.shared.reference.OrderAmounts;
 import com.ebim.tms.shared.settings.CompanySettingsPort;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.Comparator;
-import java.util.LinkedHashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -49,10 +48,6 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -63,7 +58,7 @@ import org.springframework.transaction.annotation.Transactional;
  * company id, like every other service in TMS.
  *
  * <p><b>Concurrency.</b> Every mutation starts by taking the trip's row lock
- * ({@code SELECT ... FOR UPDATE} through {@link TripRepository#findByIdAndCompanyIdForUpdate}),
+ * ({@code SELECT ... FOR UPDATE} through {@link TripStorePort#findByIdAndCompanyIdForUpdate}),
  * so "read the current load, decide it fits, write the assignment" cannot interleave with another
  * planner doing the same on the same trip. Two planners racing on <em>different</em> trips for the
  * same order are stopped by the database instead, through the partial unique index on the
@@ -90,9 +85,9 @@ public class TripService {
     private static final Set<TripStatus> DRIVER_ASSIGNABLE_STATES =
             Set.of(TripStatus.DRAFT, TripStatus.CONFIRMED, TripStatus.READY_FOR_DISPATCH);
 
-    private final TripRepository tripRepository;
-    private final PlanningRunRepository planningRunRepository;
-    private final TripOrderAssignmentRepository assignmentRepository;
+    private final TripStorePort tripStore;
+    private final PlanningRunStorePort planningRunStore;
+    private final TripOrderAssignmentStorePort assignmentStore;
     private final TripAssignmentService assignments;
     private final OrderPlanningPort orderPlanningPort;
     private final VehicleLookupPort vehicleLookupPort;
@@ -110,8 +105,8 @@ public class TripService {
 
     private final OriginShipmentNumberingService originNumbering;
 
-    public TripService(TripRepository tripRepository, PlanningRunRepository planningRunRepository,
-            TripOrderAssignmentRepository assignmentRepository, TripAssignmentService assignments,
+    public TripService(TripStorePort tripStore, PlanningRunStorePort planningRunStore,
+            TripOrderAssignmentStorePort assignmentStore, TripAssignmentService assignments,
             OrderPlanningPort orderPlanningPort, VehicleLookupPort vehicleLookupPort,
             DriverLookupPort driverLookupPort, RouteTemplateLookupPort routeTemplateLookupPort,
             PlanningCapacityService capacityService, TripViewAssembler assembler, ShipmentEventPublisher events,
@@ -120,9 +115,9 @@ public class TripService {
             FleetCompliancePort fleetCompliancePort, OriginShipmentNumberingService originNumbering) {
         this.originNumbering = originNumbering;
         this.fleetCompliancePort = fleetCompliancePort;
-        this.tripRepository = tripRepository;
-        this.planningRunRepository = planningRunRepository;
-        this.assignmentRepository = assignmentRepository;
+        this.tripStore = tripStore;
+        this.planningRunStore = planningRunStore;
+        this.assignmentStore = assignmentStore;
         this.assignments = assignments;
         this.orderPlanningPort = orderPlanningPort;
         this.vehicleLookupPort = vehicleLookupPort;
@@ -151,10 +146,10 @@ public class TripService {
      */
     @Transactional(readOnly = true)
     public PageResponse<TripView> list(CompanyScope scope, TripFilter filter, PageQuery pageQuery) {
-        Page<Trip> page = tripRepository.findAll(
-                TripSpecifications.matching(scope.companyId(), filter), toPageable(pageQuery));
-        List<TripView> content = assembler.toViews(page.getContent(), scope.companyId());
-        return new PageResponse<>(content, pageQuery.pageNumber(), pageQuery.pageSize(), page.getTotalElements());
+        PageResponse<Trip> page = tripStore.findPage(scope.companyId(), filter, order(pageQuery),
+                pageQuery.pageNumber(), pageQuery.pageSize());
+        List<TripView> content = assembler.toViews(page.content(), scope.companyId());
+        return new PageResponse<>(content, pageQuery.pageNumber(), pageQuery.pageSize(), page.totalElements());
     }
 
     @Transactional(readOnly = true)
@@ -184,8 +179,8 @@ public class TripService {
             requireVehicleNotDoubleBooked(scope, request.vehicleId(), run.planningDate());
         }
         Trip trip = new Trip(scope.companyId(), run.id(), run.planningDate(),
-                tripRepository.maxTripNumber(run.id()) + 1, generateShipmentNumber(scope, run.originId()), request.vehicleId(), carrierId,
-                request.plannedDepartureAt(), actorId);
+                tripStore.maxTripNumber(run.id()) + 1, generateShipmentNumber(scope, run.originId()),
+                request.vehicleId(), carrierId, request.plannedDepartureAt(), actorId);
         Trip saved = saveWithDoubleBookingBackstop(trip, "vehicle");
         auditRecorder.record(scope, AuditAggregateType.TRIP, saved.id(), AuditAction.CREATE,
                 Map.of("shipmentNumber", saved.shipmentNumber()));
@@ -397,7 +392,7 @@ public class TripService {
                     + ": an urgent order joins one of today's trips.");
         }
         PlanningRun run = trip.isDraft() ? requireDraftRun(scope, trip.planningRunId())
-                : planningRunRepository.findByIdAndCompanyId(trip.planningRunId(), scope.companyId())
+                : planningRunStore.findByIdAndCompanyId(trip.planningRunId(), scope.companyId())
                         .orElseThrow(() -> new ResourceNotFoundException("Planning run not found."));
         PlannableOrder order = orderPlanningPort.findAssignable(orderId, scope.companyId())
                 .orElseThrow(() -> new InvalidRequestException(
@@ -678,7 +673,7 @@ public class TripService {
     }
 
     private Trip find(CompanyScope scope, UUID tripId) {
-        return tripRepository.findByIdAndCompanyId(tripId, scope.companyId())
+        return tripStore.findByIdAndCompanyId(tripId, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Trip not found."));
     }
 
@@ -718,17 +713,17 @@ public class TripService {
     }
 
     private Trip lockedTrip(CompanyScope scope, UUID tripId) {
-        return tripRepository.findByIdAndCompanyIdForUpdate(tripId, scope.companyId())
+        return tripStore.findByIdAndCompanyIdForUpdate(tripId, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Trip not found."));
     }
 
     /**
      * Locks a draft trip <em>and</em> bumps its version, for the operations that change its load
      * or its stops without touching a column of its own - see
-     * {@link TripRepository#findByIdAndCompanyIdForAssignment}.
+     * {@link TripStorePort#findByIdAndCompanyIdForAssignment}.
      */
     private Trip lockedDraftTripForAssignment(CompanyScope scope, UUID tripId) {
-        Trip trip = tripRepository.findByIdAndCompanyIdForAssignment(tripId, scope.companyId())
+        Trip trip = tripStore.findByIdAndCompanyIdForAssignment(tripId, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Trip not found."));
         requireDraft(trip);
         return trip;
@@ -742,7 +737,7 @@ public class TripService {
     }
 
     private PlanningRun requireDraftRun(CompanyScope scope, UUID runId) {
-        PlanningRun run = planningRunRepository.findByIdAndCompanyId(runId, scope.companyId())
+        PlanningRun run = planningRunStore.findByIdAndCompanyId(runId, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Planning run not found."));
         if (!run.isDraft()) {
             throw new ConflictException("Planning run " + run.planNumber() + " is " + run.status()
@@ -778,9 +773,9 @@ public class TripService {
      * of the order is exactly what the planner is coming back for.
      */
     private void requireNotAlreadyAssignedWhole(PlannableOrder order) {
-        assignmentRepository.findByOrderIdAndStatusAndWholeOrderTrue(order.id(), AssignmentStatus.ACTIVE)
+        assignmentStore.findByOrderIdAndStatusAndWholeOrderTrue(order.id(), AssignmentStatus.ACTIVE)
                 // A whole row on a finished trip is a past attempt of a reopened order, not a plan.
-                .filter(existing -> !assignmentRepository.existsWholeOnFinishedTrip(order.id()))
+                .filter(existing -> !assignmentStore.existsWholeOnFinishedTrip(order.id()))
                 .ifPresent(existing -> {
                     throw new ConflictException("Order " + order.orderNumber()
                             + " is already assigned to a trip. Move it instead of assigning it again.");
@@ -793,7 +788,7 @@ public class TripService {
      * beneath for the two planners who both got past this check in their own snapshot.
      */
     private void requireNotAlreadyOnThisTrip(Trip trip, PlannableOrder order) {
-        assignmentRepository.findByTripIdAndOrderIdAndStatus(trip.id(), order.id(), AssignmentStatus.ACTIVE)
+        assignmentStore.findByTripIdAndOrderIdAndStatus(trip.id(), order.id(), AssignmentStatus.ACTIVE)
                 .ifPresent(existing -> {
                     throw new ConflictException("Order " + order.orderNumber() + " is already on trip "
                             + trip.tripNumber() + ". Change what that trip carries instead of assigning it twice.");
@@ -807,7 +802,7 @@ public class TripService {
     }
 
     private TripOrderAssignment requireActiveAssignment(Trip trip, UUID orderId) {
-        return assignmentRepository.findByTripIdAndOrderIdAndStatus(trip.id(), orderId, AssignmentStatus.ACTIVE)
+        return assignmentStore.findByTripIdAndOrderIdAndStatus(trip.id(), orderId, AssignmentStatus.ACTIVE)
                 .orElseThrow(() -> new ResourceNotFoundException("This order is not currently assigned to this trip."));
     }
 
@@ -827,7 +822,7 @@ public class TripService {
      */
     private void requireVehicleNotDoubleBooked(CompanyScope scope, UUID vehicleId, LocalDate planningDate,
             UUID excludedTripId) {
-        if (tripRepository.existsByCompanyIdAndVehicleIdAndPlanningDateAndStatusNotAndIdNot(
+        if (tripStore.existsByCompanyIdAndVehicleIdAndPlanningDateAndStatusNotAndIdNot(
                 scope.companyId(), vehicleId, planningDate, TripStatus.CANCELLED, excludedTripId)) {
             throw new ConflictException(
                     "This vehicle is already booked on another active trip for " + planningDate + ".");
@@ -841,7 +836,7 @@ public class TripService {
      * as an exclusion that happens never to match.
      */
     private void requireVehicleNotDoubleBooked(CompanyScope scope, UUID vehicleId, LocalDate planningDate) {
-        if (tripRepository.existsByCompanyIdAndVehicleIdAndPlanningDateAndStatusNot(
+        if (tripStore.existsByCompanyIdAndVehicleIdAndPlanningDateAndStatusNot(
                 scope.companyId(), vehicleId, planningDate, TripStatus.CANCELLED)) {
             throw new ConflictException(
                     "This vehicle is already booked on another active trip for " + planningDate + ".");
@@ -856,7 +851,7 @@ public class TripService {
      */
     private void requireDriverNotDoubleBooked(CompanyScope scope, UUID driverId, LocalDate planningDate,
             UUID excludedTripId) {
-        if (tripRepository.existsByCompanyIdAndDriverIdAndPlanningDateAndStatusNotAndIdNot(
+        if (tripStore.existsByCompanyIdAndDriverIdAndPlanningDateAndStatusNotAndIdNot(
                 scope.companyId(), driverId, planningDate, TripStatus.CANCELLED, excludedTripId)) {
             throw new ConflictException(
                     "This driver is already assigned to another active trip for " + planningDate + ".");
@@ -1005,7 +1000,7 @@ public class TripService {
 
     private Trip save(Trip trip) {
         try {
-            return tripRepository.saveAndFlush(trip);
+            return tripStore.saveAndFlush(trip);
         } catch (ObjectOptimisticLockingFailureException raced) {
             throw new ConflictException("This trip was changed by someone else since it was loaded. Reload and try again.");
         }
@@ -1053,7 +1048,7 @@ public class TripService {
             return own.get();
         }
         String prefix = companySettingsPort.settingsOf(scope.companyId()).shipmentNumberPrefix();
-        return prefix + String.format(Locale.ROOT, "%08d", tripRepository.nextShipmentNumberValue());
+        return prefix + String.format(Locale.ROOT, "%08d", tripStore.nextShipmentNumberValue());
     }
 
     private static String blankToNull(String value) {
@@ -1065,15 +1060,10 @@ public class TripService {
      * opens the Trips screen to see today, and two trips of the same day should come back in the
      * order the planner numbered them rather than in whatever order the page boundary produced.
      */
-    private static Pageable toPageable(PageQuery pageQuery) {
+    private static List<PageQuery.SortTerm> order(PageQuery pageQuery) {
         List<PageQuery.SortTerm> terms = pageQuery.sortTerms(SORTABLE_PROPERTIES);
-        if (terms.isEmpty()) {
-            return PageRequest.of(pageQuery.pageNumber(), pageQuery.pageSize(),
-                    Sort.by(Sort.Order.desc("planningDate"), Sort.Order.asc("tripNumber")));
-        }
-        return PageRequest.of(pageQuery.pageNumber(), pageQuery.pageSize(), Sort.by(terms.stream()
-                .map(term -> new Sort.Order(
-                        term.descending() ? Sort.Direction.DESC : Sort.Direction.ASC, term.property()))
-                .toList()));
+        return terms.isEmpty()
+                ? List.of(new PageQuery.SortTerm("planningDate", true), new PageQuery.SortTerm("tripNumber", false))
+                : terms;
     }
 }

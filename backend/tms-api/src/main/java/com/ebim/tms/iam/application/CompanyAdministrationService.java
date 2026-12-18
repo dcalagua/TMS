@@ -1,7 +1,7 @@
 package com.ebim.tms.iam.application;
 
+import com.ebim.tms.iam.application.port.CompanyAdministrationStorePort;
 import com.ebim.tms.iam.domain.CompanyProfileRow;
-import com.ebim.tms.iam.infrastructure.CompanyAdministrationRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
@@ -37,13 +37,13 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class CompanyAdministrationService {
 
-    private final CompanyAdministrationRepository repository;
+    private final CompanyAdministrationStorePort store;
     private final AuditActorProvider auditActorProvider;
     private final AuditRecorder auditRecorder;
 
-    public CompanyAdministrationService(CompanyAdministrationRepository repository,
+    public CompanyAdministrationService(CompanyAdministrationStorePort store,
             AuditActorProvider auditActorProvider, AuditRecorder auditRecorder) {
-        this.repository = repository;
+        this.store = store;
         this.auditActorProvider = auditActorProvider;
         this.auditRecorder = auditRecorder;
     }
@@ -86,12 +86,12 @@ public class CompanyAdministrationService {
                         ? before.settings().trackingPlateDisplay()
                         : request.trackingPlateDisplay());
 
-        if (repository.updateCompany(scope.companyId(), name, taxIdentifier, timeZone, actorId) == 0) {
+        if (store.updateCompany(scope.companyId(), name, taxIdentifier, timeZone, actorId) == 0) {
             // The row was there a statement ago, so this is a company deactivated or removed
             // underneath the request rather than a caller reaching somewhere they should not.
             throw new ResourceNotFoundException("Company not found.");
         }
-        repository.saveSettings(scope.companyId(), settings, actorId);
+        store.saveSettings(scope.companyId(), settings, actorId);
 
         auditRecorder.record(scope, AuditAggregateType.COMPANY, scope.companyId(), AuditAction.UPDATE,
                 changes(before, name, timeZone, settings));
@@ -125,7 +125,7 @@ public class CompanyAdministrationService {
     @Transactional
     public CompanyProfileView create(CompanyScope scope, CompanyCreateRequest request) {
         UUID actorId = auditActorProvider.requireAppUserId();
-        if (!repository.hasOrganizationWideMembership(actorId, scope.organizationId())) {
+        if (!store.hasOrganizationWideMembership(actorId, scope.organizationId())) {
             // AccessDeniedException and not InvalidRequestException: this is an authorization
             // outcome, and it belongs with the 403 the permission check would have produced rather
             // than among the 400s that mean "fix your payload". The response prose is the generic
@@ -137,13 +137,13 @@ public class CompanyAdministrationService {
         String code = upper(request.code());
         String name = request.name().trim();
         String timeZone = requireKnownZone(request.timeZone());
-        if (repository.companyCodeTaken(scope.organizationId(), code)) {
+        if (store.companyCodeTaken(scope.organizationId(), code)) {
             throw duplicateCode(code, scope.organizationCode());
         }
 
         UUID companyId;
         try {
-            companyId = repository.insertCompany(scope.organizationId(), code, name,
+            companyId = store.insertCompany(scope.organizationId(), code, name,
                     blankToNull(request.taxIdentifier()), timeZone, actorId);
         } catch (DataIntegrityViolationException raced) {
             // uq_company_organization_code, lost between the check above and this insert.
@@ -164,7 +164,7 @@ public class CompanyAdministrationService {
     }
 
     private CompanyProfileRow load(UUID companyId) {
-        return repository.findProfile(companyId)
+        return store.findProfile(companyId)
                 .orElseThrow(() -> new ResourceNotFoundException("Company not found."));
     }
 
@@ -174,7 +174,7 @@ public class CompanyAdministrationService {
      * is why it is resolved here and not in the projection.
      */
     private CompanyProfileView view(CompanyScope scope, CompanyProfileRow row) {
-        boolean canCreate = repository.hasOrganizationWideMembership(
+        boolean canCreate = store.hasOrganizationWideMembership(
                 auditActorProvider.writerAppUserId(), scope.organizationId());
         return CompanyProfileView.from(row, canCreate);
     }

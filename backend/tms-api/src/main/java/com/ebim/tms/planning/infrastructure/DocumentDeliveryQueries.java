@@ -1,5 +1,6 @@
 package com.ebim.tms.planning.infrastructure;
 
+import com.ebim.tms.planning.application.port.DocumentDeliveryQueriesPort;
 import com.ebim.tms.planning.domain.DocumentDeliveryReason;
 import com.ebim.tms.planning.domain.DocumentDeliveryStatus;
 import com.ebim.tms.planning.domain.TripStatus;
@@ -31,7 +32,7 @@ import org.springframework.stereotype.Repository;
  * first line, not a reliance on the second.
  */
 @Repository
-public class DocumentDeliveryQueries {
+public class DocumentDeliveryQueries implements DocumentDeliveryQueriesPort {
 
     /**
      * The one definition of "the carrier may see this trip" (ADR-044, amending ADR-018 section 3): the
@@ -94,11 +95,8 @@ public class DocumentDeliveryQueries {
     // Materialisation
     // -----------------------------------------------------------------------------------------
 
-    /** A trip the carrier may see that carries one of the given orders, with that order. */
-    public record TripOrder(UUID tripId, UUID orderId) {
-    }
-
     /** The trips a carrier may see that carry the given orders (ADR-018 section 3). */
+    @Override
     public List<TripOrder> visibleTripsCarrying(UUID companyId, Collection<UUID> orderIds) {
         if (orderIds.isEmpty()) {
             return List.of();
@@ -116,6 +114,7 @@ public class DocumentDeliveryQueries {
     }
 
     /** Whether a trip is visible to a carrier at all (ADR-018 section 3), ignoring which carrier. */
+    @Override
     public boolean isVisibleTrip(UUID companyId, UUID tripId) {
         return jdbc.sql("SELECT EXISTS (SELECT 1 FROM tms.trip t WHERE t.id = :tripId AND t.company_id = :companyId AND "
                         + VISIBLE_TRIP + ")")
@@ -127,6 +126,7 @@ public class DocumentDeliveryQueries {
      * Inserts the tracking row for a document on a trip if it is not there yet, and links the orders
      * it covers. Idempotent: materialisation runs from two triggers that can overlap.
      */
+    @Override
     public void materialize(UUID companyId, UUID tripId, UUID documentId, String documentType, String documentNumber,
             Collection<UUID> orderIds) {
         jdbc.sql("""
@@ -150,6 +150,7 @@ public class DocumentDeliveryQueries {
     }
 
     /** The orders each tracked document covers, for a page of them. */
+    @Override
     public Map<UUID, List<UUID>> orderIdsOf(UUID companyId, Collection<UUID> documentDeliveryIds) {
         Map<UUID, List<UUID>> byDelivery = new HashMap<>();
         if (documentDeliveryIds.isEmpty()) {
@@ -171,29 +172,6 @@ public class DocumentDeliveryQueries {
     // -----------------------------------------------------------------------------------------
     // Portal
     // -----------------------------------------------------------------------------------------
-
-    /**
-     * A trip as the carrier's list shows it, with its document counts and its order counts: the
-     * orders on it ({@code ACTIVE} assignments) and how many of them already have a delivery recorded
-     * on this trip - the same rule «Pendientes» reads.
-     */
-    public record PortalTripRow(UUID tripId, String shipmentNumber, TripStatus status, LocalDate planningDate,
-            UUID planningRunId, UUID vehicleId, UUID driverId, OffsetDateTime dispatchedAt, String dispatchPlate,
-            String dispatchDriverName, int stopCount, int documentCount, int pendingCount, int deliveredCount,
-            int rejectedCount, int notDeliveredCount, int returnedCount, int orderCount, int recordedOrderCount,
-            OffsetDateTime plannedDepartureAt) {
-
-        /** The shape before ADR-044, with no planned departure. */
-        @SuppressWarnings("java:S107")
-        public PortalTripRow(UUID tripId, String shipmentNumber, TripStatus status, LocalDate planningDate,
-                UUID planningRunId, UUID vehicleId, UUID driverId, OffsetDateTime dispatchedAt, String dispatchPlate,
-                String dispatchDriverName, int stopCount, int documentCount, int pendingCount, int deliveredCount,
-                int rejectedCount, int notDeliveredCount, int returnedCount, int orderCount, int recordedOrderCount) {
-            this(tripId, shipmentNumber, status, planningDate, planningRunId, vehicleId, driverId, dispatchedAt,
-                    dispatchPlate, dispatchDriverName, stopCount, documentCount, pendingCount, deliveredCount,
-                    rejectedCount, notDeliveredCount, returnedCount, orderCount, recordedOrderCount, null);
-        }
-    }
 
     private static final String PORTAL_TRIP_COLUMNS = """
             SELECT t.id, t.shipment_number, t.status, t.planning_date, t.planning_run_id, t.vehicle_id, t.driver_id,
@@ -250,6 +228,7 @@ public class DocumentDeliveryQueries {
      *
      * @param driverId the driver this caller is, or null for a carrier operator (all the carrier's trips)
      */
+    @Override
     public List<PortalTripRow> carrierTrips(UUID companyId, UUID carrierId, UUID driverId, OffsetDateTime since,
             LocalDate sinceDay, boolean pendingOnly, int limit) {
         JdbcClient.StatementSpec statement = jdbc.sql(PORTAL_TRIP_COLUMNS
@@ -274,6 +253,7 @@ public class DocumentDeliveryQueries {
      *
      * @param driverId the driver this caller is, or null for a carrier operator
      */
+    @Override
     public Optional<PortalTripRow> carrierTrip(UUID companyId, UUID carrierId, UUID driverId, UUID tripId) {
         JdbcClient.StatementSpec statement = jdbc.sql(PORTAL_TRIP_COLUMNS
                 + " WHERE t.company_id = :companyId AND t.carrier_id = :carrierId AND t.id = :tripId"
@@ -287,6 +267,7 @@ public class DocumentDeliveryQueries {
     }
 
     /** {@link #carrierTrip(UUID, UUID, UUID, UUID)} for the carrier as a whole (every user of the carrier). */
+    @Override
     public Optional<PortalTripRow> carrierTrip(UUID companyId, UUID carrierId, UUID tripId) {
         return carrierTrip(companyId, carrierId, null, tripId);
     }
@@ -307,36 +288,12 @@ public class DocumentDeliveryQueries {
     // Office monitor
     // -----------------------------------------------------------------------------------------
 
-    /**
-     * The monitor's filter, already resolved: instants in the company's zone, a search pattern
-     * already escaped. Null fields do not filter.
-     */
-    public record MonitorFilter(UUID companyId, OffsetDateTime dispatchedFrom, OffsetDateTime dispatchedBefore,
-            UUID carrierId, DocumentDeliveryStatus status, Boolean returned, String searchPattern, UUID id) {
-
-        public MonitorFilter withoutStatus() {
-            return new MonitorFilter(companyId, dispatchedFrom, dispatchedBefore, carrierId, null, null,
-                    searchPattern, id);
-        }
-    }
-
-    public record MonitorRow(UUID id, UUID tripId, String shipmentNumber, TripStatus tripStatus,
-            OffsetDateTime dispatchedAt, UUID carrierId, UUID vehicleId, UUID driverId, String dispatchPlate,
-            String dispatchDriverName, UUID documentId, String documentType, String documentNumber,
-            DocumentDeliveryStatus status, DocumentDeliveryReason reasonCode, String remark,
-            OffsetDateTime reportedAt, OffsetDateTime recordedAt, String recordedByLabel, OffsetDateTime returnedAt,
-            String returnedByLabel, String returnRemark, int evidenceCount, String inconsistency) {
-    }
-
-    public record StatusTotals(UUID carrierId, long total, long pending, long delivered, long rejected,
-            long notDelivered, long returned, long awaitingReturn, long inconsistent) {
-    }
-
     private static final String MONITOR_BASE = """
             FROM tms.document_delivery dd
             JOIN tms.trip t ON t.id = dd.trip_id AND t.company_id = dd.company_id
             """ + CURRENT_DISPATCH;
 
+    @Override
     public List<MonitorRow> monitorPage(MonitorFilter filter, int limit, long offset) {
         Map<String, Object> params = new LinkedHashMap<>();
         String where = where(filter, params);
@@ -360,6 +317,7 @@ public class DocumentDeliveryQueries {
                 .list();
     }
 
+    @Override
     public long monitorCount(MonitorFilter filter) {
         Map<String, Object> params = new LinkedHashMap<>();
         String where = where(filter, params);
@@ -367,6 +325,7 @@ public class DocumentDeliveryQueries {
     }
 
     /** Totals by carrier for the filter (status and returned ignored: the totals are those). */
+    @Override
     public List<StatusTotals> totalsByCarrier(MonitorFilter filter) {
         Map<String, Object> params = new LinkedHashMap<>();
         String where = where(filter.withoutStatus(), params);

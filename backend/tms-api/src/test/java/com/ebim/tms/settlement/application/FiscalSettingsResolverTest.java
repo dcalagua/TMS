@@ -127,12 +127,4 @@ class FiscalSettingsResolverTest {
         assertThat(rule(rules, WithholdingKind.EC_INCOME_TAX_WITHHOLDING).code()).isEqualTo("310");
         assertThat(rules.rule(WithholdingKind.PE_DETRACTION)).isEmpty();
     }
-
-    @Test
-    @DisplayName("the disabled electronic validation never says valid")
-    void validationIsNeverValid() {
-        assertThat(new DisabledFiscalDocumentValidationAdapter().validate("EC", "0990004196001", "01",
-                "001-001-000000123"))
-                .isEqualTo(FiscalDocumentValidationPort.FiscalDocumentValidationStatus.EXTERNAL_DEPENDENCY);
-    }
 }

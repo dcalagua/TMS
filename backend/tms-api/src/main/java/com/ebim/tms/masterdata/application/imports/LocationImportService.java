@@ -1,9 +1,9 @@
 package com.ebim.tms.masterdata.application.imports;
 
+import com.ebim.tms.masterdata.application.port.LocationStorePort;
+import com.ebim.tms.masterdata.application.port.ZoneStorePort;
 import com.ebim.tms.masterdata.domain.Location;
 import com.ebim.tms.masterdata.domain.Zone;
-import com.ebim.tms.masterdata.infrastructure.LocationRepository;
-import com.ebim.tms.masterdata.infrastructure.ZoneRepository;
 import com.ebim.tms.shared.audit.AuditAction;
 import com.ebim.tms.shared.audit.AuditActorProvider;
 import com.ebim.tms.shared.audit.AuditAggregateType;
@@ -52,20 +52,20 @@ import org.springframework.transaction.annotation.Transactional;
 public class LocationImportService {
 
     private final LocationImportParser parser;
-    private final LocationRepository locationRepository;
-    private final ZoneRepository zoneRepository;
+    private final LocationStorePort locationStore;
+    private final ZoneStorePort zoneStore;
     private final ImportBatchRepository importBatchRepository;
     private final CompanySettingsPort companySettingsPort;
     private final AuditActorProvider auditActorProvider;
     private final AuditRecorder auditRecorder;
 
-    public LocationImportService(LocationImportParser parser, LocationRepository locationRepository,
-            ZoneRepository zoneRepository, ImportBatchRepository importBatchRepository,
+    public LocationImportService(LocationImportParser parser, LocationStorePort locationStore,
+            ZoneStorePort zoneStore, ImportBatchRepository importBatchRepository,
             CompanySettingsPort companySettingsPort, AuditActorProvider auditActorProvider,
             AuditRecorder auditRecorder) {
         this.parser = parser;
-        this.locationRepository = locationRepository;
-        this.zoneRepository = zoneRepository;
+        this.locationStore = locationStore;
+        this.zoneStore = zoneStore;
         this.importBatchRepository = importBatchRepository;
         this.companySettingsPort = companySettingsPort;
         this.auditActorProvider = auditActorProvider;
@@ -131,7 +131,7 @@ public class LocationImportService {
         if (codes.isEmpty()) {
             return Map.of();
         }
-        return zoneRepository.findByCompanyIdAndCodeIn(scope.companyId(), codes).stream()
+        return zoneStore.findByCompanyIdAndCodeIn(scope.companyId(), codes).stream()
                 .collect(Collectors.toUnmodifiableMap(zone -> zone.code().toUpperCase(Locale.ROOT), Zone::id));
     }
 
@@ -147,7 +147,7 @@ public class LocationImportService {
         if (referenced.isEmpty()) {
             return Set.of();
         }
-        return locationRepository.findByCompanyIdAndCodeIn(scope.companyId(), referenced).stream()
+        return locationStore.findByCompanyIdAndCodeIn(scope.companyId(), referenced).stream()
                 .map(Location::code)
                 .collect(Collectors.toUnmodifiableSet());
     }
@@ -170,8 +170,8 @@ public class LocationImportService {
         // code - surfaces as a DataIntegrityViolationException, which ApiExceptionHandler turns
         // into a 409, and the whole transaction rolls back (all-or-nothing) - the same idiom
         // TransportOrderRepository.saveAll/flush uses.
-        locationRepository.saveAll(saved);
-        locationRepository.flush();
+        locationStore.saveAll(saved);
+        locationStore.flush();
     }
 
     private ImportReport<LocationImportPreview> report(

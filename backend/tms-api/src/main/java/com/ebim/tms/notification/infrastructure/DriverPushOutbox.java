@@ -1,5 +1,6 @@
 package com.ebim.tms.notification.infrastructure;
 
+import com.ebim.tms.notification.application.port.DriverPushOutboxPort;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Savepoint;
@@ -26,7 +27,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * explicitly; the per-company work after it is bound to the company and RLS filters it again.
  */
 @Repository
-public class DriverPushOutbox {
+public class DriverPushOutbox implements DriverPushOutboxPort {
 
     private final JdbcClient jdbc;
     private final DataSource dataSource;
@@ -36,12 +37,8 @@ public class DriverPushOutbox {
         this.dataSource = dataSource;
     }
 
-    /** A row to queue. */
-    public record NewPush(UUID companyId, UUID carrierId, UUID tripId, UUID stopId, String eventType, String title,
-            String body, String dedupeKey, OffsetDateTime occurredAt) {
-    }
-
     /** @return true when a row was written, false when that fact was already queued */
+    @Override
     public boolean insertIfAbsent(NewPush push) {
         int inserted = jdbc.sql("""
                         INSERT INTO tms.driver_push (company_id, carrier_id, trip_id, stop_id, event_type, title, body,
@@ -55,11 +52,8 @@ public class DriverPushOutbox {
         return inserted > 0;
     }
 
-    /** One claimed row: which, and whose. */
-    public record Claimed(UUID id, UUID companyId) {
-    }
-
     /** Leases up to {@code limit} due rows until {@code leaseUntil}, oldest first. Its own transaction. */
+    @Override
     public List<Claimed> claimDue(OffsetDateTime now, OffsetDateTime leaseUntil, int limit) {
         return jdbc.sql("""
                         UPDATE tms.driver_push p
@@ -78,6 +72,7 @@ public class DriverPushOutbox {
     }
 
     /** Pushes rows further out without touching anything else - a suspended or inactive tenant. */
+    @Override
     public void defer(Collection<UUID> ids, OffsetDateTime until) {
         if (ids.isEmpty()) {
             return;
@@ -89,11 +84,7 @@ public class DriverPushOutbox {
                 .update();
     }
 
-    /** A queued row, as the worker composes it. */
-    public record QueuedPush(UUID id, UUID carrierId, UUID tripId, UUID stopId, String eventType, String title,
-            String body, int attempts) {
-    }
-
+    @Override
     public Optional<QueuedPush> findQueued(UUID companyId, UUID id) {
         return jdbc.sql("""
                         SELECT id, carrier_id, trip_id, stop_id, event_type, title, body, attempts
@@ -108,15 +99,6 @@ public class DriverPushOutbox {
                 .optional();
     }
 
-    /** A live device to send to. The token leaves this class only towards the push port. */
-    public record Target(UUID deviceId, String registrationToken) {
-
-        @Override
-        public String toString() {
-            return "Target[deviceId=" + deviceId + "]";
-        }
-    }
-
     /**
      * The live devices of the users who can see the trip (ADR-044): the carrier's operators (a carrier
      * membership with no driver) and the user linked to the trip's assigned driver - never another driver
@@ -124,6 +106,7 @@ public class DriverPushOutbox {
      * ringing even if they never logged out. The trip's driver is read now, at send time, so a push queued
      * before a reassignment rings the driver who has the trip. Most recently seen first, capped.
      */
+    @Override
     public List<Target> liveDevices(UUID companyId, UUID carrierId, UUID tripId, int limit) {
         return jdbc.sql("""
                         SELECT d.id, d.registration_token
@@ -145,6 +128,7 @@ public class DriverPushOutbox {
     }
 
     /** FCM said these tokens are dead: the devices are revoked, never deleted. */
+    @Override
     public int revokeUnregistered(UUID companyId, Collection<UUID> deviceIds, OffsetDateTime now) {
         if (deviceIds.isEmpty()) {
             return 0;
@@ -155,6 +139,7 @@ public class DriverPushOutbox {
                 .update();
     }
 
+    @Override
     public void skip(UUID companyId, UUID id, String reason, OffsetDateTime now) {
         jdbc.sql("UPDATE tms.driver_push SET status = 'SKIPPED', skip_reason = ?, devices_targeted = 0, "
                         + "updated_at = ? WHERE company_id = ? AND id = ? AND status = 'QUEUED'")
@@ -162,6 +147,7 @@ public class DriverPushOutbox {
                 .update();
     }
 
+    @Override
     public void sent(UUID companyId, UUID id, String provider, int targeted, int reached, String lastError,
             OffsetDateTime now) {
         jdbc.sql("""
@@ -175,6 +161,7 @@ public class DriverPushOutbox {
     }
 
     /** One attempt failed: retried at {@code nextAttemptAt}, or FAILED when that is null. */
+    @Override
     public void attemptFailed(UUID companyId, UUID id, String provider, int targeted, String error,
             OffsetDateTime nextAttemptAt, OffsetDateTime now) {
         jdbc.sql("""
@@ -193,6 +180,7 @@ public class DriverPushOutbox {
      * Runs {@code work} inside a savepoint of the current transaction, rolling back to it on failure and
      * rethrowing - what makes "a push never fails the business change" true at the database level too.
      */
+    @Override
     public <T> T inSavepoint(Supplier<T> work) {
         if (!TransactionSynchronizationManager.isActualTransactionActive()) {
             return work.get();

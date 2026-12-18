@@ -1,5 +1,6 @@
 package com.ebim.tms.notification.infrastructure;
 
+import com.ebim.tms.notification.application.port.PushDeviceStorePort;
 import java.time.OffsetDateTime;
 import java.util.Optional;
 import java.util.UUID;
@@ -12,12 +13,7 @@ import org.springframework.stereotype.Repository;
  * by {@link DriverPushOutbox#liveDevices}; no row this class returns carries it.
  */
 @Repository
-public class PushDeviceStore {
-
-    /** A device as the API and the service see it: no token. */
-    public record DeviceRow(UUID id, UUID appUserId, UUID carrierId, String platform, String appVersion,
-            OffsetDateTime lastSeenAt, OffsetDateTime createdAt, OffsetDateTime revokedAt) {
-    }
+public class PushDeviceStore implements PushDeviceStorePort {
 
     private static final String COLUMNS = """
             SELECT id, app_user_id, carrier_id, platform, app_version, last_seen_at, created_at, revoked_at
@@ -30,6 +26,7 @@ public class PushDeviceStore {
         this.jdbc = jdbc;
     }
 
+    @Override
     public Optional<DeviceRow> findLiveByTokenHash(UUID companyId, String tokenHash) {
         return jdbc.sql(COLUMNS + " WHERE company_id = ? AND token_hash = ? AND revoked_at IS NULL")
                 .params(companyId, tokenHash)
@@ -37,6 +34,7 @@ public class PushDeviceStore {
                 .optional();
     }
 
+    @Override
     public Optional<DeviceRow> find(UUID companyId, UUID id) {
         return jdbc.sql(COLUMNS + " WHERE company_id = ? AND id = ?")
                 .params(companyId, id)
@@ -44,6 +42,7 @@ public class PushDeviceStore {
                 .optional();
     }
 
+    @Override
     public UUID insert(UUID companyId, UUID appUserId, UUID carrierId, String platform, String registrationToken,
             String tokenHash, String appVersion, OffsetDateTime now) {
         return jdbc.sql("""
@@ -59,6 +58,7 @@ public class PushDeviceStore {
     }
 
     /** The app opened again: same phone, same user - its version and when it was last seen. */
+    @Override
     public void refresh(UUID companyId, UUID id, String platform, String appVersion, OffsetDateTime now) {
         jdbc.sql("UPDATE tms.push_device SET platform = ?, app_version = ?, last_seen_at = ?, updated_at = ? "
                         + "WHERE company_id = ? AND id = ? AND revoked_at IS NULL")
@@ -66,6 +66,7 @@ public class PushDeviceStore {
                 .update();
     }
 
+    @Override
     public void revoke(UUID companyId, UUID id, String reason, OffsetDateTime now) {
         jdbc.sql("UPDATE tms.push_device SET revoked_at = ?, revoke_reason = ?, updated_at = ? "
                         + "WHERE company_id = ? AND id = ? AND revoked_at IS NULL")

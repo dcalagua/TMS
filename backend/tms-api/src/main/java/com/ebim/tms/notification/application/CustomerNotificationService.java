@@ -9,6 +9,10 @@ import com.ebim.tms.notification.application.CustomerNotificationViews.PolicyReq
 import com.ebim.tms.notification.application.CustomerNotificationViews.PolicyView;
 import com.ebim.tms.notification.application.CustomerNotificationViews.SettingsView;
 import com.ebim.tms.notification.application.CustomerNotificationViews.SummaryView;
+import com.ebim.tms.notification.application.port.CustomerMessagingPort;
+import com.ebim.tms.notification.application.port.CustomerNotificationPolicyStorePort;
+import com.ebim.tms.notification.application.port.CustomerNotificationStorePort;
+import com.ebim.tms.notification.application.port.OrderNotificationContactStorePort;
 import com.ebim.tms.notification.domain.CustomerMessageTemplates;
 import com.ebim.tms.notification.domain.CustomerNotification;
 import com.ebim.tms.notification.domain.CustomerNotificationPolicy;
@@ -18,9 +22,6 @@ import com.ebim.tms.notification.domain.MessageChannel;
 import com.ebim.tms.notification.domain.OrderNotificationContact;
 import com.ebim.tms.notification.domain.PhoneNumbers;
 import com.ebim.tms.notification.domain.WhatsAppTemplatePack;
-import com.ebim.tms.notification.infrastructure.CustomerNotificationPolicyRepository;
-import com.ebim.tms.notification.infrastructure.CustomerNotificationRepository;
-import com.ebim.tms.notification.infrastructure.OrderNotificationContactRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.PageQuery;
@@ -34,21 +35,15 @@ import com.ebim.tms.shared.reference.OrderReferencePort;
 import com.ebim.tms.shared.reference.OrderReferencePort.OrderCostReference;
 import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.settings.CompanySettingsPort;
-import jakarta.persistence.criteria.Predicate;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -64,9 +59,13 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class CustomerNotificationService {
 
-    private final CustomerNotificationPolicyRepository policies;
-    private final CustomerNotificationRepository notifications;
-    private final OrderNotificationContactRepository contacts;
+    /** Newest first; {@code id} breaks a tie between two messages created in the same microsecond. */
+    private static final List<PageQuery.SortTerm> NEWEST_FIRST =
+            List.of(new PageQuery.SortTerm("createdAt", true), new PageQuery.SortTerm("id", true));
+
+    private final CustomerNotificationPolicyStorePort policies;
+    private final CustomerNotificationStorePort notifications;
+    private final OrderNotificationContactStorePort contacts;
     private final OrderReferencePort orders;
     private final DestinationLookupPort destinations;
     private final CompanySettingsPort settings;
@@ -75,8 +74,8 @@ public class CustomerNotificationService {
     private final AuditActorProvider actors;
     private final Clock clock;
 
-    public CustomerNotificationService(CustomerNotificationPolicyRepository policies,
-            CustomerNotificationRepository notifications, OrderNotificationContactRepository contacts,
+    public CustomerNotificationService(CustomerNotificationPolicyStorePort policies,
+            CustomerNotificationStorePort notifications, OrderNotificationContactStorePort contacts,
             OrderReferencePort orders, DestinationLookupPort destinations, CompanySettingsPort settings,
             CustomerMessagingPort messaging, CustomerNotificationProperties properties, AuditActorProvider actors,
             Clock clock) {
@@ -147,30 +146,20 @@ public class CustomerNotificationService {
 
     @Transactional(readOnly = true)
     public PageResponse<NotificationView> list(CompanyScope scope, NotificationFilter filter, PageQuery pageQuery) {
-        Page<CustomerNotification> page = notifications.findAll(specification(scope, filter),
-                PageRequest.of(pageQuery.pageNumber(), pageQuery.pageSize(),
-                        Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"))));
-        return PageResponse.of(toViews(scope, page.getContent()), pageQuery, page.getTotalElements());
+        PageResponse<CustomerNotification> page = notifications.findPage(scope.companyId(), criteria(scope, filter),
+                NEWEST_FIRST, pageQuery.pageNumber(), pageQuery.pageSize());
+        return PageResponse.of(toViews(scope, page.content()), pageQuery, page.totalElements());
     }
 
     @Transactional(readOnly = true)
     public SummaryView summary(CompanyScope scope, Integer days) {
         int window = days == null ? 7 : Math.max(1, Math.min(days, 90));
         OffsetDateTime since = scope.today().minusDays(window - 1L).atStartOfDay(scope.zoneId()).toOffsetDateTime();
-        long queued = 0;
-        long sent = 0;
-        long failed = 0;
-        long skipped = 0;
-        for (Object[] row : notifications.countByStatusSince(scope.companyId(), since)) {
-            long count = ((Number) row[1]).longValue();
-            switch ((CustomerNotificationStatus) row[0]) {
-                case QUEUED -> queued = count;
-                case SENT -> sent = count;
-                case FAILED -> failed = count;
-                case SKIPPED -> skipped = count;
-            }
-        }
-        return new SummaryView(queued, sent, failed, skipped);
+        Map<CustomerNotificationStatus, Long> counts = notifications.countByStatusSince(scope.companyId(), since);
+        return new SummaryView(counts.getOrDefault(CustomerNotificationStatus.QUEUED, 0L),
+                counts.getOrDefault(CustomerNotificationStatus.SENT, 0L),
+                counts.getOrDefault(CustomerNotificationStatus.FAILED, 0L),
+                counts.getOrDefault(CustomerNotificationStatus.SKIPPED, 0L));
     }
 
     /** A failed message goes back in the queue for a fresh round of attempts. */
@@ -254,31 +243,17 @@ public class CustomerNotificationService {
                 .toList();
     }
 
-    private static Specification<CustomerNotification> specification(CompanyScope scope, NotificationFilter filter) {
-        return (root, query, cb) -> {
-            List<Predicate> predicates = new ArrayList<>();
-            predicates.add(cb.equal(root.get("companyId"), scope.companyId()));
-            if (filter != null) {
-                if (filter.status() != null) {
-                    predicates.add(cb.equal(root.get("status"), filter.status()));
-                }
-                if (filter.eventType() != null) {
-                    predicates.add(cb.equal(root.get("eventType"), filter.eventType()));
-                }
-                if (filter.orderId() != null) {
-                    predicates.add(cb.equal(root.get("orderId"), filter.orderId()));
-                }
-                if (filter.from() != null) {
-                    predicates.add(cb.greaterThanOrEqualTo(root.get("createdAt"),
-                            filter.from().atStartOfDay(scope.zoneId()).toOffsetDateTime()));
-                }
-                if (filter.to() != null) {
-                    predicates.add(cb.lessThan(root.get("createdAt"),
-                            filter.to().plusDays(1).atStartOfDay(scope.zoneId()).toOffsetDateTime()));
-                }
-            }
-            return cb.and(predicates.toArray(Predicate[]::new));
-        };
+    /**
+     * The filter as the store reads it: the day bounds become instants at the company's midnight, the
+     * {@code to} day included.
+     */
+    private static CustomerNotificationStorePort.Criteria criteria(CompanyScope scope, NotificationFilter filter) {
+        if (filter == null) {
+            return new CustomerNotificationStorePort.Criteria(null, null, null, null, null);
+        }
+        return new CustomerNotificationStorePort.Criteria(filter.status(), filter.eventType(), filter.orderId(),
+                filter.from() == null ? null : filter.from().atStartOfDay(scope.zoneId()).toOffsetDateTime(),
+                filter.to() == null ? null : filter.to().plusDays(1).atStartOfDay(scope.zoneId()).toOffsetDateTime());
     }
 
     private static ConflictException stale() {

@@ -1,5 +1,6 @@
 package com.ebim.tms.orders.infrastructure;
 
+import com.ebim.tms.orders.application.port.TrackingWidgetLockoutStorePort;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.Optional;
@@ -15,7 +16,7 @@ import org.springframework.stereotype.Repository;
  * cannot race past the limit.
  */
 @Repository
-public class TrackingWidgetLockoutStore {
+public class TrackingWidgetLockoutStore implements TrackingWidgetLockoutStorePort {
 
     private final JdbcClient jdbc;
 
@@ -24,6 +25,7 @@ public class TrackingWidgetLockoutStore {
     }
 
     /** Until when the order refuses every widget lookup, if it is locked right now. */
+    @Override
     public Optional<OffsetDateTime> lockedUntil(UUID companyId, UUID orderId, OffsetDateTime now) {
         return jdbc.sql("""
                         SELECT locked_until FROM tms.tracking_widget_lockout
@@ -42,6 +44,7 @@ public class TrackingWidgetLockoutStore {
      *
      * @return the misses now counted in the window
      */
+    @Override
     public int recordMiss(UUID companyId, UUID orderId, OffsetDateTime now, Duration window, int maxMisses,
             Duration lockFor) {
         return jdbc.sql("""
@@ -71,6 +74,7 @@ public class TrackingWidgetLockoutStore {
     }
 
     /** A right answer clears the count (but never a lock: a locked order is not even checked). */
+    @Override
     public void reset(UUID companyId, UUID orderId, OffsetDateTime now) {
         jdbc.sql("""
                         UPDATE tms.tracking_widget_lockout

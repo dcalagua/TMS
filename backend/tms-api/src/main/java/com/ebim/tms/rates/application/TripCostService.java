@@ -1,5 +1,7 @@
 package com.ebim.tms.rates.application;
 
+import com.ebim.tms.rates.application.port.RateCardStorePort;
+import com.ebim.tms.rates.application.port.TripCostStorePort;
 import com.ebim.tms.rates.domain.CostEstimate;
 import com.ebim.tms.rates.domain.CostInputs;
 import com.ebim.tms.rates.domain.CostQuantitySource;
@@ -7,8 +9,6 @@ import com.ebim.tms.rates.domain.RateCard;
 import com.ebim.tms.rates.domain.RateCardSelector;
 import com.ebim.tms.rates.domain.TripCost;
 import com.ebim.tms.rates.domain.TripCostCalculator;
-import com.ebim.tms.rates.infrastructure.RateCardRepository;
-import com.ebim.tms.rates.infrastructure.TripCostRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
@@ -46,18 +46,18 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class TripCostService {
 
-    private final TripCostRepository tripCostRepository;
-    private final RateCardRepository rateCardRepository;
+    private final TripCostStorePort tripCostStore;
+    private final RateCardStorePort rateCardStore;
     private final TripCostingLookupPort tripCostingLookupPort;
     private final RouteTemplateLookupPort routeTemplateLookupPort;
     private final AuditActorProvider auditActorProvider;
     private final AuditRecorder auditRecorder;
 
-    public TripCostService(TripCostRepository tripCostRepository, RateCardRepository rateCardRepository,
+    public TripCostService(TripCostStorePort tripCostStore, RateCardStorePort rateCardStore,
             TripCostingLookupPort tripCostingLookupPort, RouteTemplateLookupPort routeTemplateLookupPort,
             AuditActorProvider auditActorProvider, AuditRecorder auditRecorder) {
-        this.tripCostRepository = tripCostRepository;
-        this.rateCardRepository = rateCardRepository;
+        this.tripCostStore = tripCostStore;
+        this.rateCardStore = rateCardStore;
         this.tripCostingLookupPort = tripCostingLookupPort;
         this.routeTemplateLookupPort = routeTemplateLookupPort;
         this.auditActorProvider = auditActorProvider;
@@ -71,7 +71,7 @@ public class TripCostService {
     @Transactional(readOnly = true)
     public TripCostView get(CompanyScope scope, UUID tripId) {
         CostableTrip trip = requireTrip(scope, tripId);
-        return tripCostRepository.findByTripIdAndCompanyId(trip.tripId(), scope.companyId())
+        return tripCostStore.findByTripIdAndCompanyId(trip.tripId(), scope.companyId())
                 .map(TripCostView::from)
                 .orElseGet(() -> TripCostView.none(trip.tripId()));
     }
@@ -119,7 +119,7 @@ public class TripCostService {
         // A cost that is already settled is left exactly as it is. Re-confirming a plan must not
         // restate a figure somebody has reconciled against an invoice - and unlike the on-demand
         // path there is nobody here to be told, so silence is the only correct behaviour.
-        Optional<TripCost> existing = tripCostRepository.findByTripIdAndCompanyId(tripId, scope.companyId());
+        Optional<TripCost> existing = tripCostStore.findByTripIdAndCompanyId(tripId, scope.companyId());
         if (existing.isPresent() && existing.get().isClosed()) {
             return;
         }
@@ -138,7 +138,7 @@ public class TripCostService {
         BigDecimal amount = money(request.amount());
         String requestedCurrency = normalizeCurrency(request.currency());
 
-        TripCost cost = tripCostRepository.findByTripIdAndCompanyId(trip.tripId(), scope.companyId())
+        TripCost cost = tripCostStore.findByTripIdAndCompanyId(trip.tripId(), scope.companyId())
                 .orElseGet(() -> {
                     if (requestedCurrency == null) {
                         throw new InvalidRequestException(
@@ -155,7 +155,7 @@ public class TripCostService {
         }
 
         cost.recordActual(amount, blankToNull(request.reference()), blankToNull(request.notes()), actorId);
-        TripCost saved = tripCostRepository.saveAndFlush(cost);
+        TripCost saved = tripCostStore.saveAndFlush(cost);
         auditRecorder.record(scope, AuditAggregateType.TRIP_COST, saved.id(), AuditAction.COST_ACTUAL_RECORDED,
                 Map.of("shipmentNumber", trip.shipmentNumber(), "amount", saved.actualAmount(),
                         "currency", saved.currency()));
@@ -175,7 +175,7 @@ public class TripCostService {
 
         UUID actorId = auditActorProvider.requireAppUserId();
         cost.close(actorId);
-        TripCost saved = tripCostRepository.saveAndFlush(cost);
+        TripCost saved = tripCostStore.saveAndFlush(cost);
         auditRecorder.record(scope, AuditAggregateType.TRIP_COST, saved.id(), AuditAction.COST_CLOSED,
                 Map.of("shipmentNumber", trip.shipmentNumber(), "amount", saved.actualAmount(),
                         "currency", saved.currency()));
@@ -196,7 +196,7 @@ public class TripCostService {
 
         UUID actorId = auditActorProvider.requireAppUserId();
         cost.reopen(actorId);
-        TripCost saved = tripCostRepository.saveAndFlush(cost);
+        TripCost saved = tripCostStore.saveAndFlush(cost);
         auditRecorder.record(scope, AuditAggregateType.TRIP_COST, saved.id(), AuditAction.COST_REOPENED,
                 Map.of("shipmentNumber", trip.shipmentNumber()));
         return TripCostView.from(saved);
@@ -214,7 +214,7 @@ public class TripCostService {
         Distance distance = distanceFor(scope, trip);
         CostEstimate estimate = TripCostCalculator.calculate(card,
                 CostInputs.of(trip, distance.km(), distance.source(), trip.stopCount(), null));
-        TripCost cost = tripCostRepository.findByTripIdAndCompanyId(trip.tripId(), trip.companyId())
+        TripCost cost = tripCostStore.findByTripIdAndCompanyId(trip.tripId(), trip.companyId())
                 .orElseGet(() -> new TripCost(trip.companyId(), trip.tripId(), trip.planningDate(),
                         estimate.currency(), actorId));
         requireOpen(cost, trip);
@@ -228,10 +228,10 @@ public class TripCostService {
         // trip being priced for the first time.
         if (cost.hasEstimate()) {
             cost.clearComponents();
-            tripCostRepository.saveAndFlush(cost);
+            tripCostStore.saveAndFlush(cost);
         }
         cost.recordEstimate(estimate, card, actorId);
-        TripCost saved = tripCostRepository.saveAndFlush(cost);
+        TripCost saved = tripCostStore.saveAndFlush(cost);
         auditRecorder.record(scope, AuditAggregateType.TRIP_COST, saved.id(), AuditAction.COST_ESTIMATED,
                 Map.of("shipmentNumber", trip.shipmentNumber(), "rateCard", card.code(),
                         "amount", saved.estimatedAmount(), "currency", saved.currency(),
@@ -241,7 +241,7 @@ public class TripCostService {
 
     private Optional<RateCard> selectCard(CostableTrip trip) {
         return RateCardSelector.select(trip,
-                rateCardRepository.findByCompanyIdAndCarrierIdAndActiveTrue(trip.companyId(), trip.carrierId()));
+                rateCardStore.findByCompanyIdAndCarrierIdAndActiveTrue(trip.companyId(), trip.carrierId()));
     }
 
     /**
@@ -288,7 +288,7 @@ public class TripCostService {
     }
 
     private TripCost requireCost(CompanyScope scope, CostableTrip trip) {
-        return tripCostRepository.findByTripIdAndCompanyId(trip.tripId(), scope.companyId())
+        return tripCostStore.findByTripIdAndCompanyId(trip.tripId(), scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Shipment " + trip.shipmentNumber() + " has no cost recorded."));
     }

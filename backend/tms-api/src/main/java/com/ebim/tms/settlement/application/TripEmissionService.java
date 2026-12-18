@@ -1,8 +1,8 @@
 package com.ebim.tms.settlement.application;
 
+import com.ebim.tms.settlement.application.port.CostToServeQueriesPort.GroupBy;
 import com.ebim.tms.settlement.domain.CostAllocator;
 import com.ebim.tms.settlement.domain.EmissionCalculator;
-import com.ebim.tms.settlement.infrastructure.CostToServeQueries.GroupBy;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
 import com.ebim.tms.shared.io.DelimitedTextWriter;

@@ -1,5 +1,7 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.port.TripExceptionStorePort;
+import com.ebim.tms.planning.application.port.TripStorePort;
 import com.ebim.tms.planning.domain.StopExecutionStatus;
 import com.ebim.tms.planning.domain.TransportEventType;
 import com.ebim.tms.planning.domain.Trip;
@@ -8,8 +10,6 @@ import com.ebim.tms.planning.domain.TripExceptionStatus;
 import com.ebim.tms.planning.domain.TripExceptionType;
 import com.ebim.tms.planning.domain.TripStatus;
 import com.ebim.tms.planning.domain.TripStop;
-import com.ebim.tms.planning.infrastructure.TripExceptionRepository;
-import com.ebim.tms.planning.infrastructure.TripRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ProblemTimes;
@@ -52,18 +52,18 @@ public class TripStopExecutionService {
     /** The tolerance {@code TripExecutionService} uses, and for the same reason: browser clocks. */
     private static final Duration CLOCK_SKEW_TOLERANCE = Duration.ofMinutes(5);
 
-    private final TripRepository tripRepository;
-    private final TripExceptionRepository exceptionRepository;
+    private final TripStorePort tripStore;
+    private final TripExceptionStorePort exceptionStore;
     private final TransportEventRecorder transportEvents;
     private final TripAlertPublisher alerts;
     private final TripViewAssembler assembler;
     private final AuditActorProvider auditActorProvider;
 
-    public TripStopExecutionService(TripRepository tripRepository, TripExceptionRepository exceptionRepository,
+    public TripStopExecutionService(TripStorePort tripStore, TripExceptionStorePort exceptionStore,
             TransportEventRecorder transportEvents, TripAlertPublisher alerts, TripViewAssembler assembler,
             AuditActorProvider auditActorProvider) {
-        this.tripRepository = tripRepository;
-        this.exceptionRepository = exceptionRepository;
+        this.tripStore = tripStore;
+        this.exceptionStore = exceptionStore;
         this.transportEvents = transportEvents;
         this.alerts = alerts;
         this.assembler = assembler;
@@ -139,7 +139,7 @@ public class TripStopExecutionService {
      */
     private TripDetailView transition(CompanyScope scope, UUID tripId, UUID stopId, StopExecutionStatus target,
             OffsetDateTime requestedAt, String notes, TripExceptionType exceptionType, GeoPoint position) {
-        Trip trip = tripRepository.findByIdAndCompanyIdForUpdate(tripId, scope.companyId())
+        Trip trip = tripStore.findByIdAndCompanyIdForUpdate(tripId, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Trip not found."));
         TripStop stop = trip.stops().stream()
                 .filter(candidate -> stopId.equals(candidate.id()))
@@ -175,18 +175,18 @@ public class TripStopExecutionService {
             // failed stop needs, not a second copy of it, and two rows saying the same thing would
             // make the control tower count two problems where there is one. The trip's row lock,
             // taken at the top of this method, serialises this against the hand-written door.
-            opened = exceptionRepository
+            opened = exceptionStore
                     .findByCompanyIdAndTripIdAndExceptionTypeAndStatus(scope.companyId(), trip.id(), exceptionType,
                             TripExceptionStatus.OPEN)
                     .stream()
                     .filter(candidate -> candidate.restates(stop.id(), exceptionType, blankToNull(notes)))
                     .findFirst()
-                    .orElseGet(() -> exceptionRepository.saveAndFlush(new TripException(scope.companyId(), trip.id(),
+                    .orElseGet(() -> exceptionStore.saveAndFlush(new TripException(scope.companyId(), trip.id(),
                             stop.id(), exceptionType, occurredAt, actorId, blankToNull(notes))));
             detail.put("exceptionType", exceptionType.name());
         }
 
-        Trip saved = tripRepository.saveAndFlush(trip);
+        Trip saved = tripStore.saveAndFlush(trip);
         transportEvents.record(scope, saved.id(), stop.id(), TransportEventType.forStopOutcome(target),
                 occurredAt, notes, detail, position);
         if (opened != null) {

@@ -1,5 +1,6 @@
 package com.ebim.tms.iam.infrastructure;
 
+import com.ebim.tms.iam.application.port.DriverAppSettingsStorePort;
 import com.ebim.tms.shared.settings.DriverAppSettingsPort;
 import com.ebim.tms.shared.settings.DriverStopReorderMode;
 import com.ebim.tms.shared.settings.LoadCheckMode;
@@ -13,7 +14,7 @@ import org.springframework.stereotype.Repository;
  * so the settings screen's upsert, which names every other column, is not widened for one flag.
  */
 @Repository
-public class JdbcDriverAppSettingsAdapter implements DriverAppSettingsPort {
+public class JdbcDriverAppSettingsAdapter implements DriverAppSettingsStorePort {
 
     private final JdbcClient jdbc;
 
@@ -51,6 +52,7 @@ public class JdbcDriverAppSettingsAdapter implements DriverAppSettingsPort {
     }
 
     /** As {@link #saveLoadCheckMode}, for {@code driver_stop_reorder} (ADR-045). */
+    @Override
     public void saveDriverStopReorder(UUID companyId, DriverStopReorderMode mode, UUID actorId) {
         jdbc.sql("""
                 INSERT INTO tms.company_settings (company_id, driver_stop_reorder, created_by, updated_by)
@@ -64,6 +66,7 @@ public class JdbcDriverAppSettingsAdapter implements DriverAppSettingsPort {
     }
 
     /** As {@link #saveLoadCheckMode}, for {@code driver_can_start_trip} (ADR-044). */
+    @Override
     public void saveDriverCanStartTrip(UUID companyId, boolean allowed, UUID actorId) {
         jdbc.sql("""
                 INSERT INTO tms.company_settings (company_id, driver_can_start_trip, created_by, updated_by)
@@ -80,6 +83,7 @@ public class JdbcDriverAppSettingsAdapter implements DriverAppSettingsPort {
      * Insert-or-update, like the settings screen's own upsert (V34 section 4: the row may not exist
      * yet). An insert takes every other column's default.
      */
+    @Override
     public void saveLoadCheckMode(UUID companyId, LoadCheckMode mode, UUID actorId) {
         jdbc.sql("""
                 INSERT INTO tms.company_settings (company_id, load_check_mode, created_by, updated_by)

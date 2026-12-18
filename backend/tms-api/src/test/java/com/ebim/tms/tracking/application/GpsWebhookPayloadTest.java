@@ -4,8 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.ebim.tms.shared.api.InvalidRequestException;
+import com.ebim.tms.tracking.application.port.GpsProviderClient.Fix;
 import com.ebim.tms.tracking.domain.GpsDeviceMatcher;
-import com.ebim.tms.tracking.domain.GpsProviderClient.Fix;
 import com.ebim.tms.tracking.domain.GpsWebhookSignature;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;

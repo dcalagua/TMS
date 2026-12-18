@@ -48,7 +48,9 @@ class HexagonalLayersTest {
     static final String ROOT = "com.ebim.tms";
 
     /** The modules held to J-01 and J-02 in full. A module missing from here is not checked by them. */
-    static final List<String> HEXAGONAL_MODULES = List.of("ai", "intelligence", "routing");
+    static final List<String> HEXAGONAL_MODULES = List.of("ai", "appointments", "audit", "costing", "fleet",
+            "iam", "integration", "intelligence", "masterdata", "notification", "orders", "planning", "rates",
+            "routing", "settlement", "tracking");
 
     private static final List<String> LAYERS = List.of("api", "application", "domain", "infrastructure");
 

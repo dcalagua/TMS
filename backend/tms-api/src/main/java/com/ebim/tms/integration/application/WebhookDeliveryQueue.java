@@ -1,11 +1,11 @@
 package com.ebim.tms.integration.application;
 
+import com.ebim.tms.integration.application.port.WebhookDeliveryAttemptStorePort;
+import com.ebim.tms.integration.application.port.WebhookDeliveryStorePort;
 import com.ebim.tms.integration.domain.WebhookAttemptOutcome;
 import com.ebim.tms.integration.domain.WebhookDelivery;
 import com.ebim.tms.integration.domain.WebhookDeliveryAttempt;
 import com.ebim.tms.integration.domain.WebhookSubscription;
-import com.ebim.tms.integration.infrastructure.WebhookDeliveryAttemptRepository;
-import com.ebim.tms.integration.infrastructure.WebhookDeliveryRepository;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -14,7 +14,6 @@ import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,17 +42,17 @@ public class WebhookDeliveryQueue {
     /** How far out a delivery for a switched-off subscription is pushed, on top of the lease. */
     private static final int INACTIVE_BACKOFF_MINUTES = 5;
 
-    private final WebhookDeliveryRepository deliveryRepository;
-    private final WebhookDeliveryAttemptRepository attemptRepository;
+    private final WebhookDeliveryStorePort deliveryStore;
+    private final WebhookDeliveryAttemptStorePort attemptStore;
     private final WebhookSecretVault secretVault;
     private final WebhookProperties properties;
     private final Clock clock;
 
-    public WebhookDeliveryQueue(WebhookDeliveryRepository deliveryRepository,
-            WebhookDeliveryAttemptRepository attemptRepository, WebhookSecretVault secretVault,
+    public WebhookDeliveryQueue(WebhookDeliveryStorePort deliveryStore,
+            WebhookDeliveryAttemptStorePort attemptStore, WebhookSecretVault secretVault,
             WebhookProperties properties, Clock clock) {
-        this.deliveryRepository = deliveryRepository;
-        this.attemptRepository = attemptRepository;
+        this.deliveryStore = deliveryStore;
+        this.attemptStore = attemptStore;
         this.secretVault = secretVault;
         this.properties = properties;
         this.clock = clock;
@@ -76,7 +75,7 @@ public class WebhookDeliveryQueue {
         // back quickly.
         OffsetDateTime leaseUntil = now.plus(properties.requestTimeout().multipliedBy(2)).plusMinutes(1);
 
-        List<WebhookDelivery> due = deliveryRepository.claimDue(now, PageRequest.of(0, properties.batchSize()));
+        List<WebhookDelivery> due = deliveryStore.claimDue(now, properties.batchSize());
         List<ClaimedDelivery> claimed = new ArrayList<>(due.size());
         for (WebhookDelivery delivery : due) {
             WebhookSubscription subscription = delivery.subscription();
@@ -114,7 +113,7 @@ public class WebhookDeliveryQueue {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void record(ClaimedDelivery claimed, WebhookSendResult result, WebhookAttemptOutcome outcome,
             OffsetDateTime sentAt, OffsetDateTime retryAt) {
-        Optional<WebhookDelivery> found = deliveryRepository.findById(claimed.deliveryId());
+        Optional<WebhookDelivery> found = deliveryStore.findClaimedById(claimed.deliveryId());
         if (found.isEmpty()) {
             // Not reachable through any API - deliveries are never deleted - but a row removed by a
             // retention job while it was in flight must not take the dispatcher down with it.
@@ -124,7 +123,7 @@ public class WebhookDeliveryQueue {
         WebhookDelivery delivery = found.get();
         OffsetDateTime now = OffsetDateTime.now(clock);
 
-        attemptRepository.save(new WebhookDeliveryAttempt(claimed.companyId(), delivery.id(),
+        attemptStore.save(new WebhookDeliveryAttempt(claimed.companyId(), delivery.id(),
                 claimed.attemptNumber(), sentAt, result.durationMs(), result.statusCode(), outcome,
                 result.errorSummary()));
 

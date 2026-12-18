@@ -4,10 +4,10 @@ import com.ebim.tms.shared.api.ResourceNotFoundException;
 import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.security.CompanyScopeLoader;
 import com.ebim.tms.shared.security.MachineCredentialException;
+import com.ebim.tms.tracking.application.port.GpsConnectionStorePort;
 import com.ebim.tms.tracking.domain.GpsProvider;
 import com.ebim.tms.tracking.domain.GpsProviderConnection;
 import com.ebim.tms.tracking.domain.GpsWebhookSignature;
-import com.ebim.tms.tracking.infrastructure.GpsProviderConnectionRepository;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
@@ -49,7 +49,7 @@ public class GpsWebhookService {
     /** {@code last_received_at} is a "is anything arriving" signal; once a minute is enough. */
     private static final Duration RECEIVED_RESOLUTION = Duration.ofMinutes(1);
 
-    private final GpsProviderConnectionRepository connections;
+    private final GpsConnectionStorePort connections;
     private final GpsCredentials credentials;
     private final GpsPositionRelay relay;
     private final CompanyScopeLoader companyScopeLoader;
@@ -59,7 +59,7 @@ public class GpsWebhookService {
     private final Clock clock;
 
     @SuppressWarnings("java:S107")
-    public GpsWebhookService(GpsProviderConnectionRepository connections, GpsCredentials credentials,
+    public GpsWebhookService(GpsConnectionStorePort connections, GpsCredentials credentials,
             GpsPositionRelay relay, CompanyScopeLoader companyScopeLoader, GpsProperties properties,
             ObjectMapper json, MeterRegistry meterRegistry, Clock clock) {
         this.connections = connections;

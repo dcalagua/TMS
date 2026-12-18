@@ -8,17 +8,17 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.ebim.tms.planning.application.ControlTowerAdvisoryView.AdvisoryType;
+import com.ebim.tms.planning.application.port.TripExceptionStorePort;
+import com.ebim.tms.planning.application.port.TripStopStorePort;
+import com.ebim.tms.planning.application.port.TripStorePort;
 import com.ebim.tms.planning.domain.Trip;
 import com.ebim.tms.planning.domain.TripStatus;
-import com.ebim.tms.planning.infrastructure.TripExceptionRepository;
-import com.ebim.tms.planning.infrastructure.TripRepository;
-import com.ebim.tms.planning.infrastructure.TripStopRepository;
 import com.ebim.tms.shared.api.PageResponse;
 import com.ebim.tms.shared.reference.DestinationLookupPort;
 import com.ebim.tms.shared.reference.OrderPlanningPort;
 import com.ebim.tms.shared.reference.ResourceAvailabilityPort;
-import com.ebim.tms.shared.reference.SettlementAdvisoryPort;
 import com.ebim.tms.shared.reference.SettlementAdvisoryPort.SettlementAdvisory;
+import com.ebim.tms.shared.reference.SettlementAdvisoryPort;
 import com.ebim.tms.shared.reference.VehicleLookupPort;
 import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.security.Permission;
@@ -50,33 +50,33 @@ class ControlTowerAdvisoriesTest {
     private static final UUID COMPANY = UUID.randomUUID();
     private static final LocalDate TODAY = LocalDate.of(2026, 9, 7);
 
-    private TripRepository tripRepository;
-    private TripStopRepository stopRepository;
+    private TripStorePort tripRepository;
+    private TripStopStorePort stopRepository;
     private SettlementAdvisoryPort settlementAdvisoryPort;
     private ControlTowerService service;
 
     @BeforeEach
     void setUp() {
-        tripRepository = mock(TripRepository.class);
-        stopRepository = mock(TripStopRepository.class);
+        tripRepository = mock(TripStorePort.class);
+        stopRepository = mock(TripStopStorePort.class);
         settlementAdvisoryPort = mock(SettlementAdvisoryPort.class);
-        TripExceptionRepository exceptionRepository = mock(TripExceptionRepository.class);
+        TripExceptionStorePort exceptionRepository = mock(TripExceptionStorePort.class);
         OrderPlanningPort orderPlanningPort = mock(OrderPlanningPort.class);
         ResourceAvailabilityPort availabilityPort = mock(ResourceAvailabilityPort.class);
 
         when(tripRepository.countByStatusForDay(any(), any())).thenReturn(List.of());
         when(tripRepository.countDepartedLateForDay(any(), any())).thenReturn(0L);
         when(tripRepository.countOverdueDepartureForDay(any(), any(), any(), anyCollection())).thenReturn(0L);
-        when(tripRepository.findByCompanyIdAndPlanningDateAndStatusIn(any(), any(), any(), any()))
+        when(tripRepository.findByCompanyIdAndPlanningDateAndStatusIn(any(), any(), any(), anyInt()))
                 .thenReturn(List.of());
         when(tripRepository.findAwaitingCarrierVehicleForDay(any(), any(), any())).thenReturn(List.of());
         when(tripRepository.findAwaitingDepartureWithResourcesForDay(any(), any(), any())).thenReturn(List.of());
         when(stopRepository.countOutstandingForDay(any(), any(), any(), any())).thenReturn(0L);
         when(stopRepository.countOutstandingPastWindowForDay(any(), any(), any(), any(), any())).thenReturn(0L);
-        when(stopRepository.findOutstandingForDay(any(), any(), any(), any(), any())).thenReturn(List.of());
-        when(stopRepository.findEtaMissingWindowForDay(any(), any(), any(), any(), any())).thenReturn(List.of());
+        when(stopRepository.findOutstandingForDay(any(), any(), any(), any(), anyInt())).thenReturn(List.of());
+        when(stopRepository.findEtaMissingWindowForDay(any(), any(), any(), any(), anyInt())).thenReturn(List.of());
         when(exceptionRepository.countByStatusForDay(any(), any(), any())).thenReturn(0L);
-        when(exceptionRepository.findByStatusForDay(any(), any(), any(), any())).thenReturn(List.of());
+        when(exceptionRepository.findByStatusForDay(any(), any(), any(), anyInt())).thenReturn(List.of());
         when(availabilityPort.findBlock(any(), any(), any(), any())).thenReturn(Optional.empty());
         // The batched form (workstream E2) answers through findBlock, exactly as the port's default does.
         when(availabilityPort.findBlocks(any(), any())).thenCallRealMethod();
@@ -113,7 +113,7 @@ class ControlTowerAdvisoriesTest {
     void settlementDiscrepancyBecomesAnAdvisory() {
         Trip trip = tripOfDay("SHP-0001");
         UUID discrepancyId = UUID.randomUUID();
-        when(tripRepository.findByCompanyIdAndPlanningDateAndStatusIn(any(), any(), any(), any()))
+        when(tripRepository.findByCompanyIdAndPlanningDateAndStatusIn(any(), any(), any(), anyInt()))
                 .thenReturn(List.of(trip));
         when(settlementAdvisoryPort.findOpenDiscrepancies(any(), any(), anyInt())).thenReturn(List.of(
                 new SettlementAdvisory(discrepancyId, UUID.randomUUID(), "F001-123", trip.id(),
@@ -136,7 +136,7 @@ class ControlTowerAdvisoriesTest {
     @DisplayName("an advisory is never a blocker, and never counted as one")
     void anAdvisoryIsNeverABlocker() {
         Trip trip = tripOfDay("SHP-0002");
-        when(tripRepository.findByCompanyIdAndPlanningDateAndStatusIn(any(), any(), any(), any()))
+        when(tripRepository.findByCompanyIdAndPlanningDateAndStatusIn(any(), any(), any(), anyInt()))
                 .thenReturn(List.of(trip));
         when(settlementAdvisoryPort.findOpenDiscrepancies(any(), any(), anyInt())).thenReturn(List.of(
                 new SettlementAdvisory(UUID.randomUUID(), UUID.randomUUID(), "F001-9", trip.id(),
@@ -157,7 +157,7 @@ class ControlTowerAdvisoriesTest {
     @DisplayName("an advisory is not an operational exception either")
     void anAdvisoryIsNotAReportedException() {
         Trip trip = tripOfDay("SHP-0003");
-        when(tripRepository.findByCompanyIdAndPlanningDateAndStatusIn(any(), any(), any(), any()))
+        when(tripRepository.findByCompanyIdAndPlanningDateAndStatusIn(any(), any(), any(), anyInt()))
                 .thenReturn(List.of(trip));
         when(settlementAdvisoryPort.findOpenDiscrepancies(any(), any(), anyInt())).thenReturn(List.of(
                 new SettlementAdvisory(UUID.randomUUID(), UUID.randomUUID(), "F001-3", trip.id(),
@@ -176,7 +176,7 @@ class ControlTowerAdvisoriesTest {
     @DisplayName("a difference the two sides could not be compared on stays null, never zero")
     void anUncomparableDifferenceIsNotZero() {
         Trip trip = tripOfDay("SHP-0004");
-        when(tripRepository.findByCompanyIdAndPlanningDateAndStatusIn(any(), any(), any(), any()))
+        when(tripRepository.findByCompanyIdAndPlanningDateAndStatusIn(any(), any(), any(), anyInt()))
                 .thenReturn(List.of(trip));
         when(settlementAdvisoryPort.findOpenDiscrepancies(any(), any(), anyInt())).thenReturn(List.of(
                 new SettlementAdvisory(UUID.randomUUID(), UUID.randomUUID(), "F001-4", trip.id(),
@@ -204,7 +204,7 @@ class ControlTowerAdvisoriesTest {
     @Test
     @DisplayName("settlement is not asked anything on a day with no shipments")
     void noTripsAsksSettlementNothing() {
-        when(tripRepository.findByCompanyIdAndPlanningDateAndStatusIn(any(), any(), any(), any()))
+        when(tripRepository.findByCompanyIdAndPlanningDateAndStatusIn(any(), any(), any(), anyInt()))
                 .thenReturn(List.of());
 
         ControlTowerView view = overview();

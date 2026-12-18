@@ -6,13 +6,13 @@ import com.ebim.tms.planning.application.DriverScorecardCalculator.TripFacts;
 import com.ebim.tms.planning.application.DriverScorecardView.CarrierRollup;
 import com.ebim.tms.planning.application.DriverScorecardView.DriverRow;
 import com.ebim.tms.planning.application.DriverScorecardView.FailureReasonCount;
-import com.ebim.tms.planning.infrastructure.CodCollectionStore;
-import com.ebim.tms.planning.infrastructure.DriverScorecardQueries;
-import com.ebim.tms.planning.infrastructure.DriverScorecardQueries.DeliveryTotals;
-import com.ebim.tms.planning.infrastructure.DriverScorecardQueries.HandedOverOrder;
-import com.ebim.tms.planning.infrastructure.DriverScorecardQueries.LoadCheck;
-import com.ebim.tms.planning.infrastructure.DriverScorecardQueries.ScopedTrip;
-import com.ebim.tms.planning.infrastructure.DriverScorecardQueries.StopTotals;
+import com.ebim.tms.planning.application.port.CodCollectionStorePort;
+import com.ebim.tms.planning.application.port.DriverScorecardQueriesPort;
+import com.ebim.tms.planning.application.port.DriverScorecardQueriesPort.DeliveryTotals;
+import com.ebim.tms.planning.application.port.DriverScorecardQueriesPort.HandedOverOrder;
+import com.ebim.tms.planning.application.port.DriverScorecardQueriesPort.LoadCheck;
+import com.ebim.tms.planning.application.port.DriverScorecardQueriesPort.ScopedTrip;
+import com.ebim.tms.planning.application.port.DriverScorecardQueriesPort.StopTotals;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.reference.CarrierLookupPort;
 import com.ebim.tms.shared.reference.DeliverySurveyLookupPort;
@@ -40,10 +40,10 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * The driver scorecard (ADR-041 section 2): the carrier scorecard's discipline, per driver.
  *
- * <p>Read-only. Six grouped statements over planning's tables ({@link DriverScorecardQueries}), the
+ * <p>Read-only. Six grouped statements over planning's tables ({@link DriverScorecardQueriesPort}), the
  * ratings through {@link DeliverySurveyLookupPort}, the driven kilometres through
  * {@link LatestPositionPort} and - only for a caller with {@code settlement.invoice:read} - the cash on
- * delivery through {@link CodCollectionStore#tripRows}. The arithmetic is {@link DriverScorecardCalculator}'s.
+ * delivery through {@link CodCollectionStorePort#tripRows}. The arithmetic is {@link DriverScorecardCalculator}'s.
  *
  * <p>Kilometres: planned is what the sequence optimiser left on the trip ({@code trip.sequence_result_km},
  * V78); driven is what the retained positions draw. A trip counts only when it has both, so the two
@@ -55,16 +55,17 @@ public class DriverScorecardService {
 
     public static final int TRIP_LIMIT = 500;
 
-    private final DriverScorecardQueries queries;
-    private final CodCollectionStore cod;
+    private final DriverScorecardQueriesPort queries;
+    private final CodCollectionStorePort cod;
     private final DriverLookupPort drivers;
     private final CarrierLookupPort carriers;
     private final DeliverySurveyLookupPort surveys;
     private final LatestPositionPort positions;
     private final Clock clock;
 
-    public DriverScorecardService(DriverScorecardQueries queries, CodCollectionStore cod, DriverLookupPort drivers,
-            CarrierLookupPort carriers, DeliverySurveyLookupPort surveys, LatestPositionPort positions, Clock clock) {
+    public DriverScorecardService(DriverScorecardQueriesPort queries, CodCollectionStorePort cod,
+            DriverLookupPort drivers, CarrierLookupPort carriers, DeliverySurveyLookupPort surveys,
+            LatestPositionPort positions, Clock clock) {
         this.queries = queries;
         this.cod = cod;
         this.drivers = drivers;
@@ -92,7 +93,7 @@ public class DriverScorecardService {
         List<TripFacts> facts = facts(scope, range, trips, null);
 
         Map<UUID, List<FailureReasonCount>> reasons = queries.failureReasons(companyId, range.from(), range.to(), null)
-                .stream().collect(Collectors.groupingBy(DriverScorecardQueries.FailureReason::driverId,
+                .stream().collect(Collectors.groupingBy(DriverScorecardQueriesPort.FailureReason::driverId,
                         Collectors.mapping(reason -> new FailureReasonCount(reason.reason(), reason.count()),
                                 Collectors.toList())));
         boolean codVisible = scope.has(Permission.SETTLEMENT_INVOICE_READ);
@@ -188,7 +189,8 @@ public class DriverScorecardService {
     /** Cash on delivery per driver and currency, from the «Cobranza en ruta» rows of the range. */
     private List<CodFacts> codFacts(UUID companyId, KpiRange range) {
         Map<String, CodFacts> byKey = new HashMap<>();
-        for (CodCollectionStore.TripRow row : cod.tripRows(companyId, range.from(), range.to(), null, null, false)) {
+        for (CodCollectionStorePort.TripRow row
+                : cod.tripRows(companyId, range.from(), range.to(), null, null, false)) {
             if (row.driverId() == null) {
                 continue;
             }

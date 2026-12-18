@@ -1,8 +1,8 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.port.TripOrderAssignmentStorePort;
 import com.ebim.tms.planning.domain.AssignmentStatus;
 import com.ebim.tms.planning.domain.TripOrderAssignment;
-import com.ebim.tms.planning.infrastructure.TripOrderAssignmentRepository;
 import com.ebim.tms.shared.reference.OrderHoldPort;
 import com.ebim.tms.shared.reference.OrderHoldPort.HeldOrder;
 import java.util.ArrayList;
@@ -29,11 +29,11 @@ import org.springframework.stereotype.Component;
 @Component
 public class CommittedOrderHolds {
 
-    private final TripOrderAssignmentRepository assignmentRepository;
+    private final TripOrderAssignmentStorePort assignmentStore;
     private final OrderHoldPort orderHoldPort;
 
-    public CommittedOrderHolds(TripOrderAssignmentRepository assignmentRepository, OrderHoldPort orderHoldPort) {
-        this.assignmentRepository = assignmentRepository;
+    public CommittedOrderHolds(TripOrderAssignmentStorePort assignmentStore, OrderHoldPort orderHoldPort) {
+        this.assignmentStore = assignmentStore;
         this.orderHoldPort = orderHoldPort;
     }
 
@@ -42,7 +42,7 @@ public class CommittedOrderHolds {
         if (tripIds.isEmpty()) {
             return Map.of();
         }
-        List<TripOrderAssignment> open = assignmentRepository.findByCompanyIdAndTripIdInAndStatus(
+        List<TripOrderAssignment> open = assignmentStore.findByCompanyIdAndTripIdInAndStatus(
                 companyId, tripIds, AssignmentStatus.ACTIVE);
         if (open.isEmpty()) {
             return Map.of();

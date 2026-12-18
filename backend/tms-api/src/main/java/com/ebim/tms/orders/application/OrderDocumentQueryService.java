@@ -1,6 +1,6 @@
 package com.ebim.tms.orders.application;
 
-import com.ebim.tms.orders.infrastructure.TransportOrderRepository;
+import com.ebim.tms.orders.application.port.TransportOrderStorePort;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
 import com.ebim.tms.shared.reference.LogisticsDocumentPort;
 import com.ebim.tms.shared.security.CompanyScope;
@@ -14,10 +14,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class OrderDocumentQueryService {
 
-    private final TransportOrderRepository orders;
+    private final TransportOrderStorePort orders;
     private final LogisticsDocumentPort documents;
 
-    public OrderDocumentQueryService(TransportOrderRepository orders, LogisticsDocumentPort documents) {
+    public OrderDocumentQueryService(TransportOrderStorePort orders, LogisticsDocumentPort documents) {
         this.orders = orders;
         this.documents = documents;
     }

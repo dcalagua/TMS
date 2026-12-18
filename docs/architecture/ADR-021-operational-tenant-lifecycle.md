@@ -23,7 +23,7 @@ to a trip already on the road". The decision below makes that call explicitly.
 
 ## Decision
 
-1. **Receiver.** `com.ebim.tms.iam.lifecycle` accepts
+1. **Receiver.** `com.ebim.tms.iam.<layer>.lifecycle` (ADR-048 section 9) accepts
    `PUT|GET /internal/platform-provisioning/tenants/{controlPlaneTenantId}/lifecycle` on the MasterAdmin
    chain of ADR-012 (same key, issuer, audience, subject, switch), scopes `tms:lifecycle:write|read`,
    distinct from provisioning and entitlements. Version rules, error codes and body are the contract's;

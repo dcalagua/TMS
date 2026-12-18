@@ -1,7 +1,7 @@
 package com.ebim.tms.planning.application;
 
 import com.ebim.tms.planning.application.TenderWaterfallService.AutoAdvanceOutcome;
-import com.ebim.tms.planning.infrastructure.TenderWaterfallRepository;
+import com.ebim.tms.planning.application.port.TenderWaterfallStorePort;
 import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.security.CompanyScopeLoader;
 import com.ebim.tms.shared.security.SystemJobAuthentication;
@@ -56,18 +56,18 @@ public class TenderWaterfallSweep {
 
     private static final Logger log = LoggerFactory.getLogger(TenderWaterfallSweep.class);
 
-    private final TenderWaterfallRepository waterfallRepository;
+    private final TenderWaterfallStorePort waterfallStore;
     private final TenderWaterfallService waterfallService;
     private final CompanyScopeLoader companyScopeLoader;
     private final TransactionTemplate transactionTemplate;
     private final Clock clock;
     private final ObjectProvider<TenantOperationGate> operationGate;
 
-    public TenderWaterfallSweep(TenderWaterfallRepository waterfallRepository,
+    public TenderWaterfallSweep(TenderWaterfallStorePort waterfallStore,
             TenderWaterfallService waterfallService, CompanyScopeLoader companyScopeLoader,
             PlatformTransactionManager transactionManager, Clock clock,
             ObjectProvider<TenantOperationGate> operationGate) {
-        this.waterfallRepository = waterfallRepository;
+        this.waterfallStore = waterfallStore;
         this.waterfallService = waterfallService;
         this.companyScopeLoader = companyScopeLoader;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
@@ -98,7 +98,7 @@ public class TenderWaterfallSweep {
     public Result sweepAll() {
         OffsetDateTime now = OffsetDateTime.now(clock);
         Result total = Result.NONE;
-        for (UUID companyId : waterfallRepository.findCompaniesWithDueWaterfalls(now)) {
+        for (UUID companyId : waterfallStore.findCompaniesWithDueWaterfalls(now)) {
             Optional<CompanyScope> scope = companyScopeLoader.loadActiveCompanyScope(companyId);
             if (scope.isEmpty()) {
                 continue;
@@ -119,11 +119,11 @@ public class TenderWaterfallSweep {
         Map<AutoAdvanceOutcome, Integer> outcomes = new EnumMap<>(AutoAdvanceOutcome.class);
         int skipped = 0;
         int failed = 0;
-        List<UUID> due = waterfallRepository.findDueTripIds(scope.companyId(), now, PAGE);
+        List<UUID> due = waterfallStore.findDueTripIds(scope.companyId(), now, PAGE);
         for (UUID tripId : due) {
             try {
                 AutoAdvanceOutcome outcome = transactionTemplate.execute(status ->
-                        waterfallRepository.lockTripIfFree(tripId, scope.companyId()).isEmpty()
+                        waterfallStore.lockTripIfFree(tripId, scope.companyId()).isEmpty()
                                 ? null
                                 : waterfallService.autoAdvance(scope, tripId));
                 if (outcome == null) {

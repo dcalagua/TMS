@@ -1,7 +1,7 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.port.TripStorePort;
 import com.ebim.tms.planning.domain.TripStatus;
-import com.ebim.tms.planning.infrastructure.TripRepository;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.security.CompanyScope;
 import java.math.BigDecimal;
@@ -24,10 +24,10 @@ public class SequenceSavingsService {
     /** A year and a day, like the other period reports. */
     static final long MAX_DAYS = 366;
 
-    private final TripRepository tripRepository;
+    private final TripStorePort tripStore;
 
-    public SequenceSavingsService(TripRepository tripRepository) {
-        this.tripRepository = tripRepository;
+    public SequenceSavingsService(TripStorePort tripStore) {
+        this.tripStore = tripStore;
     }
 
     /**
@@ -48,7 +48,7 @@ public class SequenceSavingsService {
         if (ChronoUnit.DAYS.between(from, to) + 1 > MAX_DAYS) {
             throw new InvalidRequestException("The period may span at most " + MAX_DAYS + " days.");
         }
-        return tripRepository.sequenceSavings(scope.companyId(), from, to, TripStatus.CANCELLED).stream()
+        return tripStore.sequenceSavings(scope.companyId(), from, to, TripStatus.CANCELLED).stream()
                 .map(row -> new SequenceSaving(row.getPlanningDate(), row.getVehicleId(), row.getTrips(),
                         zero(row.getBaselineKm()), zero(row.getResultKm()), zero(row.getSavedKm())))
                 .toList();

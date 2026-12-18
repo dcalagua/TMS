@@ -1,5 +1,12 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.port.TripLoadCheckStorePort;
+import com.ebim.tms.planning.application.port.TripLoadCheckStorePort.CheckRow;
+import com.ebim.tms.planning.application.port.TripLoadCheckStorePort.LineRow;
+import com.ebim.tms.planning.application.port.TripLoadCheckStorePort.NewCheck;
+import com.ebim.tms.planning.application.port.TripLoadCheckStorePort.NewLine;
+import com.ebim.tms.planning.application.port.TripOrderAssignmentStorePort;
+import com.ebim.tms.planning.application.port.TripStorePort;
 import com.ebim.tms.planning.domain.AssignmentStatus;
 import com.ebim.tms.planning.domain.DocumentEvidenceType;
 import com.ebim.tms.planning.domain.DriverAppVocabulary.LoadCheckOutcome;
@@ -8,13 +15,6 @@ import com.ebim.tms.planning.domain.Trip;
 import com.ebim.tms.planning.domain.TripExceptionType;
 import com.ebim.tms.planning.domain.TripOrderAssignment;
 import com.ebim.tms.planning.domain.TripStatus;
-import com.ebim.tms.planning.infrastructure.TripLoadCheckStore;
-import com.ebim.tms.planning.infrastructure.TripLoadCheckStore.CheckRow;
-import com.ebim.tms.planning.infrastructure.TripLoadCheckStore.LineRow;
-import com.ebim.tms.planning.infrastructure.TripLoadCheckStore.NewCheck;
-import com.ebim.tms.planning.infrastructure.TripLoadCheckStore.NewLine;
-import com.ebim.tms.planning.infrastructure.TripOrderAssignmentRepository;
-import com.ebim.tms.planning.infrastructure.TripRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.IdempotencyConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
@@ -82,9 +82,9 @@ public class TripLoadCheckService {
     }
 
     private final PortalTripService portal;
-    private final TripRepository trips;
-    private final TripOrderAssignmentRepository assignments;
-    private final TripLoadCheckStore checks;
+    private final TripStorePort trips;
+    private final TripOrderAssignmentStorePort assignments;
+    private final TripLoadCheckStorePort checks;
     private final TripExceptionService exceptions;
     private final DocumentEvidenceStore evidence;
     private final DriverAppSettingsPort settings;
@@ -92,8 +92,8 @@ public class TripLoadCheckService {
     private final Clock clock;
 
     @SuppressWarnings("java:S107")
-    public TripLoadCheckService(PortalTripService portal, TripRepository trips,
-            TripOrderAssignmentRepository assignments, TripLoadCheckStore checks, TripExceptionService exceptions,
+    public TripLoadCheckService(PortalTripService portal, TripStorePort trips,
+            TripOrderAssignmentStorePort assignments, TripLoadCheckStorePort checks, TripExceptionService exceptions,
             DocumentEvidenceStore evidence, DriverAppSettingsPort settings, AuditActorProvider actors, Clock clock) {
         this.portal = portal;
         this.trips = trips;

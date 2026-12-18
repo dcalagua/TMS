@@ -5,8 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.ebim.tms.integration.application.WebhookProperties;
 import com.ebim.tms.integration.application.WebhookTargetPolicy;
-import com.ebim.tms.integration.connector.application.SapB1Gateway;
-import com.ebim.tms.integration.connector.infrastructure.ServiceLayerSapB1Gateway;
+import com.ebim.tms.integration.application.port.SapB1Gateway;
+import com.ebim.tms.integration.infrastructure.connector.ServiceLayerSapB1Gateway;
 import java.io.IOException;
 import java.io.InputStream;
 import java.time.Duration;

@@ -4,14 +4,14 @@ import com.ebim.tms.planning.application.CollectionTaskViews.TaskCollectionView;
 import com.ebim.tms.planning.application.CollectionTaskViews.TaskListView;
 import com.ebim.tms.planning.application.CollectionTaskViews.TaskView;
 import com.ebim.tms.planning.application.CollectionTaskViews.TripCandidateView;
+import com.ebim.tms.planning.application.port.CodCollectionStorePort;
+import com.ebim.tms.planning.application.port.CollectionTaskStorePort;
+import com.ebim.tms.planning.application.port.CollectionTaskStorePort.TaskChange;
+import com.ebim.tms.planning.application.port.CollectionTaskStorePort.TaskRow;
+import com.ebim.tms.planning.application.port.CollectionTaskStorePort.TripCandidate;
+import com.ebim.tms.planning.application.port.TripStorePort;
 import com.ebim.tms.planning.domain.Trip;
 import com.ebim.tms.planning.domain.TripStop;
-import com.ebim.tms.planning.infrastructure.CodCollectionStore;
-import com.ebim.tms.planning.infrastructure.CollectionTaskStore;
-import com.ebim.tms.planning.infrastructure.CollectionTaskStore.TaskChange;
-import com.ebim.tms.planning.infrastructure.CollectionTaskStore.TaskRow;
-import com.ebim.tms.planning.infrastructure.CollectionTaskStore.TripCandidate;
-import com.ebim.tms.planning.infrastructure.TripRepository;
 import com.ebim.tms.shared.api.CodFeatureDisabledException;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
@@ -95,11 +95,11 @@ public class CollectionTaskService implements CollectionTaskIntakePort {
     public record AssignRequest(UUID tripId, Long version) {
     }
 
-    private final CollectionTaskStore store;
-    private final CodCollectionStore collections;
+    private final CollectionTaskStorePort store;
+    private final CodCollectionStorePort collections;
     private final CashOnDeliverySettingsPort settings;
     private final DestinationLookupPort destinations;
-    private final TripRepository trips;
+    private final TripStorePort trips;
     private final DriverLookupPort drivers;
     private final CarrierLookupPort carriers;
     private final AuditRecorder audit;
@@ -107,8 +107,8 @@ public class CollectionTaskService implements CollectionTaskIntakePort {
     private final Clock clock;
 
     @SuppressWarnings("java:S107")
-    public CollectionTaskService(CollectionTaskStore store, CodCollectionStore collections,
-            CashOnDeliverySettingsPort settings, DestinationLookupPort destinations, TripRepository trips,
+    public CollectionTaskService(CollectionTaskStorePort store, CodCollectionStorePort collections,
+            CashOnDeliverySettingsPort settings, DestinationLookupPort destinations, TripStorePort trips,
             DriverLookupPort drivers, CarrierLookupPort carriers, AuditRecorder audit, AuditActorProvider actors,
             Clock clock) {
         this.store = store;
@@ -181,7 +181,7 @@ public class CollectionTaskService implements CollectionTaskIntakePort {
     public TaskView create(CompanyScope scope, TaskRequest request) {
         requireEnabled(scope);
         Valid valid = validate(scope, request == null ? null : new Fields(request));
-        TaskRow saved = store.insert(new CollectionTaskStore.NewTask(scope.companyId(), valid.destinationId(),
+        TaskRow saved = store.insert(new CollectionTaskStorePort.NewTask(scope.companyId(), valid.destinationId(),
                 valid.customerName(), valid.documentType(), valid.documentNumber(), valid.currency(), valid.amount(),
                 valid.methods(), valid.dueDate(), valid.collectFrom(), valid.notes(), "OFFICE", null, null,
                 actors.requireAppUserId(), null));
@@ -221,7 +221,7 @@ public class CollectionTaskService implements CollectionTaskIntakePort {
         requireOpen(current);
         Trip trip = trips.findByIdAndCompanyIdForUpdate(request.tripId(), scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Trip not found."));
-        if (!CollectionTaskStore.UNFINISHED_TRIP.contains(trip.status().name())) {
+        if (!CollectionTaskStorePort.UNFINISHED_TRIP.contains(trip.status().name())) {
             throw new ConflictException("Trip " + trip.shipmentNumber() + " is " + trip.status()
                     + ": a collection task goes on a trip that has not finished.");
         }
@@ -294,7 +294,7 @@ public class CollectionTaskService implements CollectionTaskIntakePort {
                 command.documentNumber(), command.currency(), command.amount(), command.acceptedMethods(),
                 command.dueDate(), command.collectFrom(), command.notes()));
         if (existing.isEmpty()) {
-            TaskRow saved = store.insert(new CollectionTaskStore.NewTask(scope.companyId(), valid.destinationId(),
+            TaskRow saved = store.insert(new CollectionTaskStorePort.NewTask(scope.companyId(), valid.destinationId(),
                     valid.customerName(), valid.documentType(), valid.documentNumber(), valid.currency(),
                     valid.amount(), valid.methods(), valid.dueDate(), valid.collectFrom(), valid.notes(),
                     "INTEGRATION", externalSource, externalReference, null, client));
@@ -348,7 +348,7 @@ public class CollectionTaskService implements CollectionTaskIntakePort {
             return;
         }
         boolean onLiveTrip = task.tripId() != null && task.tripStatus() != null
-                && CollectionTaskStore.UNFINISHED_TRIP.contains(task.tripStatus());
+                && CollectionTaskStorePort.UNFINISHED_TRIP.contains(task.tripStatus());
         if (onLiveTrip) {
             return;
         }
@@ -471,9 +471,9 @@ public class CollectionTaskService implements CollectionTaskIntakePort {
     }
 
     private TaskView view(CompanyScope scope, TaskRow row) {
-        List<CodCollectionStore.CollectionRow> rows = collections.forTask(scope.companyId(), row.id());
+        List<CodCollectionStorePort.CollectionRow> rows = collections.forTask(scope.companyId(), row.id());
         Map<UUID, String> shipmentNumbers = new HashMap<>();
-        rows.stream().map(CodCollectionStore.CollectionRow::tripId).distinct().forEach(tripId -> trips
+        rows.stream().map(CodCollectionStorePort.CollectionRow::tripId).distinct().forEach(tripId -> trips
                 .findByIdAndCompanyId(tripId, scope.companyId())
                 .ifPresent(trip -> shipmentNumbers.put(tripId, trip.shipmentNumber())));
         List<TaskCollectionView> views = rows.stream().map(collection -> new TaskCollectionView(collection.id(),

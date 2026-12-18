@@ -1,5 +1,6 @@
 package com.ebim.tms.planning.infrastructure;
 
+import com.ebim.tms.planning.application.port.TripMessageStorePort;
 import com.ebim.tms.planning.domain.DriverAppVocabulary.MessageAuthorSide;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -15,23 +16,7 @@ import org.springframework.stereotype.Repository;
  * caller's ({@code PortalTripService.visibleTrip}) and the V82 RESTRICTIVE policy's, again.
  */
 @Repository
-public class TripMessageStore {
-
-    /** One stored message, with the author's name for display. */
-    public record MessageRow(UUID id, UUID tripId, MessageAuthorSide authorSide, UUID authorAppUserId,
-            String authorName, String body, String photoStorageKey, String photoContentType, Long photoSizeBytes,
-            OffsetDateTime sentAt, OffsetDateTime readAt, OffsetDateTime createdAt, String idempotencyKey) {
-    }
-
-    /** What a new message is made of. */
-    public record NewMessage(UUID companyId, UUID tripId, UUID authorAppUserId, MessageAuthorSide authorSide,
-            String body, String photoStorageKey, String photoContentType, Long photoSizeBytes, String photoChecksum,
-            OffsetDateTime sentAt, String idempotencyKey) {
-    }
-
-    /** The office's unread count per trip, for the inbox. */
-    public record UnreadRow(UUID tripId, String shipmentNumber, int unreadCount, OffsetDateTime lastMessageAt) {
-    }
+public class TripMessageStore implements TripMessageStorePort {
 
     /** The newest messages kept per thread read: a trip's chat is a working channel, not an archive. */
     public static final int MAX_THREAD = 500;
@@ -50,6 +35,7 @@ public class TripMessageStore {
         this.jdbc = jdbc;
     }
 
+    @Override
     public List<MessageRow> thread(UUID companyId, UUID tripId) {
         return jdbc.sql("SELECT * FROM (" + COLUMNS + """
                  WHERE m.company_id = :companyId AND m.trip_id = :tripId
@@ -62,6 +48,7 @@ public class TripMessageStore {
                 .list();
     }
 
+    @Override
     public Optional<MessageRow> find(UUID companyId, UUID tripId, UUID messageId) {
         return jdbc.sql(COLUMNS + " WHERE m.company_id = :companyId AND m.trip_id = :tripId AND m.id = :id")
                 .param("companyId", companyId).param("tripId", tripId).param("id", messageId)
@@ -69,6 +56,7 @@ public class TripMessageStore {
                 .optional();
     }
 
+    @Override
     public Optional<MessageRow> findByKey(UUID companyId, UUID authorAppUserId, String idempotencyKey) {
         return jdbc.sql(COLUMNS + """
                  WHERE m.company_id = :companyId AND m.author_app_user_id = :author
@@ -79,6 +67,7 @@ public class TripMessageStore {
                 .optional();
     }
 
+    @Override
     public UUID insert(NewMessage message) {
         return jdbc.sql("""
                 INSERT INTO tms.trip_message (company_id, trip_id, author_app_user_id, author_side, body,
@@ -98,6 +87,7 @@ public class TripMessageStore {
     }
 
     /** The oldest message written by {@code side} on this trip that the other side has not read. */
+    @Override
     public Optional<UUID> firstUnread(UUID companyId, UUID tripId, MessageAuthorSide side) {
         return jdbc.sql("""
                 SELECT id FROM tms.trip_message
@@ -111,6 +101,7 @@ public class TripMessageStore {
     }
 
     /** Marks every unread message written by {@code side} as read now. Returns how many. */
+    @Override
     public int markRead(UUID companyId, UUID tripId, MessageAuthorSide side, OffsetDateTime readAt) {
         return jdbc.sql("""
                 UPDATE tms.trip_message SET read_at = :readAt
@@ -122,6 +113,7 @@ public class TripMessageStore {
     }
 
     /** Trips with carrier messages nobody in the office has read, newest first. */
+    @Override
     public List<UnreadRow> unreadForOffice(UUID companyId, int limit) {
         return jdbc.sql("""
                 SELECT m.trip_id, t.shipment_number, count(*) AS unread, max(m.sent_at) AS last_at

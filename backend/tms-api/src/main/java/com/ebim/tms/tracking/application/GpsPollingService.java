@@ -4,15 +4,15 @@ import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.security.CompanyScopeLoader;
 import com.ebim.tms.shared.security.SystemJobAuthentication;
 import com.ebim.tms.shared.security.TenantOperationGate;
+import com.ebim.tms.tracking.application.port.GpsConnectionStorePort;
+import com.ebim.tms.tracking.application.port.GpsPollClaimsPort;
+import com.ebim.tms.tracking.application.port.GpsPollClaimsPort.Claim;
+import com.ebim.tms.tracking.application.port.GpsPollClaimsPort.Verdict;
+import com.ebim.tms.tracking.application.port.GpsProviderClient;
+import com.ebim.tms.tracking.application.port.GpsProviderClient.Fix;
 import com.ebim.tms.tracking.domain.GpsProvider;
-import com.ebim.tms.tracking.domain.GpsProviderClient;
-import com.ebim.tms.tracking.domain.GpsProviderClient.Fix;
 import com.ebim.tms.tracking.domain.GpsProviderConnection;
 import com.ebim.tms.tracking.domain.GpsProviderException;
-import com.ebim.tms.tracking.infrastructure.GpsPollClaims;
-import com.ebim.tms.tracking.infrastructure.GpsPollClaims.Claim;
-import com.ebim.tms.tracking.infrastructure.GpsPollClaims.Verdict;
-import com.ebim.tms.tracking.infrastructure.GpsProviderConnectionRepository;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
@@ -36,7 +36,7 @@ import org.springframework.stereotype.Service;
  * <h2>One pass</h2>
  *
  * <ol>
- *   <li>Claim the due connections across tenants ({@link GpsPollClaims#claimDue}: {@code SKIP LOCKED},
+ *   <li>Claim the due connections across tenants ({@link GpsPollClaimsPort#claimDue}: {@code SKIP LOCKED},
  *       next poll scheduled and a lease taken in the same statement, so instances never double-poll).</li>
  *   <li>Per connection: load its company; a company suspended under ADR-021 is skipped
  *       ({@code SKIPPED_SUSPENDED}) - positions are a write, and a suspended tenant takes none.</li>
@@ -61,8 +61,8 @@ public class GpsPollingService {
     /** The overlap a cursor keeps, so a point the vendor indexed a little late is still asked for. */
     private static final Duration CURSOR_OVERLAP = Duration.ofSeconds(30);
 
-    private final GpsPollClaims claims;
-    private final GpsProviderConnectionRepository connections;
+    private final GpsPollClaimsPort claims;
+    private final GpsConnectionStorePort connections;
     private final GpsCredentials credentials;
     private final GpsPositionRelay relay;
     private final Map<GpsProvider, GpsProviderClient> clients;
@@ -73,7 +73,7 @@ public class GpsPollingService {
     private final Clock clock;
 
     @SuppressWarnings("java:S107")
-    public GpsPollingService(GpsPollClaims claims, GpsProviderConnectionRepository connections,
+    public GpsPollingService(GpsPollClaimsPort claims, GpsConnectionStorePort connections,
             GpsCredentials credentials, GpsPositionRelay relay, List<GpsProviderClient> clients,
             CompanyScopeLoader companyScopeLoader, ObjectProvider<TenantOperationGate> tenantGate,
             GpsProperties properties, MeterRegistry meterRegistry, Clock clock) {

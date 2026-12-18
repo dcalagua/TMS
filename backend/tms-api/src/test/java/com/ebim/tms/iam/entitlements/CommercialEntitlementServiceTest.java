@@ -2,11 +2,11 @@ package com.ebim.tms.iam.entitlements;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.ebim.tms.iam.entitlements.application.EntitlementStore.AccessFacts;
-import com.ebim.tms.iam.entitlements.application.EntitlementStore.ProvisionedTenant;
-import com.ebim.tms.iam.entitlements.application.ReceiverProfile;
-import com.ebim.tms.iam.entitlements.domain.CommercialAccess;
-import com.ebim.tms.iam.entitlements.domain.EnforcementMode;
+import com.ebim.tms.iam.application.entitlements.ReceiverProfile;
+import com.ebim.tms.iam.application.port.EntitlementStore.AccessFacts;
+import com.ebim.tms.iam.application.port.EntitlementStore.ProvisionedTenant;
+import com.ebim.tms.iam.domain.entitlements.CommercialAccess;
+import com.ebim.tms.iam.domain.entitlements.EnforcementMode;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;

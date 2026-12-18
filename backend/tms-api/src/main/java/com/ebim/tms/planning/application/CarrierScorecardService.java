@@ -5,15 +5,15 @@ import com.ebim.tms.planning.application.CarrierScorecardView.CostFigures;
 import com.ebim.tms.planning.application.CarrierScorecardView.DocumentFigures;
 import com.ebim.tms.planning.application.CarrierScorecardView.InvoiceFigures;
 import com.ebim.tms.planning.application.CarrierScorecardView.TenderFigures;
+import com.ebim.tms.planning.application.port.CarrierScorecardQueriesPort;
+import com.ebim.tms.planning.application.port.CarrierScorecardQueriesPort.DeliveryTotals;
+import com.ebim.tms.planning.application.port.CarrierScorecardQueriesPort.DocumentTotals;
+import com.ebim.tms.planning.application.port.CarrierScorecardQueriesPort.ExceptionTotals;
+import com.ebim.tms.planning.application.port.CarrierScorecardQueriesPort.StopTotals;
+import com.ebim.tms.planning.application.port.CarrierScorecardQueriesPort.TenderTotals;
+import com.ebim.tms.planning.application.port.CarrierScorecardQueriesPort.TripTotals;
+import com.ebim.tms.planning.application.port.CarrierScorecardQueriesPort.TripWeight;
 import com.ebim.tms.planning.domain.KpiRate;
-import com.ebim.tms.planning.infrastructure.CarrierScorecardQueries;
-import com.ebim.tms.planning.infrastructure.CarrierScorecardQueries.DeliveryTotals;
-import com.ebim.tms.planning.infrastructure.CarrierScorecardQueries.DocumentTotals;
-import com.ebim.tms.planning.infrastructure.CarrierScorecardQueries.ExceptionTotals;
-import com.ebim.tms.planning.infrastructure.CarrierScorecardQueries.StopTotals;
-import com.ebim.tms.planning.infrastructure.CarrierScorecardQueries.TenderTotals;
-import com.ebim.tms.planning.infrastructure.CarrierScorecardQueries.TripTotals;
-import com.ebim.tms.planning.infrastructure.CarrierScorecardQueries.TripWeight;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.io.DelimitedTextWriter;
 import com.ebim.tms.shared.reference.CarrierLookupPort;
@@ -31,13 +31,13 @@ import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.HashSet;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -50,7 +50,7 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p><b>Read-only and ruleless</b>, like {@link KpiService}, which it sits beside for the same reason
  * (trips, stops, deliveries, exceptions, documents and tenders are planning's): every count is a
- * grouped aggregate from {@link CarrierScorecardQueries}, every division goes through
+ * grouped aggregate from {@link CarrierScorecardQueriesPort}, every division goes through
  * {@link KpiRate} so an empty denominator is null and never 0%, and cost and invoices come through
  * {@link TripCostAnalyticsPort} and {@link SettlementKpiPort} - never by reading another module's
  * tables.
@@ -66,13 +66,13 @@ public class CarrierScorecardService {
     /** How many trips the drill-down lists before it says it stopped. */
     public static final int TRIP_LIMIT = 500;
 
-    private final CarrierScorecardQueries queries;
+    private final CarrierScorecardQueriesPort queries;
     private final CarrierLookupPort carrierLookupPort;
     private final SettlementKpiPort settlementKpiPort;
     private final TripCostAnalyticsPort tripCostAnalyticsPort;
     private final Clock clock;
 
-    public CarrierScorecardService(CarrierScorecardQueries queries, CarrierLookupPort carrierLookupPort,
+    public CarrierScorecardService(CarrierScorecardQueriesPort queries, CarrierLookupPort carrierLookupPort,
             SettlementKpiPort settlementKpiPort, TripCostAnalyticsPort tripCostAnalyticsPort, Clock clock) {
         this.queries = queries;
         this.carrierLookupPort = carrierLookupPort;
@@ -142,11 +142,11 @@ public class CarrierScorecardService {
     public CarrierScorecardTripsView trips(CompanyScope scope, KpiFilter filter, String carrier) {
         KpiRange range = KpiRange.of(scope, filter);
         String key = carrierKey(carrier);
-        UUID carrierId = CarrierScorecardQueries.OWN_FLEET.equals(key) ? null : UUID.fromString(key);
+        UUID carrierId = CarrierScorecardQueriesPort.OWN_FLEET.equals(key) ? null : UUID.fromString(key);
         MasterReference master = carrierId == null ? null : names(scope.companyId(), Set.of(key)).get(carrierId);
         String name = master == null ? null : master.name();
         long total = queries.countTrips(scope.companyId(), range.from(), range.to(), key);
-        List<CarrierScorecardQueries.TripRow> rows = queries.trips(scope.companyId(), range.from(), range.to(), key,
+        List<CarrierScorecardQueriesPort.TripRow> rows = queries.trips(scope.companyId(), range.from(), range.to(), key,
                 scope.zoneId().getId(), TRIP_LIMIT);
         return new CarrierScorecardTripsView(key, carrierId, carrierId == null, name, range.from(), range.to(),
                 total, total > rows.size(), rows);
@@ -167,18 +167,18 @@ public class CarrierScorecardService {
      */
     static String carrierKey(String carrier) {
         if (carrier == null || carrier.isBlank()) {
-            throw new InvalidRequestException("Name the carrier: its id, or " + CarrierScorecardQueries.OWN_FLEET
+            throw new InvalidRequestException("Name the carrier: its id, or " + CarrierScorecardQueriesPort.OWN_FLEET
                     + " for the company's own fleet.");
         }
         String trimmed = carrier.trim();
-        if (CarrierScorecardQueries.OWN_FLEET.equalsIgnoreCase(trimmed)) {
-            return CarrierScorecardQueries.OWN_FLEET;
+        if (CarrierScorecardQueriesPort.OWN_FLEET.equalsIgnoreCase(trimmed)) {
+            return CarrierScorecardQueriesPort.OWN_FLEET;
         }
         try {
             return UUID.fromString(trimmed).toString();
         } catch (IllegalArgumentException malformed) {
             throw new InvalidRequestException("'" + trimmed + "' is neither a carrier id nor "
-                    + CarrierScorecardQueries.OWN_FLEET + ".");
+                    + CarrierScorecardQueriesPort.OWN_FLEET + ".");
         }
     }
 
@@ -187,7 +187,7 @@ public class CarrierScorecardService {
     static CarrierRow row(String key, Map<UUID, MasterReference> names, TripTotals trips, StopTotals stops,
             DeliveryTotals deliveries, ExceptionTotals exceptions, boolean documentsVisible, DocumentTotals documents,
             boolean tendersVisible, TenderTotals tenders, List<InvoiceFigures> invoices, List<CostFigures> cost) {
-        boolean ownFleet = CarrierScorecardQueries.OWN_FLEET.equals(key);
+        boolean ownFleet = CarrierScorecardQueriesPort.OWN_FLEET.equals(key);
         UUID carrierId = ownFleet ? null : UUID.fromString(key);
         MasterReference carrier = carrierId == null ? null : names.get(carrierId);
 
@@ -309,7 +309,7 @@ public class CarrierScorecardService {
     private Map<UUID, MasterReference> names(UUID companyId, Set<String> keys) {
         Set<UUID> ids = keys.stream()
                 .filter(Objects::nonNull)
-                .filter(key -> !CarrierScorecardQueries.OWN_FLEET.equals(key))
+                .filter(key -> !CarrierScorecardQueriesPort.OWN_FLEET.equals(key))
                 .map(UUID::fromString)
                 .collect(Collectors.toSet());
         return ids.isEmpty() ? Map.of() : carrierLookupPort.findAllInCompany(ids, companyId);

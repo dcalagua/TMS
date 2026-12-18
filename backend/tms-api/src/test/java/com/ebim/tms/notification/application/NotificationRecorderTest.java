@@ -10,8 +10,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.ebim.tms.notification.application.port.NotificationStorePort;
 import com.ebim.tms.notification.domain.Notification;
-import com.ebim.tms.notification.infrastructure.NotificationRepository;
 import com.ebim.tms.shared.notification.NotificationRequest;
 import com.ebim.tms.shared.notification.NotificationType;
 import com.ebim.tms.shared.security.CompanyScope;
@@ -41,12 +41,12 @@ class NotificationRecorderTest {
     private static final CompanyScope SCOPE = new CompanyScope(COMPANY, "CO-A", "Company A", "America/Lima",
             UUID.randomUUID(), "ORG", "Organization", Set.of());
 
-    private NotificationRepository repository;
+    private NotificationStorePort repository;
     private NotificationRecorder recorder;
 
     @BeforeEach
     void setUp() {
-        repository = mock(NotificationRepository.class);
+        repository = mock(NotificationStorePort.class);
         recorder = new NotificationRecorder(repository, JsonMapper.builder().build(), new SimpleMeterRegistry());
     }
 

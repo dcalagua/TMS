@@ -1,5 +1,6 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.port.TripOrderAssignmentStorePort;
 import com.ebim.tms.planning.domain.AssignmentStatus;
 import com.ebim.tms.planning.domain.DeliveryResult;
 import com.ebim.tms.planning.domain.StopSchedule;
@@ -7,7 +8,6 @@ import com.ebim.tms.planning.domain.Trip;
 import com.ebim.tms.planning.domain.TripOrderAssignment;
 import com.ebim.tms.planning.domain.TripStatus;
 import com.ebim.tms.planning.domain.TripStop;
-import com.ebim.tms.planning.infrastructure.TripOrderAssignmentRepository;
 import com.ebim.tms.shared.notification.CustomerDisclosure;
 import com.ebim.tms.shared.notification.CustomerNotice;
 import com.ebim.tms.shared.notification.CustomerNoticeType;
@@ -53,10 +53,10 @@ public class CustomerNoticeTrigger {
     static final java.time.Duration STALE_RESULT = java.time.Duration.ofHours(24);
 
     private final CustomerNotificationPublisher publisher;
-    private final TripOrderAssignmentRepository assignments;
+    private final TripOrderAssignmentStorePort assignments;
     private final OrderPlanningPort orders;
 
-    public CustomerNoticeTrigger(CustomerNotificationPublisher publisher, TripOrderAssignmentRepository assignments,
+    public CustomerNoticeTrigger(CustomerNotificationPublisher publisher, TripOrderAssignmentStorePort assignments,
             OrderPlanningPort orders) {
         this.publisher = publisher;
         this.assignments = assignments;

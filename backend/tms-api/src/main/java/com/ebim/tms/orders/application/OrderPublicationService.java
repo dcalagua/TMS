@@ -1,8 +1,8 @@
 package com.ebim.tms.orders.application;
 
+import com.ebim.tms.orders.application.port.TransportOrderStorePort;
 import com.ebim.tms.orders.domain.OrderStatus;
 import com.ebim.tms.orders.domain.TransportOrder;
-import com.ebim.tms.orders.infrastructure.TransportOrderRepository;
 import com.ebim.tms.shared.api.PageQuery;
 import com.ebim.tms.shared.api.PageResponse;
 import com.ebim.tms.shared.reference.OrderPublicationPort;
@@ -16,8 +16,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,16 +27,16 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class OrderPublicationService implements OrderPublicationPort {
 
-    private final TransportOrderRepository transportOrderRepository;
+    private final TransportOrderStorePort transportOrderStore;
 
-    public OrderPublicationService(TransportOrderRepository transportOrderRepository) {
-        this.transportOrderRepository = transportOrderRepository;
+    public OrderPublicationService(TransportOrderStorePort transportOrderStore) {
+        this.transportOrderStore = transportOrderStore;
     }
 
     @Override
     @Transactional(readOnly = true)
     public Optional<PublishedOrder> findByOrderNumber(UUID companyId, String orderNumber) {
-        return transportOrderRepository.findByCompanyIdAndOrderNumber(companyId, orderNumber)
+        return transportOrderStore.findByCompanyIdAndOrderNumber(companyId, orderNumber)
                 .map(order -> toPublished(order, originalsOf(companyId, List.of(order))));
     }
 
@@ -48,13 +46,11 @@ public class OrderPublicationService implements OrderPublicationPort {
             PageQuery pageQuery) {
         Set<OrderStatus> wanted = EnumSet.noneOf(OrderStatus.class);
         statuses.forEach(code -> wanted.add(OrderStatus.valueOf(code)));
-        PageRequest pageable = PageRequest.of(pageQuery.pageNumber(), pageQuery.pageSize());
-        Page<TransportOrder> page = updatedSince == null
-                ? transportOrderRepository.findPublishable(companyId, wanted, pageable)
-                : transportOrderRepository.findPublishable(companyId, wanted, updatedSince, pageable);
-        Map<UUID, TransportOrder> originals = originalsOf(companyId, page.getContent());
-        List<PublishedOrder> content = page.getContent().stream().map(order -> toPublished(order, originals)).toList();
-        return new PageResponse<>(content, pageQuery.pageNumber(), pageQuery.pageSize(), page.getTotalElements());
+        PageResponse<TransportOrder> page = transportOrderStore.findPublishable(companyId, wanted, updatedSince,
+                pageQuery.pageNumber(), pageQuery.pageSize());
+        Map<UUID, TransportOrder> originals = originalsOf(companyId, page.content());
+        List<PublishedOrder> content = page.content().stream().map(order -> toPublished(order, originals)).toList();
+        return new PageResponse<>(content, pageQuery.pageNumber(), pageQuery.pageSize(), page.totalElements());
     }
 
     /**
@@ -76,7 +72,7 @@ public class OrderPublicationService implements OrderPublicationPort {
         if (ids.isEmpty()) {
             return Map.of();
         }
-        return transportOrderRepository.findByIdInAndCompanyId(ids, companyId).stream()
+        return transportOrderStore.findByIdInAndCompanyId(ids, companyId).stream()
                 .collect(Collectors.toMap(TransportOrder::id, Function.identity()));
     }
 

@@ -1,12 +1,12 @@
 package com.ebim.tms.orders.application;
 
+import com.ebim.tms.orders.application.port.OrderHoldStorePort;
+import com.ebim.tms.orders.application.port.TransportOrderStorePort;
+import com.ebim.tms.orders.application.port.TransportOrderStorePort.BoardCriteria;
 import com.ebim.tms.orders.domain.OrderHold;
 import com.ebim.tms.orders.domain.OrderStatus;
 import com.ebim.tms.orders.domain.SchedulingAssessment;
 import com.ebim.tms.orders.domain.TransportOrder;
-import com.ebim.tms.orders.infrastructure.OrderHoldRepository;
-import com.ebim.tms.orders.infrastructure.OrderSchedulingSpecifications;
-import com.ebim.tms.orders.infrastructure.TransportOrderRepository;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.PageQuery;
 import com.ebim.tms.shared.api.PageResponse;
@@ -34,10 +34,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -69,11 +65,14 @@ public class OrderSchedulingService {
     private static final Set<OrderStatus> BOARD_STATUSES =
             EnumSet.of(OrderStatus.NOT_READY, OrderStatus.READY_FOR_PLANNING);
 
+    private static final List<PageQuery.SortTerm> BY_DATE_AND_NUMBER =
+            List.of(new PageQuery.SortTerm("serviceDate", false), new PageQuery.SortTerm("orderNumber", false));
+
     private static final Set<String> SORTABLE_PROPERTIES =
             Set.of("orderNumber", "serviceDate", "priority", "status", "customerName", "createdAt");
 
-    private final TransportOrderRepository transportOrderRepository;
-    private final OrderHoldRepository holdRepository;
+    private final TransportOrderStorePort transportOrderStore;
+    private final OrderHoldStorePort holdStore;
     private final OriginLookupPort originLookupPort;
     private final DestinationLookupPort destinationLookupPort;
     private final RouteResolutionPort routeResolutionPort;
@@ -81,13 +80,13 @@ public class OrderSchedulingService {
     private final Clock clock;
     private final OrderAttemptsReader attemptsReader;
 
-    public OrderSchedulingService(TransportOrderRepository transportOrderRepository,
-            OrderHoldRepository holdRepository, OriginLookupPort originLookupPort,
+    public OrderSchedulingService(TransportOrderStorePort transportOrderStore,
+            OrderHoldStorePort holdStore, OriginLookupPort originLookupPort,
             DestinationLookupPort destinationLookupPort, RouteResolutionPort routeResolutionPort,
             ServiceCalendarPort serviceCalendarPort, Clock clock, OrderAttemptsReader attemptsReader) {
         this.attemptsReader = attemptsReader;
-        this.transportOrderRepository = transportOrderRepository;
-        this.holdRepository = holdRepository;
+        this.transportOrderStore = transportOrderStore;
+        this.holdStore = holdStore;
         this.originLookupPort = originLookupPort;
         this.destinationLookupPort = destinationLookupPort;
         this.routeResolutionPort = routeResolutionPort;
@@ -104,7 +103,7 @@ public class OrderSchedulingService {
     /** One order as the board shows it, for the reasons side panel. */
     @Transactional(readOnly = true)
     public SchedulingRowView row(CompanyScope scope, UUID orderId) {
-        TransportOrder order = transportOrderRepository.findByIdAndCompanyId(orderId, scope.companyId())
+        TransportOrder order = transportOrderStore.findByIdAndCompanyId(orderId, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found."));
         return rows(scope, List.of(order)).get(0);
     }
@@ -116,17 +115,17 @@ public class OrderSchedulingService {
      */
     @Transactional(readOnly = true)
     public PageResponse<SchedulingRowView> search(CompanyScope scope, SchedulingFilter filter, PageQuery pageQuery) {
-        Specification<TransportOrder> specification = specificationOf(scope, filter);
-        Sort sort = sortOf(pageQuery);
+        BoardCriteria criteria = criteriaOf(filter);
+        List<PageQuery.SortTerm> order = order(pageQuery);
 
         if (!filter.hasDerivedFilter()) {
-            Page<TransportOrder> page = transportOrderRepository.findAll(specification,
-                    PageRequest.of(pageQuery.pageNumber(), pageQuery.pageSize(), sort));
-            return new PageResponse<>(rows(scope, page.getContent()), pageQuery.pageNumber(), pageQuery.pageSize(),
-                    page.getTotalElements());
+            PageResponse<TransportOrder> page = transportOrderStore.findBoardPage(scope.companyId(), criteria, order,
+                    pageQuery.pageNumber(), pageQuery.pageSize());
+            return new PageResponse<>(rows(scope, page.content()), pageQuery.pageNumber(), pageQuery.pageSize(),
+                    page.totalElements());
         }
 
-        List<SchedulingRowView> matching = rows(scope, loadBounded(specification, sort)).stream()
+        List<SchedulingRowView> matching = rows(scope, loadBounded(scope, criteria, order)).stream()
                 .filter(row -> matchesDerived(row, filter))
                 .toList();
         int from = Math.min(pageQuery.offset(), matching.size());
@@ -138,9 +137,7 @@ public class OrderSchedulingService {
     /** The summary strip: the same filters as {@link #search}, counted by origin, route and dispatch date. */
     @Transactional(readOnly = true)
     public SchedulingSummaryView summary(CompanyScope scope, SchedulingFilter filter) {
-        Specification<TransportOrder> specification = specificationOf(scope, filter);
-        List<SchedulingRowView> rows = rows(scope,
-                loadBounded(specification, Sort.by(Sort.Order.asc("serviceDate"), Sort.Order.asc("orderNumber"))))
+        List<SchedulingRowView> rows = rows(scope, loadBounded(scope, criteriaOf(filter), BY_DATE_AND_NUMBER))
                 .stream()
                 .filter(row -> matchesDerived(row, filter))
                 .toList();
@@ -186,7 +183,7 @@ public class OrderSchedulingService {
 
         Map<UUID, Long> activeHolds = new HashMap<>();
         Map<UUID, Long> activeBlocking = new HashMap<>();
-        for (OrderHold hold : holdRepository.findActiveForOrders(orderIds, companyId)) {
+        for (OrderHold hold : holdStore.findActiveForOrders(orderIds, companyId)) {
             activeHolds.merge(hold.orderId(), 1L, Long::sum);
             if (hold.blocking()) {
                 activeBlocking.merge(hold.orderId(), 1L, Long::sum);
@@ -262,20 +259,21 @@ public class OrderSchedulingService {
 
     // --- filters --------------------------------------------------------------------------
 
-    private static Specification<TransportOrder> specificationOf(CompanyScope scope, SchedulingFilter filter) {
+    private static BoardCriteria criteriaOf(SchedulingFilter filter) {
         Set<OrderStatus> statuses = filter.status() == null ? BOARD_STATUSES : EnumSet.of(filter.status());
-        return OrderSchedulingSpecifications.board(scope.companyId(), filter.orderNumber(), filter.originId(),
-                filter.serviceDateFrom(), filter.serviceDateTo(), statuses, filter.priority(), filter.customer(),
-                filter.hasHold(), Boolean.TRUE.equals(filter.rescheduled()));
+        return new BoardCriteria(filter.orderNumber(), filter.originId(), filter.serviceDateFrom(),
+                filter.serviceDateTo(), statuses, filter.priority(), filter.customer(), filter.hasHold(),
+                Boolean.TRUE.equals(filter.rescheduled()));
     }
 
-    private List<TransportOrder> loadBounded(Specification<TransportOrder> specification, Sort sort) {
-        long matching = transportOrderRepository.count(specification);
+    private List<TransportOrder> loadBounded(CompanyScope scope, BoardCriteria criteria,
+            List<PageQuery.SortTerm> order) {
+        long matching = transportOrderStore.countBoard(scope.companyId(), criteria);
         if (matching > MAX_EVALUATED) {
             throw new InvalidRequestException("These filters match " + matching + " orders; at most " + MAX_EVALUATED
                     + " can be evaluated at once. Narrow the dispatch dates or pick an origin.");
         }
-        return transportOrderRepository.findAll(specification, sort);
+        return transportOrderStore.findBoard(scope.companyId(), criteria, order);
     }
 
     static boolean matchesDerived(SchedulingRowView row, SchedulingFilter filter) {
@@ -321,14 +319,9 @@ public class OrderSchedulingService {
         return new SchedulingSummaryView.Counts(rows.size(), eligible, warning, blocked, withHolds, released);
     }
 
-    private static Sort sortOf(PageQuery pageQuery) {
+    /** The requested order, from the sortable properties only; by service date, then number, when none is asked. */
+    private static List<PageQuery.SortTerm> order(PageQuery pageQuery) {
         List<PageQuery.SortTerm> terms = pageQuery.sortTerms(SORTABLE_PROPERTIES);
-        if (terms.isEmpty()) {
-            return Sort.by(Sort.Order.asc("serviceDate"), Sort.Order.asc("orderNumber"));
-        }
-        return Sort.by(terms.stream()
-                .map(term -> new Sort.Order(term.descending() ? Sort.Direction.DESC : Sort.Direction.ASC,
-                        term.property()))
-                .toList());
+        return terms.isEmpty() ? BY_DATE_AND_NUMBER : terms;
     }
 }

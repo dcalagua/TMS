@@ -1,7 +1,12 @@
 package com.ebim.tms.notification.application;
 
-import com.ebim.tms.notification.application.CustomerMessagingPort.OutboundMessage;
-import com.ebim.tms.notification.application.CustomerMessagingPort.SendResult;
+import com.ebim.tms.notification.application.port.CustomerMessagingPort;
+import com.ebim.tms.notification.application.port.CustomerMessagingPort.OutboundMessage;
+import com.ebim.tms.notification.application.port.CustomerMessagingPort.SendResult;
+import com.ebim.tms.notification.application.port.CustomerNotificationOutboxPort;
+import com.ebim.tms.notification.application.port.CustomerNotificationPolicyStorePort;
+import com.ebim.tms.notification.application.port.CustomerNotificationStorePort;
+import com.ebim.tms.notification.application.port.OrderNotificationContactStorePort;
 import com.ebim.tms.notification.domain.CustomerMessageTemplates;
 import com.ebim.tms.notification.domain.CustomerNotification;
 import com.ebim.tms.notification.domain.CustomerNotificationPolicy;
@@ -10,17 +15,13 @@ import com.ebim.tms.notification.domain.EmailAddresses;
 import com.ebim.tms.notification.domain.EmailTemplateKeys;
 import com.ebim.tms.notification.domain.MessageChannel;
 import com.ebim.tms.notification.domain.OrderNotificationContact;
-import com.ebim.tms.notification.domain.WhatsAppTemplatePack;
 import com.ebim.tms.notification.domain.PhoneNumbers;
 import com.ebim.tms.notification.domain.SkipReason;
-import com.ebim.tms.notification.infrastructure.CustomerNotificationOutbox;
-import com.ebim.tms.notification.infrastructure.CustomerNotificationPolicyRepository;
-import com.ebim.tms.notification.infrastructure.CustomerNotificationRepository;
-import com.ebim.tms.notification.infrastructure.OrderNotificationContactRepository;
+import com.ebim.tms.notification.domain.WhatsAppTemplatePack;
 import com.ebim.tms.shared.notification.CustomerDisclosure;
 import com.ebim.tms.shared.notification.CustomerNoticeType;
-import com.ebim.tms.shared.reference.CashCollectionLookupPort;
 import com.ebim.tms.shared.reference.CarrierLookupPort;
+import com.ebim.tms.shared.reference.CashCollectionLookupPort;
 import com.ebim.tms.shared.reference.DestinationLookupPort;
 import com.ebim.tms.shared.reference.MasterReference;
 import com.ebim.tms.shared.reference.OrderReferencePort;
@@ -57,10 +58,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class CustomerNotificationQueue {
 
-    private final CustomerNotificationOutbox outbox;
-    private final CustomerNotificationRepository notifications;
-    private final CustomerNotificationPolicyRepository policies;
-    private final OrderNotificationContactRepository contacts;
+    private final CustomerNotificationOutboxPort outbox;
+    private final CustomerNotificationStorePort notifications;
+    private final CustomerNotificationPolicyStorePort policies;
+    private final OrderNotificationContactStorePort contacts;
     private final OrderReferencePort orders;
     private final DestinationLookupPort destinations;
     private final CarrierLookupPort carriers;
@@ -73,8 +74,8 @@ public class CustomerNotificationQueue {
     private final CashCollectionLookupPort collections;
 
     @SuppressWarnings("java:S107")
-    public CustomerNotificationQueue(CustomerNotificationOutbox outbox, CustomerNotificationRepository notifications,
-            CustomerNotificationPolicyRepository policies, OrderNotificationContactRepository contacts,
+    public CustomerNotificationQueue(CustomerNotificationOutboxPort outbox, CustomerNotificationStorePort notifications,
+            CustomerNotificationPolicyStorePort policies, OrderNotificationContactStorePort contacts,
             OrderReferencePort orders, DestinationLookupPort destinations, CarrierLookupPort carriers,
             VehicleLookupPort vehicles, CompanySettingsPort settings, TrackingLinkIssuerPort linkIssuer,
             CustomerMessagingPort messaging, CustomerNotificationProperties properties, Clock clock,
@@ -97,7 +98,7 @@ public class CustomerNotificationQueue {
 
     /** Phase one: lease what is due, across every company, and commit before anything is sent. */
     @Transactional
-    public List<CustomerNotificationOutbox.Claimed> claim() {
+    public List<CustomerNotificationOutboxPort.Claimed> claim() {
         OffsetDateTime now = now();
         OffsetDateTime leaseUntil = now.plus(properties.requestTimeout().multipliedBy(2)).plusMinutes(1);
         return outbox.claimDue(now, leaseUntil, properties.batchSize());

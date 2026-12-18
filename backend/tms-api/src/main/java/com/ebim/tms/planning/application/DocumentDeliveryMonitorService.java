@@ -1,16 +1,16 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.port.DocumentDeliveryEventStorePort;
+import com.ebim.tms.planning.application.port.DocumentDeliveryEvidenceStorePort;
+import com.ebim.tms.planning.application.port.DocumentDeliveryQueriesPort;
+import com.ebim.tms.planning.application.port.DocumentDeliveryQueriesPort.MonitorFilter;
+import com.ebim.tms.planning.application.port.DocumentDeliveryQueriesPort.MonitorRow;
+import com.ebim.tms.planning.application.port.DocumentDeliveryQueriesPort.StatusTotals;
+import com.ebim.tms.planning.application.port.DocumentDeliveryStorePort;
 import com.ebim.tms.planning.domain.DocumentDelivery;
 import com.ebim.tms.planning.domain.DocumentDeliveryEvent;
 import com.ebim.tms.planning.domain.DocumentDeliveryEvidence;
 import com.ebim.tms.planning.domain.DocumentDeliveryStatus;
-import com.ebim.tms.planning.infrastructure.DocumentDeliveryEventRepository;
-import com.ebim.tms.planning.infrastructure.DocumentDeliveryEvidenceRepository;
-import com.ebim.tms.planning.infrastructure.DocumentDeliveryQueries;
-import com.ebim.tms.planning.infrastructure.DocumentDeliveryQueries.MonitorFilter;
-import com.ebim.tms.planning.infrastructure.DocumentDeliveryQueries.MonitorRow;
-import com.ebim.tms.planning.infrastructure.DocumentDeliveryQueries.StatusTotals;
-import com.ebim.tms.planning.infrastructure.DocumentDeliveryRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.PageQuery;
@@ -46,10 +46,10 @@ public class DocumentDeliveryMonitorService {
     /** A monitor over a quarter is a report, not a screen; the dispatch-date filter says so. */
     static final long MAX_RANGE_DAYS = 92;
 
-    private final DocumentDeliveryQueries queries;
-    private final DocumentDeliveryRepository deliveries;
-    private final DocumentDeliveryEventRepository events;
-    private final DocumentDeliveryEvidenceRepository evidence;
+    private final DocumentDeliveryQueriesPort queries;
+    private final DocumentDeliveryStorePort deliveries;
+    private final DocumentDeliveryEventStorePort events;
+    private final DocumentDeliveryEvidenceStorePort evidence;
     private final DocumentEvidenceStore evidenceStore;
     private final DocumentDeliveryViews views;
     private final AuditActorProvider actors;
@@ -57,8 +57,8 @@ public class DocumentDeliveryMonitorService {
     private final Clock clock;
 
     @SuppressWarnings("java:S107")
-    public DocumentDeliveryMonitorService(DocumentDeliveryQueries queries, DocumentDeliveryRepository deliveries,
-            DocumentDeliveryEventRepository events, DocumentDeliveryEvidenceRepository evidence,
+    public DocumentDeliveryMonitorService(DocumentDeliveryQueriesPort queries, DocumentDeliveryStorePort deliveries,
+            DocumentDeliveryEventStorePort events, DocumentDeliveryEvidenceStorePort evidence,
             DocumentEvidenceStore evidenceStore, DocumentDeliveryViews views, AuditActorProvider actors,
             AuditRecorder audit, Clock clock) {
         this.queries = queries;

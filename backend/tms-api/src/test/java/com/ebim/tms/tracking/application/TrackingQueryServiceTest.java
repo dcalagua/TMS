@@ -3,6 +3,7 @@ package com.ebim.tms.tracking.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -14,8 +15,8 @@ import com.ebim.tms.shared.reference.TrackedTrip;
 import com.ebim.tms.shared.reference.TrackingReport;
 import com.ebim.tms.shared.reference.TripTrackingLookupPort;
 import com.ebim.tms.shared.security.CompanyScope;
-import com.ebim.tms.tracking.domain.TrackingProviderPort;
-import com.ebim.tms.tracking.infrastructure.TrackingPositionRepository;
+import com.ebim.tms.tracking.application.port.TrackingPositionStorePort;
+import com.ebim.tms.tracking.application.port.TrackingProviderPort;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.OffsetDateTime;
@@ -26,7 +27,6 @@ import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.data.domain.Limit;
 
 /**
  * The read side, and specifically the three "no position" situations it must keep apart - see
@@ -43,20 +43,20 @@ class TrackingQueryServiceTest {
     private static final CompanyScope SCOPE = new CompanyScope(COMPANY, "CO-A", "Company A", "America/Lima",
             UUID.randomUUID(), "ORG", "Organization", Set.of());
 
-    private TrackingPositionRepository positionRepository;
+    private TrackingPositionStorePort positionStore;
     private TripTrackingLookupPort tripLookup;
     private TrackingProviderPort provider;
     private TrackingQueryService service;
 
     @BeforeEach
     void setUp() {
-        positionRepository = mock(TrackingPositionRepository.class);
+        positionStore = mock(TrackingPositionStorePort.class);
         tripLookup = mock(TripTrackingLookupPort.class);
         provider = mock(TrackingProviderPort.class);
-        service = new TrackingQueryService(positionRepository, tripLookup, provider,
+        service = new TrackingQueryService(positionStore, tripLookup, provider,
                 new TrackingProperties(Duration.ofSeconds(60), Duration.ofHours(24), Duration.ofMinutes(5), 200));
 
-        when(positionRepository.findByCompanyIdAndTripIdOrderByOccurredAtDesc(eq(COMPANY), eq(TRIP), any(Limit.class)))
+        when(positionStore.findLatestForTrip(eq(COMPANY), eq(TRIP), anyInt()))
                 .thenReturn(List.of());
         when(tripLookup.findById(COMPANY, TRIP)).thenReturn(Optional.of(onTheRoad()));
     }

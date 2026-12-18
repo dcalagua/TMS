@@ -10,7 +10,7 @@
  *       {@code integration}'s machine-to-machine endpoint. This is the half that works today: a
  *       provider (or a customer's own middleware) posts positions against shipment numbers with a
  *       credential holding {@code integration.tracking:write}.</li>
- *   <li><b>Pull</b> - {@code domain.TrackingProviderPort}, whose only implementation refuses
+ *   <li><b>Pull</b> - {@code application.port.TrackingProviderPort}, whose only implementation refuses
  *       politely. This is the half with no vendor behind it, and the interface exists so that the
  *       first vendor to arrive implements an interface instead of becoming one (ADR-007).</li>
  * </ul>
@@ -34,5 +34,20 @@
  * {@code application.TrackingIngestionService} - one point per configured interval per (shipment,
  * feed) - is what keeps its size a function of the fleet rather than of a vendor's default push
  * rate. See {@code docs/domain/TRACKING_V1.md}, "Volume and retention".
+ *
+ * <h2>Layers (J-01, J-02, ADR-048)</h2>
+ *
+ * <ul>
+ *   <li>{@code api} - the controllers and, in {@code api.security}, the signed GPS webhook's own
+ *       security chain: the inbound HTTP edge, which talks to {@code application} only.</li>
+ *   <li>{@code application} - the services, and {@code application.port}: the pull and polled-vendor
+ *       ports ({@code TrackingProviderPort}, {@code GpsProviderClient}), the stores of positions,
+ *       connections and device mappings, the poll lease and the endpoint policy. The application
+ *       sees only these interfaces.</li>
+ *   <li>{@code domain} - the entities and the pure rules (device matching, webhook signature).</li>
+ *   <li>{@code infrastructure} - every implementation of a port: the JPA and JDBC stores, the
+ *       Geotab and Wialon adapters, the endpoint policy, and the adapters of the shared ports other
+ *       modules call ({@code TrackingIntakePort} and the rest).</li>
+ * </ul>
  */
 package com.ebim.tms.tracking;

@@ -5,8 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.ebim.tms.integration.application.WebhookProperties;
 import com.ebim.tms.integration.application.WebhookTargetPolicy;
-import com.ebim.tms.integration.connector.application.OdooGateway;
-import com.ebim.tms.integration.connector.infrastructure.JsonRpcOdooGateway;
+import com.ebim.tms.integration.application.port.OdooGateway;
+import com.ebim.tms.integration.infrastructure.connector.JsonRpcOdooGateway;
 import java.io.IOException;
 import java.io.InputStream;
 import java.time.Duration;

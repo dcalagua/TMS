@@ -1,8 +1,8 @@
 package com.ebim.tms.integration.application;
 
+import com.ebim.tms.integration.application.port.IntegrationClientStorePort;
 import com.ebim.tms.integration.domain.IntegrationClient;
 import com.ebim.tms.integration.domain.IntegrationSecrets;
-import com.ebim.tms.integration.infrastructure.IntegrationClientRepository;
 import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.security.CompanyScopeLoader;
 import com.ebim.tms.shared.security.MachineCredentialException;
@@ -52,13 +52,13 @@ public class IntegrationAuthenticationService {
      */
     private static final Duration LAST_USED_RESOLUTION = Duration.ofMinutes(5);
 
-    private final IntegrationClientRepository clientRepository;
+    private final IntegrationClientStorePort clientStore;
     private final CompanyScopeLoader companyScopeLoader;
     private final Clock clock;
 
-    public IntegrationAuthenticationService(IntegrationClientRepository clientRepository,
+    public IntegrationAuthenticationService(IntegrationClientStorePort clientStore,
             CompanyScopeLoader companyScopeLoader, Clock clock) {
-        this.clientRepository = clientRepository;
+        this.clientStore = clientStore;
         this.companyScopeLoader = companyScopeLoader;
         this.clock = clock;
     }
@@ -72,7 +72,7 @@ public class IntegrationAuthenticationService {
     public IntegrationPrincipal authenticate(String bearerToken) {
         Credential credential = parse(bearerToken);
 
-        IntegrationClient client = clientRepository.findByClientId(credential.clientId())
+        IntegrationClient client = clientStore.findByClientId(credential.clientId())
                 .orElseThrow(() -> reject("unknown client id {}", credential.clientId()));
 
         OffsetDateTime now = OffsetDateTime.now(clock);

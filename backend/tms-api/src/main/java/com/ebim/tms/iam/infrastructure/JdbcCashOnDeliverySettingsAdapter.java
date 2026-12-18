@@ -1,5 +1,6 @@
 package com.ebim.tms.iam.infrastructure;
 
+import com.ebim.tms.iam.application.port.CashOnDeliverySettingsStorePort;
 import com.ebim.tms.shared.settings.CashOnDeliverySettingsPort;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -11,7 +12,7 @@ import org.springframework.stereotype.Repository;
  * {@link JdbcOrderRedeliverySettingsAdapter} is, so the settings screen's upsert is not widened.
  */
 @Repository
-public class JdbcCashOnDeliverySettingsAdapter implements CashOnDeliverySettingsPort {
+public class JdbcCashOnDeliverySettingsAdapter implements CashOnDeliverySettingsStorePort {
 
     private final JdbcClient jdbc;
 
@@ -34,6 +35,7 @@ public class JdbcCashOnDeliverySettingsAdapter implements CashOnDeliverySettings
     }
 
     /** Insert-or-update (V34 section 4: the row may not exist yet); an insert takes the other defaults. */
+    @Override
     public void save(UUID companyId, CashOnDeliverySettings settings, UUID actorId) {
         jdbc.sql("""
                 INSERT INTO tms.company_settings (company_id, cod_collect_on_failed_delivery,

@@ -1,8 +1,7 @@
 package com.ebim.tms.fleet.application;
 
+import com.ebim.tms.fleet.application.port.CarrierStorePort;
 import com.ebim.tms.fleet.domain.Carrier;
-import com.ebim.tms.fleet.infrastructure.CarrierRepository;
-import com.ebim.tms.fleet.infrastructure.CarrierSpecifications;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.PageQuery;
@@ -20,10 +19,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,24 +33,23 @@ public class CarrierService {
             Set.of("code", "businessName", "active", "createdAt", "updatedAt");
     private static final Pattern EMAIL_SHAPE = Pattern.compile("^[^@\\s]+@[^@\\s]+[.][^@\\s]+$");
 
-    private final CarrierRepository carrierRepository;
+    private final CarrierStorePort carrierStore;
     private final AuditActorProvider auditActorProvider;
     private final AuditRecorder auditRecorder;
 
-    public CarrierService(CarrierRepository carrierRepository, AuditActorProvider auditActorProvider,
+    public CarrierService(CarrierStorePort carrierStore, AuditActorProvider auditActorProvider,
             AuditRecorder auditRecorder) {
-        this.carrierRepository = carrierRepository;
+        this.carrierStore = carrierStore;
         this.auditActorProvider = auditActorProvider;
         this.auditRecorder = auditRecorder;
     }
 
     @Transactional(readOnly = true)
     public PageResponse<CarrierView> list(CompanyScope scope, CarrierFilter filter, PageQuery pageQuery) {
-        var specification = CarrierSpecifications.matching(
-                scope.companyId(), filter.code(), filter.businessName(), filter.taxIdValue(), filter.active());
-        Page<Carrier> page = carrierRepository.findAll(specification, toPageable(pageQuery));
-        List<CarrierView> content = page.getContent().stream().map(CarrierView::from).toList();
-        return new PageResponse<>(content, pageQuery.pageNumber(), pageQuery.pageSize(), page.getTotalElements());
+        PageResponse<Carrier> page = carrierStore.findPage(scope.companyId(), filter, order(pageQuery),
+                pageQuery.pageNumber(), pageQuery.pageSize());
+        List<CarrierView> content = page.content().stream().map(CarrierView::from).toList();
+        return new PageResponse<>(content, pageQuery.pageNumber(), pageQuery.pageSize(), page.totalElements());
     }
 
     @Transactional(readOnly = true)
@@ -70,10 +64,10 @@ public class CarrierService {
         String taxIdValue = normalize(request.taxIdValue());
         String email = normalizeEmail(request.email());
         validateEmail(email);
-        if (carrierRepository.existsByCompanyIdAndCode(scope.companyId(), code)) {
+        if (carrierStore.existsByCompanyIdAndCode(scope.companyId(), code)) {
             throw duplicateCode(code);
         }
-        if (carrierRepository.existsByCompanyIdAndTaxIdTypeAndTaxIdValue(scope.companyId(), taxIdType, taxIdValue)) {
+        if (carrierStore.existsByCompanyIdAndTaxIdTypeAndTaxIdValue(scope.companyId(), taxIdType, taxIdValue)) {
             throw duplicateTaxId(taxIdType, taxIdValue);
         }
 
@@ -96,10 +90,10 @@ public class CarrierService {
         String taxIdValue = normalize(request.taxIdValue());
         String email = normalizeEmail(request.email());
         validateEmail(email);
-        if (carrierRepository.existsByCompanyIdAndCodeAndIdNot(scope.companyId(), code, id)) {
+        if (carrierStore.existsByCompanyIdAndCodeAndIdNot(scope.companyId(), code, id)) {
             throw duplicateCode(code);
         }
-        if (carrierRepository.existsByCompanyIdAndTaxIdTypeAndTaxIdValueAndIdNot(
+        if (carrierStore.existsByCompanyIdAndTaxIdTypeAndTaxIdValueAndIdNot(
                 scope.companyId(), taxIdType, taxIdValue, id)) {
             throw duplicateTaxId(taxIdType, taxIdValue);
         }
@@ -119,7 +113,7 @@ public class CarrierService {
     public CarrierView activate(CompanyScope scope, UUID id) {
         Carrier carrier = find(scope, id);
         carrier.activate(auditActorProvider.requireAppUserId());
-        Carrier saved = carrierRepository.save(carrier);
+        Carrier saved = carrierStore.save(carrier);
         auditRecorder.record(scope, AuditAggregateType.CARRIER, saved.id(), AuditAction.ACTIVATE,
                 Map.of("code", saved.code()));
         return CarrierView.from(saved);
@@ -129,20 +123,20 @@ public class CarrierService {
     public CarrierView deactivate(CompanyScope scope, UUID id) {
         Carrier carrier = find(scope, id);
         carrier.deactivate(auditActorProvider.requireAppUserId());
-        Carrier saved = carrierRepository.save(carrier);
+        Carrier saved = carrierStore.save(carrier);
         auditRecorder.record(scope, AuditAggregateType.CARRIER, saved.id(), AuditAction.DEACTIVATE,
                 Map.of("code", saved.code()));
         return CarrierView.from(saved);
     }
 
     Carrier find(CompanyScope scope, UUID id) {
-        return carrierRepository.findByIdAndCompanyId(id, scope.companyId())
+        return carrierStore.findByIdAndCompanyId(id, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Carrier not found."));
     }
 
     private Carrier saveOrConflict(Carrier carrier, String code) {
         try {
-            return carrierRepository.saveAndFlush(carrier);
+            return carrierStore.saveAndFlush(carrier);
         } catch (DataIntegrityViolationException raced) {
             throw duplicateCode(code);
         }
@@ -176,14 +170,9 @@ public class CarrierService {
         return (value == null || value.isBlank()) ? null : value.trim().toLowerCase(Locale.ROOT);
     }
 
-    private static Pageable toPageable(PageQuery pageQuery) {
+    /** The requested order (sortable properties only); by code when none was asked for. */
+    private static List<PageQuery.SortTerm> order(PageQuery pageQuery) {
         List<PageQuery.SortTerm> terms = pageQuery.sortTerms(SORTABLE_PROPERTIES);
-        Sort sort = terms.isEmpty()
-                ? Sort.by(Sort.Direction.ASC, "code")
-                : Sort.by(terms.stream()
-                        .map(term -> new Sort.Order(
-                                term.descending() ? Sort.Direction.DESC : Sort.Direction.ASC, term.property()))
-                        .toList());
-        return PageRequest.of(pageQuery.pageNumber(), pageQuery.pageSize(), sort);
+        return terms.isEmpty() ? List.of(new PageQuery.SortTerm("code", false)) : terms;
     }
 }

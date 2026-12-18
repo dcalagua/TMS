@@ -1,20 +1,20 @@
 package com.ebim.tms.appointments.application;
 
+import com.ebim.tms.appointments.application.port.AppointmentStorePort;
+import com.ebim.tms.appointments.application.port.LocationResourceStorePort;
+import com.ebim.tms.appointments.application.port.ResourceBlockedSlotStorePort;
+import com.ebim.tms.appointments.application.port.ResourceCalendarStorePort;
 import com.ebim.tms.appointments.domain.Appointment;
 import com.ebim.tms.appointments.domain.AppointmentStatus;
 import com.ebim.tms.appointments.domain.LocationResource;
 import com.ebim.tms.appointments.domain.ResourceBlockedSlot;
 import com.ebim.tms.appointments.domain.ResourceCalendarEntry;
-import com.ebim.tms.appointments.infrastructure.AppointmentRepository;
-import com.ebim.tms.appointments.infrastructure.LocationResourceRepository;
-import com.ebim.tms.appointments.infrastructure.ResourceBlockedSlotRepository;
-import com.ebim.tms.appointments.infrastructure.ResourceCalendarRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
+import com.ebim.tms.shared.audit.AuditAction;
 import com.ebim.tms.shared.audit.AuditActorProvider;
 import com.ebim.tms.shared.audit.AuditAggregateType;
-import com.ebim.tms.shared.audit.AuditAction;
 import com.ebim.tms.shared.audit.AuditRecorder;
 import com.ebim.tms.shared.reference.AppointmentTripPort;
 import com.ebim.tms.shared.reference.DestinationLookupPort;
@@ -73,10 +73,10 @@ public class AppointmentService {
 
     private static final String NO_DOUBLE_BOOKING_CONSTRAINT = "ex_appointment_no_double_booking";
 
-    private final AppointmentRepository appointmentRepository;
-    private final LocationResourceRepository resourceRepository;
-    private final ResourceCalendarRepository calendarRepository;
-    private final ResourceBlockedSlotRepository blockedSlotRepository;
+    private final AppointmentStorePort appointmentStore;
+    private final LocationResourceStorePort resourceStore;
+    private final ResourceCalendarStorePort calendarStore;
+    private final ResourceBlockedSlotStorePort blockedSlotStore;
     private final DestinationLookupPort destinationLookupPort;
     private final AppointmentTripPort tripPort;
     private final LocationTimeZonePort locationTimeZonePort;
@@ -85,16 +85,16 @@ public class AppointmentService {
     private final MeterRegistry meterRegistry;
     private final Clock clock;
 
-    public AppointmentService(AppointmentRepository appointmentRepository,
-            LocationResourceRepository resourceRepository, ResourceCalendarRepository calendarRepository,
-            ResourceBlockedSlotRepository blockedSlotRepository, DestinationLookupPort destinationLookupPort,
+    public AppointmentService(AppointmentStorePort appointmentStore,
+            LocationResourceStorePort resourceStore, ResourceCalendarStorePort calendarStore,
+            ResourceBlockedSlotStorePort blockedSlotStore, DestinationLookupPort destinationLookupPort,
             AppointmentTripPort tripPort, LocationTimeZonePort locationTimeZonePort,
             AuditActorProvider auditActorProvider, AuditRecorder auditRecorder,
             MeterRegistry meterRegistry, Clock clock) {
-        this.appointmentRepository = appointmentRepository;
-        this.resourceRepository = resourceRepository;
-        this.calendarRepository = calendarRepository;
-        this.blockedSlotRepository = blockedSlotRepository;
+        this.appointmentStore = appointmentStore;
+        this.resourceStore = resourceStore;
+        this.calendarStore = calendarStore;
+        this.blockedSlotStore = blockedSlotStore;
         this.destinationLookupPort = destinationLookupPort;
         this.tripPort = tripPort;
         this.locationTimeZonePort = locationTimeZonePort;
@@ -224,7 +224,7 @@ public class AppointmentService {
 
         UUID actorId = auditActorProvider.requireAppUserId();
         action.apply(appointment, actorId, OffsetDateTime.now(clock));
-        Appointment saved = appointmentRepository.saveAndFlush(appointment);
+        Appointment saved = appointmentStore.saveAndFlush(appointment);
         LocationResource resource = requireResource(scope, saved.resourceId());
         if (auditAction != null) {
             auditRecorder.record(scope, AuditAggregateType.APPOINTMENT, saved.id(), auditAction,
@@ -252,7 +252,7 @@ public class AppointmentService {
     public List<AppointmentView> forLocation(CompanyScope scope, UUID locationId, OffsetDateTime from,
             OffsetDateTime to) {
         List<Appointment> appointments =
-                appointmentRepository.findForLocationBetween(scope.companyId(), locationId, from, to);
+                appointmentStore.findForLocationBetween(scope.companyId(), locationId, from, to);
         return withResources(scope, appointments);
     }
 
@@ -260,7 +260,7 @@ public class AppointmentService {
     @Transactional(readOnly = true)
     public List<AppointmentView> forTrip(CompanyScope scope, UUID tripId) {
         return withResources(scope,
-                appointmentRepository.findByCompanyIdAndTripIdOrderByWindowStartAsc(scope.companyId(), tripId));
+                appointmentStore.findByCompanyIdAndTripIdOrderByWindowStartAsc(scope.companyId(), tripId));
     }
 
     private List<AppointmentView> withResources(CompanyScope scope, List<Appointment> appointments) {
@@ -270,7 +270,7 @@ public class AppointmentService {
         // One lookup for the whole page rather than one per row: a dock board is fifty bookings
         // across six doors, and the doors repeat.
         Map<UUID, LocationResource> resources = new LinkedHashMap<>();
-        resourceRepository.findByCompanyIdAndIdIn(scope.companyId(),
+        resourceStore.findByCompanyIdAndIdIn(scope.companyId(),
                         appointments.stream().map(Appointment::resourceId).collect(java.util.stream.Collectors.toSet()))
                 .forEach(resource -> resources.put(resource.id(), resource));
         Map<UUID, MasterReference> locations = destinationLookupPort.findAllInCompany(
@@ -294,7 +294,7 @@ public class AppointmentService {
      */
     private void requireFree(CompanyScope scope, LocationResource resource, OffsetDateTime start,
             OffsetDateTime end, UUID excludeId) {
-        List<Appointment> conflicts = appointmentRepository.findConflicting(
+        List<Appointment> conflicts = appointmentStore.findConflicting(
                 scope.companyId(), resource.id(), start, end, excludeId);
         if (!conflicts.isEmpty()) {
             Appointment clash = conflicts.get(0);
@@ -318,7 +318,7 @@ public class AppointmentService {
     private void requireWithinOpeningHours(CompanyScope scope, LocationResource resource,
             OffsetDateTime start, OffsetDateTime end) {
         List<ResourceCalendarEntry> calendar =
-                calendarRepository.findByCompanyIdAndResourceIdOrderByDayOfWeekAsc(scope.companyId(), resource.id());
+                calendarStore.findByCompanyIdAndResourceIdOrderByDayOfWeekAsc(scope.companyId(), resource.id());
         if (calendar.isEmpty()) {
             return;
         }
@@ -351,7 +351,7 @@ public class AppointmentService {
     private void requireNotBlocked(CompanyScope scope, LocationResource resource, OffsetDateTime start,
             OffsetDateTime end) {
         List<ResourceBlockedSlot> blocked =
-                blockedSlotRepository.findOverlapping(scope.companyId(), resource.id(), start, end);
+                blockedSlotStore.findOverlapping(scope.companyId(), resource.id(), start, end);
         if (!blocked.isEmpty()) {
             throw new ConflictException("Dock " + resource.code() + " is closed then: "
                     + blocked.get(0).reason() + ".");
@@ -411,7 +411,7 @@ public class AppointmentService {
      */
     private Appointment saveWithOverlapBackstop(Appointment appointment, LocationResource resource) {
         try {
-            return appointmentRepository.saveAndFlush(appointment);
+            return appointmentStore.saveAndFlush(appointment);
         } catch (DataIntegrityViolationException violation) {
             if (!isDoubleBooking(violation)) {
                 throw violation;
@@ -458,12 +458,12 @@ public class AppointmentService {
     }
 
     private Appointment require(CompanyScope scope, UUID appointmentId) {
-        return appointmentRepository.findByIdAndCompanyId(appointmentId, scope.companyId())
+        return appointmentStore.findByIdAndCompanyId(appointmentId, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment not found."));
     }
 
     private LocationResource requireResource(CompanyScope scope, UUID resourceId) {
-        return resourceRepository.findByIdAndCompanyId(resourceId, scope.companyId())
+        return resourceStore.findByIdAndCompanyId(resourceId, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Dock not found."));
     }
 

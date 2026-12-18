@@ -2,7 +2,7 @@ package com.ebim.tms.tracking.infrastructure;
 
 import com.ebim.tms.shared.reference.TrackedTrip;
 import com.ebim.tms.shared.reference.TrackingReport;
-import com.ebim.tms.tracking.domain.TrackingProviderPort;
+import com.ebim.tms.tracking.application.port.TrackingProviderPort;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Component;

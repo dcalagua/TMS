@@ -1,12 +1,11 @@
 package com.ebim.tms.fleet.application;
 
+import com.ebim.tms.fleet.application.port.CarrierStorePort;
+import com.ebim.tms.fleet.application.port.VehicleStorePort;
+import com.ebim.tms.fleet.application.port.VehicleTypeStorePort;
 import com.ebim.tms.fleet.domain.Carrier;
 import com.ebim.tms.fleet.domain.Vehicle;
 import com.ebim.tms.fleet.domain.VehicleType;
-import com.ebim.tms.fleet.infrastructure.CarrierRepository;
-import com.ebim.tms.fleet.infrastructure.VehicleRepository;
-import com.ebim.tms.fleet.infrastructure.VehicleSpecifications;
-import com.ebim.tms.fleet.infrastructure.VehicleTypeRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.PageQuery;
@@ -27,10 +26,6 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -51,19 +46,19 @@ public class VehicleService {
     private static final Set<String> SORTABLE_PROPERTIES =
             Set.of("code", "licensePlate", "availabilityStatus", "active", "createdAt", "updatedAt");
 
-    private final VehicleRepository vehicleRepository;
-    private final CarrierRepository carrierRepository;
-    private final VehicleTypeRepository vehicleTypeRepository;
+    private final VehicleStorePort vehicleStore;
+    private final CarrierStorePort carrierStore;
+    private final VehicleTypeStorePort vehicleTypeStore;
     private final EffectiveCapacityResolver capacityResolver;
     private final AuditActorProvider auditActorProvider;
     private final AuditRecorder auditRecorder;
 
-    public VehicleService(VehicleRepository vehicleRepository, CarrierRepository carrierRepository,
-            VehicleTypeRepository vehicleTypeRepository, EffectiveCapacityResolver capacityResolver,
+    public VehicleService(VehicleStorePort vehicleStore, CarrierStorePort carrierStore,
+            VehicleTypeStorePort vehicleTypeStore, EffectiveCapacityResolver capacityResolver,
             AuditActorProvider auditActorProvider, AuditRecorder auditRecorder) {
-        this.vehicleRepository = vehicleRepository;
-        this.carrierRepository = carrierRepository;
-        this.vehicleTypeRepository = vehicleTypeRepository;
+        this.vehicleStore = vehicleStore;
+        this.carrierStore = carrierStore;
+        this.vehicleTypeStore = vehicleTypeStore;
         this.capacityResolver = capacityResolver;
         this.auditActorProvider = auditActorProvider;
         this.auditRecorder = auditRecorder;
@@ -71,21 +66,20 @@ public class VehicleService {
 
     @Transactional(readOnly = true)
     public PageResponse<VehicleView> list(CompanyScope scope, VehicleFilter filter, PageQuery pageQuery) {
-        var specification = VehicleSpecifications.matching(scope.companyId(), filter.code(), filter.licensePlate(),
-                filter.carrierId(), filter.vehicleTypeId(), filter.availabilityStatus(), filter.active());
-        Page<Vehicle> page = vehicleRepository.findAll(specification, toPageable(pageQuery));
-        List<Vehicle> vehicles = page.getContent();
+        PageResponse<Vehicle> page = vehicleStore.findPage(scope.companyId(), filter, order(pageQuery),
+                pageQuery.pageNumber(), pageQuery.pageSize());
+        List<Vehicle> vehicles = page.content();
 
         Map<UUID, Carrier> carriersById = loadByIds(vehicles.stream().map(Vehicle::carrierId), scope,
-                carrierRepository::findAllById, Carrier::id, Carrier::companyId);
+                carrierStore::findAllById, Carrier::id, Carrier::companyId);
         Map<UUID, VehicleType> typesById = loadByIds(vehicles.stream().map(Vehicle::vehicleTypeId), scope,
-                vehicleTypeRepository::findAllById, VehicleType::id, VehicleType::companyId);
+                vehicleTypeStore::findAllById, VehicleType::id, VehicleType::companyId);
 
         List<VehicleView> content = vehicles.stream()
                 .map(vehicle -> toView(vehicle, carriersById.get(vehicle.carrierId()),
                         typesById.get(vehicle.vehicleTypeId())))
                 .toList();
-        return new PageResponse<>(content, pageQuery.pageNumber(), pageQuery.pageSize(), page.getTotalElements());
+        return new PageResponse<>(content, pageQuery.pageNumber(), pageQuery.pageSize(), page.totalElements());
     }
 
     @Transactional(readOnly = true)
@@ -100,10 +94,10 @@ public class VehicleService {
         String licensePlate = normalizePlate(request.licensePlate());
         Carrier carrier = requireCarrierInScope(scope, request.carrierId());
         VehicleType type = requireVehicleTypeInScope(scope, request.vehicleTypeId());
-        if (vehicleRepository.existsByCompanyIdAndCode(scope.companyId(), code)) {
+        if (vehicleStore.existsByCompanyIdAndCode(scope.companyId(), code)) {
             throw duplicateCode(code);
         }
-        if (vehicleRepository.existsByCompanyIdAndLicensePlate(scope.companyId(), licensePlate)) {
+        if (vehicleStore.existsByCompanyIdAndLicensePlate(scope.companyId(), licensePlate)) {
             throw duplicatePlate(licensePlate);
         }
 
@@ -125,10 +119,10 @@ public class VehicleService {
         String licensePlate = normalizePlate(request.licensePlate());
         Carrier carrier = requireCarrierInScope(scope, request.carrierId());
         VehicleType type = requireVehicleTypeInScope(scope, request.vehicleTypeId());
-        if (vehicleRepository.existsByCompanyIdAndCodeAndIdNot(scope.companyId(), code, id)) {
+        if (vehicleStore.existsByCompanyIdAndCodeAndIdNot(scope.companyId(), code, id)) {
             throw duplicateCode(code);
         }
-        if (vehicleRepository.existsByCompanyIdAndLicensePlateAndIdNot(scope.companyId(), licensePlate, id)) {
+        if (vehicleStore.existsByCompanyIdAndLicensePlateAndIdNot(scope.companyId(), licensePlate, id)) {
             throw duplicatePlate(licensePlate);
         }
 
@@ -146,7 +140,7 @@ public class VehicleService {
     public VehicleView activate(CompanyScope scope, UUID id) {
         Vehicle vehicle = find(scope, id);
         vehicle.activate(auditActorProvider.requireAppUserId());
-        Vehicle saved = vehicleRepository.save(vehicle);
+        Vehicle saved = vehicleStore.save(vehicle);
         auditRecorder.record(scope, AuditAggregateType.VEHICLE, saved.id(), AuditAction.ACTIVATE,
                 Map.of("code", saved.code()));
         return toView(saved, resolveCarrier(scope, saved.carrierId()), resolveType(scope, saved.vehicleTypeId()));
@@ -156,7 +150,7 @@ public class VehicleService {
     public VehicleView deactivate(CompanyScope scope, UUID id) {
         Vehicle vehicle = find(scope, id);
         vehicle.deactivate(auditActorProvider.requireAppUserId());
-        Vehicle saved = vehicleRepository.save(vehicle);
+        Vehicle saved = vehicleStore.save(vehicle);
         auditRecorder.record(scope, AuditAggregateType.VEHICLE, saved.id(), AuditAction.DEACTIVATE,
                 Map.of("code", saved.code()));
         return toView(saved, resolveCarrier(scope, saved.carrierId()), resolveType(scope, saved.vehicleTypeId()));
@@ -168,7 +162,7 @@ public class VehicleService {
     }
 
     private Vehicle find(CompanyScope scope, UUID id) {
-        return vehicleRepository.findByIdAndCompanyId(id, scope.companyId())
+        return vehicleStore.findByIdAndCompanyId(id, scope.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Vehicle not found."));
     }
 
@@ -177,24 +171,24 @@ public class VehicleService {
         if (carrierId == null) {
             return null;
         }
-        return carrierRepository.findByIdAndCompanyId(carrierId, scope.companyId())
+        return carrierStore.findByIdAndCompanyId(carrierId, scope.companyId())
                 .orElseThrow(() -> new InvalidRequestException("carrierId does not reference a carrier in this company."));
     }
 
     private VehicleType requireVehicleTypeInScope(CompanyScope scope, UUID vehicleTypeId) {
-        return vehicleTypeRepository.findByIdAndCompanyId(vehicleTypeId, scope.companyId())
+        return vehicleTypeStore.findByIdAndCompanyId(vehicleTypeId, scope.companyId())
                 .orElseThrow(() -> new InvalidRequestException(
                         "vehicleTypeId does not reference a vehicle type in this company."));
     }
 
     private Carrier resolveCarrier(CompanyScope scope, UUID carrierId) {
-        return carrierId == null ? null : carrierRepository.findByIdAndCompanyId(carrierId, scope.companyId()).orElse(null);
+        return carrierId == null ? null : carrierStore.findByIdAndCompanyId(carrierId, scope.companyId()).orElse(null);
     }
 
     private VehicleType resolveType(CompanyScope scope, UUID vehicleTypeId) {
         return vehicleTypeId == null
                 ? null
-                : vehicleTypeRepository.findByIdAndCompanyId(vehicleTypeId, scope.companyId()).orElse(null);
+                : vehicleTypeStore.findByIdAndCompanyId(vehicleTypeId, scope.companyId()).orElse(null);
     }
 
     private interface BatchFinder<T> {
@@ -227,12 +221,12 @@ public class VehicleService {
      */
     private Vehicle saveOrConflict(Vehicle vehicle, String code, String licensePlate) {
         try {
-            return vehicleRepository.saveAndFlush(vehicle);
+            return vehicleStore.saveAndFlush(vehicle);
         } catch (DataIntegrityViolationException raced) {
             UUID id = vehicle.id();
             boolean codeConflict = id == null
-                    ? vehicleRepository.existsByCompanyIdAndCode(vehicle.companyId(), code)
-                    : vehicleRepository.existsByCompanyIdAndCodeAndIdNot(vehicle.companyId(), code, id);
+                    ? vehicleStore.existsByCompanyIdAndCode(vehicle.companyId(), code)
+                    : vehicleStore.existsByCompanyIdAndCodeAndIdNot(vehicle.companyId(), code, id);
             if (codeConflict) {
                 throw duplicateCode(code);
             }
@@ -261,14 +255,9 @@ public class VehicleService {
         return (value == null || value.isBlank()) ? null : value.trim();
     }
 
-    private static Pageable toPageable(PageQuery pageQuery) {
+    /** The requested order (sortable properties only); by code when none was asked for. */
+    private static List<PageQuery.SortTerm> order(PageQuery pageQuery) {
         List<PageQuery.SortTerm> terms = pageQuery.sortTerms(SORTABLE_PROPERTIES);
-        Sort sort = terms.isEmpty()
-                ? Sort.by(Sort.Direction.ASC, "code")
-                : Sort.by(terms.stream()
-                        .map(term -> new Sort.Order(
-                                term.descending() ? Sort.Direction.DESC : Sort.Direction.ASC, term.property()))
-                        .toList());
-        return PageRequest.of(pageQuery.pageNumber(), pageQuery.pageSize(), sort);
+        return terms.isEmpty() ? List.of(new PageQuery.SortTerm("code", false)) : terms;
     }
 }

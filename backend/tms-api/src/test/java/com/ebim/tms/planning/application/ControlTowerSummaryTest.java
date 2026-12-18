@@ -2,18 +2,18 @@ package com.ebim.tms.planning.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.ebim.tms.planning.application.port.TripExceptionStorePort;
+import com.ebim.tms.planning.application.port.TripStopStorePort;
+import com.ebim.tms.planning.application.port.TripStorePort;
 import com.ebim.tms.planning.domain.TripStatus;
-import com.ebim.tms.planning.infrastructure.TripExceptionRepository;
-import com.ebim.tms.planning.infrastructure.TripRepository;
-import com.ebim.tms.planning.infrastructure.TripStopRepository;
 import com.ebim.tms.shared.api.PageResponse;
 import com.ebim.tms.shared.reference.DestinationLookupPort;
 import com.ebim.tms.shared.reference.OrderPlanningPort;
@@ -53,9 +53,9 @@ class ControlTowerSummaryTest {
     private static final UUID COMPANY = UUID.randomUUID();
     private static final LocalDate TODAY = LocalDate.of(2026, 9, 7);
 
-    private TripRepository tripRepository;
-    private TripStopRepository stopRepository;
-    private TripExceptionRepository exceptionRepository;
+    private TripStorePort tripRepository;
+    private TripStopStorePort stopRepository;
+    private TripExceptionStorePort exceptionRepository;
     private OrderPlanningPort orderPlanningPort;
     private final com.ebim.tms.shared.reference.SettlementAdvisoryPort settlementAdvisoryPort =
             mock(com.ebim.tms.shared.reference.SettlementAdvisoryPort.class);
@@ -64,24 +64,24 @@ class ControlTowerSummaryTest {
 
     @BeforeEach
     void setUp() {
-        tripRepository = mock(TripRepository.class);
-        stopRepository = mock(TripStopRepository.class);
-        exceptionRepository = mock(TripExceptionRepository.class);
+        tripRepository = mock(TripStorePort.class);
+        stopRepository = mock(TripStopStorePort.class);
+        exceptionRepository = mock(TripExceptionStorePort.class);
         orderPlanningPort = mock(OrderPlanningPort.class);
         ResourceAvailabilityPort availabilityPort = mock(ResourceAvailabilityPort.class);
 
         when(tripRepository.countByStatusForDay(any(), any())).thenReturn(List.of());
         when(tripRepository.countDepartedLateForDay(any(), any())).thenReturn(0L);
         when(tripRepository.countOverdueDepartureForDay(any(), any(), any(), anyCollection())).thenReturn(0L);
-        when(tripRepository.findByCompanyIdAndPlanningDateAndStatusIn(any(), any(), any(), any()))
+        when(tripRepository.findByCompanyIdAndPlanningDateAndStatusIn(any(), any(), any(), anyInt()))
                 .thenReturn(List.of());
         when(tripRepository.findAwaitingCarrierVehicleForDay(any(), any(), any())).thenReturn(List.of());
         when(tripRepository.findAwaitingDepartureWithResourcesForDay(any(), any(), any())).thenReturn(List.of());
         when(stopRepository.countOutstandingForDay(any(), any(), any(), any())).thenReturn(0L);
         when(stopRepository.countOutstandingPastWindowForDay(any(), any(), any(), any(), any())).thenReturn(0L);
-        when(stopRepository.findOutstandingForDay(any(), any(), any(), any(), any())).thenReturn(List.of());
+        when(stopRepository.findOutstandingForDay(any(), any(), any(), any(), anyInt())).thenReturn(List.of());
         when(exceptionRepository.countByStatusForDay(any(), any(), any())).thenReturn(0L);
-        when(exceptionRepository.findByStatusForDay(any(), any(), any(), any())).thenReturn(List.of());
+        when(exceptionRepository.findByStatusForDay(any(), any(), any(), anyInt())).thenReturn(List.of());
         when(availabilityPort.findBlock(any(), any(), any(), any())).thenReturn(Optional.empty());
         // The batched form (workstream E2) answers through findBlock, exactly as the port's default does.
         when(availabilityPort.findBlocks(any(), any())).thenCallRealMethod();
@@ -90,7 +90,7 @@ class ControlTowerSummaryTest {
 
         // JOB 23: the advisory panel reads two more sources. Stubbed empty here so these
         // tests stay about what they were about; the panel has its own test.
-        when(stopRepository.findEtaMissingWindowForDay(any(), any(), any(), any(), any()))
+        when(stopRepository.findEtaMissingWindowForDay(any(), any(), any(), any(), anyInt()))
                 .thenReturn(List.of());
         when(settlementAdvisoryPort.findOpenDiscrepancies(any(), any(), anyInt()))
                 .thenReturn(List.of());
@@ -109,8 +109,8 @@ class ControlTowerSummaryTest {
                 "ORG", "Org", permissions);
     }
 
-    private static TripRepository.TripStatusCount trips(TripStatus status, long count) {
-        return new TripRepository.TripStatusCount() {
+    private static TripStorePort.TripStatusCount trips(TripStatus status, long count) {
+        return new TripStorePort.TripStatusCount() {
             @Override
             public TripStatus getStatus() {
                 return status;

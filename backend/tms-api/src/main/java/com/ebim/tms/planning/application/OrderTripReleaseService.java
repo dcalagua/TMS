@@ -1,14 +1,14 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.port.ExternalDispatchStorePort;
+import com.ebim.tms.planning.application.port.TripOrderAssignmentStorePort;
+import com.ebim.tms.planning.application.port.TripStorePort;
 import com.ebim.tms.planning.domain.AssignmentStatus;
 import com.ebim.tms.planning.domain.ShipmentEventType;
 import com.ebim.tms.planning.domain.Trip;
 import com.ebim.tms.planning.domain.TripOrderAssignment;
 import com.ebim.tms.planning.domain.TripStatus;
 import com.ebim.tms.planning.domain.TripStop;
-import com.ebim.tms.planning.infrastructure.ExternalDispatchRepository;
-import com.ebim.tms.planning.infrastructure.TripOrderAssignmentRepository;
-import com.ebim.tms.planning.infrastructure.TripRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
 import com.ebim.tms.shared.audit.AuditAction;
@@ -59,22 +59,22 @@ public class OrderTripReleaseService implements OrderTripReleasePort {
     private static final Set<TripStatus> UNDISPATCHED =
             EnumSet.of(TripStatus.DRAFT, TripStatus.CONFIRMED, TripStatus.READY_FOR_DISPATCH);
 
-    private final TripRepository tripRepository;
-    private final TripOrderAssignmentRepository assignmentRepository;
+    private final TripStorePort tripStore;
+    private final TripOrderAssignmentStorePort assignmentStore;
     private final TripAssignmentService assignments;
-    private final ExternalDispatchRepository externalDispatches;
+    private final ExternalDispatchStorePort externalDispatches;
     private final ShipmentEventPublisher events;
     private final OrderPlanningPort orderPlanningPort;
     private final AuditActorProvider auditActorProvider;
     private final AuditRecorder auditRecorder;
 
     @SuppressWarnings("java:S107")
-    public OrderTripReleaseService(TripRepository tripRepository, TripOrderAssignmentRepository assignmentRepository,
-            TripAssignmentService assignments, ExternalDispatchRepository externalDispatches,
+    public OrderTripReleaseService(TripStorePort tripStore, TripOrderAssignmentStorePort assignmentStore,
+            TripAssignmentService assignments, ExternalDispatchStorePort externalDispatches,
             ShipmentEventPublisher events, OrderPlanningPort orderPlanningPort,
             AuditActorProvider auditActorProvider, AuditRecorder auditRecorder) {
-        this.tripRepository = tripRepository;
-        this.assignmentRepository = assignmentRepository;
+        this.tripStore = tripStore;
+        this.assignmentStore = assignmentStore;
         this.assignments = assignments;
         this.externalDispatches = externalDispatches;
         this.events = events;
@@ -90,7 +90,7 @@ public class OrderTripReleaseService implements OrderTripReleasePort {
         // Trip id order, the lock order of every move (TripService.moveOrder), so two reschedules of a
         // split order and a planner cannot deadlock.
         Map<UUID, TripOrderAssignment> activeByTrip = new TreeMap<>();
-        for (TripOrderAssignment assignment : assignmentRepository.findByOrderIdOrderByAssignedAtDesc(orderId)) {
+        for (TripOrderAssignment assignment : assignmentStore.findByOrderIdOrderByAssignedAtDesc(orderId)) {
             if (assignment.companyId().equals(companyId) && assignment.status() == AssignmentStatus.ACTIVE) {
                 activeByTrip.put(assignment.tripId(), assignment);
             }
@@ -104,7 +104,7 @@ public class OrderTripReleaseService implements OrderTripReleasePort {
         String orderNumber = orderNumber(scope, orderId);
         List<UUID> releasable = new ArrayList<>();
         for (UUID tripId : activeByTrip.keySet()) {
-            TripRepository.TripStatusRow row = tripRepository.findStatusRow(tripId, companyId)
+            TripStorePort.TripStatusRow row = tripStore.findStatusRow(tripId, companyId)
                     .orElseThrow(() -> new ResourceNotFoundException("Trip not found."));
             if (row.getStatus() == TripStatus.COMPLETED) {
                 continue;
@@ -125,10 +125,10 @@ public class OrderTripReleaseService implements OrderTripReleasePort {
         List<ReleasedTrip> released = new ArrayList<>();
         for (UUID tripId : releasable) {
             // Locked and version-bumped, then judged again: the trip may have moved since the first pass.
-            Trip trip = tripRepository.findByIdAndCompanyIdForAssignment(tripId, companyId)
+            Trip trip = tripStore.findByIdAndCompanyIdForAssignment(tripId, companyId)
                     .orElseThrow(() -> new ResourceNotFoundException("Trip not found."));
             requireUndispatched(companyId, tripId, trip.status(), trip.shipmentNumber(), orderNumber);
-            TripOrderAssignment assignment = assignmentRepository
+            TripOrderAssignment assignment = assignmentStore
                     .findByTripIdAndOrderIdAndStatus(tripId, orderId, AssignmentStatus.ACTIVE)
                     .orElseThrow(() -> new ConflictException("Order " + orderNumber + " was taken off trip "
                             + trip.shipmentNumber() + " by someone else. Reload and try again."));
@@ -213,7 +213,7 @@ public class OrderTripReleaseService implements OrderTripReleasePort {
 
     private Trip save(Trip trip) {
         try {
-            return tripRepository.saveAndFlush(trip);
+            return tripStore.saveAndFlush(trip);
         } catch (ObjectOptimisticLockingFailureException raced) {
             throw new ConflictException("This trip was changed by someone else since it was loaded. Reload and try again.");
         }

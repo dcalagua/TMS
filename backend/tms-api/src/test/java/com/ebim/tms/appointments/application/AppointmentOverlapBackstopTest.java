@@ -6,14 +6,14 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.ebim.tms.appointments.application.port.AppointmentStorePort;
+import com.ebim.tms.appointments.application.port.LocationResourceStorePort;
+import com.ebim.tms.appointments.application.port.ResourceBlockedSlotStorePort;
+import com.ebim.tms.appointments.application.port.ResourceCalendarStorePort;
 import com.ebim.tms.appointments.domain.Appointment;
 import com.ebim.tms.appointments.domain.AppointmentPurpose;
 import com.ebim.tms.appointments.domain.LocationResource;
 import com.ebim.tms.appointments.domain.ResourceType;
-import com.ebim.tms.appointments.infrastructure.AppointmentRepository;
-import com.ebim.tms.appointments.infrastructure.LocationResourceRepository;
-import com.ebim.tms.appointments.infrastructure.ResourceBlockedSlotRepository;
-import com.ebim.tms.appointments.infrastructure.ResourceCalendarRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.audit.AuditActorProvider;
 import com.ebim.tms.shared.audit.AuditRecorder;
@@ -60,15 +60,15 @@ class AppointmentOverlapBackstopTest {
     private static final UUID ACTOR = UUID.randomUUID();
     private static final OffsetDateTime NINE = OffsetDateTime.of(2026, 3, 17, 9, 0, 0, 0, ZoneOffset.UTC);
 
-    private AppointmentRepository appointmentRepository;
+    private AppointmentStorePort appointmentStore;
     private AppointmentService service;
 
     @BeforeEach
     void setUp() {
-        appointmentRepository = mock(AppointmentRepository.class);
-        LocationResourceRepository resources = mock(LocationResourceRepository.class);
-        ResourceCalendarRepository calendars = mock(ResourceCalendarRepository.class);
-        ResourceBlockedSlotRepository closures = mock(ResourceBlockedSlotRepository.class);
+        appointmentStore = mock(AppointmentStorePort.class);
+        LocationResourceStorePort resources = mock(LocationResourceStorePort.class);
+        ResourceCalendarStorePort calendars = mock(ResourceCalendarStorePort.class);
+        ResourceBlockedSlotStorePort closures = mock(ResourceBlockedSlotStorePort.class);
         DestinationLookupPort destinations = mock(DestinationLookupPort.class);
         AppointmentTripPort trips = mock(AppointmentTripPort.class);
         LocationTimeZonePort zones = mock(LocationTimeZonePort.class);
@@ -79,10 +79,10 @@ class AppointmentOverlapBackstopTest {
         // service-level check passes, which is exactly the state the race leaves a caller in.
         when(calendars.findByCompanyIdAndResourceIdOrderByDayOfWeekAsc(any(), any())).thenReturn(List.of());
         when(closures.findOverlapping(any(), any(), any(), any())).thenReturn(List.of());
-        when(appointmentRepository.findConflicting(any(), any(), any(), any(), any())).thenReturn(List.of());
+        when(appointmentStore.findConflicting(any(), any(), any(), any(), any())).thenReturn(List.of());
         when(actors.requireAppUserId()).thenReturn(ACTOR);
 
-        service = new AppointmentService(appointmentRepository, resources, calendars, closures, destinations,
+        service = new AppointmentService(appointmentStore, resources, calendars, closures, destinations,
                 trips, zones, actors, mock(AuditRecorder.class), new SimpleMeterRegistry(),
                 Clock.systemUTC());
     }
@@ -90,7 +90,7 @@ class AppointmentOverlapBackstopTest {
     @Test
     @DisplayName("the exclusion constraint becomes a sentence about the dock board")
     void anExclusionViolationNamesTheDock() {
-        when(appointmentRepository.saveAndFlush(any(Appointment.class)))
+        when(appointmentStore.saveAndFlush(any(Appointment.class)))
                 .thenThrow(violation(EXCLUSION_VIOLATION,
                         "conflicting key value violates exclusion constraint "
                                 + "\"ex_appointment_no_double_booking\""));
@@ -107,7 +107,7 @@ class AppointmentOverlapBackstopTest {
         // A pooling or proxy layer can hand back a cause that carries the message and not the
         // SQLSTATE. PostgreSQL quotes the constraint's own name, which is the one part of the text
         // no lc_messages setting translates.
-        when(appointmentRepository.saveAndFlush(any(Appointment.class)))
+        when(appointmentStore.saveAndFlush(any(Appointment.class)))
                 .thenThrow(new DataIntegrityViolationException("could not execute statement",
                         new IllegalStateException("violates exclusion constraint "
                                 + "\"ex_appointment_no_double_booking\"")));
@@ -123,7 +123,7 @@ class AppointmentOverlapBackstopTest {
         DataIntegrityViolationException raised = violation(FOREIGN_KEY_VIOLATION,
                 "insert or update on table \"appointment\" violates foreign key constraint "
                         + "\"fk_appointment_trip\"");
-        when(appointmentRepository.saveAndFlush(any(Appointment.class))).thenThrow(raised);
+        when(appointmentStore.saveAndFlush(any(Appointment.class))).thenThrow(raised);
 
         // Rethrown unchanged so ApiExceptionHandler logs it against the correlation id and answers a
         // 409 that claims nothing about the door. Telling a dispatcher the dock was taken would be a
@@ -137,7 +137,7 @@ class AppointmentOverlapBackstopTest {
     void aUniqueViolationIsNotADoubleBooking() {
         DataIntegrityViolationException raised = violation("23505",
                 "duplicate key value violates unique constraint \"uq_something_else\"");
-        when(appointmentRepository.saveAndFlush(any(Appointment.class))).thenThrow(raised);
+        when(appointmentStore.saveAndFlush(any(Appointment.class))).thenThrow(raised);
 
         assertThatThrownBy(() -> service.book(scope(), request())).isSameAs(raised);
     }

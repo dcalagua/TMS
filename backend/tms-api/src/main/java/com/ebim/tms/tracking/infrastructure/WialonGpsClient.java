@@ -1,8 +1,8 @@
 package com.ebim.tms.tracking.infrastructure;
 
 import com.ebim.tms.tracking.application.GpsProperties;
+import com.ebim.tms.tracking.application.port.GpsProviderClient;
 import com.ebim.tms.tracking.domain.GpsProvider;
-import com.ebim.tms.tracking.domain.GpsProviderClient;
 import com.ebim.tms.tracking.domain.GpsProviderException;
 import com.ebim.tms.tracking.domain.GpsProviderException.Kind;
 import java.math.BigDecimal;

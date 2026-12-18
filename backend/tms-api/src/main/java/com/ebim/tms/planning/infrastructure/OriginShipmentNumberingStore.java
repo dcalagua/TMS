@@ -1,5 +1,6 @@
 package com.ebim.tms.planning.infrastructure;
 
+import com.ebim.tms.planning.application.port.OriginShipmentNumberingStorePort;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -11,7 +12,7 @@ import org.springframework.stereotype.Repository;
  * with, and the last value issued. Every statement names the company.
  */
 @Repository
-public class OriginShipmentNumberingStore {
+public class OriginShipmentNumberingStore implements OriginShipmentNumberingStorePort {
 
     private final JdbcClient jdbc;
 
@@ -19,10 +20,7 @@ public class OriginShipmentNumberingStore {
         this.jdbc = jdbc;
     }
 
-    /** One origin's numbering row. */
-    public record Numbering(UUID originLocationId, String prefix, long lastValue) {
-    }
-
+    @Override
     public List<Numbering> all(UUID companyId) {
         return jdbc.sql("""
                 SELECT origin_location_id, number_prefix, last_value
@@ -35,6 +33,7 @@ public class OriginShipmentNumberingStore {
                 .list();
     }
 
+    @Override
     public Optional<Numbering> find(UUID companyId, UUID originId) {
         return jdbc.sql("""
                 SELECT origin_location_id, number_prefix, last_value
@@ -53,6 +52,7 @@ public class OriginShipmentNumberingStore {
      * own. {@code UPDATE ... RETURNING} takes the row lock, so two trips created from the same origin
      * at the same moment get consecutive values, never the same one.
      */
+    @Override
     public Optional<Numbering> next(UUID companyId, UUID originId) {
         return jdbc.sql("""
                 UPDATE tms.origin_shipment_numbering
@@ -68,6 +68,7 @@ public class OriginShipmentNumberingStore {
     }
 
     /** Sets (or changes) the prefix; the counter carries on, so a new prefix never reissues a number. */
+    @Override
     public void upsertPrefix(UUID companyId, UUID originId, String prefix, UUID actorId) {
         jdbc.sql("""
                 INSERT INTO tms.origin_shipment_numbering (company_id, origin_location_id, number_prefix, updated_by)

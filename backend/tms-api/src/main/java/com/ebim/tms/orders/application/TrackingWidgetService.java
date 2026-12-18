@@ -1,9 +1,9 @@
 package com.ebim.tms.orders.application;
 
+import com.ebim.tms.orders.application.port.TrackingWidgetDirectoryPort;
+import com.ebim.tms.orders.application.port.TrackingWidgetStorePort;
 import com.ebim.tms.orders.domain.TrackingWidget;
 import com.ebim.tms.orders.domain.WidgetOrigins;
-import com.ebim.tms.orders.infrastructure.TrackingWidgetDirectory;
-import com.ebim.tms.orders.infrastructure.TrackingWidgetRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
@@ -54,12 +54,12 @@ public class TrackingWidgetService {
             @Size(max = TrackingWidget.MAX_ORIGINS) List<String> allowedOrigins, String themeColor, Long version) {
     }
 
-    private final TrackingWidgetRepository widgets;
-    private final TrackingWidgetDirectory directory;
+    private final TrackingWidgetStorePort widgets;
+    private final TrackingWidgetDirectoryPort directory;
     private final AuditActorProvider actors;
     private final Clock clock;
 
-    public TrackingWidgetService(TrackingWidgetRepository widgets, TrackingWidgetDirectory directory,
+    public TrackingWidgetService(TrackingWidgetStorePort widgets, TrackingWidgetDirectoryPort directory,
             AuditActorProvider actors, Clock clock) {
         this.widgets = widgets;
         this.directory = directory;

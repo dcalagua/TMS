@@ -1,12 +1,12 @@
 package com.ebim.tms.orders.application.imports;
 
 import com.ebim.tms.orders.application.OrderLinePhysicalResolver;
+import com.ebim.tms.orders.application.port.OrderImportBatchStorePort;
+import com.ebim.tms.orders.application.port.TransportOrderStorePort;
 import com.ebim.tms.orders.domain.OrderImportBatch;
 import com.ebim.tms.orders.domain.OrderNumbers;
 import com.ebim.tms.orders.domain.OrderTotals;
 import com.ebim.tms.orders.domain.TransportOrder;
-import com.ebim.tms.orders.infrastructure.OrderImportBatchRepository;
-import com.ebim.tms.orders.infrastructure.TransportOrderRepository;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.audit.AuditAction;
 import com.ebim.tms.shared.audit.AuditActorProvider;
@@ -65,8 +65,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class OrderImportService {
 
     private final OrderImportParser parser;
-    private final TransportOrderRepository transportOrderRepository;
-    private final OrderImportBatchRepository orderImportBatchRepository;
+    private final TransportOrderStorePort transportOrderStore;
+    private final OrderImportBatchStorePort orderImportBatchStore;
     private final OriginLookupPort originLookupPort;
     private final DestinationLookupPort destinationLookupPort;
     private final CompanySettingsPort companySettingsPort;
@@ -75,16 +75,16 @@ public class OrderImportService {
     private final OrderLinePhysicalResolver physicalResolver;
     private final LoadGeometrySettings geometrySettings;
 
-    public OrderImportService(OrderImportParser parser, TransportOrderRepository transportOrderRepository,
-            OrderImportBatchRepository orderImportBatchRepository, OriginLookupPort originLookupPort,
+    public OrderImportService(OrderImportParser parser, TransportOrderStorePort transportOrderStore,
+            OrderImportBatchStorePort orderImportBatchStore, OriginLookupPort originLookupPort,
             DestinationLookupPort destinationLookupPort, CompanySettingsPort companySettingsPort,
             AuditActorProvider auditActorProvider, AuditRecorder auditRecorder,
             OrderLinePhysicalResolver physicalResolver, LoadGeometrySettings geometrySettings) {
         this.physicalResolver = physicalResolver;
         this.geometrySettings = geometrySettings;
         this.parser = parser;
-        this.transportOrderRepository = transportOrderRepository;
-        this.orderImportBatchRepository = orderImportBatchRepository;
+        this.transportOrderStore = transportOrderStore;
+        this.orderImportBatchStore = orderImportBatchStore;
         this.originLookupPort = originLookupPort;
         this.destinationLookupPort = destinationLookupPort;
         this.companySettingsPort = companySettingsPort;
@@ -118,7 +118,7 @@ public class OrderImportService {
         Map<String, String> orderNumbers = persist(scope, evaluation.externalSource(), creatable, actorId);
 
         int skipped = evaluation.candidates().size() - creatable.size();
-        OrderImportBatch batch = orderImportBatchRepository.save(new OrderImportBatch(scope.companyId(),
+        OrderImportBatch batch = orderImportBatchStore.save(new OrderImportBatch(scope.companyId(),
                 evaluation.externalSource(), fileName, evaluation.format().name(), sha256(content),
                 evaluation.rowCount(), creatable.size(), skipped, actorId));
         auditRecorder.record(scope, AuditAggregateType.ORDER_IMPORT_BATCH, batch.id(), AuditAction.IMPORT_EXECUTED,
@@ -180,20 +180,20 @@ public class OrderImportService {
             return Set.of();
         }
         return Set.copyOf(
-                transportOrderRepository.findExistingExternalReferences(scope.companyId(), externalSource, referenced));
+                transportOrderStore.findExistingExternalReferences(scope.companyId(), externalSource, referenced));
     }
 
     /**
      * Inserts every creatable candidate, returning each one's assigned order number by external
      * reference so the report can show it. The sequence values are fetched in a single query -
-     * see {@code TransportOrderRepository.nextOrderNumberValues}.
+     * see {@code TransportOrderStorePort.nextOrderNumberValues}.
      */
     private Map<String, String> persist(CompanyScope scope, String externalSource,
             List<OrderImportCandidate> candidates, UUID actorId) {
         if (candidates.isEmpty()) {
             return Map.of();
         }
-        List<Long> sequenceValues = transportOrderRepository.nextOrderNumberValues(candidates.size());
+        List<Long> sequenceValues = transportOrderStore.nextOrderNumberValues(candidates.size());
         // Resolved once for the whole file, not once per row: the prefix is a property of the
         // company, and a file cannot straddle two of them.
         CompanySettings settings = companySettingsPort.settingsOf(scope.companyId());
@@ -224,8 +224,8 @@ public class OrderImportService {
         // racing on the same reference - surfaces as a DataIntegrityViolationException, which
         // ApiExceptionHandler turns into a 409, and the whole transaction rolls back, which is
         // exactly the all-or-nothing behaviour this method promises.
-        transportOrderRepository.saveAll(orders);
-        transportOrderRepository.flush();
+        transportOrderStore.saveAll(orders);
+        transportOrderStore.flush();
         return Map.copyOf(numbersByReference);
     }
 

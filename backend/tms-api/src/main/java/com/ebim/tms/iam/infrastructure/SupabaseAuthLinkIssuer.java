@@ -1,7 +1,7 @@
 package com.ebim.tms.iam.infrastructure;
 
 import com.ebim.tms.iam.application.AuthEmailProperties;
-import com.ebim.tms.iam.application.AuthLinkIssuer;
+import com.ebim.tms.iam.application.port.AuthLinkIssuer;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;

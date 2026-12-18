@@ -2,10 +2,10 @@ package com.ebim.tms.architecture;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.ebim.tms.iam.provisioning.security.PlatformCaller;
-import com.ebim.tms.tracking.application.GpsWebhookService;
+import com.ebim.tms.iam.application.provisioning.PlatformCaller;
 import com.ebim.tms.integration.application.IntegrationPrincipal;
 import com.ebim.tms.shared.security.CompanyScope;
+import com.ebim.tms.tracking.application.GpsWebhookService;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.domain.JavaMethod;

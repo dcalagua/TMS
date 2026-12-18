@@ -10,11 +10,11 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.ebim.tms.planning.application.port.LiveFleetQueriesPort.OnRoadTrip;
+import com.ebim.tms.planning.application.port.LiveFleetQueriesPort.StopRow;
+import com.ebim.tms.planning.application.port.LiveFleetQueriesPort;
+import com.ebim.tms.planning.application.port.PlanningRunStorePort;
 import com.ebim.tms.planning.domain.PlanningRun;
-import com.ebim.tms.planning.infrastructure.LiveFleetQueries;
-import com.ebim.tms.planning.infrastructure.LiveFleetQueries.OnRoadTrip;
-import com.ebim.tms.planning.infrastructure.LiveFleetQueries.StopRow;
-import com.ebim.tms.planning.infrastructure.PlanningRunRepository;
 import com.ebim.tms.shared.reference.DestinationLookupPort;
 import com.ebim.tms.shared.reference.MasterReference;
 import com.ebim.tms.shared.reference.OriginLookupPort;
@@ -47,8 +47,8 @@ class DemoPositionSimulatorTest {
     @Test
     @DisplayName("a trip on the road gets one point labelled 'demo-simulator', between its origin and next stop")
     void writesOneLabelledPointPerTrip() {
-        LiveFleetQueries queries = mock(LiveFleetQueries.class);
-        PlanningRunRepository runs = mock(PlanningRunRepository.class);
+        LiveFleetQueriesPort queries = mock(LiveFleetQueriesPort.class);
+        PlanningRunStorePort runs = mock(PlanningRunStorePort.class);
         OriginLookupPort origins = mock(OriginLookupPort.class);
         DestinationLookupPort destinations = mock(DestinationLookupPort.class);
         TrackingIntakePort intake = mock(TrackingIntakePort.class);

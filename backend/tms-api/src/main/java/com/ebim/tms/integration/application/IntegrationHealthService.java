@@ -1,9 +1,9 @@
 package com.ebim.tms.integration.application;
 
+import com.ebim.tms.integration.application.port.IntegrationRequestStorePort;
+import com.ebim.tms.integration.application.port.WebhookDeliveryStorePort;
 import com.ebim.tms.integration.domain.IntegrationRequestStatus;
 import com.ebim.tms.integration.domain.WebhookDeliveryStatus;
-import com.ebim.tms.integration.infrastructure.IntegrationRequestRepository;
-import com.ebim.tms.integration.infrastructure.WebhookDeliveryRepository;
 import com.ebim.tms.shared.security.CompanyScope;
 import java.time.Clock;
 import java.time.Duration;
@@ -37,37 +37,37 @@ public class IntegrationHealthService {
      */
     private static final Duration INBOUND_WINDOW = Duration.ofHours(24);
 
-    private final WebhookDeliveryRepository deliveryRepository;
-    private final IntegrationRequestRepository requestRepository;
+    private final WebhookDeliveryStorePort deliveryStore;
+    private final IntegrationRequestStorePort requestStore;
     private final Clock clock;
 
-    public IntegrationHealthService(WebhookDeliveryRepository deliveryRepository,
-            IntegrationRequestRepository requestRepository, Clock clock) {
-        this.deliveryRepository = deliveryRepository;
-        this.requestRepository = requestRepository;
+    public IntegrationHealthService(WebhookDeliveryStorePort deliveryStore,
+            IntegrationRequestStorePort requestStore, Clock clock) {
+        this.deliveryStore = deliveryStore;
+        this.requestStore = requestStore;
         this.clock = clock;
     }
 
     @Transactional(readOnly = true)
     public IntegrationHealthView health(CompanyScope scope) {
         Map<WebhookDeliveryStatus, Long> deliveries = new EnumMap<>(WebhookDeliveryStatus.class);
-        deliveryRepository.countByStatus(scope.companyId())
+        deliveryStore.countByStatus(scope.companyId())
                 .forEach(row -> deliveries.put(row.getStatus(), row.getDeliveryCount()));
 
         OffsetDateTime since = OffsetDateTime.now(clock).minus(INBOUND_WINDOW);
         Map<IntegrationRequestStatus, Long> requests = new EnumMap<>(IntegrationRequestStatus.class);
-        requestRepository.countByStatusSince(scope.companyId(), since)
+        requestStore.countByStatusSince(scope.companyId(), since)
                 .forEach(row -> requests.put(row.getStatus(), row.getRequestCount()));
 
         return new IntegrationHealthView(
                 deliveries.getOrDefault(WebhookDeliveryStatus.PENDING, 0L),
                 // Null when nothing is pending, and null is the good answer here rather than a
                 // missing one: there is no oldest waiting delivery because none is waiting.
-                deliveryRepository.findOldestCreatedAt(scope.companyId(), WebhookDeliveryStatus.PENDING)
+                deliveryStore.findOldestCreatedAt(scope.companyId(), WebhookDeliveryStatus.PENDING)
                         .orElse(null),
                 deliveries.getOrDefault(WebhookDeliveryStatus.FAILED, 0L),
                 deliveries.getOrDefault(WebhookDeliveryStatus.PROCESSED, 0L),
-                deliveryRepository.countInactiveSubscriptionsWithBacklog(
+                deliveryStore.countInactiveSubscriptionsWithBacklog(
                         scope.companyId(), WebhookDeliveryStatus.PENDING),
                 since,
                 requests.getOrDefault(IntegrationRequestStatus.SUCCEEDED, 0L),

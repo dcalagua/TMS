@@ -4,7 +4,7 @@ import com.ebim.tms.settlement.application.CostAllocationService;
 import com.ebim.tms.settlement.application.CostAllocationView;
 import com.ebim.tms.settlement.application.CostToServeReportService;
 import com.ebim.tms.settlement.application.CostToServeView;
-import com.ebim.tms.settlement.infrastructure.CostToServeQueries.GroupBy;
+import com.ebim.tms.settlement.application.port.CostToServeQueriesPort.GroupBy;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.audit.AuditActorProvider;
 import com.ebim.tms.shared.security.CompanyScope;

@@ -15,22 +15,23 @@ import com.ebim.tms.planning.application.CodCollectionService.AdjustmentCommand;
 import com.ebim.tms.planning.application.CodCollectionService.CollectionCommand;
 import com.ebim.tms.planning.application.CodCollectionService.HandoverCommand;
 import com.ebim.tms.planning.application.CodCollectionService.HandoverDecision;
+import com.ebim.tms.planning.application.port.CodCollectionStorePort.CollectionRow;
+import com.ebim.tms.planning.application.port.CodCollectionStorePort.HandoverRow;
+import com.ebim.tms.planning.application.port.CodCollectionStorePort.NewCollection;
+import com.ebim.tms.planning.application.port.CodCollectionStorePort;
+import com.ebim.tms.planning.application.port.CollectionTaskStorePort;
+import com.ebim.tms.planning.application.port.OrderDeliveryStorePort;
+import com.ebim.tms.planning.application.port.TripStorePort;
 import com.ebim.tms.planning.domain.DeliveryResult;
 import com.ebim.tms.planning.domain.OrderDelivery;
 import com.ebim.tms.planning.domain.Trip;
 import com.ebim.tms.planning.domain.TripStatus;
-import com.ebim.tms.planning.infrastructure.CodCollectionStore;
-import com.ebim.tms.planning.infrastructure.CodCollectionStore.CollectionRow;
-import com.ebim.tms.planning.infrastructure.CodCollectionStore.HandoverRow;
-import com.ebim.tms.planning.infrastructure.CodCollectionStore.NewCollection;
-import com.ebim.tms.planning.infrastructure.OrderDeliveryRepository;
-import com.ebim.tms.planning.infrastructure.TripRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.audit.AuditActorProvider;
 import com.ebim.tms.shared.audit.AuditRecorder;
-import com.ebim.tms.shared.reference.CashOnDeliveryLookupPort;
 import com.ebim.tms.shared.reference.CashOnDeliveryLookupPort.CashOnDeliveryTerms;
+import com.ebim.tms.shared.reference.CashOnDeliveryLookupPort;
 import com.ebim.tms.shared.reference.CashPaymentMethod;
 import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.storage.EvidenceStoragePort;
@@ -68,10 +69,10 @@ class CodCollectionServiceTest {
     private static final CompanyScope SCOPE = new CompanyScope(COMPANY, "C", "Company", "America/Lima",
             UUID.randomUUID(), "O", "Org", Set.of());
 
-    private final CodCollectionStore store = mock(CodCollectionStore.class);
+    private final CodCollectionStorePort store = mock(CodCollectionStorePort.class);
     private final CashOnDeliveryLookupPort terms = mock(CashOnDeliveryLookupPort.class);
-    private final OrderDeliveryRepository deliveries = mock(OrderDeliveryRepository.class);
-    private final TripRepository trips = mock(TripRepository.class);
+    private final OrderDeliveryStorePort deliveries = mock(OrderDeliveryStorePort.class);
+    private final TripStorePort trips = mock(TripStorePort.class);
     private final EvidenceStoragePort storage = mock(EvidenceStoragePort.class);
     private final AuditRecorder audit = mock(AuditRecorder.class);
     private final AuditActorProvider actors = mock(AuditActorProvider.class);
@@ -79,8 +80,8 @@ class CodCollectionServiceTest {
     private final OrderDelivery delivery = mock(OrderDelivery.class);
     private final com.ebim.tms.shared.settings.CashOnDeliverySettingsPort settings =
             mock(com.ebim.tms.shared.settings.CashOnDeliverySettingsPort.class);
-    private final com.ebim.tms.planning.infrastructure.CollectionTaskStore tasks =
-            mock(com.ebim.tms.planning.infrastructure.CollectionTaskStore.class);
+    private final CollectionTaskStorePort tasks =
+            mock(CollectionTaskStorePort.class);
     private CodCollectionService service;
 
     @BeforeEach
@@ -366,9 +367,9 @@ class CodCollectionServiceTest {
                 null, 1, supplement);
     }
 
-    private static com.ebim.tms.planning.infrastructure.CollectionTaskStore.TaskRow taskRow(UUID id, UUID tripId,
+    private static CollectionTaskStorePort.TaskRow taskRow(UUID id, UUID tripId,
             UUID stopId) {
-        return new com.ebim.tms.planning.infrastructure.CollectionTaskStore.TaskRow(id, UUID.randomUUID(), "Bodega",
+        return new CollectionTaskStorePort.TaskRow(id, UUID.randomUUID(), "Bodega",
                 "INVOICE", "F001-1", "PEN", new BigDecimal("500.00"),
                 List.of(CashPaymentMethod.CASH, CashPaymentMethod.YAPE_PLIN), null,
                 java.time.LocalDate.parse("2026-12-01"), null, "OFFICE", null, null, "OPEN", null, null, tripId, stopId,

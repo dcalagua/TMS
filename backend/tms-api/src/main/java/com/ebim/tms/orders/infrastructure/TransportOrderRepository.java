@@ -1,5 +1,6 @@
 package com.ebim.tms.orders.infrastructure;
 
+import com.ebim.tms.orders.application.port.TransportOrderStorePort;
 import com.ebim.tms.orders.domain.OrderStatus;
 import com.ebim.tms.orders.domain.TransportOrder;
 import jakarta.persistence.LockModeType;
@@ -170,12 +171,6 @@ public interface TransportOrderRepository
                AND o.serviceDate BETWEEN :from AND :to
              GROUP BY o.status
             """)
-    List<OrderStatusCount> countByStatusForServiceDates(
+    List<TransportOrderStorePort.OrderStatusCount> countByStatusForServiceDates(
             UUID companyId, LocalDate from, LocalDate to);
-
-    interface OrderStatusCount {
-        OrderStatus getStatus();
-
-        long getOrderCount();
-    }
 }

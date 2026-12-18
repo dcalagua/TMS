@@ -1,11 +1,11 @@
 package com.ebim.tms.orders.application;
 
+import com.ebim.tms.orders.application.port.TrackingLinkStorePort;
+import com.ebim.tms.orders.application.port.TransportOrderStorePort;
 import com.ebim.tms.orders.domain.TrackingLink;
 import com.ebim.tms.orders.domain.TrackingTimeline;
 import com.ebim.tms.orders.domain.TrackingToken;
 import com.ebim.tms.orders.domain.TransportOrder;
-import com.ebim.tms.orders.infrastructure.TrackingLinkRepository;
-import com.ebim.tms.orders.infrastructure.TransportOrderRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
 import com.ebim.tms.shared.audit.AuditAction;
@@ -49,15 +49,15 @@ public class TrackingLinkService implements TrackingLinkIssuerPort {
 
     static final String PUBLIC_PATH_PREFIX = "/t/";
 
-    private final TrackingLinkRepository links;
-    private final TransportOrderRepository orders;
+    private final TrackingLinkStorePort links;
+    private final TransportOrderStorePort orders;
     private final OrderTrackingPort orderTracking;
     private final AuditActorProvider auditActorProvider;
     private final AuditRecorder auditRecorder;
     private final TrackingLinkProperties properties;
     private final Clock clock;
 
-    public TrackingLinkService(TrackingLinkRepository links, TransportOrderRepository orders,
+    public TrackingLinkService(TrackingLinkStorePort links, TransportOrderStorePort orders,
             OrderTrackingPort orderTracking, AuditActorProvider auditActorProvider, AuditRecorder auditRecorder,
             TrackingLinkProperties properties, Clock clock) {
         this.links = links;

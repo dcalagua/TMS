@@ -1,11 +1,11 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.port.LiveFleetQueriesPort;
+import com.ebim.tms.planning.application.port.LiveFleetQueriesPort.OnRoadTrip;
+import com.ebim.tms.planning.application.port.LiveFleetQueriesPort.StopRow;
+import com.ebim.tms.planning.application.port.PlanningRunStorePort;
 import com.ebim.tms.planning.domain.PlanningRun;
 import com.ebim.tms.planning.domain.SimulatedRoute;
-import com.ebim.tms.planning.infrastructure.LiveFleetQueries;
-import com.ebim.tms.planning.infrastructure.LiveFleetQueries.OnRoadTrip;
-import com.ebim.tms.planning.infrastructure.LiveFleetQueries.StopRow;
-import com.ebim.tms.planning.infrastructure.PlanningRunRepository;
 import com.ebim.tms.shared.reference.DestinationLookupPort;
 import com.ebim.tms.shared.reference.MasterReference;
 import com.ebim.tms.shared.reference.OriginLookupPort;
@@ -62,8 +62,8 @@ public class DemoPositionSimulator {
 
     private static final Logger log = LoggerFactory.getLogger(DemoPositionSimulator.class);
 
-    private final LiveFleetQueries queries;
-    private final PlanningRunRepository planningRuns;
+    private final LiveFleetQueriesPort queries;
+    private final PlanningRunStorePort planningRuns;
     private final OriginLookupPort origins;
     private final DestinationLookupPort destinations;
     private final TrackingIntakePort intake;
@@ -73,9 +73,10 @@ public class DemoPositionSimulator {
     private final Clock clock;
 
     @SuppressWarnings("java:S107")
-    public DemoPositionSimulator(LiveFleetQueries queries, PlanningRunRepository planningRuns, OriginLookupPort origins,
-            DestinationLookupPort destinations, TrackingIntakePort intake, CompanyScopeLoader companyScopeLoader,
-            PlatformTransactionManager transactionManager, DemoPositionSimulatorProperties properties, Clock clock) {
+    public DemoPositionSimulator(LiveFleetQueriesPort queries, PlanningRunStorePort planningRuns,
+            OriginLookupPort origins, DestinationLookupPort destinations, TrackingIntakePort intake,
+            CompanyScopeLoader companyScopeLoader, PlatformTransactionManager transactionManager,
+            DemoPositionSimulatorProperties properties, Clock clock) {
         this.queries = queries;
         this.planningRuns = planningRuns;
         this.origins = origins;

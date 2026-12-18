@@ -1,11 +1,11 @@
 package com.ebim.tms.iam.application;
 
+import com.ebim.tms.iam.application.port.CompanyAdministrationStorePort;
+import com.ebim.tms.iam.application.port.UserAdministrationStorePort;
+import com.ebim.tms.iam.application.port.UserAdministrationStorePort.ExistingAppUser;
+import com.ebim.tms.iam.application.port.UserAdministrationStorePort.ExistingMembership;
+import com.ebim.tms.iam.application.port.UserAdministrationStorePort.RoleReference;
 import com.ebim.tms.iam.domain.AdministeredUserRow;
-import com.ebim.tms.iam.infrastructure.CompanyAdministrationRepository;
-import com.ebim.tms.iam.infrastructure.UserAdministrationRepository;
-import com.ebim.tms.iam.infrastructure.UserAdministrationRepository.ExistingAppUser;
-import com.ebim.tms.iam.infrastructure.UserAdministrationRepository.ExistingMembership;
-import com.ebim.tms.iam.infrastructure.UserAdministrationRepository.RoleReference;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.FeatureNotConfiguredException;
 import com.ebim.tms.shared.api.InvalidRequestException;
@@ -69,14 +69,14 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class UserAdministrationService {
 
-    private final UserAdministrationRepository repository;
+    private final UserAdministrationStorePort store;
     /**
      * For one question only: does this person already reach this company through an
      * organization-wide membership. It lives on the company repository because company creation asks
      * it first (see that statement's comment), and asking it from two services is better than a
      * second copy of the SQL that decides who is an organization administrator.
      */
-    private final CompanyAdministrationRepository companyRepository;
+    private final CompanyAdministrationStorePort companyStore;
     private final AuditActorProvider auditActorProvider;
     private final AuditRecorder auditRecorder;
     /** A carrier user's carrier (ADR-018): checked on invite, named in the list. */
@@ -87,15 +87,15 @@ public class UserAdministrationService {
     /** A carrier driver's fleet driver (ADR-044): checked on invite and role change, named in the list. */
     private final DriverLookupPort drivers;
 
-    public UserAdministrationService(UserAdministrationRepository repository,
-            CompanyAdministrationRepository companyRepository,
+    public UserAdministrationService(UserAdministrationStorePort store,
+            CompanyAdministrationStorePort companyStore,
             AuditActorProvider auditActorProvider, AuditRecorder auditRecorder, CarrierLookupPort carriers,
             UserInvitationService invitations, AuthEmailRateLimiter rateLimiter, DriverLookupPort drivers) {
         this.drivers = drivers;
         this.invitations = invitations;
         this.rateLimiter = rateLimiter;
-        this.repository = repository;
-        this.companyRepository = companyRepository;
+        this.store = store;
+        this.companyStore = companyStore;
         this.auditActorProvider = auditActorProvider;
         this.auditRecorder = auditRecorder;
         this.carriers = carriers;
@@ -103,21 +103,21 @@ public class UserAdministrationService {
 
     @Transactional(readOnly = true)
     public List<RoleView> roles() {
-        return repository.findRoleCatalogue().stream().map(RoleView::from).toList();
+        return store.findRoleCatalogue().stream().map(RoleView::from).toList();
     }
 
     @Transactional(readOnly = true)
     public PageResponse<AdministeredUserView> list(
             CompanyScope scope, AdministeredUserFilter filter, PageQuery pageQuery) {
         String search = searchTerm(filter.search());
-        List<AdministeredUserRow> rows = repository.listUsers(
+        List<AdministeredUserRow> rows = store.listUsers(
                 scope.organizationId(), scope.companyId(), search, filter.active(), pageQuery);
-        long total = repository.countUsers(scope.organizationId(), scope.companyId(), search, filter.active());
+        long total = store.countUsers(scope.organizationId(), scope.companyId(), search, filter.active());
 
         // One batched role lookup for the whole page - the discipline every list in TMS follows,
         // and the one that matters most here because the alternative is a query per person.
         Map<UUID, List<String>> rolesByMembership =
-                repository.roleCodesOf(rows.stream().map(AdministeredUserRow::membershipId).toList());
+                store.roleCodesOf(rows.stream().map(AdministeredUserRow::membershipId).toList());
         Map<UUID, String> carrierNames = carrierNames(scope, rows.stream()
                 .map(AdministeredUserRow::carrierId).filter(Objects::nonNull).collect(Collectors.toSet()));
         Map<UUID, String> driverNames = driverNames(scope, rows.stream()
@@ -168,7 +168,7 @@ public class UserAdministrationService {
         List<String> roleCodes = normalizedCodes(request.roleCodes());
 
         UUID appUserId = resolveOrCreateProfile(email, request.fullName().trim(), actorId);
-        if (companyRepository.hasOrganizationWideMembership(appUserId, scope.organizationId())) {
+        if (companyStore.hasOrganizationWideMembership(appUserId, scope.organizationId())) {
             // They already reach this company, and every other company of the organization, through
             // a membership this screen may not touch. A company-scoped row beside it is legal - the
             // two unique indexes are partial and do not collide - and it would be a second grant
@@ -178,7 +178,7 @@ public class UserAdministrationService {
                     + scope.organizationCode() + ", which reaches this company.");
         }
         Optional<ExistingMembership> existing =
-                repository.findCompanyMembership(appUserId, scope.organizationId(), scope.companyId());
+                store.findCompanyMembership(appUserId, scope.organizationId(), scope.companyId());
 
         UUID membershipId;
         AuditAction action;
@@ -190,10 +190,10 @@ public class UserAdministrationService {
             if (!Objects.equals(membership.carrierId(), carrierId) || !Objects.equals(membership.driverId(), driverId)) {
                 // Let back in as what they are invited as now - carrier user, driver (ADR-044) or not - like
                 // the roles. Before the reactivation, so ux_membership_driver_active judges the new link.
-                repository.setMembershipCarrier(membership.id(), scope.companyId(), carrierId, driverId, actorId);
+                store.setMembershipCarrier(membership.id(), scope.companyId(), carrierId, driverId, actorId);
             }
             try {
-                repository.setMembershipActive(membership.id(), scope.companyId(), true, actorId);
+                store.setMembershipActive(membership.id(), scope.companyId(), true, actorId);
             } catch (DataIntegrityViolationException taken) {
                 throw driverAlreadyLinked();
             }
@@ -201,7 +201,7 @@ public class UserAdministrationService {
             action = AuditAction.ACTIVATE;
         } else {
             try {
-                membershipId = repository.insertMembership(
+                membershipId = store.insertMembership(
                         appUserId, scope.organizationId(), scope.companyId(), carrierId, driverId, actorId);
             } catch (DataIntegrityViolationException raced) {
                 // uq_membership_user_organization_company, lost between the read above and here - or, for a
@@ -213,7 +213,7 @@ public class UserAdministrationService {
             }
             action = AuditAction.CREATE;
         }
-        repository.replaceMembershipRoles(membershipId, roleIds, actorId);
+        store.replaceMembershipRoles(membershipId, roleIds, actorId);
 
         Map<String, Object> detail = new LinkedHashMap<>();
         detail.put("email", email);
@@ -267,7 +267,7 @@ public class UserAdministrationService {
         String fullName = request.fullName().trim();
 
         if (!fullName.equals(row.fullName())) {
-            repository.updateAppUserName(row.appUserId(), fullName, actorId);
+            store.updateAppUserName(row.appUserId(), fullName, actorId);
             // Against APP_USER and not MEMBERSHIP: the row that changed is the global profile, and
             // an event filed under the membership would suggest the change stopped at this company.
             auditRecorder.record(scope, AuditAggregateType.APP_USER, row.appUserId(), AuditAction.UPDATE,
@@ -291,15 +291,15 @@ public class UserAdministrationService {
         }
         requireLinkableDriver(scope, row.carrierId(), driverId, membershipId);
         Set<UUID> roleIds = resolveAssignableRoles(request.roleCodes(), row.carrierId(), driverId);
-        List<String> before = repository.roleCodesOf(membershipId);
+        List<String> before = store.roleCodesOf(membershipId);
         if (!Objects.equals(row.driverId(), driverId)) {
             try {
-                repository.setMembershipCarrier(membershipId, scope.companyId(), row.carrierId(), driverId, actorId);
+                store.setMembershipCarrier(membershipId, scope.companyId(), row.carrierId(), driverId, actorId);
             } catch (DataIntegrityViolationException taken) {
                 throw driverAlreadyLinked();
             }
         }
-        repository.replaceMembershipRoles(membershipId, roleIds, actorId);
+        store.replaceMembershipRoles(membershipId, roleIds, actorId);
         List<String> after = normalizedCodes(request.roleCodes());
 
         // Before and after, both, because that is the whole value of the event: "PLANNER -> VIEWER"
@@ -342,7 +342,7 @@ public class UserAdministrationService {
 
         if (row.membershipActive() != active) {
             try {
-                repository.setMembershipActive(membershipId, scope.companyId(), active, actorId);
+                store.setMembershipActive(membershipId, scope.companyId(), active, actorId);
             } catch (DataIntegrityViolationException taken) {
                 // ADR-044: the driver this login was linked to has another active login now.
                 throw driverAlreadyLinked();
@@ -358,7 +358,7 @@ public class UserAdministrationService {
                 : carrierNames(scope, Set.of(row.carrierId())).get(row.carrierId());
         String driverName = row.driverId() == null ? null
                 : driverNames(scope, Set.of(row.driverId())).get(row.driverId());
-        return AdministeredUserView.from(row, repository.roleCodesOf(row.membershipId()), carrierName, driverName);
+        return AdministeredUserView.from(row, store.roleCodesOf(row.membershipId()), carrierName, driverName);
     }
 
     private Map<UUID, String> driverNames(CompanyScope scope, Set<UUID> driverIds) {
@@ -390,7 +390,7 @@ public class UserAdministrationService {
         if (!carrierId.equals(driver.carrierId())) {
             throw new InvalidRequestException("The driver does not work for that carrier.");
         }
-        repository.activeLoginOfDriver(scope.companyId(), driverId, exceptMembershipId).ifPresent(email -> {
+        store.activeLoginOfDriver(scope.companyId(), driverId, exceptMembershipId).ifPresent(email -> {
             throw new ConflictException("That driver already has an app login ('" + email + "'). Revoke it first.");
         });
     }
@@ -416,7 +416,7 @@ public class UserAdministrationService {
      * other customers' ids should get.
      */
     private AdministeredUserRow find(CompanyScope scope, UUID membershipId) {
-        return repository.findUser(scope.organizationId(), scope.companyId(), membershipId)
+        return store.findUser(scope.organizationId(), scope.companyId(), membershipId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found in this company."));
     }
 
@@ -445,7 +445,7 @@ public class UserAdministrationService {
      */
     private Set<UUID> resolveAssignableRoles(List<String> requestedCodes, UUID carrierId, UUID driverId) {
         Set<String> codes = new LinkedHashSet<>(normalizedCodes(requestedCodes));
-        Map<String, RoleReference> found = repository.findRolesByCode(codes);
+        Map<String, RoleReference> found = store.findRolesByCode(codes);
 
         Set<UUID> roleIds = new LinkedHashSet<>();
         for (String code : codes) {
@@ -496,7 +496,7 @@ public class UserAdministrationService {
      * from a bug.
      */
     private UUID resolveOrCreateProfile(String email, String fullName, UUID actorId) {
-        Optional<ExistingAppUser> existing = repository.findAppUserByEmail(email);
+        Optional<ExistingAppUser> existing = store.findAppUserByEmail(email);
         if (existing.isPresent()) {
             ExistingAppUser profile = existing.get();
             if (!profile.active()) {
@@ -507,7 +507,7 @@ public class UserAdministrationService {
             return profile.id();
         }
         try {
-            return repository.insertAppUser(email, fullName, actorId);
+            return store.insertAppUser(email, fullName, actorId);
         } catch (DataIntegrityViolationException raced) {
             // uq_app_user_email: two administrators inviting the same person at the same instant.
             // Reported rather than recovered from, deliberately. The tempting fix - re-read the row

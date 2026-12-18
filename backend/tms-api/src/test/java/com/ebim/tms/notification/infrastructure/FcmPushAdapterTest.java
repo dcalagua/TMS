@@ -2,9 +2,9 @@ package com.ebim.tms.notification.infrastructure;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.ebim.tms.notification.application.PushNotificationPort.PushMessage;
-import com.ebim.tms.notification.application.PushNotificationPort.PushResult;
 import com.ebim.tms.notification.application.PushProperties;
+import com.ebim.tms.notification.application.port.PushNotificationPort.PushMessage;
+import com.ebim.tms.notification.application.port.PushNotificationPort.PushResult;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;

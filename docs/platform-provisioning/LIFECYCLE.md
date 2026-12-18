@@ -103,7 +103,7 @@ caller's scope altogether (no reading, no `/me` entry), which is not what a susp
 `shared.security.TenantSuspensionFilter`, registered in both tenant chains right after the company
 scope is bound (`SecurityConfig` after `CompanyScopeFilter`; `IntegrationSecurityConfig` after
 `IntegrationAuthenticationFilter`), behind the port `shared.security.TenantOperationGate`
-(implemented by `iam.lifecycle.application.TenantLifecycleService`):
+(implemented by `iam.application.lifecycle.TenantLifecycleService`):
 
 - GET/HEAD/OPTIONS pass without consulting the gate;
 - an unscoped request passes (every business write needs a company scope:

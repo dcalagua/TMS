@@ -8,11 +8,11 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.ebim.tms.orders.application.port.OrderHoldStorePort;
+import com.ebim.tms.orders.application.port.TransportOrderStorePort;
 import com.ebim.tms.orders.domain.OrderPriority;
 import com.ebim.tms.orders.domain.OrderStatus;
 import com.ebim.tms.orders.domain.TransportOrder;
-import com.ebim.tms.orders.infrastructure.OrderHoldRepository;
-import com.ebim.tms.orders.infrastructure.TransportOrderRepository;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.audit.AuditActorProvider;
 import com.ebim.tms.shared.reference.OrderFulfillmentStatus;
@@ -40,15 +40,15 @@ class OrderPlanningServiceExecutionTest {
     private static final UUID ORDER = UUID.randomUUID();
     private static final UUID ACTOR = UUID.randomUUID();
 
-    private TransportOrderRepository repository;
+    private TransportOrderStorePort repository;
     private OrderPlanningService service;
 
     @BeforeEach
     void setUp() {
-        repository = mock(TransportOrderRepository.class);
+        repository = mock(TransportOrderStorePort.class);
         AuditActorProvider actors = mock(AuditActorProvider.class);
         when(actors.requireAppUserId()).thenReturn(ACTOR);
-        service = new OrderPlanningService(repository, actors, mock(OrderHoldRepository.class));
+        service = new OrderPlanningService(repository, actors, mock(OrderHoldStorePort.class));
         when(repository.saveAndFlush(any(TransportOrder.class))).thenAnswer(call -> call.getArgument(0));
     }
 

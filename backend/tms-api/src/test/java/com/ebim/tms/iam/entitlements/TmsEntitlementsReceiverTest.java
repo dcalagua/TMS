@@ -2,9 +2,9 @@ package com.ebim.tms.iam.entitlements;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.ebim.tms.iam.entitlements.application.EntitlementStore.ProvisionedTenant;
-import com.ebim.tms.iam.entitlements.application.JtiGuard;
-import com.ebim.tms.iam.entitlements.domain.EnforcementMode;
+import com.ebim.tms.iam.application.entitlements.JtiGuard;
+import com.ebim.tms.iam.application.port.EntitlementStore.ProvisionedTenant;
+import com.ebim.tms.iam.domain.entitlements.EnforcementMode;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
@@ -106,7 +106,7 @@ class TmsEntitlementsReceiverTest {
         byte[] body = TmsSnapshots.snapshot(TENANT, 1, true).toString().getBytes(StandardCharsets.UTF_8);
         try {
             receiver.put.apply(TENANT.toString(), body, "entitlements.v2", null, receiver.token());
-        } catch (com.ebim.tms.iam.entitlements.domain.EntitlementRejection e) {
+        } catch (com.ebim.tms.iam.domain.entitlements.EntitlementRejection e) {
             assertThat(e.code().name()).isEqualTo("UNSUPPORTED_CONTRACT_VERSION");
             assertThat(e.code().status()).isEqualTo(422);
             return;

@@ -1,9 +1,9 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.port.TripOrderAssignmentStorePort;
+import com.ebim.tms.planning.application.port.TripStorePort;
 import com.ebim.tms.planning.domain.AssignmentStatus;
 import com.ebim.tms.planning.domain.TripOrderAssignment;
-import com.ebim.tms.planning.infrastructure.TripOrderAssignmentRepository;
-import com.ebim.tms.planning.infrastructure.TripRepository;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
 import com.ebim.tms.shared.reference.LogisticsDocumentPort;
 import com.ebim.tms.shared.security.CompanyScope;
@@ -26,11 +26,11 @@ public class TripDocumentQueryService {
     public record OrderDocuments(UUID orderId, List<LogisticsDocumentPort.Document> documents) {
     }
 
-    private final TripRepository trips;
-    private final TripOrderAssignmentRepository assignments;
+    private final TripStorePort trips;
+    private final TripOrderAssignmentStorePort assignments;
     private final LogisticsDocumentPort documents;
 
-    public TripDocumentQueryService(TripRepository trips, TripOrderAssignmentRepository assignments,
+    public TripDocumentQueryService(TripStorePort trips, TripOrderAssignmentStorePort assignments,
             LogisticsDocumentPort documents) {
         this.trips = trips;
         this.assignments = assignments;
