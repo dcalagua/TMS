@@ -1358,6 +1358,8 @@ const EN_DATA: Record<string, string> = {
   "Sin confirmar": "Unconfirmed",
   "Sin coordenadas": "No coordinates",
   "Sin corridas": "No planning runs found",
+  "Sin coste total: un viaje con flota propia no se puede costear. Revisa en «Costo de flota propia» que la unidad o su tipo tenga un perfil vigente en la fecha del plan; si lo tiene, falta la distancia o el tiempo de algún tramo.":
+    "No total cost: a trip on an own-fleet truck cannot be costed. Check in «Own fleet cost» that the truck or its type has a profile in force on the plan's date; if it does, the distance or the time of a leg is missing.",
   "Sin costos en el rango": "No costs in the range",
   "Sin datos": "Nothing measured",
   "Sin definir": "Not set",

@@ -7,7 +7,7 @@ import {
 import { AutoFixHighRounded, CompareArrowsRounded } from "@mui/icons-material";
 import {
   applyAutoPlan, previewAutoPlan, PLANNING_ENGINES, PLANNING_ENGINES_BY_PREFERENCE, PLANNING_ENGINE_LABEL, DEFAULT_PLANNING_ENGINE,
-  type AutoPlanView, type PlanningEngineName, type UnplannedOrderView,
+  type AutoPlanView, type PlanningEngineName, type ProposalPricing, type UnplannedOrderView,
 } from "../../shared/api/planningApi";
 import type { ApiError } from "../../shared/api/httpClient";
 import { describeApiError } from "../../shared/api/problemMessages";
@@ -282,15 +282,9 @@ function AutoPlanBody({ plan }: { plan: AutoPlanView }) {
                   span: true,
                 },
               ]} />
-            ) : (
+            ) : plan.kpis.pricing.reason !== null && (
               <Alert severity="info" variant="outlined">
-                {plan.kpis.pricing.reason === "MIXED_CURRENCIES"
-                  ? t("Sin coste total: los acuerdos no están todos en la misma moneda, y este producto no inventa un tipo de cambio.")
-                  : plan.kpis.pricing.reason === "NO_AGREEMENT_FOR_SOME_TRIP"
-                    ? t("Sin coste total: {{priced}} de {{total}} viajes tienen tarifa aplicable. Un total parcial haría parecer más barato al peor plan.", {
-                        priced: plan.kpis.pricing.pricedTrips, total: plan.kpis.pricing.totalTrips,
-                      })
-                    : t("Sin coste: la propuesta no colocó ningún viaje.")}
+                {unpricedMessage(plan.kpis.pricing, plan.kpis.pricing.reason)}
               </Alert>
             )}
           </Box>
@@ -396,4 +390,24 @@ function AutoPlanBody({ plan }: { plan: AutoPlanView }) {
       </DetailSection>
     </>
   );
+}
+
+/**
+ * Por qué la propuesta no tiene coste total, dicho de modo que se sepa qué arreglar. Sin `default` a propósito: un
+ * motivo nuevo del backend no compila hasta tener su frase, en vez de heredar la de otro.
+ */
+function unpricedMessage(pricing: ProposalPricing, reason: NonNullable<ProposalPricing["reason"]>): string {
+  switch (reason) {
+    case "NO_TRIPS":
+      return t("Sin coste: la propuesta no colocó ningún viaje.");
+    case "NO_AGREEMENT_FOR_SOME_TRIP":
+      return t("Sin coste total: {{priced}} de {{total}} viajes tienen tarifa aplicable. Un total parcial haría parecer más barato al peor plan.", {
+        priced: pricing.pricedTrips, total: pricing.totalTrips,
+      });
+    case "MIXED_CURRENCIES":
+      return t("Sin coste total: los acuerdos no están todos en la misma moneda, y este producto no inventa un tipo de cambio.");
+    // Sin perfil vigente, o con perfil y sin la cantidad que cobra (km o minutos de un tramo no medido).
+    case "OWN_FLEET_NOT_COSTABLE":
+      return t("Sin coste total: un viaje con flota propia no se puede costear. Revisa en «Costo de flota propia» que la unidad o su tipo tenga un perfil vigente en la fecha del plan; si lo tiene, falta la distancia o el tiempo de algún tramo.");
+  }
 }

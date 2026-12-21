@@ -412,7 +412,8 @@ export type PlaceView = Schemas['AutoPlanViewPlaceView']
  *   sin acuerdo no es gratis, y un plan que usara tres ganaría toda comparación.
  * - `MIXED_CURRENCIES` — los acuerdos no están todos en la misma moneda. **No se convierte**: este producto no
  *   inventa un tipo de cambio.
- * - `OWN_FLEET_NOT_COSTABLE` — algún viaje va con flota propia sin un perfil de costos con el que calcularlo.
+ * - `OWN_FLEET_NOT_COSTABLE` — algún viaje va con flota propia y no se puede costear: la unidad y su tipo no tienen un
+ *   perfil de costos vigente, o falta la distancia o el tiempo que ese perfil cobra.
  */
 export type ProposalPricing = Schemas['ProposalPricing']
 
