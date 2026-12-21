@@ -1,78 +1,49 @@
 import { apiRequest } from './httpClient'
+import type { Schemas } from './schemas'
 
-/** Mirrors `WorkAssignment.Status` (migración V47). */
-export type WorkAssignmentStatus = 'PLANNED' | 'CONFIRMED' | 'CANCELLED'
+/** The backend's `WorkAssignment.Status` enum (migración V47), as `WorkAssignmentView` publishes it. */
+export type WorkAssignmentStatus = Schemas['WorkAssignmentView']['status']
 
 /**
- * Mirrors `ResourceRejectionReason`.
+ * The backend's `ResourceRejectionReason` enum, as `WorkAssignmentView.ConflictView` publishes it.
  *
- * Nueve motivos y no un `RESOURCE_NOT_AVAILABLE` genérico, **porque el sistema sabe la causa**. Una
+ * Once motivos y no un `RESOURCE_NOT_AVAILABLE` genérico, **porque el sistema sabe la causa**. Una
  * licencia vencida, un camión en taller y un hueco demasiado corto para conducir son tres problemas
  * con tres soluciones distintas, y a un planificador al que sólo se le dice "no disponible" le toca
  * ir a averiguar cuál es.
+ *
+ * - `ROUTING_UNKNOWN`: el tramo no se pudo medir. **No es cero** - un día construido sobre eso no lo ha
+ *   revisado nadie.
+ * - `CARRIER_MISMATCH`: aceptado por un transportista que no es dueño del vehículo (V42). Se reporta, nunca
+ *   se repara.
+ * - `COMPLIANCE_DOCUMENT_EXPIRED` (V72): un papel del vehículo o del conductor venció. Bloquea o avisa según
+ *   la política del tipo.
+ * - `COMPLIANCE_DOCUMENT_UNRECORDED` (V72): un papel obligatorio no está registrado o no tiene fecha. Sólo avisa.
  */
-export type ResourceRejectionReason =
-  | 'DRIVER_UNAVAILABLE'
-  | 'VEHICLE_UNAVAILABLE'
-  | 'MAINTENANCE_BLOCK'
-  | 'SHIFT_CONFLICT'
-  | 'TRIP_OVERLAP'
-  | 'INSUFFICIENT_REPOSITION_TIME'
-  /** El tramo no se pudo medir. **No es cero** - un día construido sobre eso no lo ha revisado nadie. */
-  | 'ROUTING_UNKNOWN'
-  | 'LICENSE_INVALID'
-  /** Aceptado por un transportista que no es dueño del vehículo (V42). Se reporta, nunca se repara. */
-  | 'CARRIER_MISMATCH'
-  /** V72: un papel del vehículo o del conductor venció. Bloquea o avisa según la política del tipo. */
-  | 'COMPLIANCE_DOCUMENT_EXPIRED'
-  /** V72: un papel obligatorio no está registrado o no tiene fecha. Sólo avisa. */
-  | 'COMPLIANCE_DOCUMENT_UNRECORDED'
-
-export interface WorkAssignmentTripView {
-  tripId: string
-  shipmentNumber: string | null
-  sequence: number
-  plannedStart: string | null
-  plannedEnd: string | null
-  /** Minutos de conducción desde el envío anterior. Null en el primero, y null si no se pudo medir. */
-  repositionMinutes: number | null
-}
-
-export interface WorkAssignmentConflictView {
-  /** Qué envío, 1-based. `0` para un problema de todo el día, como una licencia vencida. */
-  sequence: number
-  tripId: string | null
-  reason: ResourceRejectionReason
-  /** La frase que dice qué pasa, compuesta en el servidor junto a las cifras que la sostienen. */
-  detail: string
-  /**
-   * V72: false es un AVISO (un papel sin registrar, o uno vencido cuya política sólo avisa); no impide
-   * confirmar el día. Opcional para tolerar un backend anterior, que sólo conocía conflictos que bloquean.
-   */
-  blocking?: boolean
-}
+export type ResourceRejectionReason = Schemas['WorkAssignmentViewConflictView']['reason']
 
 /**
- * Mirrors `WorkAssignmentView` (migración V47).
+ * The backend's `WorkAssignmentView.TripView` record. `repositionMinutes`: minutos de conducción desde el envío
+ * anterior. Null en el primero, y null si no se pudo medir.
+ */
+export type WorkAssignmentTripView = Schemas['WorkAssignmentViewTripView']
+
+/**
+ * The backend's `WorkAssignmentView.ConflictView` record. `sequence`: qué envío, 1-based; `0` para un problema de
+ * todo el día, como una licencia vencida. `detail`: la frase que dice qué pasa, compuesta en el servidor junto a
+ * las cifras que la sostienen. `blocking` (V72) false es un AVISO (un papel sin registrar, o uno vencido cuya
+ * política sólo avisa); no impide confirmar el día.
+ */
+export type WorkAssignmentConflictView = Schemas['WorkAssignmentViewConflictView']
+
+/**
+ * The backend's `WorkAssignmentView` record (migración V47), generated from its contract.
  *
  * `feasible` **no es un permiso**. Los envíos se despachan de uno en uno, y todo guard que hoy
  * rechaza una salida la sigue rechazando: un asignación de trabajo no es una vía alternativa para
  * saltarse un dispatch guard.
  */
-export interface WorkAssignmentView {
-  id: string
-  operationalDate: string
-  vehicleId: string
-  vehicleCode: string | null
-  driverId: string | null
-  driverName: string | null
-  status: WorkAssignmentStatus
-  notes: string | null
-  version: number
-  feasible: boolean
-  trips: WorkAssignmentTripView[]
-  conflicts: WorkAssignmentConflictView[]
-}
+export type WorkAssignmentView = Schemas['WorkAssignmentView']
 
 /**
  * El día entero viaja siempre, nunca un parche.

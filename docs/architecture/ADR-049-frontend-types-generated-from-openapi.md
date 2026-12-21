@@ -76,6 +76,6 @@ would only have moved the lie. Measured on the document the binary served:
   Forgetting the last two fails CI instead of shipping stale types.
 - Marking a record `@DeclaredNullability` can turn an optional TypeScript field into a required one; what fails to
   compile (usually a test fixture that omitted a field the backend always sends) is information, not noise.
-- Not done here, by scope: the remaining ~770 hand-written types (slice order in `docs/frontend/API_TYPES.md`),
+- Not done here, by scope: the remaining hand-written types (count and slice order in `docs/frontend/API_TYPES.md`),
   request bodies, the generic `PageResponse<T>` helper, and the `*/*` media type of the 508 success responses that
   declare no `produces` (harmless for the generated types; a correction for a later slice).

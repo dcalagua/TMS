@@ -5,11 +5,13 @@ import com.ebim.tms.masterdata.domain.Location;
 import com.ebim.tms.masterdata.domain.Route;
 import com.ebim.tms.masterdata.domain.RouteStop;
 import com.ebim.tms.masterdata.domain.Zone;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The single-route view of a {@link Route}, including its ordered stops with the destination
@@ -23,21 +25,22 @@ import java.util.UUID;
  * @param stops already sorted by sequence by {@link Route#stops()}; every stop's location was
  *     resolved by the caller in one batched lookup, never one query per stop.
  */
+@DeclaredNullability
 public record RouteDetailView(
         UUID id,
         String code,
         String name,
         UUID originId,
-        String originCode,
-        String originName,
-        UUID zoneId,
-        String zoneCode,
-        String zoneName,
-        UUID frequencyId,
-        String frequencyCode,
-        String frequencyName,
-        BigDecimal referenceDistanceKm,
-        Integer referenceDurationMinutes,
+        @Nullable String originCode,
+        @Nullable String originName,
+        @Nullable UUID zoneId,
+        @Nullable String zoneCode,
+        @Nullable String zoneName,
+        @Nullable UUID frequencyId,
+        @Nullable String frequencyCode,
+        @Nullable String frequencyName,
+        @Nullable BigDecimal referenceDistanceKm,
+        @Nullable Integer referenceDurationMinutes,
         List<RouteStopView> stops,
         boolean active,
         OffsetDateTime createdAt,
@@ -67,9 +70,10 @@ public record RouteDetailView(
      * @param destinationServiceTimeMinutes {@code null} only when the destination could not be
      *     resolved at all; the column itself is NOT NULL on {@code tms.location}.
      */
-    public record RouteStopView(UUID destinationId, String destinationCode, String destinationName, int sequence,
-            Integer serviceTimeOverrideMinutes, Integer destinationServiceTimeMinutes,
-            Integer effectiveServiceTimeMinutes) {
+    @DeclaredNullability
+    public record RouteStopView(UUID destinationId, @Nullable String destinationCode,
+            @Nullable String destinationName, int sequence, @Nullable Integer serviceTimeOverrideMinutes,
+            @Nullable Integer destinationServiceTimeMinutes, @Nullable Integer effectiveServiceTimeMinutes) {
 
         static RouteStopView from(RouteStop stop, Location destination) {
             return new RouteStopView(stop.destinationId(), destination == null ? null : destination.code(),

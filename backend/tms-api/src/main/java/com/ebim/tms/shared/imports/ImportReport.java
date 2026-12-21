@@ -1,7 +1,9 @@
 package com.ebim.tms.shared.imports;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * What a bulk import - dry run or applied - did or would do. One shape for both, so the preview
@@ -29,11 +31,12 @@ import java.util.UUID;
  * @param issueCount      total issues found, which may exceed {@code issues.size()}
  * @param issuesTruncated true when the report's issue list was cut short of {@code issueCount}
  */
+@DeclaredNullability
 public record ImportReport<T>(
         boolean dryRun,
         boolean applied,
-        UUID batchId,
-        String fileName,
+        @Nullable UUID batchId,
+        @Nullable String fileName,
         ImportFormat format,
         int rowCount,
         int itemCount,

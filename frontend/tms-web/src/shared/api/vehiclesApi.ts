@@ -73,17 +73,8 @@ export function deactivateVehicle(companyId: string, id: string): Promise<Vehicl
 /** The `VehicleImportController`'s `@RequestMapping` - shared by template/preview/apply. */
 export const VEHICLE_IMPORT_BASE_PATH = '/fleet/vehicles/import'
 
-/** Mirrors the backend's `VehicleImportPreview` record. */
-export interface VehicleImportPreview {
-  code: string
-  outcome: 'CREATE' | 'SKIPPED_DUPLICATE' | 'REJECTED'
-  rowNumber: number
-  licensePlate: string
-  carrierCode: string | null
-  vehicleTypeCode: string | null
-  maxWeightOverrideKg: number | null
-  maxVolumeOverrideM3: number | null
-  maxPalletsOverride: number | null
-  availabilityStatus: VehicleAvailabilityStatus
-  externalReference: string | null
-}
+/**
+ * The backend's `VehicleImportPreview` record, generated from its contract. A `REJECTED` row carries what could be read of it, so
+ * its identifying fields may be null: that is often exactly why it was rejected.
+ */
+export type VehicleImportPreview = Schemas['VehicleImportPreview']

@@ -1,4 +1,5 @@
 import { apiRequest } from './httpClient'
+import type { Schemas } from './schemas'
 
 /**
  * Mirrors the backend's `UnavailabilityReason` (migración V42).
@@ -12,20 +13,17 @@ export const DRIVER_UNAVAILABILITY_REASONS = ['ABSENCE', 'HOLIDAY', 'TRAINING', 
 
 export type VehicleUnavailabilityReason = (typeof VEHICLE_UNAVAILABILITY_REASONS)[number]
 export type DriverUnavailabilityReason = (typeof DRIVER_UNAVAILABILITY_REASONS)[number]
-export type UnavailabilityReason = VehicleUnavailabilityReason | DriverUnavailabilityReason
 
-/** Mirrors `UnavailabilityView`. Exactamente uno de `vehicleId` y `driverId` viene informado. */
-export interface UnavailabilityView {
-  id: string
-  vehicleId: string | null
-  driverId: string | null
-  reason: UnavailabilityReason
-  /** ISO-8601 con offset. Instantes absolutos: "libre el martes que viene", no "libre los martes". */
-  startsAt: string
-  /** Exclusivo, igual que el rango del constraint: un camión que sale del taller a las 12:00 está libre a las 12:00. */
-  endsAt: string
-  notes: string | null
-}
+/** The backend's `UnavailabilityReason` enum: el motivo de un bloqueo, sea de vehículo o de conductor. */
+export type UnavailabilityReason = Schemas['UnavailabilityView']['reason']
+
+/**
+ * The backend's `UnavailabilityView` record, generated from its contract. Exactamente uno de `vehicleId` y
+ * `driverId` viene informado. Las horas son instantes absolutos (ISO-8601 con offset): "libre el martes que
+ * viene", no "libre los martes". `endsAt` es exclusivo, igual que el rango del constraint: un camión que sale
+ * del taller a las 12:00 está libre a las 12:00.
+ */
+export type UnavailabilityView = Schemas['UnavailabilityView']
 
 export interface UnavailabilityRequest {
   reason: UnavailabilityReason
@@ -35,16 +33,10 @@ export interface UnavailabilityRequest {
 }
 
 /**
- * Mirrors `DriverShiftView`. Horas **locales del depósito**: el backend las guarda como minutos
- * desde la medianoche local, no como un `time`, para que ninguna zona horaria las desplace.
+ * The backend's `DriverShiftView` record, generated from its contract. Horas **locales del depósito**: el backend
+ * las guarda como minutos desde la medianoche local, no como un `time`, para que ninguna zona horaria las desplace.
  */
-export interface DriverShiftView {
-  id: string
-  driverId: string
-  dayOfWeek: 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY'
-  startsAt: string
-  endsAt: string
-}
+export type DriverShiftView = Schemas['DriverShiftView']
 
 export interface DriverShiftRequest {
   dayOfWeek: DriverShiftView['dayOfWeek']

@@ -1,5 +1,6 @@
 package com.ebim.tms.masterdata.application;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
@@ -18,6 +19,7 @@ import java.util.UUID;
  *                           the current order ("parada 3"); may be empty
  * @param model              the model that answered
  */
+@DeclaredNullability
 public record RouteStopOptimizationView(
         List<UUID> destinationIds,
         BigDecimal currentDistanceKm,

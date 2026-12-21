@@ -1,6 +1,7 @@
 package com.ebim.tms.fleet.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -265,7 +266,11 @@ class FleetComplianceApiIntegrationTest {
                     .andExpect(jsonPath("$.alertDays").value(15))
                     .andExpect(jsonPath("$.valid").value(1))
                     .andExpect(jsonPath("$.expiringSoon").value(0))
-                    .andExpect(jsonPath("$.missingMandatory").value(1));
+                    .andExpect(jsonPath("$.missingMandatory").value(1))
+                    // The bucket codes a screen translates, in display order.
+                    .andExpect(jsonPath("$.ageing[*].bucket").value(contains("EXPIRED_OVER_90", "EXPIRED_31_90",
+                            "EXPIRED_1_30", "DUE_0_7", "DUE_8_30", "DUE_31_90", "DUE_OVER_90", "NO_DATE")))
+                    .andExpect(jsonPath("$.ageing[4].count").value(1));
             assertThat(count("SELECT count(*) FROM tms.audit_event WHERE aggregate_type = 'FLEET_DOCUMENT_POLICY'"
                     + " AND company_id = '" + COMPANY_B + "'")).isEqualTo(1);
         }

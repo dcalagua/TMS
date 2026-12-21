@@ -1,5 +1,6 @@
 package com.ebim.tms.fleet.application;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import com.ebim.tms.shared.reference.DriverLoginPort;
 import com.ebim.tms.fleet.domain.Carrier;
 import com.ebim.tms.fleet.domain.Driver;
@@ -7,6 +8,7 @@ import com.ebim.tms.shared.reference.DriverLicenseStatus;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * API-facing view of a {@link Driver}, kept separate from the JPA entity (review chain rule).
@@ -19,6 +21,7 @@ import java.util.UUID;
  * @param licenseStatus judged against the company's own current day, not the server's - see
  *     {@code DriverService.today}
  */
+@DeclaredNullability
 public record DriverView(
         UUID id,
         String code,
@@ -27,19 +30,19 @@ public record DriverView(
         String fullName,
         String documentType,
         String documentNumber,
-        String phone,
+        @Nullable String phone,
         String licenseNumber,
-        String licenseCategory,
-        LocalDate licenseExpiresOn,
+        @Nullable String licenseCategory,
+        @Nullable LocalDate licenseExpiresOn,
         DriverLicenseStatus licenseStatus,
-        UUID carrierId,
-        String carrierCode,
-        String carrierBusinessName,
+        @Nullable UUID carrierId,
+        @Nullable String carrierCode,
+        @Nullable String carrierBusinessName,
         boolean active,
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt,
         /** The app login of this driver (ADR-044), or null when the driver has none. */
-        DriverLoginPort.DriverLogin linkedUser) {
+        DriverLoginPort.@Nullable DriverLogin linkedUser) {
 
     /**
      * @param carrier the driver's carrier, already resolved by the caller (batched for lists) -

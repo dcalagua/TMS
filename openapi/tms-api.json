@@ -26447,7 +26447,10 @@
         "type": "object",
         "properties": {
           "code": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "outcome": {
             "type": "string",
@@ -26462,27 +26465,60 @@
             "format": "int32"
           },
           "businessName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "taxIdType": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "taxIdValue": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "contactName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "phone": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "email": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "externalReference": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "businessName",
+          "code",
+          "contactName",
+          "email",
+          "externalReference",
+          "outcome",
+          "phone",
+          "rowNumber",
+          "taxIdType",
+          "taxIdValue"
+        ]
       },
       "CarrierInvoiceRequest": {
         "type": "object",
@@ -29134,15 +29170,24 @@
             ]
           },
           "expiresOn": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date"
           },
           "documentId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "documentNumber": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "onFile": {
             "type": "boolean"
@@ -29150,7 +29195,19 @@
           "blocking": {
             "type": "boolean"
           }
-        }
+        },
+        "required": [
+          "blocking",
+          "documentId",
+          "documentNumber",
+          "documentType",
+          "expiresOn",
+          "onFile",
+          "status",
+          "subject",
+          "subjectCode",
+          "subjectId"
+        ]
       },
       "ConnectionTestView": {
         "type": "object",
@@ -31562,7 +31619,14 @@
           "active": {
             "type": "boolean"
           }
-        }
+        },
+        "required": [
+          "active",
+          "appUserId",
+          "email",
+          "fullName",
+          "membershipId"
+        ]
       },
       "DriverRequest": {
         "type": "object",
@@ -32031,7 +32095,14 @@
           "endsAt": {
             "type": "string"
           }
-        }
+        },
+        "required": [
+          "dayOfWeek",
+          "driverId",
+          "endsAt",
+          "id",
+          "startsAt"
+        ]
       },
       "DriverView": {
         "type": "object",
@@ -32059,16 +32130,25 @@
             "type": "string"
           },
           "phone": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "licenseNumber": {
             "type": "string"
           },
           "licenseCategory": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "licenseExpiresOn": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date"
           },
           "licenseStatus": {
@@ -32081,14 +32161,23 @@
             ]
           },
           "carrierId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "carrierCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "carrierBusinessName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "active": {
             "type": "boolean"
@@ -32102,9 +32191,37 @@
             "format": "date-time"
           },
           "linkedUser": {
-            "$ref": "#/components/schemas/DriverLoginPortDriverLogin"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DriverLoginPortDriverLogin"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
-        }
+        },
+        "required": [
+          "active",
+          "carrierBusinessName",
+          "carrierCode",
+          "carrierId",
+          "code",
+          "createdAt",
+          "documentNumber",
+          "documentType",
+          "firstName",
+          "fullName",
+          "id",
+          "lastName",
+          "licenseCategory",
+          "licenseExpiresOn",
+          "licenseNumber",
+          "licenseStatus",
+          "linkedUser",
+          "phone",
+          "updatedAt"
+        ]
       },
       "DrivinComparisonView": {
         "type": "object",
@@ -32362,17 +32479,34 @@
             "type": "string"
           },
           "frequencyId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "cutoffTime": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "leadTimeDays": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           }
-        }
+        },
+        "required": [
+          "cutoffTime",
+          "date",
+          "eligible",
+          "frequencyId",
+          "leadTimeDays",
+          "reason"
+        ]
       },
       "EligibleOrderFilter": {
         "type": "object",
@@ -33085,13 +33219,27 @@
         "type": "object",
         "properties": {
           "bucket": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "EXPIRED_OVER_90",
+              "EXPIRED_31_90",
+              "EXPIRED_1_30",
+              "DUE_0_7",
+              "DUE_8_30",
+              "DUE_31_90",
+              "DUE_OVER_90",
+              "NO_DATE"
+            ]
           },
           "count": {
             "type": "integer",
             "format": "int64"
           }
-        }
+        },
+        "required": [
+          "bucket",
+          "count"
+        ]
       },
       "FleetComplianceViewsMissingDocument": {
         "type": "object",
@@ -33134,7 +33282,15 @@
               "WARN"
             ]
           }
-        }
+        },
+        "required": [
+          "documentType",
+          "enforcement",
+          "subjectCode",
+          "subjectId",
+          "subjectName",
+          "subjectType"
+        ]
       },
       "FleetComplianceViewsPolicy": {
         "type": "object",
@@ -33149,7 +33305,11 @@
               "$ref": "#/components/schemas/FleetComplianceViewsTypePolicy"
             }
           }
-        }
+        },
+        "required": [
+          "alertDays",
+          "types"
+        ]
       },
       "FleetComplianceViewsPolicyRequest": {
         "type": "object",
@@ -33206,7 +33366,15 @@
               "$ref": "#/components/schemas/ComplianceFinding"
             }
           }
-        }
+        },
+        "required": [
+          "alertDays",
+          "documents",
+          "findings",
+          "subjectId",
+          "subjectType",
+          "today"
+        ]
       },
       "FleetComplianceViewsSummary": {
         "type": "object",
@@ -33249,7 +33417,18 @@
               "$ref": "#/components/schemas/FleetComplianceViewsAgeingBucket"
             }
           }
-        }
+        },
+        "required": [
+          "ageing",
+          "alertDays",
+          "expired",
+          "expiringSoon",
+          "missingMandatory",
+          "today",
+          "total",
+          "unrecorded",
+          "valid"
+        ]
       },
       "FleetComplianceViewsTypePolicy": {
         "type": "object",
@@ -33298,7 +33477,16 @@
           "configured": {
             "type": "boolean"
           }
-        }
+        },
+        "required": [
+          "configured",
+          "defaultEnforcement",
+          "defaultMandatory",
+          "documentType",
+          "enforcement",
+          "mandatory",
+          "subjectType"
+        ]
       },
       "FleetComplianceViewsTypePolicyRequest": {
         "type": "object",
@@ -33456,10 +33644,16 @@
             "format": "uuid"
           },
           "subjectCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "subjectName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "documentType": {
             "type": "string",
@@ -33476,21 +33670,36 @@
             ]
           },
           "documentNumber": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "issuer": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "issuedOn": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date"
           },
           "expiresOn": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date"
           },
           "notes": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "active": {
             "type": "boolean"
@@ -33505,7 +33714,10 @@
             ]
           },
           "daysToExpiry": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int64"
           },
           "mandatory": {
@@ -33530,7 +33742,28 @@
             "type": "integer",
             "format": "int64"
           }
-        }
+        },
+        "required": [
+          "active",
+          "createdAt",
+          "daysToExpiry",
+          "documentNumber",
+          "documentType",
+          "enforcement",
+          "expiresOn",
+          "id",
+          "issuedOn",
+          "issuer",
+          "mandatory",
+          "notes",
+          "status",
+          "subjectCode",
+          "subjectId",
+          "subjectName",
+          "subjectType",
+          "updatedAt",
+          "version"
+        ]
       },
       "FleetSimulationRequest": {
         "type": "object",
@@ -34659,16 +34892,30 @@
             "type": "boolean"
           },
           "cutoffTimeOverride": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "note": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "createdAt": {
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "createdAt",
+          "cutoffTimeOverride",
+          "exceptionDate",
+          "id",
+          "note",
+          "serviceOverride"
+        ]
       },
       "FrequencyFilter": {
         "type": "object",
@@ -34757,7 +35004,10 @@
             "type": "string"
           },
           "description": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "active": {
             "type": "boolean"
@@ -34776,7 +35026,17 @@
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "active",
+          "code",
+          "createdAt",
+          "description",
+          "id",
+          "name",
+          "updatedAt",
+          "weeklyRules"
+        ]
       },
       "FrequencyViewWeeklyRuleView": {
         "type": "object",
@@ -34789,13 +35049,25 @@
             "type": "boolean"
           },
           "cutoffTime": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "leadTimeDays": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           }
-        }
+        },
+        "required": [
+          "cutoffTime",
+          "dayOfWeek",
+          "enabled",
+          "leadTimeDays"
+        ]
       },
       "GenericProvisioningRequest": {
         "type": "object",
@@ -34959,7 +35231,15 @@
           "provider": {
             "type": "string"
           }
-        }
+        },
+        "required": [
+          "confidence",
+          "label",
+          "latitude",
+          "longitude",
+          "precision",
+          "provider"
+        ]
       },
       "GeocodeMissingReport": {
         "type": "object",
@@ -34993,13 +35273,27 @@
             }
           },
           "nextAfterCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "remaining": {
             "type": "integer",
             "format": "int64"
           }
-        }
+        },
+        "required": [
+          "ambiguous",
+          "available",
+          "examined",
+          "failed",
+          "geocoded",
+          "items",
+          "nextAfterCode",
+          "provider",
+          "remaining"
+        ]
       },
       "GeocodeMissingReportItem": {
         "type": "object",
@@ -35034,13 +35328,29 @@
             ]
           },
           "candidate": {
-            "$ref": "#/components/schemas/GeocodeCandidate"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GeocodeCandidate"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "candidateCount": {
             "type": "integer",
             "format": "int32"
           }
-        }
+        },
+        "required": [
+          "candidate",
+          "candidateCount",
+          "code",
+          "locationId",
+          "name",
+          "outcome",
+          "reason"
+        ]
       },
       "GeocodeMissingRequest": {
         "type": "object",
@@ -35114,7 +35424,14 @@
               "$ref": "#/components/schemas/GeocodeCandidate"
             }
           }
-        }
+        },
+        "required": [
+          "available",
+          "candidates",
+          "provider",
+          "query",
+          "status"
+        ]
       },
       "GeofenceRequest": {
         "type": "object",
@@ -35552,15 +35869,27 @@
             "format": "int32"
           },
           "column": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "identifier": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "message": {
             "type": "string"
           }
-        }
+        },
+        "required": [
+          "column",
+          "identifier",
+          "message",
+          "rowNumber"
+        ]
       },
       "ImportReportCarrierImportPreview": {
         "type": "object",
@@ -35572,11 +35901,17 @@
             "type": "boolean"
           },
           "batchId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "fileName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "format": {
             "type": "string",
@@ -35624,7 +35959,23 @@
               "$ref": "#/components/schemas/ImportIssue"
             }
           }
-        }
+        },
+        "required": [
+          "applied",
+          "batchId",
+          "createdCount",
+          "dryRun",
+          "fileName",
+          "format",
+          "issueCount",
+          "issues",
+          "issuesTruncated",
+          "itemCount",
+          "items",
+          "rejectedCount",
+          "rowCount",
+          "skippedCount"
+        ]
       },
       "ImportReportLocationImportPreview": {
         "type": "object",
@@ -35636,11 +35987,17 @@
             "type": "boolean"
           },
           "batchId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "fileName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "format": {
             "type": "string",
@@ -35688,7 +36045,23 @@
               "$ref": "#/components/schemas/ImportIssue"
             }
           }
-        }
+        },
+        "required": [
+          "applied",
+          "batchId",
+          "createdCount",
+          "dryRun",
+          "fileName",
+          "format",
+          "issueCount",
+          "issues",
+          "issuesTruncated",
+          "itemCount",
+          "items",
+          "rejectedCount",
+          "rowCount",
+          "skippedCount"
+        ]
       },
       "ImportReportVehicleImportPreview": {
         "type": "object",
@@ -35700,11 +36073,17 @@
             "type": "boolean"
           },
           "batchId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "fileName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "format": {
             "type": "string",
@@ -35752,7 +36131,23 @@
               "$ref": "#/components/schemas/ImportIssue"
             }
           }
-        }
+        },
+        "required": [
+          "applied",
+          "batchId",
+          "createdCount",
+          "dryRun",
+          "fileName",
+          "format",
+          "issueCount",
+          "issues",
+          "issuesTruncated",
+          "itemCount",
+          "items",
+          "rejectedCount",
+          "rowCount",
+          "skippedCount"
+        ]
       },
       "ImportReportVehicleTypeImportPreview": {
         "type": "object",
@@ -35764,11 +36159,17 @@
             "type": "boolean"
           },
           "batchId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "fileName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "format": {
             "type": "string",
@@ -35816,7 +36217,23 @@
               "$ref": "#/components/schemas/ImportIssue"
             }
           }
-        }
+        },
+        "required": [
+          "applied",
+          "batchId",
+          "createdCount",
+          "dryRun",
+          "fileName",
+          "format",
+          "issueCount",
+          "issues",
+          "issuesTruncated",
+          "itemCount",
+          "items",
+          "rejectedCount",
+          "rowCount",
+          "skippedCount"
+        ]
       },
       "IncidentCentreServiceIncidentCentreView": {
         "type": "object",
@@ -37424,17 +37841,29 @@
             "format": "uuid"
           },
           "frequencyCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "frequencyName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "effectiveFrom": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date"
           },
           "effectiveTo": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date"
           },
           "active": {
@@ -37444,13 +37873,26 @@
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "active",
+          "createdAt",
+          "effectiveFrom",
+          "effectiveTo",
+          "frequencyCode",
+          "frequencyId",
+          "frequencyName",
+          "id"
+        ]
       },
       "LocationImportPreview": {
         "type": "object",
         "properties": {
           "code": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "outcome": {
             "type": "string",
@@ -37465,10 +37907,16 @@
             "format": "int32"
           },
           "name": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "type": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "WAREHOUSE",
               "DISTRIBUTION_CENTER",
@@ -37478,7 +37926,8 @@
               "CUSTOMER",
               "STORE",
               "BRANCH",
-              "DELIVERY_POINT"
+              "DELIVERY_POINT",
+              null
             ]
           },
           "roles": {
@@ -37493,7 +37942,10 @@
             "uniqueItems": true
           },
           "zoneCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "country": {
             "type": "string"
@@ -37502,22 +37954,50 @@
             "type": "string"
           },
           "latitude": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "longitude": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "serviceTimeMinutes": {
             "type": "integer",
             "format": "int32"
           },
           "externalSystem": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "externalReference": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "code",
+          "country",
+          "externalReference",
+          "externalSystem",
+          "latitude",
+          "longitude",
+          "name",
+          "outcome",
+          "roles",
+          "rowNumber",
+          "serviceTimeMinutes",
+          "timeZone",
+          "type",
+          "zoneCode"
+        ]
       },
       "LocationProposalServiceLocationProposalView": {
         "type": "object",
@@ -38039,19 +38519,34 @@
             }
           },
           "address": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "addressReference": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "district": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "province": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "department": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "country": {
             "type": "string"
@@ -38060,66 +38555,113 @@
             "type": "string"
           },
           "latitude": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "longitude": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "zoneId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "zoneCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "zoneName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "serviceTimeMinutes": {
             "type": "integer",
             "format": "int32"
           },
           "geofenceRadiusM": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           },
           "externalSystem": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "externalReference": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "contactName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "contactPhone": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "deliveryInstructions": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "contactEmail": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "geoSource": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "MANUAL",
               "GEOCODED",
-              "FIELD_CAPTURED"
+              "FIELD_CAPTURED",
+              null
             ]
           },
           "geoPrecision": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "ADDRESS",
               "STREET",
               "LOCALITY",
-              "REGION"
+              "REGION",
+              null
             ]
           },
           "geocodedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "active": {
@@ -38133,7 +38675,40 @@
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "active",
+          "address",
+          "addressReference",
+          "code",
+          "contactEmail",
+          "contactName",
+          "contactPhone",
+          "country",
+          "createdAt",
+          "deliveryInstructions",
+          "department",
+          "district",
+          "externalReference",
+          "externalSystem",
+          "geoPrecision",
+          "geoSource",
+          "geocodedAt",
+          "geofenceRadiusM",
+          "id",
+          "latitude",
+          "longitude",
+          "name",
+          "province",
+          "roles",
+          "serviceTimeMinutes",
+          "timeZone",
+          "type",
+          "updatedAt",
+          "zoneCode",
+          "zoneId",
+          "zoneName"
+        ]
       },
       "LogisticsDocumentPortDocument": {
         "type": "object",
@@ -38719,7 +39294,10 @@
             "type": "string"
           },
           "description": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "sourceSystem": {
             "type": "string"
@@ -38729,37 +39307,65 @@
             "format": "date-time"
           },
           "lengthM": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "widthM": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "heightM": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "unitWeightKg": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "unitVolumeM3": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "stackMode": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "NONE",
               "STACKABLE",
-              "NESTABLE"
+              "NESTABLE",
+              null
             ]
           },
           "stackMaxQuantity": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           },
           "nestIncrementM": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "maxTopLoadKg": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "orientationLocked": {
             "type": "boolean"
@@ -38776,7 +39382,27 @@
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "createdAt",
+          "description",
+          "heightM",
+          "id",
+          "lengthM",
+          "materialCode",
+          "maxTopLoadKg",
+          "nestIncrementM",
+          "orientationLocked",
+          "sourceSystem",
+          "sourceUpdatedAt",
+          "stackMaxQuantity",
+          "stackMode",
+          "unitVolumeM3",
+          "unitWeightKg",
+          "updatedAt",
+          "version",
+          "widthM"
+        ]
       },
       "MeView": {
         "type": "object",
@@ -40865,7 +41491,17 @@
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "active",
+          "code",
+          "createdAt",
+          "id",
+          "name",
+          "numberPrefix",
+          "updatedAt",
+          "version"
+        ]
       },
       "OrderUpsertRequest": {
         "type": "object",
@@ -41334,7 +41970,13 @@
           "nextNumber": {
             "type": "string"
           }
-        }
+        },
+        "required": [
+          "lastValue",
+          "nextNumber",
+          "originId",
+          "prefix"
+        ]
       },
       "OwnFleetCostProfileRequest": {
         "type": "object",
@@ -45923,36 +46565,66 @@
             "format": "uuid"
           },
           "originCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "originName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "zoneId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "zoneCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "zoneName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "frequencyId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "frequencyCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "frequencyName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "referenceDistanceKm": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "referenceDurationMinutes": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           },
           "stops": {
@@ -45972,7 +46644,27 @@
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "active",
+          "code",
+          "createdAt",
+          "frequencyCode",
+          "frequencyId",
+          "frequencyName",
+          "id",
+          "name",
+          "originCode",
+          "originId",
+          "originName",
+          "referenceDistanceKm",
+          "referenceDurationMinutes",
+          "stops",
+          "updatedAt",
+          "zoneCode",
+          "zoneId",
+          "zoneName"
+        ]
       },
       "RouteDetailViewRouteStopView": {
         "type": "object",
@@ -45982,28 +46674,52 @@
             "format": "uuid"
           },
           "destinationCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "destinationName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "sequence": {
             "type": "integer",
             "format": "int32"
           },
           "serviceTimeOverrideMinutes": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           },
           "destinationServiceTimeMinutes": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           },
           "effectiveServiceTimeMinutes": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           }
-        }
+        },
+        "required": [
+          "destinationCode",
+          "destinationId",
+          "destinationName",
+          "destinationServiceTimeMinutes",
+          "effectiveServiceTimeMinutes",
+          "sequence",
+          "serviceTimeOverrideMinutes"
+        ]
       },
       "RouteFilter": {
         "type": "object",
@@ -46144,7 +46860,16 @@
           "model": {
             "type": "string"
           }
-        }
+        },
+        "required": [
+          "currentDistanceKm",
+          "destinationIds",
+          "estimated",
+          "improved",
+          "model",
+          "proposedDistanceKm",
+          "rationale"
+        ]
       },
       "RouteView": {
         "type": "object",
@@ -46164,36 +46889,66 @@
             "format": "uuid"
           },
           "originCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "originName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "zoneId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "zoneCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "zoneName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "frequencyId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "frequencyCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "frequencyName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "referenceDistanceKm": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "referenceDurationMinutes": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           },
           "stopCount": {
@@ -46211,7 +46966,27 @@
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "active",
+          "code",
+          "createdAt",
+          "frequencyCode",
+          "frequencyId",
+          "frequencyName",
+          "id",
+          "name",
+          "originCode",
+          "originId",
+          "originName",
+          "referenceDistanceKm",
+          "referenceDurationMinutes",
+          "stopCount",
+          "updatedAt",
+          "zoneCode",
+          "zoneId",
+          "zoneName"
+        ]
       },
       "RowIssue": {
         "type": "object",
@@ -50561,11 +51336,17 @@
             "format": "uuid"
           },
           "vehicleId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "driverId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "reason": {
@@ -50590,9 +51371,21 @@
             "format": "date-time"
           },
           "notes": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "driverId",
+          "endsAt",
+          "id",
+          "notes",
+          "reason",
+          "startsAt",
+          "vehicleId"
+        ]
       },
       "UserInviteRequest": {
         "type": "object",
@@ -50713,7 +51506,10 @@
         "type": "object",
         "properties": {
           "code": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "outcome": {
             "type": "string",
@@ -50728,22 +51524,40 @@
             "format": "int32"
           },
           "licensePlate": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "carrierCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "vehicleTypeCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "maxWeightOverrideKg": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "maxVolumeOverrideM3": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "maxPalletsOverride": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           },
           "availabilityStatus": {
@@ -50755,9 +51569,25 @@
             ]
           },
           "externalReference": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "availabilityStatus",
+          "carrierCode",
+          "code",
+          "externalReference",
+          "licensePlate",
+          "maxPalletsOverride",
+          "maxVolumeOverrideM3",
+          "maxWeightOverrideKg",
+          "outcome",
+          "rowNumber",
+          "vehicleTypeCode"
+        ]
       },
       "VehicleRequest": {
         "type": "object",
@@ -50846,7 +51676,10 @@
         "type": "object",
         "properties": {
           "code": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "outcome": {
             "type": "string",
@@ -50861,29 +51694,50 @@
             "format": "int32"
           },
           "name": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "maxWeightKg": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "maxVolumeM3": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "maxPallets": {
             "type": "integer",
             "format": "int32"
           },
           "lengthM": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "widthM": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "heightM": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "bodyType": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "DRY_VAN",
               "REFRIGERATED",
@@ -50891,23 +51745,50 @@
               "TANKER",
               "CONTAINER",
               "CURTAIN_SIDER",
-              "OTHER"
+              "OTHER",
+              null
             ]
           },
           "temperatureControlled": {
             "type": "boolean"
           },
           "minTemperatureCelsius": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "maxTemperatureCelsius": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "axles": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           }
-        }
+        },
+        "required": [
+          "axles",
+          "bodyType",
+          "code",
+          "heightM",
+          "lengthM",
+          "maxPallets",
+          "maxTemperatureCelsius",
+          "maxVolumeM3",
+          "maxWeightKg",
+          "minTemperatureCelsius",
+          "name",
+          "outcome",
+          "rowNumber",
+          "temperatureControlled",
+          "widthM"
+        ]
       },
       "VehicleTypeRequest": {
         "type": "object",
@@ -51761,14 +52642,23 @@
             "format": "uuid"
           },
           "vehicleCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "driverId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "driverName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "status": {
             "type": "string",
@@ -51779,7 +52669,10 @@
             ]
           },
           "notes": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "version": {
             "type": "integer",
@@ -51800,7 +52693,21 @@
               "$ref": "#/components/schemas/WorkAssignmentViewConflictView"
             }
           }
-        }
+        },
+        "required": [
+          "conflicts",
+          "driverId",
+          "driverName",
+          "feasible",
+          "id",
+          "notes",
+          "operationalDate",
+          "status",
+          "trips",
+          "vehicleCode",
+          "vehicleId",
+          "version"
+        ]
       },
       "WorkAssignmentViewConflictView": {
         "type": "object",
@@ -51810,7 +52717,10 @@
             "format": "int32"
           },
           "tripId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "reason": {
@@ -51835,7 +52745,14 @@
           "blocking": {
             "type": "boolean"
           }
-        }
+        },
+        "required": [
+          "blocking",
+          "detail",
+          "reason",
+          "sequence",
+          "tripId"
+        ]
       },
       "WorkAssignmentViewTripView": {
         "type": "object",
@@ -51845,25 +52762,45 @@
             "format": "uuid"
           },
           "shipmentNumber": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "sequence": {
             "type": "integer",
             "format": "int32"
           },
           "plannedStart": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "plannedEnd": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "repositionMinutes": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           }
-        }
+        },
+        "required": [
+          "plannedEnd",
+          "plannedStart",
+          "repositionMinutes",
+          "sequence",
+          "shipmentNumber",
+          "tripId"
+        ]
       },
       "ZoneFilter": {
         "type": "object",

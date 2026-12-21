@@ -1,5 +1,6 @@
 import { apiRequest } from './httpClient'
 import type { LocationView } from './locationsApi'
+import type { Schemas } from './schemas'
 
 /**
  * Geocodificación del maestro de ubicaciones (migración V79, adenda de ADR-010).
@@ -10,31 +11,20 @@ import type { LocationView } from './locationsApi'
  * `available: false` en lugar de fallar.
  */
 
-/** Mirrors `com.ebim.tms.shared.geocoding.GeoSource`. */
-export type GeoSource = 'MANUAL' | 'GEOCODED' | 'FIELD_CAPTURED'
+/** The backend's `GeoSource` enum, as `LocationView` publishes it. */
+export type GeoSource = NonNullable<Schemas['LocationView']['geoSource']>
 
-/** Mirrors `com.ebim.tms.shared.geocoding.GeoPrecision`, de la más fina a la más gruesa. */
-export type GeoPrecision = 'ADDRESS' | 'STREET' | 'LOCALITY' | 'REGION'
+/** The backend's `GeoPrecision` enum, de la más fina a la más gruesa. */
+export type GeoPrecision = Schemas['GeocodeCandidate']['precision']
 
-/** Mirrors `GeocodeCandidate`. */
-export interface GeocodeCandidate {
-  latitude: number
-  longitude: number
-  label: string
-  precision: GeoPrecision
-  /** De 0 a 1; comparable entre candidatos de una misma respuesta. */
-  confidence: number
-  provider: string
-}
+/**
+ * The backend's `GeocodeCandidate` record, generated from its contract. `confidence` va de 0 a 1 y sólo es
+ * comparable entre candidatos de una misma respuesta.
+ */
+export type GeocodeCandidate = Schemas['GeocodeCandidate']
 
-/** Mirrors `GeocodePreviewView`. */
-export interface GeocodePreview {
-  provider: string
-  available: boolean
-  status: 'FOUND' | 'NOT_FOUND' | 'UNAVAILABLE'
-  query: string
-  candidates: GeocodeCandidate[]
-}
+/** The backend's `GeocodePreviewView` record, generated from its contract. */
+export type GeocodePreview = Schemas['GeocodePreviewView']
 
 export interface GeocodePreviewRequest {
   address?: string | null
@@ -44,34 +34,17 @@ export interface GeocodePreviewRequest {
   country?: string | null
 }
 
-export type GeocodeOutcome = 'GEOCODED' | 'AMBIGUOUS' | 'FAILED'
-export type GeocodeReason =
-  | 'MATCHED' | 'PROVIDER_UNAVAILABLE' | 'NOT_FOUND' | 'NO_ADDRESS' | 'LOW_PRECISION' | 'MULTIPLE_MATCHES'
+export type GeocodeOutcome = Schemas['GeocodeMissingReportItem']['outcome']
+export type GeocodeReason = Schemas['GeocodeMissingReportItem']['reason']
 
-/** Mirrors `GeocodeMissingReport.Item`. */
-export interface GeocodeMissingItem {
-  locationId: string
-  code: string
-  name: string
-  outcome: GeocodeOutcome
-  reason: GeocodeReason
-  candidate: GeocodeCandidate | null
-  candidateCount: number
-}
+/** The backend's `GeocodeMissingReport.Item` record, generated from its contract. */
+export type GeocodeMissingItem = Schemas['GeocodeMissingReportItem']
 
-/** Mirrors `GeocodeMissingReport`. */
-export interface GeocodeMissingReport {
-  provider: string
-  available: boolean
-  examined: number
-  geocoded: number
-  ambiguous: number
-  failed: number
-  items: GeocodeMissingItem[]
-  /** Se devuelve como `afterCode` para seguir con el siguiente lote; null si no queda nada. */
-  nextAfterCode: string | null
-  remaining: number
-}
+/**
+ * The backend's `GeocodeMissingReport` record, generated from its contract. `nextAfterCode` se devuelve como
+ * `afterCode` para seguir con el siguiente lote; null si no queda nada.
+ */
+export type GeocodeMissingReport = Schemas['GeocodeMissingReport']
 
 export function geocodePreview(companyId: string, request: GeocodePreviewRequest): Promise<GeocodePreview> {
   return apiRequest<GeocodePreview>('/masterdata/locations/geocode-preview', {

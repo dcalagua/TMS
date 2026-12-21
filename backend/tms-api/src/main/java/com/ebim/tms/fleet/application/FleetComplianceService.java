@@ -1,5 +1,6 @@
 package com.ebim.tms.fleet.application;
 
+import com.ebim.tms.fleet.application.FleetComplianceViews.AgeingRange;
 import com.ebim.tms.fleet.application.port.DriverStorePort;
 import com.ebim.tms.fleet.application.port.FleetComplianceSettingsStorePort;
 import com.ebim.tms.fleet.application.port.FleetDocumentPolicyStorePort;
@@ -49,10 +50,6 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class FleetComplianceService implements FleetCompliancePort {
-
-    /** The stable bucket codes of {@link FleetComplianceViews.Summary#ageing}, in display order. */
-    static final List<String> AGEING_BUCKETS = List.of("EXPIRED_OVER_90", "EXPIRED_31_90", "EXPIRED_1_30",
-            "DUE_0_7", "DUE_8_30", "DUE_31_90", "DUE_OVER_90", "NO_DATE");
 
     private final FleetDocumentStorePort documentStore;
     private final FleetDocumentPolicyStorePort policyStore;
@@ -233,11 +230,13 @@ public class FleetComplianceService implements FleetCompliancePort {
         int alertDays = alertDaysOf(companyId);
         List<FleetDocument> documents = documentStore.findByCompanyIdAndActiveTrue(companyId);
         Map<FleetDocumentStatus, Long> byStatus = new EnumMap<>(FleetDocumentStatus.class);
-        Map<String, Long> ageing = new LinkedHashMap<>();
-        AGEING_BUCKETS.forEach(bucket -> ageing.put(bucket, 0L));
+        Map<AgeingRange, Long> ageing = new EnumMap<>(AgeingRange.class);
+        for (AgeingRange range : AgeingRange.values()) {
+            ageing.put(range, 0L);
+        }
         for (FleetDocument document : documents) {
             byStatus.merge(document.statusOn(today, alertDays), 1L, Long::sum);
-            ageing.merge(bucketOf(document.expiresOn(), today), 1L, Long::sum);
+            ageing.merge(rangeOf(document.expiresOn(), today), 1L, Long::sum);
         }
         return new FleetComplianceViews.Summary(today, alertDays, documents.size(),
                 byStatus.getOrDefault(FleetDocumentStatus.VALID, 0L),
@@ -250,27 +249,27 @@ public class FleetComplianceService implements FleetCompliancePort {
                         .toList());
     }
 
-    static String bucketOf(LocalDate expiresOn, LocalDate today) {
+    static AgeingRange rangeOf(LocalDate expiresOn, LocalDate today) {
         if (expiresOn == null) {
-            return "NO_DATE";
+            return AgeingRange.NO_DATE;
         }
         long days = ChronoUnit.DAYS.between(today, expiresOn);
         if (days < -90) {
-            return "EXPIRED_OVER_90";
+            return AgeingRange.EXPIRED_OVER_90;
         }
         if (days < -30) {
-            return "EXPIRED_31_90";
+            return AgeingRange.EXPIRED_31_90;
         }
         if (days < 0) {
-            return "EXPIRED_1_30";
+            return AgeingRange.EXPIRED_1_30;
         }
         if (days <= 7) {
-            return "DUE_0_7";
+            return AgeingRange.DUE_0_7;
         }
         if (days <= 30) {
-            return "DUE_8_30";
+            return AgeingRange.DUE_8_30;
         }
-        return days <= 90 ? "DUE_31_90" : "DUE_OVER_90";
+        return days <= 90 ? AgeingRange.DUE_31_90 : AgeingRange.DUE_OVER_90;
     }
 
     /**

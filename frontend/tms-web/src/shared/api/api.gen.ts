@@ -8652,18 +8652,18 @@ export interface components {
             active?: boolean;
         };
         CarrierImportPreview: {
-            code?: string;
+            code: string | null;
             /** @enum {string} */
-            outcome?: "CREATE" | "SKIPPED_DUPLICATE" | "REJECTED";
+            outcome: "CREATE" | "SKIPPED_DUPLICATE" | "REJECTED";
             /** Format: int32 */
-            rowNumber?: number;
-            businessName?: string;
-            taxIdType?: string;
-            taxIdValue?: string;
-            contactName?: string;
-            phone?: string;
-            email?: string;
-            externalReference?: string;
+            rowNumber: number;
+            businessName: string | null;
+            taxIdType: string | null;
+            taxIdValue: string | null;
+            contactName: string | null;
+            phone: string | null;
+            email: string | null;
+            externalReference: string | null;
         };
         CarrierInvoiceRequest: {
             /** Format: uuid */
@@ -9526,21 +9526,21 @@ export interface components {
         };
         ComplianceFinding: {
             /** @enum {string} */
-            subject?: "VEHICLE" | "DRIVER";
+            subject: "VEHICLE" | "DRIVER";
             /** Format: uuid */
-            subjectId?: string;
-            subjectCode?: string;
+            subjectId: string;
+            subjectCode: string;
             /** @enum {string} */
-            documentType?: "REGISTRATION" | "TECHNICAL_INSPECTION" | "MANDATORY_INSURANCE" | "OPERATING_PERMIT" | "CARGO_INSURANCE" | "VEHICLE_OTHER" | "MEDICAL_CERTIFICATE" | "DEFENSIVE_DRIVING_COURSE" | "DRIVER_OTHER";
+            documentType: "REGISTRATION" | "TECHNICAL_INSPECTION" | "MANDATORY_INSURANCE" | "OPERATING_PERMIT" | "CARGO_INSURANCE" | "VEHICLE_OTHER" | "MEDICAL_CERTIFICATE" | "DEFENSIVE_DRIVING_COURSE" | "DRIVER_OTHER";
             /** @enum {string} */
-            status?: "UNRECORDED" | "VALID" | "EXPIRING_SOON" | "EXPIRED";
+            status: "UNRECORDED" | "VALID" | "EXPIRING_SOON" | "EXPIRED";
             /** Format: date */
-            expiresOn?: string;
+            expiresOn: string | null;
             /** Format: uuid */
-            documentId?: string;
-            documentNumber?: string;
-            onFile?: boolean;
-            blocking?: boolean;
+            documentId: string | null;
+            documentNumber: string | null;
+            onFile: boolean;
+            blocking: boolean;
         };
         ConnectionTestView: {
             ok?: boolean;
@@ -10389,12 +10389,12 @@ export interface components {
         };
         DriverLoginPortDriverLogin: {
             /** Format: uuid */
-            membershipId?: string;
+            membershipId: string;
             /** Format: uuid */
-            appUserId?: string;
-            fullName?: string;
-            email?: string;
-            active?: boolean;
+            appUserId: string;
+            fullName: string;
+            email: string;
+            active: boolean;
         };
         DriverRequest: {
             code: string;
@@ -10562,40 +10562,40 @@ export interface components {
         };
         DriverShiftView: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** Format: uuid */
-            driverId?: string;
+            driverId: string;
             /** @enum {string} */
-            dayOfWeek?: "MONDAY" | "TUESDAY" | "WEDNESDAY" | "THURSDAY" | "FRIDAY" | "SATURDAY" | "SUNDAY";
-            startsAt?: string;
-            endsAt?: string;
+            dayOfWeek: "MONDAY" | "TUESDAY" | "WEDNESDAY" | "THURSDAY" | "FRIDAY" | "SATURDAY" | "SUNDAY";
+            startsAt: string;
+            endsAt: string;
         };
         DriverView: {
             /** Format: uuid */
-            id?: string;
-            code?: string;
-            firstName?: string;
-            lastName?: string;
-            fullName?: string;
-            documentType?: string;
-            documentNumber?: string;
-            phone?: string;
-            licenseNumber?: string;
-            licenseCategory?: string;
+            id: string;
+            code: string;
+            firstName: string;
+            lastName: string;
+            fullName: string;
+            documentType: string;
+            documentNumber: string;
+            phone: string | null;
+            licenseNumber: string;
+            licenseCategory: string | null;
             /** Format: date */
-            licenseExpiresOn?: string;
+            licenseExpiresOn: string | null;
             /** @enum {string} */
-            licenseStatus?: "UNRECORDED" | "VALID" | "EXPIRING_SOON" | "EXPIRED";
+            licenseStatus: "UNRECORDED" | "VALID" | "EXPIRING_SOON" | "EXPIRED";
             /** Format: uuid */
-            carrierId?: string;
-            carrierCode?: string;
-            carrierBusinessName?: string;
-            active?: boolean;
+            carrierId: string | null;
+            carrierCode: string | null;
+            carrierBusinessName: string | null;
+            active: boolean;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: date-time */
-            updatedAt?: string;
-            linkedUser?: components["schemas"]["DriverLoginPortDriverLogin"];
+            updatedAt: string;
+            linkedUser: components["schemas"]["DriverLoginPortDriverLogin"] | null;
         };
         DrivinComparisonView: {
             fileName?: string;
@@ -10683,14 +10683,14 @@ export interface components {
         };
         EligibilityView: {
             /** Format: date */
-            date?: string;
-            eligible?: boolean;
-            reason?: string;
+            date: string;
+            eligible: boolean;
+            reason: string;
             /** Format: uuid */
-            frequencyId?: string;
-            cutoffTime?: string;
+            frequencyId: string | null;
+            cutoffTime: string | null;
             /** Format: int32 */
-            leadTimeDays?: number;
+            leadTimeDays: number | null;
         };
         EligibleOrderFilter: {
             /** Format: uuid */
@@ -10961,26 +10961,27 @@ export interface components {
             thresholdAmount?: number;
         };
         FleetComplianceViewsAgeingBucket: {
-            bucket?: string;
+            /** @enum {string} */
+            bucket: "EXPIRED_OVER_90" | "EXPIRED_31_90" | "EXPIRED_1_30" | "DUE_0_7" | "DUE_8_30" | "DUE_31_90" | "DUE_OVER_90" | "NO_DATE";
             /** Format: int64 */
-            count?: number;
+            count: number;
         };
         FleetComplianceViewsMissingDocument: {
             /** @enum {string} */
-            subjectType?: "VEHICLE" | "DRIVER";
+            subjectType: "VEHICLE" | "DRIVER";
             /** Format: uuid */
-            subjectId?: string;
-            subjectCode?: string;
-            subjectName?: string;
+            subjectId: string;
+            subjectCode: string;
+            subjectName: string;
             /** @enum {string} */
-            documentType?: "REGISTRATION" | "TECHNICAL_INSPECTION" | "MANDATORY_INSURANCE" | "OPERATING_PERMIT" | "CARGO_INSURANCE" | "VEHICLE_OTHER" | "MEDICAL_CERTIFICATE" | "DEFENSIVE_DRIVING_COURSE" | "DRIVER_OTHER";
+            documentType: "REGISTRATION" | "TECHNICAL_INSPECTION" | "MANDATORY_INSURANCE" | "OPERATING_PERMIT" | "CARGO_INSURANCE" | "VEHICLE_OTHER" | "MEDICAL_CERTIFICATE" | "DEFENSIVE_DRIVING_COURSE" | "DRIVER_OTHER";
             /** @enum {string} */
-            enforcement?: "BLOCK" | "WARN";
+            enforcement: "BLOCK" | "WARN";
         };
         FleetComplianceViewsPolicy: {
             /** Format: int32 */
-            alertDays?: number;
-            types?: components["schemas"]["FleetComplianceViewsTypePolicy"][];
+            alertDays: number;
+            types: components["schemas"]["FleetComplianceViewsTypePolicy"][];
         };
         FleetComplianceViewsPolicyRequest: {
             /** Format: int32 */
@@ -10989,47 +10990,47 @@ export interface components {
         };
         FleetComplianceViewsSubjectCompliance: {
             /** @enum {string} */
-            subjectType?: "VEHICLE" | "DRIVER";
+            subjectType: "VEHICLE" | "DRIVER";
             /** Format: uuid */
-            subjectId?: string;
+            subjectId: string;
             /** Format: date */
-            today?: string;
+            today: string;
             /** Format: int32 */
-            alertDays?: number;
-            documents?: components["schemas"]["FleetDocumentView"][];
-            findings?: components["schemas"]["ComplianceFinding"][];
+            alertDays: number;
+            documents: components["schemas"]["FleetDocumentView"][];
+            findings: components["schemas"]["ComplianceFinding"][];
         };
         FleetComplianceViewsSummary: {
             /** Format: date */
-            today?: string;
+            today: string;
             /** Format: int32 */
-            alertDays?: number;
+            alertDays: number;
             /** Format: int64 */
-            total?: number;
+            total: number;
             /** Format: int64 */
-            valid?: number;
+            valid: number;
             /** Format: int64 */
-            expiringSoon?: number;
+            expiringSoon: number;
             /** Format: int64 */
-            expired?: number;
+            expired: number;
             /** Format: int64 */
-            unrecorded?: number;
+            unrecorded: number;
             /** Format: int64 */
-            missingMandatory?: number;
-            ageing?: components["schemas"]["FleetComplianceViewsAgeingBucket"][];
+            missingMandatory: number;
+            ageing: components["schemas"]["FleetComplianceViewsAgeingBucket"][];
         };
         FleetComplianceViewsTypePolicy: {
             /** @enum {string} */
-            documentType?: "REGISTRATION" | "TECHNICAL_INSPECTION" | "MANDATORY_INSURANCE" | "OPERATING_PERMIT" | "CARGO_INSURANCE" | "VEHICLE_OTHER" | "MEDICAL_CERTIFICATE" | "DEFENSIVE_DRIVING_COURSE" | "DRIVER_OTHER";
+            documentType: "REGISTRATION" | "TECHNICAL_INSPECTION" | "MANDATORY_INSURANCE" | "OPERATING_PERMIT" | "CARGO_INSURANCE" | "VEHICLE_OTHER" | "MEDICAL_CERTIFICATE" | "DEFENSIVE_DRIVING_COURSE" | "DRIVER_OTHER";
             /** @enum {string} */
-            subjectType?: "VEHICLE" | "DRIVER";
-            mandatory?: boolean;
+            subjectType: "VEHICLE" | "DRIVER";
+            mandatory: boolean;
             /** @enum {string} */
-            enforcement?: "BLOCK" | "WARN";
-            defaultMandatory?: boolean;
+            enforcement: "BLOCK" | "WARN";
+            defaultMandatory: boolean;
             /** @enum {string} */
-            defaultEnforcement?: "BLOCK" | "WARN";
-            configured?: boolean;
+            defaultEnforcement: "BLOCK" | "WARN";
+            configured: boolean;
         };
         FleetComplianceViewsTypePolicyRequest: {
             /** @enum {string} */
@@ -11068,36 +11069,36 @@ export interface components {
         };
         FleetDocumentView: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** @enum {string} */
-            subjectType?: "VEHICLE" | "DRIVER";
+            subjectType: "VEHICLE" | "DRIVER";
             /** Format: uuid */
-            subjectId?: string;
-            subjectCode?: string;
-            subjectName?: string;
+            subjectId: string;
+            subjectCode: string | null;
+            subjectName: string | null;
             /** @enum {string} */
-            documentType?: "REGISTRATION" | "TECHNICAL_INSPECTION" | "MANDATORY_INSURANCE" | "OPERATING_PERMIT" | "CARGO_INSURANCE" | "VEHICLE_OTHER" | "MEDICAL_CERTIFICATE" | "DEFENSIVE_DRIVING_COURSE" | "DRIVER_OTHER";
-            documentNumber?: string;
-            issuer?: string;
+            documentType: "REGISTRATION" | "TECHNICAL_INSPECTION" | "MANDATORY_INSURANCE" | "OPERATING_PERMIT" | "CARGO_INSURANCE" | "VEHICLE_OTHER" | "MEDICAL_CERTIFICATE" | "DEFENSIVE_DRIVING_COURSE" | "DRIVER_OTHER";
+            documentNumber: string | null;
+            issuer: string | null;
             /** Format: date */
-            issuedOn?: string;
+            issuedOn: string | null;
             /** Format: date */
-            expiresOn?: string;
-            notes?: string;
-            active?: boolean;
+            expiresOn: string | null;
+            notes: string | null;
+            active: boolean;
             /** @enum {string} */
-            status?: "UNRECORDED" | "VALID" | "EXPIRING_SOON" | "EXPIRED";
+            status: "UNRECORDED" | "VALID" | "EXPIRING_SOON" | "EXPIRED";
             /** Format: int64 */
-            daysToExpiry?: number;
-            mandatory?: boolean;
+            daysToExpiry: number | null;
+            mandatory: boolean;
             /** @enum {string} */
-            enforcement?: "BLOCK" | "WARN";
+            enforcement: "BLOCK" | "WARN";
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: date-time */
-            updatedAt?: string;
+            updatedAt: string;
             /** Format: int64 */
-            version?: number;
+            version: number;
         };
         FleetSimulationRequest: {
             scenarios: components["schemas"]["FleetSimulationRequestScenario"][];
@@ -11480,14 +11481,14 @@ export interface components {
         };
         FrequencyExceptionView: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** Format: date */
-            exceptionDate?: string;
-            serviceOverride?: boolean;
-            cutoffTimeOverride?: string;
-            note?: string;
+            exceptionDate: string;
+            serviceOverride: boolean;
+            cutoffTimeOverride: string | null;
+            note: string | null;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
         };
         FrequencyFilter: {
             code?: string;
@@ -11510,24 +11511,24 @@ export interface components {
         };
         FrequencyView: {
             /** Format: uuid */
-            id?: string;
-            code?: string;
-            name?: string;
-            description?: string;
-            active?: boolean;
-            weeklyRules?: components["schemas"]["FrequencyViewWeeklyRuleView"][];
+            id: string;
+            code: string;
+            name: string;
+            description: string | null;
+            active: boolean;
+            weeklyRules: components["schemas"]["FrequencyViewWeeklyRuleView"][];
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: date-time */
-            updatedAt?: string;
+            updatedAt: string;
         };
         FrequencyViewWeeklyRuleView: {
             /** Format: int32 */
-            dayOfWeek?: number;
-            enabled?: boolean;
-            cutoffTime?: string;
+            dayOfWeek: number;
+            enabled: boolean;
+            cutoffTime: string | null;
             /** Format: int32 */
-            leadTimeDays?: number;
+            leadTimeDays: number | null;
         };
         GenericProvisioningRequest: {
             tenantCode?: string;
@@ -11573,42 +11574,42 @@ export interface components {
             precision: "ADDRESS" | "STREET" | "LOCALITY" | "REGION";
         };
         GeocodeCandidate: {
-            latitude?: number;
-            longitude?: number;
-            label?: string;
+            latitude: number;
+            longitude: number;
+            label: string;
             /** @enum {string} */
-            precision?: "ADDRESS" | "STREET" | "LOCALITY" | "REGION";
-            confidence?: number;
-            provider?: string;
+            precision: "ADDRESS" | "STREET" | "LOCALITY" | "REGION";
+            confidence: number;
+            provider: string;
         };
         GeocodeMissingReport: {
-            provider?: string;
-            available?: boolean;
+            provider: string;
+            available: boolean;
             /** Format: int32 */
-            examined?: number;
+            examined: number;
             /** Format: int32 */
-            geocoded?: number;
+            geocoded: number;
             /** Format: int32 */
-            ambiguous?: number;
+            ambiguous: number;
             /** Format: int32 */
-            failed?: number;
-            items?: components["schemas"]["GeocodeMissingReportItem"][];
-            nextAfterCode?: string;
+            failed: number;
+            items: components["schemas"]["GeocodeMissingReportItem"][];
+            nextAfterCode: string | null;
             /** Format: int64 */
-            remaining?: number;
+            remaining: number;
         };
         GeocodeMissingReportItem: {
             /** Format: uuid */
-            locationId?: string;
-            code?: string;
-            name?: string;
+            locationId: string;
+            code: string;
+            name: string;
             /** @enum {string} */
-            outcome?: "GEOCODED" | "AMBIGUOUS" | "FAILED";
+            outcome: "GEOCODED" | "AMBIGUOUS" | "FAILED";
             /** @enum {string} */
-            reason?: "MATCHED" | "PROVIDER_UNAVAILABLE" | "NOT_FOUND" | "NO_ADDRESS" | "LOW_PRECISION" | "MULTIPLE_MATCHES";
-            candidate?: components["schemas"]["GeocodeCandidate"];
+            reason: "MATCHED" | "PROVIDER_UNAVAILABLE" | "NOT_FOUND" | "NO_ADDRESS" | "LOW_PRECISION" | "MULTIPLE_MATCHES";
+            candidate: components["schemas"]["GeocodeCandidate"] | null;
             /** Format: int32 */
-            candidateCount?: number;
+            candidateCount: number;
         };
         GeocodeMissingRequest: {
             /** Format: int32 */
@@ -11623,12 +11624,12 @@ export interface components {
             country?: string;
         };
         GeocodePreviewView: {
-            provider?: string;
-            available?: boolean;
+            provider: string;
+            available: boolean;
             /** @enum {string} */
-            status?: "FOUND" | "NOT_FOUND" | "UNAVAILABLE";
-            query?: string;
-            candidates?: components["schemas"]["GeocodeCandidate"][];
+            status: "FOUND" | "NOT_FOUND" | "UNAVAILABLE";
+            query: string;
+            candidates: components["schemas"]["GeocodeCandidate"][];
         };
         GeofenceRequest: {
             /** Format: int32 */
@@ -11786,106 +11787,106 @@ export interface components {
         };
         ImportIssue: {
             /** Format: int32 */
-            rowNumber?: number;
-            column?: string;
-            identifier?: string;
-            message?: string;
+            rowNumber: number;
+            column: string | null;
+            identifier: string | null;
+            message: string;
         };
         ImportReportCarrierImportPreview: {
-            dryRun?: boolean;
-            applied?: boolean;
+            dryRun: boolean;
+            applied: boolean;
             /** Format: uuid */
-            batchId?: string;
-            fileName?: string;
+            batchId: string | null;
+            fileName: string | null;
             /** @enum {string} */
-            format?: "XLSX" | "CSV";
+            format: "XLSX" | "CSV";
             /** Format: int32 */
-            rowCount?: number;
+            rowCount: number;
             /** Format: int32 */
-            itemCount?: number;
+            itemCount: number;
             /** Format: int32 */
-            createdCount?: number;
+            createdCount: number;
             /** Format: int32 */
-            skippedCount?: number;
+            skippedCount: number;
             /** Format: int32 */
-            rejectedCount?: number;
+            rejectedCount: number;
             /** Format: int32 */
-            issueCount?: number;
-            issuesTruncated?: boolean;
-            items?: components["schemas"]["CarrierImportPreview"][];
-            issues?: components["schemas"]["ImportIssue"][];
+            issueCount: number;
+            issuesTruncated: boolean;
+            items: components["schemas"]["CarrierImportPreview"][];
+            issues: components["schemas"]["ImportIssue"][];
         };
         ImportReportLocationImportPreview: {
-            dryRun?: boolean;
-            applied?: boolean;
+            dryRun: boolean;
+            applied: boolean;
             /** Format: uuid */
-            batchId?: string;
-            fileName?: string;
+            batchId: string | null;
+            fileName: string | null;
             /** @enum {string} */
-            format?: "XLSX" | "CSV";
+            format: "XLSX" | "CSV";
             /** Format: int32 */
-            rowCount?: number;
+            rowCount: number;
             /** Format: int32 */
-            itemCount?: number;
+            itemCount: number;
             /** Format: int32 */
-            createdCount?: number;
+            createdCount: number;
             /** Format: int32 */
-            skippedCount?: number;
+            skippedCount: number;
             /** Format: int32 */
-            rejectedCount?: number;
+            rejectedCount: number;
             /** Format: int32 */
-            issueCount?: number;
-            issuesTruncated?: boolean;
-            items?: components["schemas"]["LocationImportPreview"][];
-            issues?: components["schemas"]["ImportIssue"][];
+            issueCount: number;
+            issuesTruncated: boolean;
+            items: components["schemas"]["LocationImportPreview"][];
+            issues: components["schemas"]["ImportIssue"][];
         };
         ImportReportVehicleImportPreview: {
-            dryRun?: boolean;
-            applied?: boolean;
+            dryRun: boolean;
+            applied: boolean;
             /** Format: uuid */
-            batchId?: string;
-            fileName?: string;
+            batchId: string | null;
+            fileName: string | null;
             /** @enum {string} */
-            format?: "XLSX" | "CSV";
+            format: "XLSX" | "CSV";
             /** Format: int32 */
-            rowCount?: number;
+            rowCount: number;
             /** Format: int32 */
-            itemCount?: number;
+            itemCount: number;
             /** Format: int32 */
-            createdCount?: number;
+            createdCount: number;
             /** Format: int32 */
-            skippedCount?: number;
+            skippedCount: number;
             /** Format: int32 */
-            rejectedCount?: number;
+            rejectedCount: number;
             /** Format: int32 */
-            issueCount?: number;
-            issuesTruncated?: boolean;
-            items?: components["schemas"]["VehicleImportPreview"][];
-            issues?: components["schemas"]["ImportIssue"][];
+            issueCount: number;
+            issuesTruncated: boolean;
+            items: components["schemas"]["VehicleImportPreview"][];
+            issues: components["schemas"]["ImportIssue"][];
         };
         ImportReportVehicleTypeImportPreview: {
-            dryRun?: boolean;
-            applied?: boolean;
+            dryRun: boolean;
+            applied: boolean;
             /** Format: uuid */
-            batchId?: string;
-            fileName?: string;
+            batchId: string | null;
+            fileName: string | null;
             /** @enum {string} */
-            format?: "XLSX" | "CSV";
+            format: "XLSX" | "CSV";
             /** Format: int32 */
-            rowCount?: number;
+            rowCount: number;
             /** Format: int32 */
-            itemCount?: number;
+            itemCount: number;
             /** Format: int32 */
-            createdCount?: number;
+            createdCount: number;
             /** Format: int32 */
-            skippedCount?: number;
+            skippedCount: number;
             /** Format: int32 */
-            rejectedCount?: number;
+            rejectedCount: number;
             /** Format: int32 */
-            issueCount?: number;
-            issuesTruncated?: boolean;
-            items?: components["schemas"]["VehicleTypeImportPreview"][];
-            issues?: components["schemas"]["ImportIssue"][];
+            issueCount: number;
+            issuesTruncated: boolean;
+            items: components["schemas"]["VehicleTypeImportPreview"][];
+            issues: components["schemas"]["ImportIssue"][];
         };
         IncidentCentreServiceIncidentCentreView: {
             rows?: components["schemas"]["IncidentCentreServiceIncidentRow"][];
@@ -12512,38 +12513,38 @@ export interface components {
         };
         LocationFrequencyView: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** Format: uuid */
-            frequencyId?: string;
-            frequencyCode?: string;
-            frequencyName?: string;
+            frequencyId: string;
+            frequencyCode: string | null;
+            frequencyName: string | null;
             /** Format: date */
-            effectiveFrom?: string;
+            effectiveFrom: string | null;
             /** Format: date */
-            effectiveTo?: string;
-            active?: boolean;
+            effectiveTo: string | null;
+            active: boolean;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
         };
         LocationImportPreview: {
-            code?: string;
+            code: string | null;
             /** @enum {string} */
-            outcome?: "CREATE" | "SKIPPED_DUPLICATE" | "REJECTED";
+            outcome: "CREATE" | "SKIPPED_DUPLICATE" | "REJECTED";
             /** Format: int32 */
-            rowNumber?: number;
-            name?: string;
-            /** @enum {string} */
-            type?: "WAREHOUSE" | "DISTRIBUTION_CENTER" | "PLANT" | "HUB" | "OTHER" | "CUSTOMER" | "STORE" | "BRANCH" | "DELIVERY_POINT";
-            roles?: ("ORIGIN" | "DESTINATION")[];
-            zoneCode?: string;
-            country?: string;
-            timeZone?: string;
-            latitude?: number;
-            longitude?: number;
+            rowNumber: number;
+            name: string | null;
+            /** @enum {string|null} */
+            type: "WAREHOUSE" | "DISTRIBUTION_CENTER" | "PLANT" | "HUB" | "OTHER" | "CUSTOMER" | "STORE" | "BRANCH" | "DELIVERY_POINT" | null;
+            roles: ("ORIGIN" | "DESTINATION")[];
+            zoneCode: string | null;
+            country: string;
+            timeZone: string;
+            latitude: number | null;
+            longitude: number | null;
             /** Format: int32 */
-            serviceTimeMinutes?: number;
-            externalSystem?: string;
-            externalReference?: string;
+            serviceTimeMinutes: number;
+            externalSystem: string | null;
+            externalReference: string | null;
         };
         LocationProposalServiceLocationProposalView: {
             /** Format: uuid */
@@ -12676,46 +12677,46 @@ export interface components {
         };
         LocationView: {
             /** Format: uuid */
-            id?: string;
-            code?: string;
-            name?: string;
+            id: string;
+            code: string;
+            name: string;
             /** @enum {string} */
-            type?: "WAREHOUSE" | "DISTRIBUTION_CENTER" | "PLANT" | "HUB" | "OTHER" | "CUSTOMER" | "STORE" | "BRANCH" | "DELIVERY_POINT";
-            roles?: ("ORIGIN" | "DESTINATION")[];
-            address?: string;
-            addressReference?: string;
-            district?: string;
-            province?: string;
-            department?: string;
-            country?: string;
-            timeZone?: string;
-            latitude?: number;
-            longitude?: number;
+            type: "WAREHOUSE" | "DISTRIBUTION_CENTER" | "PLANT" | "HUB" | "OTHER" | "CUSTOMER" | "STORE" | "BRANCH" | "DELIVERY_POINT";
+            roles: ("ORIGIN" | "DESTINATION")[];
+            address: string | null;
+            addressReference: string | null;
+            district: string | null;
+            province: string | null;
+            department: string | null;
+            country: string;
+            timeZone: string;
+            latitude: number | null;
+            longitude: number | null;
             /** Format: uuid */
-            zoneId?: string;
-            zoneCode?: string;
-            zoneName?: string;
+            zoneId: string | null;
+            zoneCode: string | null;
+            zoneName: string | null;
             /** Format: int32 */
-            serviceTimeMinutes?: number;
+            serviceTimeMinutes: number;
             /** Format: int32 */
-            geofenceRadiusM?: number;
-            externalSystem?: string;
-            externalReference?: string;
-            contactName?: string;
-            contactPhone?: string;
-            deliveryInstructions?: string;
-            contactEmail?: string;
-            /** @enum {string} */
-            geoSource?: "MANUAL" | "GEOCODED" | "FIELD_CAPTURED";
-            /** @enum {string} */
-            geoPrecision?: "ADDRESS" | "STREET" | "LOCALITY" | "REGION";
+            geofenceRadiusM: number | null;
+            externalSystem: string | null;
+            externalReference: string | null;
+            contactName: string | null;
+            contactPhone: string | null;
+            deliveryInstructions: string | null;
+            contactEmail: string | null;
+            /** @enum {string|null} */
+            geoSource: "MANUAL" | "GEOCODED" | "FIELD_CAPTURED" | null;
+            /** @enum {string|null} */
+            geoPrecision: "ADDRESS" | "STREET" | "LOCALITY" | "REGION" | null;
             /** Format: date-time */
-            geocodedAt?: string;
-            active?: boolean;
+            geocodedAt: string | null;
+            active: boolean;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: date-time */
-            updatedAt?: string;
+            updatedAt: string;
         };
         LogisticsDocumentPortDocument: {
             /** Format: uuid */
@@ -12895,30 +12896,30 @@ export interface components {
         };
         MaterialProfileView: {
             /** Format: uuid */
-            id?: string;
-            materialCode?: string;
-            description?: string;
-            sourceSystem?: string;
+            id: string;
+            materialCode: string;
+            description: string | null;
+            sourceSystem: string;
             /** Format: date-time */
-            sourceUpdatedAt?: string;
-            lengthM?: number;
-            widthM?: number;
-            heightM?: number;
-            unitWeightKg?: number;
-            unitVolumeM3?: number;
-            /** @enum {string} */
-            stackMode?: "NONE" | "STACKABLE" | "NESTABLE";
+            sourceUpdatedAt: string;
+            lengthM: number | null;
+            widthM: number | null;
+            heightM: number | null;
+            unitWeightKg: number | null;
+            unitVolumeM3: number | null;
+            /** @enum {string|null} */
+            stackMode: "NONE" | "STACKABLE" | "NESTABLE" | null;
             /** Format: int32 */
-            stackMaxQuantity?: number;
-            nestIncrementM?: number;
-            maxTopLoadKg?: number;
-            orientationLocked?: boolean;
+            stackMaxQuantity: number | null;
+            nestIncrementM: number | null;
+            maxTopLoadKg: number | null;
+            orientationLocked: boolean;
             /** Format: int64 */
-            version?: number;
+            version: number;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: date-time */
-            updatedAt?: string;
+            updatedAt: string;
         };
         MeView: {
             user?: components["schemas"]["UserView"];
@@ -13615,17 +13616,17 @@ export interface components {
         };
         OrderTypeView: {
             /** Format: uuid */
-            id?: string;
-            code?: string;
-            name?: string;
-            numberPrefix?: string;
-            active?: boolean;
+            id: string;
+            code: string;
+            name: string;
+            numberPrefix: string;
+            active: boolean;
             /** Format: int64 */
-            version?: number;
+            version: number;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: date-time */
-            updatedAt?: string;
+            updatedAt: string;
         };
         OrderUpsertRequest: {
             externalSource: string;
@@ -13764,11 +13765,11 @@ export interface components {
         };
         OriginShipmentNumberingServiceOriginShipmentNumberingView: {
             /** Format: uuid */
-            originId?: string;
-            prefix?: string;
+            originId: string;
+            prefix: string;
             /** Format: int64 */
-            lastValue?: number;
-            nextNumber?: string;
+            lastValue: number;
+            nextNumber: string;
         };
         OwnFleetCostProfileRequest: {
             /** Format: uuid */
@@ -15329,44 +15330,44 @@ export interface components {
         };
         RouteDetailView: {
             /** Format: uuid */
-            id?: string;
-            code?: string;
-            name?: string;
+            id: string;
+            code: string;
+            name: string;
             /** Format: uuid */
-            originId?: string;
-            originCode?: string;
-            originName?: string;
+            originId: string;
+            originCode: string | null;
+            originName: string | null;
             /** Format: uuid */
-            zoneId?: string;
-            zoneCode?: string;
-            zoneName?: string;
+            zoneId: string | null;
+            zoneCode: string | null;
+            zoneName: string | null;
             /** Format: uuid */
-            frequencyId?: string;
-            frequencyCode?: string;
-            frequencyName?: string;
-            referenceDistanceKm?: number;
+            frequencyId: string | null;
+            frequencyCode: string | null;
+            frequencyName: string | null;
+            referenceDistanceKm: number | null;
             /** Format: int32 */
-            referenceDurationMinutes?: number;
-            stops?: components["schemas"]["RouteDetailViewRouteStopView"][];
-            active?: boolean;
+            referenceDurationMinutes: number | null;
+            stops: components["schemas"]["RouteDetailViewRouteStopView"][];
+            active: boolean;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: date-time */
-            updatedAt?: string;
+            updatedAt: string;
         };
         RouteDetailViewRouteStopView: {
             /** Format: uuid */
-            destinationId?: string;
-            destinationCode?: string;
-            destinationName?: string;
+            destinationId: string;
+            destinationCode: string | null;
+            destinationName: string | null;
             /** Format: int32 */
-            sequence?: number;
+            sequence: number;
             /** Format: int32 */
-            serviceTimeOverrideMinutes?: number;
+            serviceTimeOverrideMinutes: number | null;
             /** Format: int32 */
-            destinationServiceTimeMinutes?: number;
+            destinationServiceTimeMinutes: number | null;
             /** Format: int32 */
-            effectiveServiceTimeMinutes?: number;
+            effectiveServiceTimeMinutes: number | null;
         };
         RouteFilter: {
             code?: string;
@@ -15403,41 +15404,41 @@ export interface components {
             destinationIds: string[];
         };
         RouteStopOptimizationView: {
-            destinationIds?: string[];
-            currentDistanceKm?: number;
-            proposedDistanceKm?: number;
-            improved?: boolean;
-            estimated?: boolean;
-            rationale?: string;
-            model?: string;
+            destinationIds: string[];
+            currentDistanceKm: number;
+            proposedDistanceKm: number;
+            improved: boolean;
+            estimated: boolean;
+            rationale: string;
+            model: string;
         };
         RouteView: {
             /** Format: uuid */
-            id?: string;
-            code?: string;
-            name?: string;
+            id: string;
+            code: string;
+            name: string;
             /** Format: uuid */
-            originId?: string;
-            originCode?: string;
-            originName?: string;
+            originId: string;
+            originCode: string | null;
+            originName: string | null;
             /** Format: uuid */
-            zoneId?: string;
-            zoneCode?: string;
-            zoneName?: string;
+            zoneId: string | null;
+            zoneCode: string | null;
+            zoneName: string | null;
             /** Format: uuid */
-            frequencyId?: string;
-            frequencyCode?: string;
-            frequencyName?: string;
-            referenceDistanceKm?: number;
+            frequencyId: string | null;
+            frequencyCode: string | null;
+            frequencyName: string | null;
+            referenceDistanceKm: number | null;
             /** Format: int32 */
-            referenceDurationMinutes?: number;
+            referenceDurationMinutes: number | null;
             /** Format: int32 */
-            stopCount?: number;
-            active?: boolean;
+            stopCount: number;
+            active: boolean;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: date-time */
-            updatedAt?: string;
+            updatedAt: string;
         };
         RowIssue: {
             field?: string;
@@ -16949,18 +16950,18 @@ export interface components {
         };
         UnavailabilityView: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** Format: uuid */
-            vehicleId?: string;
+            vehicleId: string | null;
             /** Format: uuid */
-            driverId?: string;
+            driverId: string | null;
             /** @enum {string} */
-            reason?: "MAINTENANCE" | "REPAIR" | "INSPECTION" | "ABSENCE" | "HOLIDAY" | "TRAINING" | "MEDICAL" | "OTHER";
+            reason: "MAINTENANCE" | "REPAIR" | "INSPECTION" | "ABSENCE" | "HOLIDAY" | "TRAINING" | "MEDICAL" | "OTHER";
             /** Format: date-time */
-            startsAt?: string;
+            startsAt: string;
             /** Format: date-time */
-            endsAt?: string;
-            notes?: string;
+            endsAt: string;
+            notes: string | null;
         };
         UserInviteRequest: {
             /** Format: email */
@@ -16998,21 +16999,21 @@ export interface components {
             active?: boolean;
         };
         VehicleImportPreview: {
-            code?: string;
+            code: string | null;
             /** @enum {string} */
-            outcome?: "CREATE" | "SKIPPED_DUPLICATE" | "REJECTED";
+            outcome: "CREATE" | "SKIPPED_DUPLICATE" | "REJECTED";
             /** Format: int32 */
-            rowNumber?: number;
-            licensePlate?: string;
-            carrierCode?: string;
-            vehicleTypeCode?: string;
-            maxWeightOverrideKg?: number;
-            maxVolumeOverrideM3?: number;
+            rowNumber: number;
+            licensePlate: string | null;
+            carrierCode: string | null;
+            vehicleTypeCode: string | null;
+            maxWeightOverrideKg: number | null;
+            maxVolumeOverrideM3: number | null;
             /** Format: int32 */
-            maxPalletsOverride?: number;
+            maxPalletsOverride: number | null;
             /** @enum {string} */
-            availabilityStatus?: "AVAILABLE" | "IN_MAINTENANCE" | "OUT_OF_SERVICE";
-            externalReference?: string;
+            availabilityStatus: "AVAILABLE" | "IN_MAINTENANCE" | "OUT_OF_SERVICE";
+            externalReference: string | null;
         };
         VehicleRequest: {
             code: string;
@@ -17037,26 +17038,26 @@ export interface components {
             active?: boolean;
         };
         VehicleTypeImportPreview: {
-            code?: string;
+            code: string | null;
             /** @enum {string} */
-            outcome?: "CREATE" | "SKIPPED_DUPLICATE" | "REJECTED";
+            outcome: "CREATE" | "SKIPPED_DUPLICATE" | "REJECTED";
             /** Format: int32 */
-            rowNumber?: number;
-            name?: string;
-            maxWeightKg?: number;
-            maxVolumeM3?: number;
+            rowNumber: number;
+            name: string | null;
+            maxWeightKg: number | null;
+            maxVolumeM3: number | null;
             /** Format: int32 */
-            maxPallets?: number;
-            lengthM?: number;
-            widthM?: number;
-            heightM?: number;
-            /** @enum {string} */
-            bodyType?: "DRY_VAN" | "REFRIGERATED" | "FLATBED" | "TANKER" | "CONTAINER" | "CURTAIN_SIDER" | "OTHER";
-            temperatureControlled?: boolean;
-            minTemperatureCelsius?: number;
-            maxTemperatureCelsius?: number;
+            maxPallets: number;
+            lengthM: number | null;
+            widthM: number | null;
+            heightM: number | null;
+            /** @enum {string|null} */
+            bodyType: "DRY_VAN" | "REFRIGERATED" | "FLATBED" | "TANKER" | "CONTAINER" | "CURTAIN_SIDER" | "OTHER" | null;
+            temperatureControlled: boolean;
+            minTemperatureCelsius: number | null;
+            maxTemperatureCelsius: number | null;
             /** Format: int32 */
-            axles?: number;
+            axles: number | null;
         };
         VehicleTypeRequest: {
             code: string;
@@ -17305,46 +17306,46 @@ export interface components {
         };
         WorkAssignmentView: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** Format: date */
-            operationalDate?: string;
+            operationalDate: string;
             /** Format: uuid */
-            vehicleId?: string;
-            vehicleCode?: string;
+            vehicleId: string;
+            vehicleCode: string | null;
             /** Format: uuid */
-            driverId?: string;
-            driverName?: string;
+            driverId: string | null;
+            driverName: string | null;
             /** @enum {string} */
-            status?: "PLANNED" | "CONFIRMED" | "CANCELLED";
-            notes?: string;
+            status: "PLANNED" | "CONFIRMED" | "CANCELLED";
+            notes: string | null;
             /** Format: int64 */
-            version?: number;
-            feasible?: boolean;
-            trips?: components["schemas"]["WorkAssignmentViewTripView"][];
-            conflicts?: components["schemas"]["WorkAssignmentViewConflictView"][];
+            version: number;
+            feasible: boolean;
+            trips: components["schemas"]["WorkAssignmentViewTripView"][];
+            conflicts: components["schemas"]["WorkAssignmentViewConflictView"][];
         };
         WorkAssignmentViewConflictView: {
             /** Format: int32 */
-            sequence?: number;
+            sequence: number;
             /** Format: uuid */
-            tripId?: string;
+            tripId: string | null;
             /** @enum {string} */
-            reason?: "DRIVER_UNAVAILABLE" | "VEHICLE_UNAVAILABLE" | "MAINTENANCE_BLOCK" | "SHIFT_CONFLICT" | "TRIP_OVERLAP" | "INSUFFICIENT_REPOSITION_TIME" | "ROUTING_UNKNOWN" | "LICENSE_INVALID" | "CARRIER_MISMATCH" | "COMPLIANCE_DOCUMENT_EXPIRED" | "COMPLIANCE_DOCUMENT_UNRECORDED";
-            detail?: string;
-            blocking?: boolean;
+            reason: "DRIVER_UNAVAILABLE" | "VEHICLE_UNAVAILABLE" | "MAINTENANCE_BLOCK" | "SHIFT_CONFLICT" | "TRIP_OVERLAP" | "INSUFFICIENT_REPOSITION_TIME" | "ROUTING_UNKNOWN" | "LICENSE_INVALID" | "CARRIER_MISMATCH" | "COMPLIANCE_DOCUMENT_EXPIRED" | "COMPLIANCE_DOCUMENT_UNRECORDED";
+            detail: string;
+            blocking: boolean;
         };
         WorkAssignmentViewTripView: {
             /** Format: uuid */
-            tripId?: string;
-            shipmentNumber?: string;
+            tripId: string;
+            shipmentNumber: string | null;
             /** Format: int32 */
-            sequence?: number;
+            sequence: number;
             /** Format: date-time */
-            plannedStart?: string;
+            plannedStart: string | null;
             /** Format: date-time */
-            plannedEnd?: string;
+            plannedEnd: string | null;
             /** Format: int32 */
-            repositionMinutes?: number;
+            repositionMinutes: number | null;
         };
         ZoneFilter: {
             code?: string;

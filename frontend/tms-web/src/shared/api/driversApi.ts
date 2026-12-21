@@ -1,57 +1,30 @@
 import { apiRequest } from './httpClient'
 import type { PageResponse } from './pageResponse'
+import type { Schemas } from './schemas'
 
 /**
- * Mirrors the backend's `DriverLicenseStatus` enum
- * (`shared/reference/DriverLicenseStatus.java`).
+ * The backend's `DriverLicenseStatus` enum, as `DriverView` publishes it.
  *
  * Derived server-side and never recomputed here. The browser could subtract two dates just as
  * easily, and that is exactly the problem: the same comparison decides whether an assignment is
  * refused, so a second copy in TypeScript would eventually show a green badge on a driver the
  * endpoint behind the button rejects.
  */
-export type DriverLicenseStatus = 'UNRECORDED' | 'VALID' | 'EXPIRING_SOON' | 'EXPIRED'
+export type DriverLicenseStatus = Schemas['DriverView']['licenseStatus']
 
 export const DRIVER_LICENSE_STATUSES: DriverLicenseStatus[] = [
   'VALID', 'EXPIRING_SOON', 'EXPIRED', 'UNRECORDED',
 ]
 
-/** Mirrors the backend's `DriverView` record. `fullName` and `licenseStatus` are both derived. */
-export interface DriverView {
-  id: string
-  code: string
-  firstName: string
-  lastName: string
-  fullName: string
-  documentType: string
-  documentNumber: string
-  phone: string | null
-  licenseNumber: string
-  licenseCategory: string | null
-  /** The last day the licence is valid, inclusive; null when the company does not record it. */
-  licenseExpiresOn: string | null
-  licenseStatus: DriverLicenseStatus
-  carrierId: string | null
-  carrierCode: string | null
-  carrierBusinessName: string | null
-  active: boolean
-  createdAt: string
-  updatedAt: string
-  /**
-   * ADR-044: el usuario de la app ligado a este conductor (rol `CARRIER_DRIVER`), o null. Opcional
-   * para tolerar un backend anterior.
-   */
-  linkedUser?: DriverLinkedUser | null
-}
+/**
+ * The backend's `DriverView` record, generated from its contract. `fullName` and `licenseStatus` are both
+ * derived. `licenseExpiresOn` is the last day the licence is valid, inclusive; null when the company does not
+ * record it. `linkedUser` (ADR-044): el usuario de la app ligado a este conductor (rol `CARRIER_DRIVER`), o null.
+ */
+export type DriverView = Schemas['DriverView']
 
-/** Mirrors the backend's linked app user of a fleet driver (ADR-044). */
-export interface DriverLinkedUser {
-  membershipId: string
-  appUserId: string
-  fullName: string
-  email: string
-  active: boolean
-}
+/** The app user linked to a fleet driver (ADR-044). `active` false: an access that was revoked. */
+export type DriverLinkedUser = NonNullable<Schemas['DriverView']['linkedUser']>
 
 /** Mirrors the backend's `DriverRequest` record - shared shape for create and update.
  *

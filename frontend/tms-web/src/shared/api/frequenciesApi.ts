@@ -1,13 +1,9 @@
 import { apiRequest } from './httpClient'
 import type { PageResponse } from './pageResponse'
+import type { Schemas } from './schemas'
 
-/** Mirrors the backend's `FrequencyView.WeeklyRuleView` record. ISO-8601: 1=Monday..7=Sunday. */
-export interface WeeklyRuleView {
-  dayOfWeek: number
-  enabled: boolean
-  cutoffTime: string | null
-  leadTimeDays: number | null
-}
+/** The backend's `FrequencyView.WeeklyRuleView` record. ISO-8601: 1=Monday..7=Sunday. */
+export type WeeklyRuleView = Schemas['FrequencyViewWeeklyRuleView']
 
 /** Mirrors the backend's `FrequencyRequest.WeeklyRuleRequest` record. */
 export interface WeeklyRuleRequest {
@@ -17,17 +13,8 @@ export interface WeeklyRuleRequest {
   leadTimeDays?: number | null
 }
 
-/** Mirrors the backend's `FrequencyView` record. */
-export interface FrequencyView {
-  id: string
-  code: string
-  name: string
-  description: string | null
-  active: boolean
-  weeklyRules: WeeklyRuleView[]
-  createdAt: string
-  updatedAt: string
-}
+/** The backend's `FrequencyView` record, generated from its contract. */
+export type FrequencyView = Schemas['FrequencyView']
 
 /** Mirrors the backend's `FrequencyRequest` record - shared shape for create and update. The
  * whole weekly cadence is sent every time (`FrequencyService.replaceWeeklyRules`), not a delta. */
@@ -74,16 +61,9 @@ export function deactivateFrequency(companyId: string, id: string): Promise<Freq
   return apiRequest<FrequencyView>(`/masterdata/frequencies/${id}/deactivate`, { method: 'POST', companyId })
 }
 
-/** Mirrors the backend's `FrequencyExceptionView` record. `cutoffTimeOverride` is `null` when the
- * date does not replace the weekly rule's cutoff, which is the ordinary case. */
-export interface FrequencyExceptionView {
-  id: string
-  exceptionDate: string
-  serviceOverride: boolean
-  cutoffTimeOverride: string | null
-  note: string | null
-  createdAt: string
-}
+/** The backend's `FrequencyExceptionView` record, generated from its contract. `cutoffTimeOverride` is `null`
+ * when the date does not replace the weekly rule's cutoff, which is the ordinary case. */
+export type FrequencyExceptionView = Schemas['FrequencyExceptionView']
 
 /** Mirrors the backend's `FrequencyExceptionRequest` record. `cutoffTimeOverride` is only valid
  * together with `serviceOverride: true` - a closed date has no cutoff - and the backend answers

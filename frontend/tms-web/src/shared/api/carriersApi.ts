@@ -64,16 +64,8 @@ export function deactivateCarrier(companyId: string, id: string): Promise<Carrie
 /** The `CarrierImportController`'s `@RequestMapping` - shared by template/preview/apply. */
 export const CARRIER_IMPORT_BASE_PATH = '/fleet/carriers/import'
 
-/** Mirrors the backend's `CarrierImportPreview` record. */
-export interface CarrierImportPreview {
-  code: string
-  outcome: 'CREATE' | 'SKIPPED_DUPLICATE' | 'REJECTED'
-  rowNumber: number
-  businessName: string
-  taxIdType: string | null
-  taxIdValue: string | null
-  contactName: string | null
-  phone: string | null
-  email: string | null
-  externalReference: string | null
-}
+/**
+ * The backend's `CarrierImportPreview` record, generated from its contract. A `REJECTED` row carries what could be read of it, so
+ * its identifying fields may be null: that is often exactly why it was rejected.
+ */
+export type CarrierImportPreview = Schemas['CarrierImportPreview']

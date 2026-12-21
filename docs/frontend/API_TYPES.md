@@ -1,9 +1,9 @@
 # Frontend API types generated from the OpenAPI contract
 
-> **Status (2026-12-18).** Phase 1 of EBIM guideline **F-02** ("types are generated, never written by hand"),
+> **Status (2026-12-21).** Phase 1 of EBIM guideline **F-02** ("types are generated, never written by hand"),
 > decided in [ADR-049](../architecture/ADR-049-frontend-types-generated-from-openapi.md). Done: the contract
-> corrected in the backend, versioned, the generation, both CI checks and the **first slice** (fleet and master
-> data views). Pending: the rest of the hand-written types (section 5).
+> corrected in the backend, versioned, the generation, both CI checks and **two slices**: all the responses of
+> fleet and master data. Pending: the rest of the hand-written types (section 5).
 
 ## 1. The pipeline
 
@@ -86,12 +86,18 @@ export type VehicleBodyType = NonNullable<Schemas['VehicleTypeView']['bodyType']
 Per record:
 
 1. Mark the response record `@DeclaredNullability` and put `@Nullable` where the column admits null or the mapper
-   can produce null (read the record's `from(...)`, not only the column).
+   can produce null (read the record's `from(...)`, not only the column). Two traps:
+   - a view built after `save(...)` without a flush has no `createdAt`/`updatedAt` yet: a create must use
+     `saveAndFlush`;
+   - an import preview shows rejected rows too, so what makes a row valid may be null there.
 2. Regenerate (section 3) and replace the interface with the alias.
 3. `npm run typecheck` and the module's tests. What appears is information: usually a fixture that omitted a field
    the backend always sends.
 4. A union of states is written as `Schemas['X']['field']` (or `NonNullable<...>` when the field is nullable),
-   never retyped.
+   never retyped. If the record publishes a `String` that only takes known codes, give it an enum in the backend
+   first (same JSON) - otherwise the contract cannot publish the union.
+5. A generic envelope is published once per use (`ImportReportCarrierImportPreview`...). The frontend's generic
+   takes one of them and opens the generic part: `Omit<Schemas['ImportReportX'], 'items'> & { items: T[] }`.
 
 ### First slice (2026-12-18)
 
@@ -105,15 +111,31 @@ Per record:
 Six types, no screen import touched, typecheck and the 201 tests of `pages/fleet`, `pages/masters` and
 `shared/api` green.
 
+### Second slice (2026-12-21): the rest of fleet and master data
+
+55 types in 15 modules; no exported name changed and no screen was touched.
+
+| Module | Types | What really changed |
+|---|---|---|
+| `driversApi` | `DriverView`, `DriverLicenseStatus`, `DriverLinkedUser` | `linkedUser` required (null when there is none) |
+| `locationsApi`, `originsApi`, `destinationsApi` | `LocationView`, `LocationType`, `LocationRole` | `contactEmail`, `geoSource`, `geoPrecision`, `geocodedAt` required |
+| `geocodingApi` | the candidate, the preview, the bulk report and their unions | nothing |
+| `routesApi` | `RouteView`, `RouteDetailView`, `RouteStopView`, `RouteStopOptimizationView` | nothing |
+| `frequenciesApi`, `locationFrequenciesApi` | `FrequencyView`, `WeeklyRuleView`, `FrequencyExceptionView`, `LocationFrequencyView`, `EligibilityView` | nothing in the type; the create of a location frequency answered `createdAt: null` (fixed in the backend) |
+| `materialProfilesApi`, `numberingApi` | `MaterialProfileView`, `StackMode`, `OrderTypeView`, `OriginShipmentNumberingView` | nothing |
+| `importApi` and the four import previews | `ImportReport<T>`, `ImportIssue`, `ImportOutcome`, `ImportFormat`, `*ImportPreview` | `code`, `name`, `type`, `businessName`, `licensePlate` may be null on a rejected row |
+| `fleetAvailabilityApi` | `UnavailabilityView`, `UnavailabilityReason`, `DriverShiftView` | nothing |
+| `fleetDocumentsApi` | the document, the finding, the summary, the policy and their unions | `AgeingBucket.bucket` was a `String` in the backend: now the enum `AgeingRange`, same JSON |
+| `workAssignmentsApi` | `WorkAssignmentView`, its trips, conflicts, status and `ResourceRejectionReason` | `blocking` required |
+
 ## 5. Plan for the rest
 
-**Left:** about 770 exported types in 75 modules of `src/shared/api` (not all mirror a record: list parameters,
+**Left:** about 717 exported types in 70 modules of `src/shared/api` (not all mirror a record: list parameters,
 helpers and request bodies are among them). The contract has 446 paths, 525 operations and 713 schemas.
 
 Suggested order - from the most isolated and stable to the most cross-cutting, one module per slice:
 
-1. **Rest of fleet and master data**: drivers, locations/origins/destinations, routes, frequencies, material
-   profiles, order types, numbering, the import previews.
+1. ~~**Rest of fleet and master data**~~ - done, second slice (section 4).
 2. **Configuration and administration**: company settings, users and roles, webhooks, integration clients, GPS
    providers, tracking widget, notification policies.
 3. **Read-only reports**: KPIs, scorecards, emissions, cost to serve, execution review, live map, shipment

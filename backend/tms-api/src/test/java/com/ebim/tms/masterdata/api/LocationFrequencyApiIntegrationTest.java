@@ -1,5 +1,6 @@
 package com.ebim.tms.masterdata.api;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -231,6 +232,7 @@ class LocationFrequencyApiIntegrationTest {
 
             String response = createAssociation(COMPANY_A, locationId, frequencyId, null, null);
             String associationId = idOf(response);
+            assertThat(JsonPath.<String>read(response, "$.createdAt")).isNotNull();
 
             mockMvc.perform(asAdmin(get(frequenciesPath(locationId)), COMPANY_A))
                     .andExpect(status().isOk())
