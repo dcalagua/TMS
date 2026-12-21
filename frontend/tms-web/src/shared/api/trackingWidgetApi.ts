@@ -1,6 +1,5 @@
 import { appEnv } from "../config/env";
 import { ApiError, apiRequest, type ProblemDetails } from "./httpClient";
-import type { PublicTrackingView } from "./trackingLinksApi";
 import type { Schemas } from "./schemas";
 
 /**
@@ -65,11 +64,8 @@ export interface WidgetLookupRequest {
   embedOrigin?: string | null;
 }
 
-export interface WidgetLookupResult {
-  trackingToken: string;
-  trackingPath: string;
-  tracking: PublicTrackingView;
-}
+/** El `PublicWidgetLookupView` del backend. */
+export type WidgetLookupResult = Schemas["PublicWidgetLookupView"];
 
 /**
  * Busca un pedido desde el widget. `fetch` directo, sin sesión, sin cookies y sin Referer, como la lectura

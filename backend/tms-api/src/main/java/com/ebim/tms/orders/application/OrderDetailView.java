@@ -9,6 +9,7 @@ import com.ebim.tms.orders.domain.TransportOrderLine;
 import com.ebim.tms.shared.geometry.GeometryStatus;
 import com.ebim.tms.shared.geometry.PhysicalBlock;
 import com.ebim.tms.shared.geometry.StackMode;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import com.ebim.tms.shared.reference.MasterReference;
 import com.ebim.tms.shared.reference.OrderFulfillmentStatus;
 import java.math.BigDecimal;
@@ -17,29 +18,31 @@ import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The single-order view of a {@link TransportOrder}, including every line. Returned by
  * get/create/update/mark-ready/cancel - never by list, which uses {@link OrderView} instead (see
  * that record's class comment for why).
  */
+@DeclaredNullability
 public record OrderDetailView(
         UUID id,
         String orderNumber,
-        String externalSource,
-        String externalReference,
+        @Nullable String externalSource,
+        @Nullable String externalReference,
         UUID originId,
-        String originCode,
-        String originName,
+        @Nullable String originCode,
+        @Nullable String originName,
         UUID destinationId,
-        String destinationCode,
-        String destinationName,
-        String customerName,
-        String customerReference,
+        @Nullable String destinationCode,
+        @Nullable String destinationName,
+        @Nullable String customerName,
+        @Nullable String customerReference,
         LocalDate serviceDate,
         OrderPriority priority,
-        LocalTime requestedWindowStart,
-        LocalTime requestedWindowEnd,
+        @Nullable LocalTime requestedWindowStart,
+        @Nullable LocalTime requestedWindowEnd,
         OrderStatus status,
         /**
          * What happened to the goods - see {@link OrderFulfillmentStatus}, and note that it is
@@ -47,13 +50,13 @@ public record OrderDetailView(
          * so there is no second copy of the fact to drift.
          */
         OrderFulfillmentStatus fulfillmentStatus,
-        String cancelReason,
+        @Nullable String cancelReason,
         BigDecimal totalWeightKg,
         BigDecimal totalVolumeM3,
         BigDecimal totalPallets,
-        BigDecimal declaredWeightKg,
-        BigDecimal declaredVolumeM3,
-        BigDecimal declaredPallets,
+        @Nullable BigDecimal declaredWeightKg,
+        @Nullable BigDecimal declaredVolumeM3,
+        @Nullable BigDecimal declaredPallets,
         TotalsSource totalsSource,
         List<OrderLineView> lines,
         long version,
@@ -75,19 +78,20 @@ public record OrderDetailView(
          */
         OrderGeometryView geometry,
         // V94 (ADR-042): the order document type, null when the order named none.
-        UUID orderTypeId,
+        @Nullable UUID orderTypeId,
         // V95 (ADR-043): rescheduled how often, and the redelivery chain - never null.
         OrderAttempts attempts) {
 
     /** The order's geometry as the order form shows it ("Ocupa: N pilas · m3 efectivos · m2 · alto"). */
+    @DeclaredNullability
     public record OrderGeometryView(
             BigDecimal planningVolumeM3,
             BigDecimal floorAreaM2,
-            BigDecimal maxStackHeightM,
-            BigDecimal maxUnitHeightM,
+            @Nullable BigDecimal maxStackHeightM,
+            @Nullable BigDecimal maxUnitHeightM,
             int stacks,
             int unmeasuredLines,
-            BigDecimal referenceHeightM,
+            @Nullable BigDecimal referenceHeightM,
             BigDecimal allocatedFloorAreaM2,
             BigDecimal pendingFloorAreaM2) {
 
@@ -133,6 +137,7 @@ public record OrderDetailView(
                 attempts == null ? OrderAttempts.NONE : attempts);
     }
 
+    @DeclaredNullability
     public record OrderLineView(
             UUID id,
             int lineNumber,
@@ -140,27 +145,27 @@ public record OrderDetailView(
             String materialDescription,
             BigDecimal quantity,
             String uom,
-            BigDecimal unitWeightKg,
-            BigDecimal unitVolumeM3,
-            BigDecimal lineWeightKg,
-            BigDecimal lineVolumeM3,
-            BigDecimal palletQuantity,
-            BigDecimal lengthM,
-            BigDecimal widthM,
-            BigDecimal heightM,
-            StackMode stackMode,
-            Integer stackMaxQuantity,
-            BigDecimal nestIncrementM,
-            BigDecimal maxTopLoadKg,
-            Boolean orientationLocked,
-            PhysicalSource physicalSource,
-            Long materialProfileVersion,
-            GeometryStatus geometryStatus,
-            String geometryReason,
-            Integer stacks,
-            BigDecimal stackHeightM,
-            BigDecimal effectiveVolumeM3,
-            BigDecimal floorAreaM2) {
+            @Nullable BigDecimal unitWeightKg,
+            @Nullable BigDecimal unitVolumeM3,
+            @Nullable BigDecimal lineWeightKg,
+            @Nullable BigDecimal lineVolumeM3,
+            @Nullable BigDecimal palletQuantity,
+            @Nullable BigDecimal lengthM,
+            @Nullable BigDecimal widthM,
+            @Nullable BigDecimal heightM,
+            @Nullable StackMode stackMode,
+            @Nullable Integer stackMaxQuantity,
+            @Nullable BigDecimal nestIncrementM,
+            @Nullable BigDecimal maxTopLoadKg,
+            @Nullable Boolean orientationLocked,
+            @Nullable PhysicalSource physicalSource,
+            @Nullable Long materialProfileVersion,
+            @Nullable GeometryStatus geometryStatus,
+            @Nullable String geometryReason,
+            @Nullable Integer stacks,
+            @Nullable BigDecimal stackHeightM,
+            @Nullable BigDecimal effectiveVolumeM3,
+            @Nullable BigDecimal floorAreaM2) {
 
         /**
          * The physical snapshot (V59) travels with the line, so an editor that sends the line back

@@ -1,5 +1,6 @@
 import { apiDownload, apiRequest, type DownloadedFile } from './httpClient'
 import type { DeliveryResult, TripStatus } from './planningApi'
+import type { Schemas } from './schemas'
 
 //
 // Cobranza contra entrega (V93, ADR-041). TMS **registra** lo que el pedido pide cobrar, lo que el
@@ -13,8 +14,10 @@ import type { DeliveryResult, TripStatus } from './planningApi'
 // un faltante.
 //
 
-export const CASH_PAYMENT_METHODS = ['CASH', 'TRANSFER', 'YAPE_PLIN', 'CHECK', 'CREDIT'] as const
-export type CashPaymentMethod = (typeof CASH_PAYMENT_METHODS)[number]
+/** El enum `CashPaymentMethod` del backend. */
+export type CashPaymentMethod = OrderCashOnDelivery['acceptedMethods'][number]
+
+export const CASH_PAYMENT_METHODS: CashPaymentMethod[] = ['CASH', 'TRANSFER', 'YAPE_PLIN', 'CHECK', 'CREDIT']
 
 /** Los métodos que llevan referencia (n.º de operación, de cheque). */
 export const METHODS_WITH_REFERENCE: CashPaymentMethod[] = ['TRANSFER', 'YAPE_PLIN', 'CHECK']
@@ -24,16 +27,8 @@ export const HANDED_IN_METHODS: CashPaymentMethod[] = ['CASH', 'CHECK']
 
 // --- order terms ------------------------------------------------------------------------
 
-export interface OrderCashOnDelivery {
-  orderId: string
-  currency: string
-  amount: number
-  acceptedMethods: CashPaymentMethod[]
-  source: 'OFFICE' | 'INTEGRATION'
-  notes: string | null
-  version: number
-  updatedAt: string
-}
+/** El `CashOnDeliveryView` del backend, generado desde su contrato: lo que el pedido pide cobrar. */
+export type OrderCashOnDelivery = Schemas['CashOnDeliveryServiceCashOnDeliveryView']
 
 export interface OrderCashOnDeliveryRequest {
   currency: string

@@ -21,6 +21,8 @@ import com.ebim.tms.orders.application.TrackingLinkProperties;
 import com.ebim.tms.orders.application.TrackingWidgetLookupService;
 import com.ebim.tms.orders.application.TrackingWidgetProperties;
 import com.ebim.tms.orders.domain.CustomerTrackingStatus;
+import com.ebim.tms.orders.domain.TrackingTimeline.StepCode;
+import com.ebim.tms.orders.domain.TrackingTimeline.StepState;
 import com.ebim.tms.orders.domain.TrackingToken;
 import com.ebim.tms.shared.api.ApiExceptionHandler;
 import com.ebim.tms.shared.api.ApiExceptionResponder;
@@ -429,9 +431,10 @@ class PublicTrackingSecurityTest {
         OffsetDateTime at = OffsetDateTime.of(2026, 10, 22, 11, 32, 0, 0, ZoneOffset.ofHours(-5));
         return new PublicTrackingView("PLAPASA", "SO-2026-10045", "PED-778", "Tienda Norte",
                 CustomerTrackingStatus.DELIVERED,
-                List.of(new PublicTrackingView.Step("RECEIVED", "DONE", at.minusDays(1), null),
-                        new PublicTrackingView.Step("OUTCOME", "DONE", at, CustomerTrackingStatus.DELIVERED)),
-                new PublicTrackingView.ArrivalWindow(at.minusHours(1), at, "ESTIMATE"),
+                List.of(new PublicTrackingView.Step(StepCode.RECEIVED, StepState.DONE, at.minusDays(1), null),
+                        new PublicTrackingView.Step(StepCode.OUTCOME, StepState.DONE, at,
+                        CustomerTrackingStatus.DELIVERED)),
+                new PublicTrackingView.ArrivalWindow(at.minusHours(1), at, PublicTrackingView.ArrivalBasis.ESTIMATE),
                 "Transportes Andinos", "•••-123",
                 new PublicTrackingView.ProofOfDelivery("María L.", at),
                 "America/Guayaquil", at.plusDays(7), at, new PublicTrackingView.Survey(true, false, null));

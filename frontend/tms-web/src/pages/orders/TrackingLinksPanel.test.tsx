@@ -36,7 +36,7 @@ const TOKEN = "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcde";
 const ACTIVE: TrackingLinkView = {
   id: "link-1", state: "ACTIVE", createdAt: "2026-10-22T14:00:00Z", createdBy: "user-1",
   expiresAt: "2026-11-21T14:00:00Z", revokedAt: null, revokeReason: null, lastViewedAt: null,
-  viewCount: 0, version: 0,
+  viewCount: 0, version: 0, issuedFor: "OFFICE",
 };
 
 let links: TrackingLinkView[];

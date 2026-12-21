@@ -33,6 +33,10 @@ function row(overrides: Partial<SchedulingRow> = {}): SchedulingRow {
     requiresOverride: false, reasons: [], releaseDeadline: null, releaseDeadlineEndOfDay: false,
     routeResolution: "RESOLVED", routeCode: "R-1", routeName: "Ruta 1", routeCandidates: ["R-1"],
     locationFrequencyCode: null, routeFrequencyCode: null, activeHolds: 0, activeBlockingHolds: 0,
+    attempts: {
+      rescheduleCount: 0, lastReschedule: null, redeliveryOf: null, rootOrderId: null, redeliveryAttempt: null,
+      redeliveredBy: null,
+    },
     ...overrides,
   };
 }

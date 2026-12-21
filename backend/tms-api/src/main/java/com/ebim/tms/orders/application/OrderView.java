@@ -4,6 +4,7 @@ import com.ebim.tms.orders.domain.OrderPriority;
 import com.ebim.tms.orders.domain.OrderStatus;
 import com.ebim.tms.orders.domain.TotalsSource;
 import com.ebim.tms.orders.domain.TransportOrder;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import com.ebim.tms.shared.reference.MasterReference;
 import com.ebim.tms.shared.reference.OrderFulfillmentStatus;
 import com.ebim.tms.shared.reference.RouteReference;
@@ -13,6 +14,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The list-row view of a {@link TransportOrder}: origin/destination names and a line
@@ -21,23 +23,24 @@ import java.util.UUID;
  * {@link com.ebim.tms.masterdata.application.RouteDetailView}. See {@link OrderDetailView} for
  * the shape every other endpoint returns.
  */
+@DeclaredNullability
 public record OrderView(
         UUID id,
         String orderNumber,
-        String externalSource,
-        String externalReference,
+        @Nullable String externalSource,
+        @Nullable String externalReference,
         UUID originId,
-        String originCode,
-        String originName,
+        @Nullable String originCode,
+        @Nullable String originName,
         UUID destinationId,
-        String destinationCode,
-        String destinationName,
-        String customerName,
-        String customerReference,
+        @Nullable String destinationCode,
+        @Nullable String destinationName,
+        @Nullable String customerName,
+        @Nullable String customerReference,
         LocalDate serviceDate,
         OrderPriority priority,
-        LocalTime requestedWindowStart,
-        LocalTime requestedWindowEnd,
+        @Nullable LocalTime requestedWindowStart,
+        @Nullable LocalTime requestedWindowEnd,
         OrderStatus status,
         /**
          * What happened to the goods, which {@code status} deliberately does not say. An order is
@@ -46,13 +49,13 @@ public record OrderView(
          * enum with more values.
          */
         OrderFulfillmentStatus fulfillmentStatus,
-        String cancelReason,
+        @Nullable String cancelReason,
         BigDecimal totalWeightKg,
         BigDecimal totalVolumeM3,
         BigDecimal totalPallets,
-        BigDecimal declaredWeightKg,
-        BigDecimal declaredVolumeM3,
-        BigDecimal declaredPallets,
+        @Nullable BigDecimal declaredWeightKg,
+        @Nullable BigDecimal declaredVolumeM3,
+        @Nullable BigDecimal declaredPallets,
         TotalsSource totalsSource,
         int lineCount,
         long version,
@@ -81,26 +84,27 @@ public record OrderView(
          */
         RouteResolution.Status routeResolution,
         /** The resolved route; all three null unless {@code routeResolution} is RESOLVED. */
-        UUID routeId,
-        String routeCode,
-        String routeName,
+        @Nullable UUID routeId,
+        @Nullable String routeCode,
+        @Nullable String routeName,
         /** The resolved route's zone; null when the route did not resolve or has no zone. */
-        String zoneCode,
-        String zoneName,
+        @Nullable String zoneCode,
+        @Nullable String zoneName,
         // V94 (ADR-042): the order document type, null when the order named none.
-        UUID orderTypeId,
+        @Nullable UUID orderTypeId,
         // V95 (ADR-043): rescheduled how often, and the redelivery chain - never null.
         OrderAttempts attempts) {
 
     /** What the list shows of an order's geometry. {@code stacks} is null when no line was measured. */
+    @DeclaredNullability
     public record OrderGeometrySummary(
             BigDecimal planningVolumeM3,
             BigDecimal floorAreaM2,
-            BigDecimal maxStackHeightM,
-            BigDecimal maxUnitHeightM,
-            Integer stacks,
+            @Nullable BigDecimal maxStackHeightM,
+            @Nullable BigDecimal maxUnitHeightM,
+            @Nullable Integer stacks,
             int unmeasuredLines,
-            BigDecimal referenceHeightM) {
+            @Nullable BigDecimal referenceHeightM) {
     }
 
     /** The pre-V62 shape: a line count and no geometry figures beyond the order header. */

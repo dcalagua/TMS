@@ -8599,26 +8599,27 @@ export interface components {
         };
         BulkReleaseResult: {
             /** Format: int32 */
-            submitted?: number;
+            submitted: number;
             /** Format: int32 */
-            released?: number;
+            released: number;
             /** Format: int32 */
-            refused?: number;
-            results?: components["schemas"]["BulkReleaseResultItem"][];
+            refused: number;
+            results: components["schemas"]["BulkReleaseResultItem"][];
         };
         BulkReleaseResultItem: {
             /** Format: int32 */
-            index?: number;
+            index: number;
             /** Format: uuid */
-            orderId?: string;
-            orderNumber?: string;
-            released?: boolean;
-            status?: string;
-            /** @enum {string} */
-            eligibility?: "ELIGIBLE" | "WARNING" | "BLOCKED";
-            overrideRequired?: boolean;
-            reasons?: components["schemas"]["SchedulingReason"][];
-            message?: string;
+            orderId: string;
+            orderNumber: string | null;
+            released: boolean;
+            /** @enum {string|null} */
+            status: "NOT_READY" | "READY_FOR_PLANNING" | "PLANNED" | "IN_EXECUTION" | "DELIVERED" | "PARTIALLY_DELIVERED" | "DELIVERY_FAILED" | "CANCELLED" | null;
+            /** @enum {string|null} */
+            eligibility: "ELIGIBLE" | "WARNING" | "BLOCKED" | null;
+            overrideRequired: boolean;
+            reasons: components["schemas"]["SchedulingReason"][];
+            message: string | null;
         };
         CapacityDimension: {
             used?: number;
@@ -9078,16 +9079,17 @@ export interface components {
         };
         CashOnDeliveryServiceCashOnDeliveryView: {
             /** Format: uuid */
-            orderId?: string;
-            currency?: string;
-            amount?: number;
-            acceptedMethods?: ("CASH" | "TRANSFER" | "YAPE_PLIN" | "CHECK" | "CREDIT")[];
-            source?: string;
-            notes?: string;
+            orderId: string;
+            currency: string;
+            amount: number;
+            acceptedMethods: ("CASH" | "TRANSFER" | "YAPE_PLIN" | "CHECK" | "CREDIT")[];
+            /** @enum {string} */
+            source: "OFFICE" | "INTEGRATION";
+            notes: string | null;
             /** Format: int64 */
-            version?: number;
+            version: number;
             /** Format: date-time */
-            updatedAt?: string;
+            updatedAt: string;
         };
         CashOnDeliverySettingsServiceCashOnDeliverySettingsView: {
             collectOnFailedDelivery: boolean;
@@ -12153,9 +12155,9 @@ export interface components {
             requiresCarrier: boolean;
         };
         IssuedTrackingLinkView: {
-            link?: components["schemas"]["TrackingLinkView"];
-            token?: string;
-            path?: string;
+            link: components["schemas"]["TrackingLinkView"];
+            token: string;
+            path: string;
         };
         KpiCostView: {
             currency: string;
@@ -12758,36 +12760,37 @@ export interface components {
         };
         LogisticsDocumentPortDocument: {
             /** Format: uuid */
-            id?: string;
-            sourceSystem?: string;
-            documentType?: string;
-            documentNumber?: string;
+            id: string;
+            sourceSystem: string;
+            /** @enum {string} */
+            documentType: "INVOICE" | "DELIVERY_NOTE" | "REMISSION_GUIDE" | "GRE_REMITENTE" | "GRE_TRANSPORTISTA" | "OTHER";
+            documentNumber: string;
             /** Format: date */
-            issueDate?: string;
-            recipientName?: string;
-            amount?: number;
-            currency?: string;
-            externalStatus?: string;
+            issueDate: string | null;
+            recipientName: string | null;
+            amount: number | null;
+            currency: string | null;
+            externalStatus: string | null;
             /** Format: date-time */
-            receivedAt?: string;
-            issuerTaxId?: string;
-            recipientTaxId?: string;
-            fiscal?: components["schemas"]["LogisticsDocumentPortFiscal"];
-            recipients?: components["schemas"]["LogisticsDocumentPortRecipient"][];
+            receivedAt: string;
+            issuerTaxId: string | null;
+            recipientTaxId: string | null;
+            fiscal: components["schemas"]["LogisticsDocumentPortFiscal"];
+            recipients: components["schemas"]["LogisticsDocumentPortRecipient"][];
         };
         LogisticsDocumentPortFiscal: {
-            fiscalCountry?: string;
-            fiscalDocumentCode?: string;
-            authorizationNumber?: string;
+            fiscalCountry: string | null;
+            fiscalDocumentCode: string | null;
+            authorizationNumber: string | null;
             /** Format: date */
-            transportStartDate?: string;
+            transportStartDate: string | null;
             /** Format: date */
-            transportEndDate?: string;
-            carrierTaxId?: string;
-            carrierName?: string;
-            vehiclePlate?: string;
-            originAddress?: string;
-            transferReason?: string;
+            transportEndDate: string | null;
+            carrierTaxId: string | null;
+            carrierName: string | null;
+            vehiclePlate: string | null;
+            originAddress: string | null;
+            transferReason: string | null;
         };
         LogisticsDocumentPortFiscalIdentity: {
             fiscalCountry?: string;
@@ -12795,25 +12798,25 @@ export interface components {
             authorizationNumber?: string;
         };
         LogisticsDocumentPortItem: {
-            code?: string;
-            additionalCode?: string;
-            description?: string;
-            quantity?: number;
-            unit?: string;
+            code: string | null;
+            additionalCode: string | null;
+            description: string;
+            quantity: number | null;
+            unit: string | null;
         };
         LogisticsDocumentPortRecipient: {
-            taxId?: string;
-            name?: string;
-            destinationAddress?: string;
-            transferReason?: string;
-            destinationEstablishmentCode?: string;
-            route?: string;
-            relatedDocumentCode?: string;
-            relatedDocumentNumber?: string;
-            relatedDocumentAuthorizationNumber?: string;
+            taxId: string | null;
+            name: string | null;
+            destinationAddress: string | null;
+            transferReason: string | null;
+            destinationEstablishmentCode: string | null;
+            route: string | null;
+            relatedDocumentCode: string | null;
+            relatedDocumentNumber: string | null;
+            relatedDocumentAuthorizationNumber: string | null;
             /** Format: date */
-            relatedDocumentDate?: string;
-            items?: components["schemas"]["LogisticsDocumentPortItem"][];
+            relatedDocumentDate: string | null;
+            items: components["schemas"]["LogisticsDocumentPortItem"][];
         };
         LogisticsDocumentResultV1: {
             /** Format: uuid */
@@ -13004,31 +13007,31 @@ export interface components {
         };
         OrderAttempts: {
             /** Format: int32 */
-            rescheduleCount?: number;
-            lastReschedule?: components["schemas"]["OrderAttemptsRescheduleSummary"];
-            redeliveryOf?: components["schemas"]["OrderAttemptsOrderLink"];
+            rescheduleCount: number;
+            lastReschedule: components["schemas"]["OrderAttemptsRescheduleSummary"] | null;
+            redeliveryOf: components["schemas"]["OrderAttemptsOrderLink"] | null;
             /** Format: uuid */
-            rootOrderId?: string;
+            rootOrderId: string | null;
             /** Format: int32 */
-            redeliveryAttempt?: number;
-            redeliveredBy?: components["schemas"]["OrderAttemptsOrderLink"];
+            redeliveryAttempt: number | null;
+            redeliveredBy: components["schemas"]["OrderAttemptsOrderLink"] | null;
         };
         OrderAttemptsOrderLink: {
             /** Format: uuid */
-            id?: string;
-            orderNumber?: string;
+            id: string;
+            orderNumber: string;
             /** @enum {string} */
-            status?: "NOT_READY" | "READY_FOR_PLANNING" | "PLANNED" | "IN_EXECUTION" | "DELIVERED" | "PARTIALLY_DELIVERED" | "DELIVERY_FAILED" | "CANCELLED";
+            status: "NOT_READY" | "READY_FOR_PLANNING" | "PLANNED" | "IN_EXECUTION" | "DELIVERED" | "PARTIALLY_DELIVERED" | "DELIVERY_FAILED" | "CANCELLED";
         };
         OrderAttemptsRescheduleSummary: {
             /** Format: date */
-            fromServiceDate?: string;
+            fromServiceDate: string;
             /** Format: date */
-            toServiceDate?: string;
+            toServiceDate: string;
             /** @enum {string} */
-            reasonCode?: "CUSTOMER_REQUEST" | "CUSTOMER_ABSENT" | "NO_STOCK" | "ADDRESS_ISSUE" | "NO_CAPACITY" | "CREDIT_HOLD" | "WEATHER_OR_ROAD" | "OTHER";
+            reasonCode: "CUSTOMER_REQUEST" | "CUSTOMER_ABSENT" | "NO_STOCK" | "ADDRESS_ISSUE" | "NO_CAPACITY" | "CREDIT_HOLD" | "WEATHER_OR_ROAD" | "OTHER";
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
         };
         OrderBatchRequest: {
             orders: components["schemas"]["OrderUpsertRequest"][];
@@ -13051,27 +13054,28 @@ export interface components {
         };
         OrderBulkRescheduleServiceBulkRescheduleResult: {
             /** Format: int32 */
-            submitted?: number;
+            submitted: number;
             /** Format: int32 */
-            rescheduled?: number;
+            rescheduled: number;
             /** Format: int32 */
-            refused?: number;
-            results?: components["schemas"]["OrderBulkRescheduleServiceBulkRescheduleResultItem"][];
+            refused: number;
+            results: components["schemas"]["OrderBulkRescheduleServiceBulkRescheduleResultItem"][];
         };
         OrderBulkRescheduleServiceBulkRescheduleResultItem: {
             /** Format: int32 */
-            index?: number;
+            index: number;
             /** Format: uuid */
-            orderId?: string;
-            orderNumber?: string;
-            rescheduled?: boolean;
-            outcome?: string;
+            orderId: string;
+            orderNumber: string | null;
+            rescheduled: boolean;
+            /** @enum {string} */
+            outcome: "RESCHEDULED" | "REFUSED";
             /** Format: date */
-            fromServiceDate?: string;
+            fromServiceDate: string | null;
             /** Format: date */
-            serviceDate?: string;
-            releasedFromShipment?: string;
-            message?: string;
+            serviceDate: string | null;
+            releasedFromShipment: string | null;
+            message: string | null;
         };
         OrderConnectorEventView: {
             /** Format: uuid */
@@ -13237,106 +13241,106 @@ export interface components {
         };
         OrderDetailView: {
             /** Format: uuid */
-            id?: string;
-            orderNumber?: string;
-            externalSource?: string;
-            externalReference?: string;
+            id: string;
+            orderNumber: string;
+            externalSource: string | null;
+            externalReference: string | null;
             /** Format: uuid */
-            originId?: string;
-            originCode?: string;
-            originName?: string;
+            originId: string;
+            originCode: string | null;
+            originName: string | null;
             /** Format: uuid */
-            destinationId?: string;
-            destinationCode?: string;
-            destinationName?: string;
-            customerName?: string;
-            customerReference?: string;
+            destinationId: string;
+            destinationCode: string | null;
+            destinationName: string | null;
+            customerName: string | null;
+            customerReference: string | null;
             /** Format: date */
-            serviceDate?: string;
+            serviceDate: string;
             /** @enum {string} */
-            priority?: "LOW" | "NORMAL" | "HIGH" | "URGENT";
-            requestedWindowStart?: string;
-            requestedWindowEnd?: string;
+            priority: "LOW" | "NORMAL" | "HIGH" | "URGENT";
+            requestedWindowStart: string | null;
+            requestedWindowEnd: string | null;
             /** @enum {string} */
-            status?: "NOT_READY" | "READY_FOR_PLANNING" | "PLANNED" | "IN_EXECUTION" | "DELIVERED" | "PARTIALLY_DELIVERED" | "DELIVERY_FAILED" | "CANCELLED";
+            status: "NOT_READY" | "READY_FOR_PLANNING" | "PLANNED" | "IN_EXECUTION" | "DELIVERED" | "PARTIALLY_DELIVERED" | "DELIVERY_FAILED" | "CANCELLED";
             /** @enum {string} */
-            fulfillmentStatus?: "PENDING" | "DELIVERED" | "PARTIALLY_DELIVERED" | "REJECTED" | "FAILED" | "NOT_ATTEMPTED";
-            cancelReason?: string;
-            totalWeightKg?: number;
-            totalVolumeM3?: number;
-            totalPallets?: number;
-            declaredWeightKg?: number;
-            declaredVolumeM3?: number;
-            declaredPallets?: number;
+            fulfillmentStatus: "PENDING" | "DELIVERED" | "PARTIALLY_DELIVERED" | "REJECTED" | "FAILED" | "NOT_ATTEMPTED";
+            cancelReason: string | null;
+            totalWeightKg: number;
+            totalVolumeM3: number;
+            totalPallets: number;
+            declaredWeightKg: number | null;
+            declaredVolumeM3: number | null;
+            declaredPallets: number | null;
             /** @enum {string} */
-            totalsSource?: "CALCULATED" | "DECLARED";
-            lines?: components["schemas"]["OrderDetailViewOrderLineView"][];
+            totalsSource: "CALCULATED" | "DECLARED";
+            lines: components["schemas"]["OrderDetailViewOrderLineView"][];
             /** Format: int64 */
-            version?: number;
+            version: number;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: date-time */
-            updatedAt?: string;
-            allocatedWeightKg?: number;
-            allocatedVolumeM3?: number;
-            allocatedPallets?: number;
-            pendingWeightKg?: number;
-            pendingVolumeM3?: number;
-            pendingPallets?: number;
-            geometry?: components["schemas"]["OrderDetailViewOrderGeometryView"];
+            updatedAt: string;
+            allocatedWeightKg: number;
+            allocatedVolumeM3: number;
+            allocatedPallets: number;
+            pendingWeightKg: number;
+            pendingVolumeM3: number;
+            pendingPallets: number;
+            geometry: components["schemas"]["OrderDetailViewOrderGeometryView"];
             /** Format: uuid */
-            orderTypeId?: string;
-            attempts?: components["schemas"]["OrderAttempts"];
+            orderTypeId: string | null;
+            attempts: components["schemas"]["OrderAttempts"];
         };
         OrderDetailViewOrderGeometryView: {
-            planningVolumeM3?: number;
-            floorAreaM2?: number;
-            maxStackHeightM?: number;
-            maxUnitHeightM?: number;
+            planningVolumeM3: number;
+            floorAreaM2: number;
+            maxStackHeightM: number | null;
+            maxUnitHeightM: number | null;
             /** Format: int32 */
-            stacks?: number;
+            stacks: number;
             /** Format: int32 */
-            unmeasuredLines?: number;
-            referenceHeightM?: number;
-            allocatedFloorAreaM2?: number;
-            pendingFloorAreaM2?: number;
+            unmeasuredLines: number;
+            referenceHeightM: number | null;
+            allocatedFloorAreaM2: number;
+            pendingFloorAreaM2: number;
         };
         OrderDetailViewOrderLineView: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** Format: int32 */
-            lineNumber?: number;
-            materialCode?: string;
-            materialDescription?: string;
-            quantity?: number;
-            uom?: string;
-            unitWeightKg?: number;
-            unitVolumeM3?: number;
-            lineWeightKg?: number;
-            lineVolumeM3?: number;
-            palletQuantity?: number;
-            lengthM?: number;
-            widthM?: number;
-            heightM?: number;
-            /** @enum {string} */
-            stackMode?: "NONE" | "STACKABLE" | "NESTABLE";
+            lineNumber: number;
+            materialCode: string;
+            materialDescription: string;
+            quantity: number;
+            uom: string;
+            unitWeightKg: number | null;
+            unitVolumeM3: number | null;
+            lineWeightKg: number | null;
+            lineVolumeM3: number | null;
+            palletQuantity: number | null;
+            lengthM: number | null;
+            widthM: number | null;
+            heightM: number | null;
+            /** @enum {string|null} */
+            stackMode: "NONE" | "STACKABLE" | "NESTABLE" | null;
             /** Format: int32 */
-            stackMaxQuantity?: number;
-            nestIncrementM?: number;
-            maxTopLoadKg?: number;
-            orientationLocked?: boolean;
-            /** @enum {string} */
-            physicalSource?: "PROFILE" | "ORDER_LINE";
+            stackMaxQuantity: number | null;
+            nestIncrementM: number | null;
+            maxTopLoadKg: number | null;
+            orientationLocked: boolean | null;
+            /** @enum {string|null} */
+            physicalSource: "PROFILE" | "ORDER_LINE" | null;
             /** Format: int64 */
-            materialProfileVersion?: number;
-            /** @enum {string} */
-            geometryStatus?: "MEASURED" | "UNMEASURED" | "DOES_NOT_FIT";
-            geometryReason?: string;
+            materialProfileVersion: number | null;
+            /** @enum {string|null} */
+            geometryStatus: "MEASURED" | "UNMEASURED" | "DOES_NOT_FIT" | null;
+            geometryReason: string | null;
             /** Format: int32 */
-            stacks?: number;
-            stackHeightM?: number;
-            effectiveVolumeM3?: number;
-            floorAreaM2?: number;
+            stacks: number | null;
+            stackHeightM: number | null;
+            effectiveVolumeM3: number | null;
+            floorAreaM2: number | null;
         };
         OrderDraftView: {
             /** Format: int32 */
@@ -13395,88 +13399,88 @@ export interface components {
         };
         OrderHoldView: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** Format: uuid */
-            orderId?: string;
+            orderId: string;
             /** @enum {string} */
-            holdType?: "COMMERCIAL" | "INVENTORY" | "ADDRESS" | "CUSTOMER" | "TRANSPORT" | "INTEGRATION" | "MANUAL" | "OTHER";
-            reasonCode?: string;
-            reason?: string;
+            holdType: "COMMERCIAL" | "INVENTORY" | "ADDRESS" | "CUSTOMER" | "TRANSPORT" | "INTEGRATION" | "MANUAL" | "OTHER";
+            reasonCode: string | null;
+            reason: string;
             /** @enum {string} */
-            source?: "OPERATOR" | "INTEGRATION";
-            blocking?: boolean;
-            active?: boolean;
+            source: "OPERATOR" | "INTEGRATION";
+            blocking: boolean;
+            active: boolean;
             /** Format: uuid */
-            createdBy?: string;
+            createdBy: string | null;
             /** Format: uuid */
-            createdByClient?: string;
+            createdByClient: string | null;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: date-time */
-            releasedAt?: string;
+            releasedAt: string | null;
             /** Format: uuid */
-            releasedBy?: string;
+            releasedBy: string | null;
             /** Format: uuid */
-            releasedByClient?: string;
-            releaseReason?: string;
+            releasedByClient: string | null;
+            releaseReason: string | null;
             /** Format: int64 */
-            version?: number;
+            version: number;
         };
         OrderImportReport: {
-            dryRun?: boolean;
-            applied?: boolean;
+            dryRun: boolean;
+            applied: boolean;
             /** Format: uuid */
-            batchId?: string;
-            fileName?: string;
+            batchId: string | null;
+            fileName: string | null;
             /** @enum {string} */
-            format?: "XLSX" | "CSV";
-            externalSource?: string;
+            format: "XLSX" | "CSV";
+            externalSource: string;
             /** Format: int32 */
-            rowCount?: number;
+            rowCount: number;
             /** Format: int32 */
-            orderCount?: number;
+            orderCount: number;
             /** Format: int32 */
-            createdCount?: number;
+            createdCount: number;
             /** Format: int32 */
-            skippedCount?: number;
+            skippedCount: number;
             /** Format: int32 */
-            rejectedCount?: number;
+            rejectedCount: number;
             /** Format: int32 */
-            issueCount?: number;
-            issuesTruncated?: boolean;
-            orders?: components["schemas"]["OrderImportReportOrderPreview"][];
-            issues?: components["schemas"]["OrderImportReportIssue"][];
+            issueCount: number;
+            issuesTruncated: boolean;
+            orders: components["schemas"]["OrderImportReportOrderPreview"][];
+            issues: components["schemas"]["OrderImportReportIssue"][];
         };
         OrderImportReportIssue: {
             /** Format: int32 */
-            rowNumber?: number;
-            column?: string;
-            externalReference?: string;
-            message?: string;
+            rowNumber: number;
+            column: string | null;
+            externalReference: string | null;
+            message: string;
         };
         OrderImportReportOrderPreview: {
-            externalReference?: string;
+            externalReference: string;
             /** @enum {string} */
-            outcome?: "CREATE" | "SKIPPED_DUPLICATE" | "REJECTED";
+            outcome: "CREATE" | "SKIPPED_DUPLICATE" | "REJECTED";
             /** Format: int32 */
-            firstRowNumber?: number;
-            originCode?: string;
-            originName?: string;
-            destinationCode?: string;
-            destinationName?: string;
-            customerName?: string;
+            firstRowNumber: number;
+            originCode: string | null;
+            originName: string | null;
+            destinationCode: string | null;
+            destinationName: string | null;
+            customerName: string | null;
             /** Format: date */
-            serviceDate?: string;
+            serviceDate: string | null;
             /** @enum {string} */
-            priority?: "LOW" | "NORMAL" | "HIGH" | "URGENT";
+            priority: "LOW" | "NORMAL" | "HIGH" | "URGENT";
             /** Format: int32 */
-            lineCount?: number;
-            totalWeightKg?: number;
-            totalVolumeM3?: number;
-            totalPallets?: number;
+            lineCount: number;
+            totalWeightKg: number;
+            totalVolumeM3: number;
+            totalPallets: number;
             /** @enum {string} */
-            totalsSource?: "CALCULATED" | "DECLARED";
-            orderNumber?: string;
+            totalsSource: "CALCULATED" | "DECLARED";
+            orderNumber: string | null;
         };
         OrderIntakeRequest: {
             text: string;
@@ -13499,46 +13503,46 @@ export interface components {
             generatedAt?: string;
         };
         OrderRedeliveryServiceCashBalance: {
-            currency?: string;
-            terms?: number;
-            covered?: number;
-            balance?: number;
+            currency: string;
+            terms: number;
+            covered: number;
+            balance: number;
         };
         OrderRedeliveryServicePendingLine: {
             /** Format: uuid */
-            lineId?: string;
+            lineId: string;
             /** Format: int32 */
-            lineNumber?: number;
-            materialCode?: string;
-            materialDescription?: string;
-            uom?: string;
-            ordered?: number;
-            delivered?: number;
-            pending?: number;
+            lineNumber: number;
+            materialCode: string;
+            materialDescription: string;
+            uom: string;
+            ordered: number;
+            delivered: number;
+            pending: number;
         };
         OrderRedeliveryServiceRedeliveryModeView: {
             /** @enum {string} */
-            redeliveryMode?: "REOPEN" | "REDELIVERY_ORDER";
+            redeliveryMode: "REOPEN" | "REDELIVERY_ORDER";
         };
         OrderRedeliveryServiceRedeliveryPreview: {
             /** Format: uuid */
-            orderId?: string;
-            orderNumber?: string;
+            orderId: string;
+            orderNumber: string;
             /** @enum {string} */
-            status?: "NOT_READY" | "READY_FOR_PLANNING" | "PLANNED" | "IN_EXECUTION" | "DELIVERED" | "PARTIALLY_DELIVERED" | "DELIVERY_FAILED" | "CANCELLED";
-            nextOrderNumber?: string;
+            status: "NOT_READY" | "READY_FOR_PLANNING" | "PLANNED" | "IN_EXECUTION" | "DELIVERED" | "PARTIALLY_DELIVERED" | "DELIVERY_FAILED" | "CANCELLED";
+            nextOrderNumber: string;
             /** Format: int32 */
-            attempt?: number;
-            allowed?: boolean;
-            refusal?: string;
+            attempt: number;
+            allowed: boolean;
+            refusal: string | null;
             /** @enum {string} */
-            linesSource?: "DELIVERY_LINES" | "FULL_ORDER" | "NONE";
-            lines?: components["schemas"]["OrderRedeliveryServicePendingLine"][];
-            cashOnDelivery?: components["schemas"]["OrderRedeliveryServiceCashBalance"];
+            linesSource: "DELIVERY_LINES" | "FULL_ORDER" | "NONE";
+            lines: components["schemas"]["OrderRedeliveryServicePendingLine"][];
+            cashOnDelivery: components["schemas"]["OrderRedeliveryServiceCashBalance"] | null;
             /** Format: uuid */
-            originId?: string;
-            originCode?: string;
-            originName?: string;
+            originId: string;
+            originCode: string | null;
+            originName: string | null;
         };
         OrderRedeliverySettingsServiceOrderRedeliverySettingsView: {
             /** @enum {string} */
@@ -13588,20 +13592,21 @@ export interface components {
         };
         OrderRescheduleServiceOrderRescheduleView: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** Format: date */
-            fromServiceDate?: string;
+            fromServiceDate: string;
             /** Format: date */
-            toServiceDate?: string;
-            reasonCode?: string;
-            note?: string;
+            toServiceDate: string;
+            /** @enum {string} */
+            reasonCode: "CUSTOMER_REQUEST" | "CUSTOMER_ABSENT" | "NO_STOCK" | "ADDRESS_ISSUE" | "NO_CAPACITY" | "CREDIT_HOLD" | "WEATHER_OR_ROAD" | "OTHER";
+            note: string | null;
             /** Format: uuid */
-            releasedTripId?: string;
-            releasedShipmentNumber?: string;
+            releasedTripId: string | null;
+            releasedShipmentNumber: string | null;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: uuid */
-            createdBy?: string;
+            createdBy: string | null;
         };
         OrderSourceView: {
             /** Format: uuid */
@@ -13617,11 +13622,11 @@ export interface components {
             lastReceivedAt: string;
         };
         OrderStatusCountsView: {
-            counts?: {
+            counts: {
                 [key: string]: number;
             };
             /** Format: int64 */
-            total?: number;
+            total: number;
         };
         OrderStatusV1: {
             orderNumber?: string;
@@ -13728,76 +13733,76 @@ export interface components {
         };
         OrderView: {
             /** Format: uuid */
-            id?: string;
-            orderNumber?: string;
-            externalSource?: string;
-            externalReference?: string;
+            id: string;
+            orderNumber: string;
+            externalSource: string | null;
+            externalReference: string | null;
             /** Format: uuid */
-            originId?: string;
-            originCode?: string;
-            originName?: string;
+            originId: string;
+            originCode: string | null;
+            originName: string | null;
             /** Format: uuid */
-            destinationId?: string;
-            destinationCode?: string;
-            destinationName?: string;
-            customerName?: string;
-            customerReference?: string;
+            destinationId: string;
+            destinationCode: string | null;
+            destinationName: string | null;
+            customerName: string | null;
+            customerReference: string | null;
             /** Format: date */
-            serviceDate?: string;
+            serviceDate: string;
             /** @enum {string} */
-            priority?: "LOW" | "NORMAL" | "HIGH" | "URGENT";
-            requestedWindowStart?: string;
-            requestedWindowEnd?: string;
+            priority: "LOW" | "NORMAL" | "HIGH" | "URGENT";
+            requestedWindowStart: string | null;
+            requestedWindowEnd: string | null;
             /** @enum {string} */
-            status?: "NOT_READY" | "READY_FOR_PLANNING" | "PLANNED" | "IN_EXECUTION" | "DELIVERED" | "PARTIALLY_DELIVERED" | "DELIVERY_FAILED" | "CANCELLED";
+            status: "NOT_READY" | "READY_FOR_PLANNING" | "PLANNED" | "IN_EXECUTION" | "DELIVERED" | "PARTIALLY_DELIVERED" | "DELIVERY_FAILED" | "CANCELLED";
             /** @enum {string} */
-            fulfillmentStatus?: "PENDING" | "DELIVERED" | "PARTIALLY_DELIVERED" | "REJECTED" | "FAILED" | "NOT_ATTEMPTED";
-            cancelReason?: string;
-            totalWeightKg?: number;
-            totalVolumeM3?: number;
-            totalPallets?: number;
-            declaredWeightKg?: number;
-            declaredVolumeM3?: number;
-            declaredPallets?: number;
+            fulfillmentStatus: "PENDING" | "DELIVERED" | "PARTIALLY_DELIVERED" | "REJECTED" | "FAILED" | "NOT_ATTEMPTED";
+            cancelReason: string | null;
+            totalWeightKg: number;
+            totalVolumeM3: number;
+            totalPallets: number;
+            declaredWeightKg: number | null;
+            declaredVolumeM3: number | null;
+            declaredPallets: number | null;
             /** @enum {string} */
-            totalsSource?: "CALCULATED" | "DECLARED";
+            totalsSource: "CALCULATED" | "DECLARED";
             /** Format: int32 */
-            lineCount?: number;
+            lineCount: number;
             /** Format: int64 */
-            version?: number;
+            version: number;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: date-time */
-            updatedAt?: string;
-            allocatedWeightKg?: number;
-            allocatedVolumeM3?: number;
-            allocatedPallets?: number;
-            pendingWeightKg?: number;
-            pendingVolumeM3?: number;
-            pendingPallets?: number;
-            geometry?: components["schemas"]["OrderViewOrderGeometrySummary"];
+            updatedAt: string;
+            allocatedWeightKg: number;
+            allocatedVolumeM3: number;
+            allocatedPallets: number;
+            pendingWeightKg: number;
+            pendingVolumeM3: number;
+            pendingPallets: number;
+            geometry: components["schemas"]["OrderViewOrderGeometrySummary"];
             /** @enum {string} */
-            routeResolution?: "RESOLVED" | "NOT_FOUND" | "AMBIGUOUS" | "NOT_CONFIGURED";
+            routeResolution: "RESOLVED" | "NOT_FOUND" | "AMBIGUOUS" | "NOT_CONFIGURED";
             /** Format: uuid */
-            routeId?: string;
-            routeCode?: string;
-            routeName?: string;
-            zoneCode?: string;
-            zoneName?: string;
+            routeId: string | null;
+            routeCode: string | null;
+            routeName: string | null;
+            zoneCode: string | null;
+            zoneName: string | null;
             /** Format: uuid */
-            orderTypeId?: string;
-            attempts?: components["schemas"]["OrderAttempts"];
+            orderTypeId: string | null;
+            attempts: components["schemas"]["OrderAttempts"];
         };
         OrderViewOrderGeometrySummary: {
-            planningVolumeM3?: number;
-            floorAreaM2?: number;
-            maxStackHeightM?: number;
-            maxUnitHeightM?: number;
+            planningVolumeM3: number;
+            floorAreaM2: number;
+            maxStackHeightM: number | null;
+            maxUnitHeightM: number | null;
             /** Format: int32 */
-            stacks?: number;
+            stacks: number | null;
             /** Format: int32 */
-            unmeasuredLines?: number;
-            referenceHeightM?: number;
+            unmeasuredLines: number;
+            referenceHeightM: number | null;
         };
         OrganizationView: {
             /** Format: uuid */
@@ -15135,56 +15140,59 @@ export interface components {
         };
         PublicSurveyView: {
             /** Format: int32 */
-            rating?: number;
-            comment?: string;
+            rating: number;
+            comment: string | null;
             /** Format: date-time */
-            submittedAt?: string;
-            alreadySubmitted?: boolean;
+            submittedAt: string;
+            alreadySubmitted: boolean;
         };
         PublicTrackingView: {
-            companyName?: string;
-            orderNumber?: string;
-            reference?: string;
-            destinationName?: string;
+            companyName: string;
+            orderNumber: string;
+            reference: string | null;
+            destinationName: string | null;
             /** @enum {string} */
-            status?: "RECEIVED" | "PLANNED" | "IN_TRANSIT" | "ARRIVED" | "DELIVERED" | "PARTIALLY_DELIVERED" | "REJECTED" | "NOT_DELIVERED" | "CANCELLED";
-            timeline?: components["schemas"]["PublicTrackingViewStep"][];
-            arrivalWindow?: components["schemas"]["PublicTrackingViewArrivalWindow"];
-            carrierName?: string;
-            vehiclePlate?: string;
-            proofOfDelivery?: components["schemas"]["PublicTrackingViewProofOfDelivery"];
-            timeZone?: string;
+            status: "RECEIVED" | "PLANNED" | "IN_TRANSIT" | "ARRIVED" | "DELIVERED" | "PARTIALLY_DELIVERED" | "REJECTED" | "NOT_DELIVERED" | "CANCELLED";
+            timeline: components["schemas"]["PublicTrackingViewStep"][];
+            arrivalWindow: components["schemas"]["PublicTrackingViewArrivalWindow"] | null;
+            carrierName: string | null;
+            vehiclePlate: string | null;
+            proofOfDelivery: components["schemas"]["PublicTrackingViewProofOfDelivery"] | null;
+            timeZone: string;
             /** Format: date-time */
-            expiresAt?: string;
+            expiresAt: string;
             /** Format: date-time */
-            generatedAt?: string;
-            survey?: components["schemas"]["PublicTrackingViewSurvey"];
+            generatedAt: string;
+            survey: components["schemas"]["PublicTrackingViewSurvey"];
         };
         PublicTrackingViewArrivalWindow: {
             /** Format: date-time */
-            from?: string;
+            from: string;
             /** Format: date-time */
-            to?: string;
-            basis?: string;
+            to: string;
+            /** @enum {string} */
+            basis: "ESTIMATE" | "SERVICE_WINDOW";
         };
         PublicTrackingViewProofOfDelivery: {
-            receiverName?: string;
+            receiverName: string | null;
             /** Format: date-time */
-            deliveredAt?: string;
+            deliveredAt: string;
         };
         PublicTrackingViewStep: {
-            code?: string;
-            state?: string;
-            /** Format: date-time */
-            at?: string;
             /** @enum {string} */
-            outcome?: "RECEIVED" | "PLANNED" | "IN_TRANSIT" | "ARRIVED" | "DELIVERED" | "PARTIALLY_DELIVERED" | "REJECTED" | "NOT_DELIVERED" | "CANCELLED";
+            code: "RECEIVED" | "PLANNED" | "IN_TRANSIT" | "ARRIVED" | "OUTCOME";
+            /** @enum {string} */
+            state: "DONE" | "PENDING";
+            /** Format: date-time */
+            at: string | null;
+            /** @enum {string|null} */
+            outcome: "RECEIVED" | "PLANNED" | "IN_TRANSIT" | "ARRIVED" | "DELIVERED" | "PARTIALLY_DELIVERED" | "REJECTED" | "NOT_DELIVERED" | "CANCELLED" | null;
         };
         PublicTrackingViewSurvey: {
-            available?: boolean;
-            submitted?: boolean;
+            available: boolean;
+            submitted: boolean;
             /** Format: int32 */
-            rating?: number;
+            rating: number | null;
         };
         PublicWidgetLookupRequest: {
             orderNumber?: string;
@@ -15192,9 +15200,9 @@ export interface components {
             embedOrigin?: string;
         };
         PublicWidgetLookupView: {
-            trackingToken?: string;
-            trackingPath?: string;
-            tracking?: components["schemas"]["PublicTrackingView"];
+            trackingToken: string;
+            trackingPath: string;
+            tracking: components["schemas"]["PublicTrackingView"];
         };
         PushDeviceServicePushDeviceView: {
             /** Format: uuid */
@@ -15514,86 +15522,86 @@ export interface components {
         };
         SchedulingReason: {
             /** @enum {string} */
-            code?: "MISSING_ORIGIN" | "MISSING_DESTINATION" | "MISSING_CAPACITY" | "ROUTE_NOT_FOUND" | "ROUTE_AMBIGUOUS" | "ACTIVE_BLOCKING_HOLD" | "CUTOFF_MISSED" | "FREQUENCY_OVERRIDE" | "ROUTE_NOT_CONFIGURED";
+            code: "MISSING_ORIGIN" | "MISSING_DESTINATION" | "MISSING_CAPACITY" | "ROUTE_NOT_FOUND" | "ROUTE_AMBIGUOUS" | "ACTIVE_BLOCKING_HOLD" | "CUTOFF_MISSED" | "FREQUENCY_OVERRIDE" | "ROUTE_NOT_CONFIGURED";
             /** @enum {string} */
-            severity?: "ELIGIBLE" | "WARNING" | "BLOCKED";
-            requiresOverride?: boolean;
-            detail?: string;
+            severity: "ELIGIBLE" | "WARNING" | "BLOCKED";
+            requiresOverride: boolean;
+            detail: string;
         };
         SchedulingRowView: {
             /** Format: uuid */
-            orderId?: string;
-            orderNumber?: string;
-            externalReference?: string;
-            customerName?: string;
-            customerReference?: string;
+            orderId: string;
+            orderNumber: string;
+            externalReference: string | null;
+            customerName: string | null;
+            customerReference: string | null;
             /** Format: uuid */
-            originId?: string;
-            originCode?: string;
-            originName?: string;
+            originId: string;
+            originCode: string | null;
+            originName: string | null;
             /** Format: uuid */
-            destinationId?: string;
-            destinationCode?: string;
-            destinationName?: string;
+            destinationId: string;
+            destinationCode: string | null;
+            destinationName: string | null;
             /** Format: date */
-            scheduledDispatchDate?: string;
+            scheduledDispatchDate: string;
             /** @enum {string} */
-            priority?: "LOW" | "NORMAL" | "HIGH" | "URGENT";
+            priority: "LOW" | "NORMAL" | "HIGH" | "URGENT";
             /** @enum {string} */
-            status?: "NOT_READY" | "READY_FOR_PLANNING" | "PLANNED" | "IN_EXECUTION" | "DELIVERED" | "PARTIALLY_DELIVERED" | "DELIVERY_FAILED" | "CANCELLED";
-            totalWeightKg?: number;
-            totalVolumeM3?: number;
-            totalPallets?: number;
+            status: "NOT_READY" | "READY_FOR_PLANNING" | "PLANNED" | "IN_EXECUTION" | "DELIVERED" | "PARTIALLY_DELIVERED" | "DELIVERY_FAILED" | "CANCELLED";
+            totalWeightKg: number;
+            totalVolumeM3: number;
+            totalPallets: number;
             /** Format: int64 */
-            version?: number;
+            version: number;
             /** @enum {string} */
-            eligibility?: "ELIGIBLE" | "WARNING" | "BLOCKED";
-            requiresOverride?: boolean;
-            reasons?: components["schemas"]["SchedulingReason"][];
+            eligibility: "ELIGIBLE" | "WARNING" | "BLOCKED";
+            requiresOverride: boolean;
+            reasons: components["schemas"]["SchedulingReason"][];
             /** Format: date-time */
-            releaseDeadline?: string;
-            releaseDeadlineEndOfDay?: boolean;
+            releaseDeadline: string | null;
+            releaseDeadlineEndOfDay: boolean;
             /** @enum {string} */
-            routeResolution?: "RESOLVED" | "NOT_FOUND" | "AMBIGUOUS" | "NOT_CONFIGURED";
-            routeCode?: string;
-            routeName?: string;
-            routeCandidates?: string[];
-            locationFrequencyCode?: string;
-            routeFrequencyCode?: string;
+            routeResolution: "RESOLVED" | "NOT_FOUND" | "AMBIGUOUS" | "NOT_CONFIGURED";
+            routeCode: string | null;
+            routeName: string | null;
+            routeCandidates: string[];
+            locationFrequencyCode: string | null;
+            routeFrequencyCode: string | null;
             /** Format: int64 */
-            activeHolds?: number;
+            activeHolds: number;
             /** Format: int64 */
-            activeBlockingHolds?: number;
-            attempts?: components["schemas"]["OrderAttempts"];
+            activeBlockingHolds: number;
+            attempts: components["schemas"]["OrderAttempts"];
         };
         SchedulingSummaryView: {
-            totals?: components["schemas"]["SchedulingSummaryViewCounts"];
-            groups?: components["schemas"]["SchedulingSummaryViewGroup"][];
+            totals: components["schemas"]["SchedulingSummaryViewCounts"];
+            groups: components["schemas"]["SchedulingSummaryViewGroup"][];
         };
         SchedulingSummaryViewCounts: {
             /** Format: int64 */
-            total?: number;
+            total: number;
             /** Format: int64 */
-            eligible?: number;
+            eligible: number;
             /** Format: int64 */
-            warning?: number;
+            warning: number;
             /** Format: int64 */
-            blocked?: number;
+            blocked: number;
             /** Format: int64 */
-            withHolds?: number;
+            withHolds: number;
             /** Format: int64 */
-            released?: number;
+            released: number;
         };
         SchedulingSummaryViewGroup: {
             /** Format: uuid */
-            originId?: string;
-            originCode?: string;
-            originName?: string;
-            routeCode?: string;
-            routeName?: string;
+            originId: string;
+            originCode: string | null;
+            originName: string | null;
+            routeCode: string | null;
+            routeName: string | null;
             /** Format: date */
-            scheduledDispatchDate?: string;
-            counts?: components["schemas"]["SchedulingSummaryViewCounts"];
+            scheduledDispatchDate: string;
+            counts: components["schemas"]["SchedulingSummaryViewCounts"];
         };
         SequenceApplyRequest: {
             destinationIds: string[];
@@ -16310,24 +16318,26 @@ export interface components {
         };
         TrackingLinkView: {
             /** Format: uuid */
-            id?: string;
-            state?: string;
+            id: string;
+            /** @enum {string} */
+            state: "ACTIVE" | "EXPIRED" | "REVOKED";
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: uuid */
-            createdBy?: string;
+            createdBy: string | null;
             /** Format: date-time */
-            expiresAt?: string;
+            expiresAt: string;
             /** Format: date-time */
-            revokedAt?: string;
-            revokeReason?: string;
+            revokedAt: string | null;
+            revokeReason: string | null;
             /** Format: date-time */
-            lastViewedAt?: string;
+            lastViewedAt: string | null;
             /** Format: int64 */
-            viewCount?: number;
+            viewCount: number;
             /** Format: int64 */
-            version?: number;
-            issuedFor?: string;
+            version: number;
+            /** @enum {string} */
+            issuedFor: "OFFICE" | "CUSTOMER_NOTIFICATION" | "WIDGET";
         };
         TrackingPositionReport: {
             shipmentNumber: string;
@@ -16498,8 +16508,8 @@ export interface components {
         };
         TripDocumentQueryServiceOrderDocuments: {
             /** Format: uuid */
-            orderId?: string;
-            documents?: components["schemas"]["LogisticsDocumentPortDocument"][];
+            orderId: string;
+            documents: components["schemas"]["LogisticsDocumentPortDocument"][];
         };
         TripDriverAppControllerReviewRequest: {
             note?: string;

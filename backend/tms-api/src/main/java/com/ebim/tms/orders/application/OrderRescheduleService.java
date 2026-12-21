@@ -4,6 +4,7 @@ import com.ebim.tms.orders.application.port.OrderRescheduleStorePort;
 import com.ebim.tms.orders.application.port.TransportOrderStorePort;
 import com.ebim.tms.orders.domain.OrderReschedule;
 import com.ebim.tms.orders.domain.OrderStatus;
+import com.ebim.tms.orders.domain.RescheduleReason;
 import com.ebim.tms.orders.domain.TransportOrder;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
@@ -11,6 +12,7 @@ import com.ebim.tms.shared.audit.AuditAction;
 import com.ebim.tms.shared.audit.AuditActorProvider;
 import com.ebim.tms.shared.audit.AuditAggregateType;
 import com.ebim.tms.shared.audit.AuditRecorder;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import com.ebim.tms.shared.reference.OrderTripReleasePort;
 import com.ebim.tms.shared.reference.OrderTripReleasePort.TripRelease;
 import com.ebim.tms.shared.security.CompanyScope;
@@ -21,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
@@ -70,13 +73,14 @@ public class OrderRescheduleService {
     }
 
     /** One row of the history, newest first in {@link #history}. */
+    @DeclaredNullability
     public record OrderRescheduleView(UUID id, LocalDate fromServiceDate, LocalDate toServiceDate,
-            String reasonCode, String note, UUID releasedTripId, String releasedShipmentNumber,
-            OffsetDateTime createdAt, UUID createdBy) {
+            RescheduleReason reasonCode, @Nullable String note, @Nullable UUID releasedTripId,
+            @Nullable String releasedShipmentNumber, OffsetDateTime createdAt, @Nullable UUID createdBy) {
 
         static OrderRescheduleView from(OrderReschedule row) {
             return new OrderRescheduleView(row.id(), row.fromServiceDate(), row.toServiceDate(),
-                    row.reasonCode().name(), row.note(), row.releasedTripId(), row.releasedShipmentNumber(),
+                    row.reasonCode(), row.note(), row.releasedTripId(), row.releasedShipmentNumber(),
                     row.createdAt(), row.createdBy());
         }
     }

@@ -2,8 +2,8 @@
 
 > **Status (2026-12-21).** Phase 1 of EBIM guideline **F-02** ("types are generated, never written by hand"),
 > decided in [ADR-049](../architecture/ADR-049-frontend-types-generated-from-openapi.md). Done: the contract
-> corrected in the backend, versioned, the generation, both CI checks and **four slices**: all the responses of
-> fleet, master data, configuration, administration and the read-only reports. Pending: the rest of the
+> corrected in the backend, versioned, the generation, both CI checks and **five slices**: all the responses of
+> fleet, master data, configuration, administration, the read-only reports and orders. Pending: the rest of the
 > hand-written types (section 5).
 
 ## 1. The pipeline
@@ -108,7 +108,9 @@ Per record:
 7. Giving a `String` an enum in the backend: search for the comparisons with a literal too.
    `"LIVE_POSITION".equals(next.etaBasis())` still compiles when `etaBasis()` returns an enum, and is always false.
    And if the enum lands on an entity column (`@Enumerated`), the column needs a single-column `CHECK`
-   (`PersistedEnumConstraintTest`): run `com.ebim.tms.database.*`.
+   (`PersistedEnumConstraintTest`): run `com.ebim.tms.database.*`. When the value is read by hand
+   (`Enum.valueOf(rs.getString(...))`), a value the column admits and the enum lacks becomes a 500: guard it with a
+   test (`LogisticsDocumentV1TypesTest`, `TrackingLinkViewTest`).
 
 ### First slice (2026-12-18)
 
@@ -173,9 +175,26 @@ Six types, no screen import touched, typecheck and the 201 tests of `pages/fleet
 
 The control tower stays for the planning slice: its rows embed `TripView`.
 
+### Fifth slice (2026-12-21): orders
+
+57 types in 7 modules: everything the `orders` module serves. No exported name changed and no screen was touched.
+
+| Module | Types | What really changed |
+|---|---|---|
+| `ordersApi` | the order, its lines, geometry and attempts, the status counts, the file import | the split, the geometry, the route, the zone and `attempts` of a list row are required, and the figures are never null; a detail no longer claims the route and zone only a row carries; `counts` carries every status |
+| `schedulingApi` | the board, its summary, the reasons, the bulk release, the holds | `attempts` required; the `status` of a bulk item was a `String` |
+| `rescheduleApi` | the history, the bulk result, the redelivery preview | `reasonCode` of the history was a `String`; the bulk item carries an `outcome` the type did not have |
+| `cashOnDeliveryApi` | the order's terms only | `source` was a `String` |
+| `logisticsDocumentsApi` | the documents of an order and of a trip | `documentType` was a `String` (new enum `LogisticsDocumentType`); `fiscal` is never null: without fiscal data every field in it is |
+| `trackingLinksApi` | the links and the public page | `createdBy` **can** be null (a link TMS issued for a customer message) and the type said it could not; `issuedFor` was missing; `state`, the steps and `basis` were `String` |
+| `trackingWidgetApi` | the result of a lookup | nothing |
+
+`ReleaseRefusal` stays hand-written: it is the extension of a problem detail, which the contract does not describe.
+«Cobranza en ruta» (the rest of `cashOnDeliveryApi`) goes with planning, which serves it.
+
 ## 5. Plan for the rest
 
-**Left:** about 585 exported types in 68 modules of `src/shared/api` (not all mirror a record: list parameters,
+**Left:** about 520 exported types in 66 modules of `src/shared/api` (not all mirror a record: list parameters,
 helpers and request bodies are among them). The contract has 446 paths, 525 operations and 714 schemas.
 
 Suggested order - from the most isolated and stable to the most cross-cutting, one module per slice:
@@ -184,9 +203,10 @@ Suggested order - from the most isolated and stable to the most cross-cutting, o
 2. ~~**Configuration and administration**~~ - done, third slice (section 4).
 3. ~~**Read-only reports**: KPIs, scorecards, emissions, cost to serve, execution review, live map, shipment
    tracking~~ - done, fourth slice (section 4).
-4. **Orders**: orders, scheduling and holds, reschedule and redelivery, cash-on-delivery terms.
+4. ~~**Orders**: orders, scheduling and holds, reschedule and redelivery, cash-on-delivery terms, documents,
+   tracking links~~ - done, fifth slice (section 4).
 5. **Planning and the carrier portal**: runs, trips, stops, the control tower, proposals, tendering, sequence
-   optimisation.
+   optimisation, «Cobranza en ruta».
 6. **Settlement**: invoices, payables, accruals, claims, taxes.
 7. **Integration, intelligence and AI** views.
 

@@ -1,5 +1,6 @@
 package com.ebim.tms.orders.application;
 
+import com.ebim.tms.orders.domain.OrderStatus;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
@@ -33,10 +34,10 @@ public class OrderReleaseService {
             try {
                 OrderDetailView released = orderService.markReadyForPlanning(scope, orderId, request.overrideReason());
                 items.add(new BulkReleaseResult.Item(index, orderId, released.orderNumber(), true,
-                        released.status().name(), null, false, List.of(), null));
+                        released.status(), null, false, List.of(), null));
             } catch (ReleaseRefusal refusal) {
-                items.add(new BulkReleaseResult.Item(index, orderId, refusal.orderNumber(), false, "NOT_READY",
-                        refusal.assessment().eligibility(), refusal.overrideRequired(),
+                items.add(new BulkReleaseResult.Item(index, orderId, refusal.orderNumber(), false,
+                        OrderStatus.NOT_READY, refusal.assessment().eligibility(), refusal.overrideRequired(),
                         refusal.assessment().reasons(), refusal.getMessage()));
             } catch (ConflictException | ResourceNotFoundException | InvalidRequestException refused) {
                 items.add(new BulkReleaseResult.Item(index, orderId, null, false, null, null, false, List.of(),

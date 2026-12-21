@@ -15,29 +15,17 @@ import type { Schemas } from "./schemas";
 export type TrackingPlateDisplay = Schemas["CompanySettingsView"]["trackingPlateDisplay"];
 export const TRACKING_PLATE_DISPLAYS: readonly TrackingPlateDisplay[] = ["MASKED", "HIDDEN"];
 
-export type TrackingLinkState = "ACTIVE" | "EXPIRED" | "REVOKED";
+export type TrackingLinkState = TrackingLinkView["state"];
 
-/** Un enlace visto desde la oficina. Nunca el token: se muestra una vez, al generarlo. */
-export interface TrackingLinkView {
-  id: string;
-  state: TrackingLinkState;
-  createdAt: string;
-  createdBy: string;
-  /** La caducidad efectiva: la menor entre el tope y 7 días después de cerrarse el pedido. */
-  expiresAt: string;
-  revokedAt: string | null;
-  revokeReason: string | null;
-  lastViewedAt: string | null;
-  viewCount: number;
-  version: number;
-}
+/**
+ * El `TrackingLinkView` del backend, generado desde su contrato: un enlace visto desde la oficina. Nunca el token: se
+ * muestra una vez, al generarlo. `expiresAt` es la caducidad efectiva: la menor entre el tope y 7 días después de
+ * cerrarse el pedido. `createdBy` es null cuando el enlace lo emitió TMS para un aviso al cliente (`issuedFor`).
+ */
+export type TrackingLinkView = Schemas["TrackingLinkView"];
 
 /** La única respuesta que trae el token. `path` es `/t/<token>`; la URL completa la arma la oficina. */
-export interface IssuedTrackingLinkView {
-  link: TrackingLinkView;
-  token: string;
-  path: string;
-}
+export type IssuedTrackingLinkView = Schemas["IssuedTrackingLinkView"];
 
 export function fetchTrackingLinks(companyId: string, orderId: string, signal?: AbortSignal): Promise<TrackingLinkView[]> {
   return apiRequest<TrackingLinkView[]>(`/orders/${encodeURIComponent(orderId)}/tracking-links`, { companyId, signal });
@@ -70,59 +58,29 @@ export function whatsAppShareUrl(message: string): string {
 
 // ── La vista pública ───────────────────────────────────────────────────────────────────────────
 
-export type CustomerTrackingStatus =
-  | "RECEIVED" | "PLANNED" | "IN_TRANSIT" | "ARRIVED" | "DELIVERED" | "PARTIALLY_DELIVERED"
-  | "REJECTED" | "NOT_DELIVERED" | "CANCELLED";
+/** El enum `CustomerTrackingStatus` del backend. */
+export type CustomerTrackingStatus = PublicTrackingView["status"];
 
-export type TrackingStepCode = "RECEIVED" | "PLANNED" | "IN_TRANSIT" | "ARRIVED" | "OUTCOME";
+export type TrackingStepCode = PublicTrackingStep["code"];
 
-export interface PublicTrackingStep {
-  code: TrackingStepCode;
-  state: "DONE" | "PENDING";
-  at: string | null;
-  outcome: CustomerTrackingStatus | null;
-}
+export type PublicTrackingStep = Schemas["PublicTrackingViewStep"];
 
-/** Espejo de `PublicTrackingView`: todo lo que el enlace publica, y nada más. */
-export interface PublicTrackingView {
-  companyName: string;
-  orderNumber: string;
-  reference: string | null;
-  destinationName: string | null;
-  status: CustomerTrackingStatus;
-  timeline: PublicTrackingStep[];
-  arrivalWindow: { from: string; to: string; basis: "ESTIMATE" | "SERVICE_WINDOW" } | null;
-  carrierName: string | null;
-  vehiclePlate: string | null;
-  proofOfDelivery: { receiverName: string | null; deliveredAt: string } | null;
-  timeZone: string;
-  expiresAt: string;
-  generatedAt: string;
-  /**
-   * La encuesta de entrega (ADR-029, addendum ADR-032). `available`: el pedido llegó a un resultado de
-   * entrega y el enlace admite una respuesta; `submitted`: ya se respondió (una por pedido). Opcional
-   * para convivir con un backend anterior.
-   */
-  survey?: PublicTrackingSurvey | null;
-}
+/**
+ * El `PublicTrackingView` del backend: todo lo que el enlace publica, y nada más.
+ *
+ * `survey` es la encuesta de entrega (ADR-029, addendum ADR-032). `available`: el pedido llegó a un resultado de
+ * entrega y el enlace admite una respuesta; `submitted`: ya se respondió (una por pedido).
+ */
+export type PublicTrackingView = Schemas["PublicTrackingView"];
 
-export interface PublicTrackingSurvey {
-  available: boolean;
-  submitted: boolean;
-  rating: number | null;
-}
+export type PublicTrackingSurvey = Schemas["PublicTrackingViewSurvey"];
 
 export interface DeliverySurveyRequest {
   rating: number;
   comment?: string;
 }
 
-export interface DeliverySurveyResult {
-  rating: number;
-  comment: string | null;
-  submittedAt: string;
-  alreadySubmitted: boolean;
-}
+export type DeliverySurveyResult = Schemas["PublicSurveyView"];
 
 /**
  * La «Constancia de entrega» en PDF de un enlace (ADR-041 §3): la misma ruta pública, sin sesión, que

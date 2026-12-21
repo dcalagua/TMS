@@ -12,7 +12,10 @@ import { OrderGeometrySection } from "./OrderGeometrySection";
 const BASE_LINE: OrderLineView = {
   id: "l1", lineNumber: 1, materialCode: "PLP-571", materialDescription: "Vaso 16 oz",
   quantity: 1000, uom: "EA", unitWeightKg: 0.01, unitVolumeM3: 0.00193, lineWeightKg: 10, lineVolumeM3: 1.93,
-  palletQuantity: null,
+  palletQuantity: null, lengthM: null, widthM: null, heightM: null, stackMode: null, stackMaxQuantity: null,
+  nestIncrementM: null, maxTopLoadKg: null, orientationLocked: null, physicalSource: null, materialProfileVersion: null,
+  geometryStatus: null, geometryReason: null, stacks: null, stackHeightM: null, effectiveVolumeM3: null,
+  floorAreaM2: null,
 };
 
 const LINES: OrderLineView[] = [
@@ -24,7 +27,7 @@ const LINES: OrderLineView[] = [
     ...BASE_LINE, id: "l2", lineNumber: 2, materialCode: "PLP-1601", lineVolumeM3: 0.5,
     stackMode: "STACKABLE", physicalSource: "ORDER_LINE", geometryStatus: "UNMEASURED", geometryReason: "MISSING_HEIGHT",
   },
-  { ...BASE_LINE, id: "l3", lineNumber: 3, materialCode: "TAPA-01", lineVolumeM3: 0.2, geometryStatus: null },
+  { ...BASE_LINE, id: "l3", lineNumber: 3, materialCode: "TAPA-01", lineVolumeM3: 0.2 },
 ];
 
 const ORDER = {

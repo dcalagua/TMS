@@ -4,6 +4,7 @@ import com.ebim.tms.orders.domain.LogisticsDocumentShape;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.reference.LogisticsDocumentLinkListener;
 import com.ebim.tms.shared.reference.LogisticsDocumentPort;
+import com.ebim.tms.shared.reference.LogisticsDocumentType;
 import com.ebim.tms.shared.reference.OrderExternalKey;
 import com.ebim.tms.shared.reference.OrderReferencePort;
 import com.ebim.tms.shared.security.CompanyScope;
@@ -332,7 +333,8 @@ class JdbcLogisticsDocumentAdapter implements LogisticsDocumentPort {
                 rs.getObject("transport_end_date", LocalDate.class), rs.getString("carrier_tax_id"),
                 rs.getString("carrier_name"), rs.getString("vehicle_plate"), rs.getString("origin_address"),
                 rs.getString("transfer_reason"));
-        return new Document(rs.getObject("id", UUID.class), rs.getString("source_system"), rs.getString("document_type"),
+        return new Document(rs.getObject("id", UUID.class), rs.getString("source_system"),
+                LogisticsDocumentType.valueOf(rs.getString("document_type")),
                 rs.getString("document_number"), rs.getObject("issue_date", LocalDate.class),
                 rs.getString("recipient_name"), rs.getBigDecimal("amount"), rs.getString("currency"),
                 rs.getString("external_status"), rs.getObject("received_at", OffsetDateTime.class),

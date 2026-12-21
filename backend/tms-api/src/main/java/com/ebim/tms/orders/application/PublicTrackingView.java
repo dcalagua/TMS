@@ -1,8 +1,12 @@
 package com.ebim.tms.orders.application;
 
 import com.ebim.tms.orders.domain.CustomerTrackingStatus;
+import com.ebim.tms.orders.domain.TrackingTimeline.StepCode;
+import com.ebim.tms.orders.domain.TrackingTimeline.StepState;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.time.OffsetDateTime;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Everything a customer tracking link publishes (ADR-029 decision 4, T5) - and, by omission, the list of
@@ -19,17 +23,18 @@ import java.util.List;
  * @param survey whether the page may ask for a rating, and whether one was given (V80, ADR-029
  *     addendum) - the rating only, never the comment
  */
+@DeclaredNullability
 public record PublicTrackingView(
         String companyName,
         String orderNumber,
-        String reference,
-        String destinationName,
+        @Nullable String reference,
+        @Nullable String destinationName,
         CustomerTrackingStatus status,
         List<Step> timeline,
-        ArrivalWindow arrivalWindow,
-        String carrierName,
-        String vehiclePlate,
-        ProofOfDelivery proofOfDelivery,
+        @Nullable ArrivalWindow arrivalWindow,
+        @Nullable String carrierName,
+        @Nullable String vehiclePlate,
+        @Nullable ProofOfDelivery proofOfDelivery,
         String timeZone,
         OffsetDateTime expiresAt,
         OffsetDateTime generatedAt,
@@ -52,24 +57,35 @@ public record PublicTrackingView(
      * @param submitted a rating is on file for this order
      * @param rating the stars on file, or null
      */
-    public record Survey(boolean available, boolean submitted, Integer rating) {
+    @DeclaredNullability
+    public record Survey(boolean available, boolean submitted, @Nullable Integer rating) {
         public static final Survey NONE = new Survey(false, false, null);
     }
 
     /**
-     * @param code RECEIVED, PLANNED, IN_TRANSIT, ARRIVED or OUTCOME
-     * @param state DONE or PENDING
+     * @param at null when nothing dated it
      * @param outcome on the OUTCOME step once reached: DELIVERED, PARTIALLY_DELIVERED, REJECTED,
      *     NOT_DELIVERED or CANCELLED
      */
-    public record Step(String code, String state, OffsetDateTime at, CustomerTrackingStatus outcome) {
+    @DeclaredNullability
+    public record Step(StepCode code, StepState state, @Nullable OffsetDateTime at,
+            @Nullable CustomerTrackingStatus outcome) {
     }
 
-    /** @param basis ESTIMATE (around ADR-011's estimate) or SERVICE_WINDOW (the stop's window) */
-    public record ArrivalWindow(OffsetDateTime from, OffsetDateTime to, String basis) {
+    /** What an arrival window is drawn around. */
+    public enum ArrivalBasis {
+        /** ADR-011's estimate. */
+        ESTIMATE,
+        /** The stop's own window. */
+        SERVICE_WINDOW
+    }
+
+    @DeclaredNullability
+    public record ArrivalWindow(OffsetDateTime from, OffsetDateTime to, ArrivalBasis basis) {
     }
 
     /** @param receiverName first name and initial only */
-    public record ProofOfDelivery(String receiverName, OffsetDateTime deliveredAt) {
+    @DeclaredNullability
+    public record ProofOfDelivery(@Nullable String receiverName, OffsetDateTime deliveredAt) {
     }
 }

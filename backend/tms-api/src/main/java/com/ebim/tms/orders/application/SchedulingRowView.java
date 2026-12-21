@@ -6,6 +6,7 @@ import com.ebim.tms.orders.domain.OrderStatus;
 import com.ebim.tms.orders.domain.SchedulingAssessment;
 import com.ebim.tms.orders.domain.SchedulingReason;
 import com.ebim.tms.orders.domain.TransportOrder;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import com.ebim.tms.shared.reference.MasterReference;
 import com.ebim.tms.shared.reference.RouteResolution;
 import java.math.BigDecimal;
@@ -13,6 +14,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One order as the Scheduling and Release board shows it (ADR-014): the order, and its eligibility
@@ -26,18 +28,19 @@ import java.util.UUID;
  * @param activeHolds           active holds, blocking or not
  * @param activeBlockingHolds   the ones that stop release, planning and dispatch
  */
+@DeclaredNullability
 public record SchedulingRowView(
         UUID orderId,
         String orderNumber,
-        String externalReference,
-        String customerName,
-        String customerReference,
+        @Nullable String externalReference,
+        @Nullable String customerName,
+        @Nullable String customerReference,
         UUID originId,
-        String originCode,
-        String originName,
+        @Nullable String originCode,
+        @Nullable String originName,
         UUID destinationId,
-        String destinationCode,
-        String destinationName,
+        @Nullable String destinationCode,
+        @Nullable String destinationName,
         LocalDate scheduledDispatchDate,
         OrderPriority priority,
         OrderStatus status,
@@ -48,14 +51,14 @@ public record SchedulingRowView(
         Eligibility eligibility,
         boolean requiresOverride,
         List<SchedulingReason> reasons,
-        OffsetDateTime releaseDeadline,
+        @Nullable OffsetDateTime releaseDeadline,
         boolean releaseDeadlineEndOfDay,
         RouteResolution.Status routeResolution,
-        String routeCode,
-        String routeName,
+        @Nullable String routeCode,
+        @Nullable String routeName,
         List<String> routeCandidates,
-        String locationFrequencyCode,
-        String routeFrequencyCode,
+        @Nullable String locationFrequencyCode,
+        @Nullable String routeFrequencyCode,
         long activeHolds,
         long activeBlockingHolds,
         // V95 (ADR-043): rescheduled how often, and the redelivery chain - never null.

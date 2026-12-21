@@ -51,6 +51,6 @@ public class DocumentDeliveryTracker {
             ordersByDocument.computeIfAbsent(document.id(), key -> new LinkedHashSet<>()).add(orderId);
         }));
         byId.forEach((documentId, document) -> queries.materialize(scope.companyId(), tripId, documentId,
-                document.documentType(), document.documentNumber(), ordersByDocument.get(documentId)));
+                document.documentType().name(), document.documentNumber(), ordersByDocument.get(documentId)));
     }
 }

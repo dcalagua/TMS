@@ -172,9 +172,10 @@ public class DocumentFactCollector {
     private static DocumentFacts.RegisteredDocument registered(LogisticsDocumentPort.Document document) {
         LogisticsDocumentPort.Fiscal fiscal = document.fiscal() == null ? LogisticsDocumentPort.Fiscal.NONE
                 : document.fiscal();
-        return new DocumentFacts.RegisteredDocument(document.id(), document.documentType(), document.documentNumber(),
-                document.issueDate(), document.issuerTaxId(), fiscal.fiscalCountry(), fiscal.authorizationNumber(),
-                fiscal.transportStartDate(), fiscal.carrierTaxId(), fiscal.vehiclePlate());
+        return new DocumentFacts.RegisteredDocument(document.id(), document.documentType().name(),
+                document.documentNumber(), document.issueDate(), document.issuerTaxId(), fiscal.fiscalCountry(),
+                fiscal.authorizationNumber(), fiscal.transportStartDate(), fiscal.carrierTaxId(),
+                fiscal.vehiclePlate());
     }
 
     private static void require(CompanyScope scope, Permission permission) {

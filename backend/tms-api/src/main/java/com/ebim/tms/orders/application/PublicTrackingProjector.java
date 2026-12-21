@@ -181,10 +181,10 @@ public class PublicTrackingProjector {
                 destinationName(order.destinationId(), companyId),
                 timeline.status(),
                 timeline.steps().stream()
-                        .map(step -> new PublicTrackingView.Step(step.code().name(), step.state().name(), step.at(),
-                                step.outcome()))
+                        .map(step -> new PublicTrackingView.Step(step.code(), step.state(), step.at(), step.outcome()))
                         .toList(),
-                window == null ? null : new PublicTrackingView.ArrivalWindow(window.from(), window.to(), window.basis()),
+                window == null ? null : new PublicTrackingView.ArrivalWindow(window.from(), window.to(),
+                        PublicTrackingView.ArrivalBasis.valueOf(window.basis())),
                 leg == null ? null : carrierName(leg.carrierId(), companyId),
                 leg == null ? null : plate(leg.vehicleId(), companyId),
                 proofOfDelivery(leg),

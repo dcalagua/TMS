@@ -26375,7 +26375,13 @@
               "$ref": "#/components/schemas/BulkReleaseResultItem"
             }
           }
-        }
+        },
+        "required": [
+          "refused",
+          "released",
+          "results",
+          "submitted"
+        ]
       },
       "BulkReleaseResultItem": {
         "type": "object",
@@ -26389,20 +26395,41 @@
             "format": "uuid"
           },
           "orderNumber": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "released": {
             "type": "boolean"
           },
           "status": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "NOT_READY",
+              "READY_FOR_PLANNING",
+              "PLANNED",
+              "IN_EXECUTION",
+              "DELIVERED",
+              "PARTIALLY_DELIVERED",
+              "DELIVERY_FAILED",
+              "CANCELLED",
+              null
+            ]
           },
           "eligibility": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "ELIGIBLE",
               "WARNING",
-              "BLOCKED"
+              "BLOCKED",
+              null
             ]
           },
           "overrideRequired": {
@@ -26415,9 +26442,23 @@
             }
           },
           "message": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "eligibility",
+          "index",
+          "message",
+          "orderId",
+          "orderNumber",
+          "overrideRequired",
+          "reasons",
+          "released",
+          "status"
+        ]
       },
       "CapacityDimension": {
         "type": "object",
@@ -28055,10 +28096,17 @@
             }
           },
           "source": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "OFFICE",
+              "INTEGRATION"
+            ]
           },
           "notes": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "version": {
             "type": "integer",
@@ -28068,7 +28116,17 @@
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "acceptedMethods",
+          "amount",
+          "currency",
+          "notes",
+          "orderId",
+          "source",
+          "updatedAt",
+          "version"
+        ]
       },
       "CashOnDeliverySettingsServiceCashOnDeliverySettingsView": {
         "type": "object",
@@ -38306,7 +38364,12 @@
           "path": {
             "type": "string"
           }
-        }
+        },
+        "required": [
+          "link",
+          "path",
+          "token"
+        ]
       },
       "KpiCostView": {
         "type": "object",
@@ -40669,36 +40732,65 @@
             "type": "string"
           },
           "documentType": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "INVOICE",
+              "DELIVERY_NOTE",
+              "REMISSION_GUIDE",
+              "GRE_REMITENTE",
+              "GRE_TRANSPORTISTA",
+              "OTHER"
+            ]
           },
           "documentNumber": {
             "type": "string"
           },
           "issueDate": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date"
           },
           "recipientName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "amount": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "currency": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "externalStatus": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "receivedAt": {
             "type": "string",
             "format": "date-time"
           },
           "issuerTaxId": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "recipientTaxId": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "fiscal": {
             "$ref": "#/components/schemas/LogisticsDocumentPortFiscal"
@@ -40709,44 +40801,102 @@
               "$ref": "#/components/schemas/LogisticsDocumentPortRecipient"
             }
           }
-        }
+        },
+        "required": [
+          "amount",
+          "currency",
+          "documentNumber",
+          "documentType",
+          "externalStatus",
+          "fiscal",
+          "id",
+          "issueDate",
+          "issuerTaxId",
+          "receivedAt",
+          "recipientName",
+          "recipientTaxId",
+          "recipients",
+          "sourceSystem"
+        ]
       },
       "LogisticsDocumentPortFiscal": {
         "type": "object",
         "properties": {
           "fiscalCountry": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "fiscalDocumentCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "authorizationNumber": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "transportStartDate": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date"
           },
           "transportEndDate": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date"
           },
           "carrierTaxId": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "carrierName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "vehiclePlate": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "originAddress": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "transferReason": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "authorizationNumber",
+          "carrierName",
+          "carrierTaxId",
+          "fiscalCountry",
+          "fiscalDocumentCode",
+          "originAddress",
+          "transferReason",
+          "transportEndDate",
+          "transportStartDate",
+          "vehiclePlate"
+        ]
       },
       "LogisticsDocumentPortFiscalIdentity": {
         "type": "object",
@@ -40766,54 +40916,103 @@
         "type": "object",
         "properties": {
           "code": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "additionalCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "description": {
             "type": "string"
           },
           "quantity": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "unit": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "additionalCode",
+          "code",
+          "description",
+          "quantity",
+          "unit"
+        ]
       },
       "LogisticsDocumentPortRecipient": {
         "type": "object",
         "properties": {
           "taxId": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "name": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "destinationAddress": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "transferReason": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "destinationEstablishmentCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "route": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "relatedDocumentCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "relatedDocumentNumber": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "relatedDocumentAuthorizationNumber": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "relatedDocumentDate": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date"
           },
           "items": {
@@ -40822,7 +41021,20 @@
               "$ref": "#/components/schemas/LogisticsDocumentPortItem"
             }
           }
-        }
+        },
+        "required": [
+          "destinationAddress",
+          "destinationEstablishmentCode",
+          "items",
+          "name",
+          "relatedDocumentAuthorizationNumber",
+          "relatedDocumentCode",
+          "relatedDocumentDate",
+          "relatedDocumentNumber",
+          "route",
+          "taxId",
+          "transferReason"
+        ]
       },
       "LogisticsDocumentResultV1": {
         "type": "object",
@@ -41530,23 +41742,58 @@
             "format": "int32"
           },
           "lastReschedule": {
-            "$ref": "#/components/schemas/OrderAttemptsRescheduleSummary"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderAttemptsRescheduleSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "redeliveryOf": {
-            "$ref": "#/components/schemas/OrderAttemptsOrderLink"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderAttemptsOrderLink"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "rootOrderId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "redeliveryAttempt": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           },
           "redeliveredBy": {
-            "$ref": "#/components/schemas/OrderAttemptsOrderLink"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderAttemptsOrderLink"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
-        }
+        },
+        "required": [
+          "lastReschedule",
+          "redeliveredBy",
+          "redeliveryAttempt",
+          "redeliveryOf",
+          "rescheduleCount",
+          "rootOrderId"
+        ]
       },
       "OrderAttemptsOrderLink": {
         "type": "object",
@@ -41571,7 +41818,12 @@
               "CANCELLED"
             ]
           }
-        }
+        },
+        "required": [
+          "id",
+          "orderNumber",
+          "status"
+        ]
       },
       "OrderAttemptsRescheduleSummary": {
         "type": "object",
@@ -41601,7 +41853,13 @@
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "createdAt",
+          "fromServiceDate",
+          "reasonCode",
+          "toServiceDate"
+        ]
       },
       "OrderBatchRequest": {
         "type": "object",
@@ -41680,7 +41938,13 @@
               "$ref": "#/components/schemas/OrderBulkRescheduleServiceBulkRescheduleResultItem"
             }
           }
-        }
+        },
+        "required": [
+          "refused",
+          "rescheduled",
+          "results",
+          "submitted"
+        ]
       },
       "OrderBulkRescheduleServiceBulkRescheduleResultItem": {
         "type": "object",
@@ -41694,29 +41958,59 @@
             "format": "uuid"
           },
           "orderNumber": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "rescheduled": {
             "type": "boolean"
           },
           "outcome": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "RESCHEDULED",
+              "REFUSED"
+            ]
           },
           "fromServiceDate": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date"
           },
           "serviceDate": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date"
           },
           "releasedFromShipment": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "message": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "fromServiceDate",
+          "index",
+          "message",
+          "orderId",
+          "orderNumber",
+          "outcome",
+          "releasedFromShipment",
+          "rescheduled",
+          "serviceDate"
+        ]
       },
       "OrderConnectorEventView": {
         "type": "object",
@@ -42359,36 +42653,60 @@
             "type": "string"
           },
           "externalSource": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "externalReference": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "originId": {
             "type": "string",
             "format": "uuid"
           },
           "originCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "originName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "destinationId": {
             "type": "string",
             "format": "uuid"
           },
           "destinationCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "destinationName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "customerName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "customerReference": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "serviceDate": {
             "type": "string",
@@ -42404,10 +42722,16 @@
             ]
           },
           "requestedWindowStart": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "requestedWindowEnd": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "status": {
             "type": "string",
@@ -42434,7 +42758,10 @@
             ]
           },
           "cancelReason": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "totalWeightKg": {
             "type": "number"
@@ -42446,13 +42773,22 @@
             "type": "number"
           },
           "declaredWeightKg": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "declaredVolumeM3": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "declaredPallets": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "totalsSource": {
             "type": "string",
@@ -42501,13 +42837,57 @@
             "$ref": "#/components/schemas/OrderDetailViewOrderGeometryView"
           },
           "orderTypeId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "attempts": {
             "$ref": "#/components/schemas/OrderAttempts"
           }
-        }
+        },
+        "required": [
+          "allocatedPallets",
+          "allocatedVolumeM3",
+          "allocatedWeightKg",
+          "attempts",
+          "cancelReason",
+          "createdAt",
+          "customerName",
+          "customerReference",
+          "declaredPallets",
+          "declaredVolumeM3",
+          "declaredWeightKg",
+          "destinationCode",
+          "destinationId",
+          "destinationName",
+          "externalReference",
+          "externalSource",
+          "fulfillmentStatus",
+          "geometry",
+          "id",
+          "lines",
+          "orderNumber",
+          "orderTypeId",
+          "originCode",
+          "originId",
+          "originName",
+          "pendingPallets",
+          "pendingVolumeM3",
+          "pendingWeightKg",
+          "priority",
+          "requestedWindowEnd",
+          "requestedWindowStart",
+          "serviceDate",
+          "status",
+          "totalPallets",
+          "totalVolumeM3",
+          "totalWeightKg",
+          "totalsSource",
+          "updatedAt",
+          "version"
+        ]
       },
       "OrderDetailViewOrderGeometryView": {
         "type": "object",
@@ -42519,10 +42899,16 @@
             "type": "number"
           },
           "maxStackHeightM": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "maxUnitHeightM": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "stacks": {
             "type": "integer",
@@ -42533,7 +42919,10 @@
             "format": "int32"
           },
           "referenceHeightM": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "allocatedFloorAreaM2": {
             "type": "number"
@@ -42541,7 +42930,18 @@
           "pendingFloorAreaM2": {
             "type": "number"
           }
-        }
+        },
+        "required": [
+          "allocatedFloorAreaM2",
+          "floorAreaM2",
+          "maxStackHeightM",
+          "maxUnitHeightM",
+          "pendingFloorAreaM2",
+          "planningVolumeM3",
+          "referenceHeightM",
+          "stacks",
+          "unmeasuredLines"
+        ]
       },
       "OrderDetailViewOrderLineView": {
         "type": "object",
@@ -42567,86 +42967,181 @@
             "type": "string"
           },
           "unitWeightKg": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "unitVolumeM3": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "lineWeightKg": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "lineVolumeM3": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "palletQuantity": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "lengthM": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "widthM": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "heightM": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "stackMode": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "NONE",
               "STACKABLE",
-              "NESTABLE"
+              "NESTABLE",
+              null
             ]
           },
           "stackMaxQuantity": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           },
           "nestIncrementM": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "maxTopLoadKg": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "orientationLocked": {
-            "type": "boolean"
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "physicalSource": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "PROFILE",
-              "ORDER_LINE"
+              "ORDER_LINE",
+              null
             ]
           },
           "materialProfileVersion": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int64"
           },
           "geometryStatus": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "MEASURED",
               "UNMEASURED",
-              "DOES_NOT_FIT"
+              "DOES_NOT_FIT",
+              null
             ]
           },
           "geometryReason": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "stacks": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           },
           "stackHeightM": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "effectiveVolumeM3": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "floorAreaM2": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "effectiveVolumeM3",
+          "floorAreaM2",
+          "geometryReason",
+          "geometryStatus",
+          "heightM",
+          "id",
+          "lengthM",
+          "lineNumber",
+          "lineVolumeM3",
+          "lineWeightKg",
+          "materialCode",
+          "materialDescription",
+          "materialProfileVersion",
+          "maxTopLoadKg",
+          "nestIncrementM",
+          "orientationLocked",
+          "palletQuantity",
+          "physicalSource",
+          "quantity",
+          "stackHeightM",
+          "stackMaxQuantity",
+          "stackMode",
+          "stacks",
+          "unitVolumeM3",
+          "unitWeightKg",
+          "uom",
+          "widthM"
+        ]
       },
       "OrderDraftView": {
         "type": "object",
@@ -42837,7 +43332,10 @@
             ]
           },
           "reasonCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "reason": {
             "type": "string"
@@ -42856,11 +43354,17 @@
             "type": "boolean"
           },
           "createdBy": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "createdByClient": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "createdAt": {
@@ -42868,25 +43372,55 @@
             "format": "date-time"
           },
           "releasedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "releasedBy": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "releasedByClient": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "releaseReason": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "version": {
             "type": "integer",
             "format": "int64"
           }
-        }
+        },
+        "required": [
+          "active",
+          "blocking",
+          "createdAt",
+          "createdBy",
+          "createdByClient",
+          "holdType",
+          "id",
+          "orderId",
+          "reason",
+          "reasonCode",
+          "releaseReason",
+          "releasedAt",
+          "releasedBy",
+          "releasedByClient",
+          "source",
+          "version"
+        ]
       },
       "OrderImportReport": {
         "type": "object",
@@ -42898,11 +43432,17 @@
             "type": "boolean"
           },
           "batchId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "fileName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "format": {
             "type": "string",
@@ -42953,7 +43493,24 @@
               "$ref": "#/components/schemas/OrderImportReportIssue"
             }
           }
-        }
+        },
+        "required": [
+          "applied",
+          "batchId",
+          "createdCount",
+          "dryRun",
+          "externalSource",
+          "fileName",
+          "format",
+          "issueCount",
+          "issues",
+          "issuesTruncated",
+          "orderCount",
+          "orders",
+          "rejectedCount",
+          "rowCount",
+          "skippedCount"
+        ]
       },
       "OrderImportReportIssue": {
         "type": "object",
@@ -42963,15 +43520,27 @@
             "format": "int32"
           },
           "column": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "externalReference": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "message": {
             "type": "string"
           }
-        }
+        },
+        "required": [
+          "column",
+          "externalReference",
+          "message",
+          "rowNumber"
+        ]
       },
       "OrderImportReportOrderPreview": {
         "type": "object",
@@ -42992,22 +43561,40 @@
             "format": "int32"
           },
           "originCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "originName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "destinationCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "destinationName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "customerName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "serviceDate": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date"
           },
           "priority": {
@@ -43040,9 +43627,30 @@
             ]
           },
           "orderNumber": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "customerName",
+          "destinationCode",
+          "destinationName",
+          "externalReference",
+          "firstRowNumber",
+          "lineCount",
+          "orderNumber",
+          "originCode",
+          "originName",
+          "outcome",
+          "priority",
+          "serviceDate",
+          "totalPallets",
+          "totalVolumeM3",
+          "totalWeightKg",
+          "totalsSource"
+        ]
       },
       "OrderIntakeRequest": {
         "type": "object",
@@ -43141,7 +43749,13 @@
           "balance": {
             "type": "number"
           }
-        }
+        },
+        "required": [
+          "balance",
+          "covered",
+          "currency",
+          "terms"
+        ]
       },
       "OrderRedeliveryServicePendingLine": {
         "type": "object",
@@ -43172,7 +43786,17 @@
           "pending": {
             "type": "number"
           }
-        }
+        },
+        "required": [
+          "delivered",
+          "lineId",
+          "lineNumber",
+          "materialCode",
+          "materialDescription",
+          "ordered",
+          "pending",
+          "uom"
+        ]
       },
       "OrderRedeliveryServiceRedeliveryModeView": {
         "type": "object",
@@ -43184,7 +43808,10 @@
               "REDELIVERY_ORDER"
             ]
           }
-        }
+        },
+        "required": [
+          "redeliveryMode"
+        ]
       },
       "OrderRedeliveryServiceRedeliveryPreview": {
         "type": "object",
@@ -43220,7 +43847,10 @@
             "type": "boolean"
           },
           "refusal": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "linesSource": {
             "type": "string",
@@ -43237,19 +43867,47 @@
             }
           },
           "cashOnDelivery": {
-            "$ref": "#/components/schemas/OrderRedeliveryServiceCashBalance"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderRedeliveryServiceCashBalance"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "originId": {
             "type": "string",
             "format": "uuid"
           },
           "originCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "originName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "allowed",
+          "attempt",
+          "cashOnDelivery",
+          "lines",
+          "linesSource",
+          "nextOrderNumber",
+          "orderId",
+          "orderNumber",
+          "originCode",
+          "originId",
+          "originName",
+          "refusal",
+          "status"
+        ]
       },
       "OrderRedeliverySettingsServiceOrderRedeliverySettingsView": {
         "type": "object",
@@ -43446,27 +44104,60 @@
             "format": "date"
           },
           "reasonCode": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "CUSTOMER_REQUEST",
+              "CUSTOMER_ABSENT",
+              "NO_STOCK",
+              "ADDRESS_ISSUE",
+              "NO_CAPACITY",
+              "CREDIT_HOLD",
+              "WEATHER_OR_ROAD",
+              "OTHER"
+            ]
           },
           "note": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "releasedTripId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "releasedShipmentNumber": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "createdAt": {
             "type": "string",
             "format": "date-time"
           },
           "createdBy": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           }
-        }
+        },
+        "required": [
+          "createdAt",
+          "createdBy",
+          "fromServiceDate",
+          "id",
+          "note",
+          "reasonCode",
+          "releasedShipmentNumber",
+          "releasedTripId",
+          "toServiceDate"
+        ]
       },
       "OrderSourceView": {
         "type": "object",
@@ -43539,7 +44230,11 @@
             "type": "integer",
             "format": "int64"
           }
-        }
+        },
+        "required": [
+          "counts",
+          "total"
+        ]
       },
       "OrderStatusV1": {
         "type": "object",
@@ -43916,36 +44611,60 @@
             "type": "string"
           },
           "externalSource": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "externalReference": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "originId": {
             "type": "string",
             "format": "uuid"
           },
           "originCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "originName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "destinationId": {
             "type": "string",
             "format": "uuid"
           },
           "destinationCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "destinationName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "customerName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "customerReference": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "serviceDate": {
             "type": "string",
@@ -43961,10 +44680,16 @@
             ]
           },
           "requestedWindowStart": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "requestedWindowEnd": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "status": {
             "type": "string",
@@ -43991,7 +44716,10 @@
             ]
           },
           "cancelReason": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "totalWeightKg": {
             "type": "number"
@@ -44003,13 +44731,22 @@
             "type": "number"
           },
           "declaredWeightKg": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "declaredVolumeM3": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "declaredPallets": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "totalsSource": {
             "type": "string",
@@ -44065,29 +44802,94 @@
             ]
           },
           "routeId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "routeCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "routeName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "zoneCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "zoneName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "orderTypeId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "attempts": {
             "$ref": "#/components/schemas/OrderAttempts"
           }
-        }
+        },
+        "required": [
+          "allocatedPallets",
+          "allocatedVolumeM3",
+          "allocatedWeightKg",
+          "attempts",
+          "cancelReason",
+          "createdAt",
+          "customerName",
+          "customerReference",
+          "declaredPallets",
+          "declaredVolumeM3",
+          "declaredWeightKg",
+          "destinationCode",
+          "destinationId",
+          "destinationName",
+          "externalReference",
+          "externalSource",
+          "fulfillmentStatus",
+          "geometry",
+          "id",
+          "lineCount",
+          "orderNumber",
+          "orderTypeId",
+          "originCode",
+          "originId",
+          "originName",
+          "pendingPallets",
+          "pendingVolumeM3",
+          "pendingWeightKg",
+          "priority",
+          "requestedWindowEnd",
+          "requestedWindowStart",
+          "routeCode",
+          "routeId",
+          "routeName",
+          "routeResolution",
+          "serviceDate",
+          "status",
+          "totalPallets",
+          "totalVolumeM3",
+          "totalWeightKg",
+          "totalsSource",
+          "updatedAt",
+          "version",
+          "zoneCode",
+          "zoneName"
+        ]
       },
       "OrderViewOrderGeometrySummary": {
         "type": "object",
@@ -44099,13 +44901,22 @@
             "type": "number"
           },
           "maxStackHeightM": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "maxUnitHeightM": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "stacks": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           },
           "unmeasuredLines": {
@@ -44113,9 +44924,21 @@
             "format": "int32"
           },
           "referenceHeightM": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "floorAreaM2",
+          "maxStackHeightM",
+          "maxUnitHeightM",
+          "planningVolumeM3",
+          "referenceHeightM",
+          "stacks",
+          "unmeasuredLines"
+        ]
       },
       "OrganizationView": {
         "type": "object",
@@ -48020,7 +48843,10 @@
             "format": "int32"
           },
           "comment": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "submittedAt": {
             "type": "string",
@@ -48029,7 +48855,13 @@
           "alreadySubmitted": {
             "type": "boolean"
           }
-        }
+        },
+        "required": [
+          "alreadySubmitted",
+          "comment",
+          "rating",
+          "submittedAt"
+        ]
       },
       "PublicTrackingView": {
         "type": "object",
@@ -48041,10 +48873,16 @@
             "type": "string"
           },
           "reference": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "destinationName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "status": {
             "type": "string",
@@ -48067,16 +48905,36 @@
             }
           },
           "arrivalWindow": {
-            "$ref": "#/components/schemas/PublicTrackingViewArrivalWindow"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicTrackingViewArrivalWindow"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "carrierName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "vehiclePlate": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "proofOfDelivery": {
-            "$ref": "#/components/schemas/PublicTrackingViewProofOfDelivery"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicTrackingViewProofOfDelivery"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "timeZone": {
             "type": "string"
@@ -48092,7 +48950,23 @@
           "survey": {
             "$ref": "#/components/schemas/PublicTrackingViewSurvey"
           }
-        }
+        },
+        "required": [
+          "arrivalWindow",
+          "carrierName",
+          "companyName",
+          "destinationName",
+          "expiresAt",
+          "generatedAt",
+          "orderNumber",
+          "proofOfDelivery",
+          "reference",
+          "status",
+          "survey",
+          "timeZone",
+          "timeline",
+          "vehiclePlate"
+        ]
       },
       "PublicTrackingViewArrivalWindow": {
         "type": "object",
@@ -48106,37 +48980,70 @@
             "format": "date-time"
           },
           "basis": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "ESTIMATE",
+              "SERVICE_WINDOW"
+            ]
           }
-        }
+        },
+        "required": [
+          "basis",
+          "from",
+          "to"
+        ]
       },
       "PublicTrackingViewProofOfDelivery": {
         "type": "object",
         "properties": {
           "receiverName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "deliveredAt": {
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "deliveredAt",
+          "receiverName"
+        ]
       },
       "PublicTrackingViewStep": {
         "type": "object",
         "properties": {
           "code": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "RECEIVED",
+              "PLANNED",
+              "IN_TRANSIT",
+              "ARRIVED",
+              "OUTCOME"
+            ]
           },
           "state": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "DONE",
+              "PENDING"
+            ]
           },
           "at": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "outcome": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "RECEIVED",
               "PLANNED",
@@ -48146,10 +49053,17 @@
               "PARTIALLY_DELIVERED",
               "REJECTED",
               "NOT_DELIVERED",
-              "CANCELLED"
+              "CANCELLED",
+              null
             ]
           }
-        }
+        },
+        "required": [
+          "at",
+          "code",
+          "outcome",
+          "state"
+        ]
       },
       "PublicTrackingViewSurvey": {
         "type": "object",
@@ -48161,10 +49075,18 @@
             "type": "boolean"
           },
           "rating": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           }
-        }
+        },
+        "required": [
+          "available",
+          "rating",
+          "submitted"
+        ]
       },
       "PublicWidgetLookupRequest": {
         "type": "object",
@@ -48192,7 +49114,12 @@
           "tracking": {
             "$ref": "#/components/schemas/PublicTrackingView"
           }
-        }
+        },
+        "required": [
+          "tracking",
+          "trackingPath",
+          "trackingToken"
+        ]
       },
       "PushDeviceServicePushDeviceView": {
         "type": "object",
@@ -49315,7 +50242,13 @@
           "detail": {
             "type": "string"
           }
-        }
+        },
+        "required": [
+          "code",
+          "detail",
+          "requiresOverride",
+          "severity"
+        ]
       },
       "SchedulingRowView": {
         "type": "object",
@@ -49328,33 +50261,54 @@
             "type": "string"
           },
           "externalReference": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "customerName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "customerReference": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "originId": {
             "type": "string",
             "format": "uuid"
           },
           "originCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "originName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "destinationId": {
             "type": "string",
             "format": "uuid"
           },
           "destinationCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "destinationName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "scheduledDispatchDate": {
             "type": "string",
@@ -49413,7 +50367,10 @@
             }
           },
           "releaseDeadline": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "releaseDeadlineEndOfDay": {
@@ -49429,10 +50386,16 @@
             ]
           },
           "routeCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "routeName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "routeCandidates": {
             "type": "array",
@@ -49441,10 +50404,16 @@
             }
           },
           "locationFrequencyCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "routeFrequencyCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "activeHolds": {
             "type": "integer",
@@ -49457,7 +50426,41 @@
           "attempts": {
             "$ref": "#/components/schemas/OrderAttempts"
           }
-        }
+        },
+        "required": [
+          "activeBlockingHolds",
+          "activeHolds",
+          "attempts",
+          "customerName",
+          "customerReference",
+          "destinationCode",
+          "destinationId",
+          "destinationName",
+          "eligibility",
+          "externalReference",
+          "locationFrequencyCode",
+          "orderId",
+          "orderNumber",
+          "originCode",
+          "originId",
+          "originName",
+          "priority",
+          "reasons",
+          "releaseDeadline",
+          "releaseDeadlineEndOfDay",
+          "requiresOverride",
+          "routeCandidates",
+          "routeCode",
+          "routeFrequencyCode",
+          "routeName",
+          "routeResolution",
+          "scheduledDispatchDate",
+          "status",
+          "totalPallets",
+          "totalVolumeM3",
+          "totalWeightKg",
+          "version"
+        ]
       },
       "SchedulingSummaryView": {
         "type": "object",
@@ -49471,7 +50474,11 @@
               "$ref": "#/components/schemas/SchedulingSummaryViewGroup"
             }
           }
-        }
+        },
+        "required": [
+          "groups",
+          "totals"
+        ]
       },
       "SchedulingSummaryViewCounts": {
         "type": "object",
@@ -49500,7 +50507,15 @@
             "type": "integer",
             "format": "int64"
           }
-        }
+        },
+        "required": [
+          "blocked",
+          "eligible",
+          "released",
+          "total",
+          "warning",
+          "withHolds"
+        ]
       },
       "SchedulingSummaryViewGroup": {
         "type": "object",
@@ -49510,16 +50525,28 @@
             "format": "uuid"
           },
           "originCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "originName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "routeCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "routeName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "scheduledDispatchDate": {
             "type": "string",
@@ -49528,7 +50555,16 @@
           "counts": {
             "$ref": "#/components/schemas/SchedulingSummaryViewCounts"
           }
-        }
+        },
+        "required": [
+          "counts",
+          "originCode",
+          "originId",
+          "originName",
+          "routeCode",
+          "routeName",
+          "scheduledDispatchDate"
+        ]
       },
       "SequenceApplyRequest": {
         "type": "object",
@@ -51645,14 +52681,22 @@
             "format": "uuid"
           },
           "state": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "EXPIRED",
+              "REVOKED"
+            ]
           },
           "createdAt": {
             "type": "string",
             "format": "date-time"
           },
           "createdBy": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "expiresAt": {
@@ -51660,14 +52704,23 @@
             "format": "date-time"
           },
           "revokedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "revokeReason": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "lastViewedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "viewCount": {
@@ -51679,9 +52732,27 @@
             "format": "int64"
           },
           "issuedFor": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "OFFICE",
+              "CUSTOMER_NOTIFICATION",
+              "WIDGET"
+            ]
           }
-        }
+        },
+        "required": [
+          "createdAt",
+          "createdBy",
+          "expiresAt",
+          "id",
+          "issuedFor",
+          "lastViewedAt",
+          "revokeReason",
+          "revokedAt",
+          "state",
+          "version",
+          "viewCount"
+        ]
       },
       "TrackingPositionReport": {
         "type": "object",
@@ -52286,7 +53357,11 @@
               "$ref": "#/components/schemas/LogisticsDocumentPortDocument"
             }
           }
-        }
+        },
+        "required": [
+          "documents",
+          "orderId"
+        ]
       },
       "TripDriverAppControllerReviewRequest": {
         "type": "object",

@@ -1,5 +1,5 @@
 import { apiRequest } from './httpClient'
-import type { OrderDetailView, OrderStatus, RescheduleReasonCode } from './ordersApi'
+import type { OrderDetailView, RescheduleReasonCode } from './ordersApi'
 import type { Schemas } from './schemas'
 
 /**
@@ -42,26 +42,11 @@ export function rescheduleOrder(companyId: string, orderId: string, request: Res
   })
 }
 
-/** Mirrors `BulkRescheduleResult.Item`. */
-export interface BulkRescheduleItem {
-  index: number
-  orderId: string
-  orderNumber: string | null
-  rescheduled: boolean
-  fromServiceDate: string | null
-  serviceDate: string | null
-  /** El envío del que salió el pedido, si iba en uno. */
-  releasedFromShipment: string | null
-  message: string | null
-}
+/** El `BulkRescheduleResult.Item` del backend. `releasedFromShipment`: el envío del que salió el pedido, si iba en uno. */
+export type BulkRescheduleItem = Schemas['OrderBulkRescheduleServiceBulkRescheduleResultItem']
 
-/** Mirrors `BulkRescheduleResult`. HTTP 200 si todos se reprogramaron, 207 si alguno no. */
-export interface BulkRescheduleResult {
-  submitted: number
-  rescheduled: number
-  refused: number
-  results: BulkRescheduleItem[]
-}
+/** El `BulkRescheduleResult` del backend. HTTP 200 si todos se reprogramaron, 207 si alguno no. */
+export type BulkRescheduleResult = Schemas['OrderBulkRescheduleServiceBulkRescheduleResult']
 
 /**
  * Reprograma varios pedidos (1..200) a la misma fecha y con el mismo motivo. Un 207 no es un error:
@@ -75,18 +60,8 @@ export function bulkRescheduleOrders(
   })
 }
 
-/** Mirrors `OrderRescheduleView`: una reprogramación, de la más reciente a la más antigua. */
-export interface OrderRescheduleEntry {
-  id: string
-  fromServiceDate: string
-  toServiceDate: string
-  reasonCode: RescheduleReasonCode
-  note: string | null
-  releasedTripId: string | null
-  releasedShipmentNumber: string | null
-  createdAt: string
-  createdBy: string | null
-}
+/** El `OrderRescheduleView` del backend: una reprogramación, de la más reciente a la más antigua. */
+export type OrderRescheduleEntry = Schemas['OrderRescheduleServiceOrderRescheduleView']
 
 /** `orders.order:read`. */
 export function fetchOrderReschedules(companyId: string, orderId: string, signal?: AbortSignal): Promise<OrderRescheduleEntry[]> {
@@ -94,43 +69,17 @@ export function fetchOrderReschedules(companyId: string, orderId: string, signal
 }
 
 /** De dónde salen las cantidades pendientes de la reedición. */
-export type RedeliveryLinesSource = 'DELIVERY_LINES' | 'FULL_ORDER' | 'NONE'
+export type RedeliveryLinesSource = RedeliveryPreview['linesSource']
 
-export interface RedeliveryPreviewLine {
-  lineId: string
-  lineNumber: number
-  materialCode: string
-  materialDescription: string
-  uom: string
-  ordered: number
-  delivered: number
-  pending: number
-}
+export type RedeliveryPreviewLine = Schemas['OrderRedeliveryServicePendingLine']
 
-export interface RedeliveryCashOnDelivery {
-  currency: string
-  terms: number
-  covered: number
-  balance: number
-}
+export type RedeliveryCashOnDelivery = Schemas['OrderRedeliveryServiceCashBalance']
 
-/** Mirrors `RedeliveryPreview`: lo que crearía «Reeditar», sin escribir nada. */
-export interface RedeliveryPreview {
-  orderId: string
-  orderNumber: string
-  status: OrderStatus
-  nextOrderNumber: string
-  attempt: number
-  allowed: boolean
-  /** Por qué no se puede, cuando `allowed` es false. */
-  refusal: string | null
-  linesSource: RedeliveryLinesSource
-  lines: RedeliveryPreviewLine[]
-  cashOnDelivery: RedeliveryCashOnDelivery | null
-  originId: string
-  originCode: string | null
-  originName: string | null
-}
+/**
+ * El `RedeliveryPreview` del backend: lo que crearía «Reeditar», sin escribir nada. `refusal`: por qué no se puede,
+ * cuando `allowed` es false.
+ */
+export type RedeliveryPreview = Schemas['OrderRedeliveryServiceRedeliveryPreview']
 
 /** `orders.order:read`. */
 export function fetchRedeliveryPreview(companyId: string, orderId: string, signal?: AbortSignal): Promise<RedeliveryPreview> {

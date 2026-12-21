@@ -5,6 +5,7 @@ import com.ebim.tms.planning.application.port.TripStorePort;
 import com.ebim.tms.planning.domain.AssignmentStatus;
 import com.ebim.tms.planning.domain.TripOrderAssignment;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import com.ebim.tms.shared.reference.LogisticsDocumentPort;
 import com.ebim.tms.shared.security.CompanyScope;
 import java.util.LinkedHashSet;
@@ -23,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class TripDocumentQueryService {
 
     /** One entry per order on the trip, with its documents. */
+    @DeclaredNullability
     public record OrderDocuments(UUID orderId, List<LogisticsDocumentPort.Document> documents) {
     }
 
