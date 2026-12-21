@@ -11,6 +11,8 @@ import io.swagger.v3.oas.models.media.Schema;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.AnnotatedElement;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.lang.reflect.RecordComponent;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -84,21 +86,44 @@ public class DeclaredNullabilityModelConverter implements ModelConverter {
         JsonInclude.Include recordInclusion = inclusion(record).orElse(JsonInclude.Include.ALWAYS);
         for (RecordComponent component : record.getRecordComponents()) {
             String name = jsonName(component);
-            Schema property = properties.get(name);
-            if (property == null) {
+            if (!properties.containsKey(name)) {
                 continue;
             }
-            JsonInclude.Include inclusion = componentInclusion(record, component).orElse(recordInclusion);
-            boolean nullable = isNullable(record, component);
-            boolean nullTravels = nullable && keepsNulls(inclusion);
-            properties.put(name, nullTravels ? withNull(property) : withoutNull(property));
-            if (alwaysPresent(inclusion, nullable, component.getType())) {
-                List<String> required = schema.getRequired();
-                if (required == null || !required.contains(name)) {
-                    schema.addRequiredItem(name);
-                }
+            declare(schema, name, componentInclusion(record, component).orElse(recordInclusion),
+                    isNullable(record, component), component.getType());
+        }
+        // Jackson also writes the record's own getX()/isX() (TripRouteMetrics.isComplete()): present like the rest.
+        for (Method method : record.getDeclaredMethods()) {
+            String name = derivedName(method);
+            if (name != null && properties.containsKey(name)) {
+                declare(schema, name, inclusion(method).orElse(recordInclusion),
+                        hasNullable(method) || hasNullable(method.getAnnotatedReturnType()), method.getReturnType());
             }
         }
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static void declare(Schema schema, String name, JsonInclude.Include inclusion, boolean nullable,
+            Class<?> type) {
+        Map<String, Schema> properties = schema.getProperties();
+        Schema property = properties.get(name);
+        properties.put(name, nullable && keepsNulls(inclusion) ? withNull(property) : withoutNull(property));
+        if (alwaysPresent(inclusion, nullable, type)) {
+            List<String> required = schema.getRequired();
+            if (required == null || !required.contains(name)) {
+                schema.addRequiredItem(name);
+            }
+        }
+    }
+
+    /** The property a public {@code getX()} or {@code isX()} is written as, or null when the method is not one. */
+    private static String derivedName(Method method) {
+        int prefix = method.getName().startsWith("get") ? 3 : method.getName().startsWith("is") ? 2 : 0;
+        if (prefix == 0 || method.getName().length() == prefix || method.getParameterCount() > 0
+                || !Modifier.isPublic(method.getModifiers()) || Modifier.isStatic(method.getModifiers())) {
+            return null;
+        }
+        return Character.toLowerCase(method.getName().charAt(prefix)) + method.getName().substring(prefix + 1);
     }
 
     private static boolean keepsNulls(JsonInclude.Include inclusion) {

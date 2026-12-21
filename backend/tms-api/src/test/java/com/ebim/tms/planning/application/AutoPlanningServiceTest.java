@@ -232,7 +232,7 @@ class AutoPlanningServiceTest {
         return view.unplanned().stream().map(UnplannedOrderView::orderNumber).sorted().toList();
     }
 
-    private static Map<String, String> reasonsByOrder(AutoPlanView view) {
+    private static Map<String, UnplannedReason> reasonsByOrder(AutoPlanView view) {
         return view.unplanned().stream()
                 .collect(Collectors.toMap(UnplannedOrderView::orderNumber, UnplannedOrderView::reason));
     }
@@ -354,7 +354,7 @@ class AutoPlanningServiceTest {
             assertThat(board.created()).isEmpty();
             assertThat(view.vehiclesOffered()).isZero();
             assertThat(reasonsByOrder(view)).containsOnlyKeys("TO-a", "TO-b")
-                    .containsValue(UnplannedReason.NO_FLEET.name());
+                    .containsValue(UnplannedReason.NO_FLEET);
             assertInputInvariant(view);
         }
 
@@ -383,7 +383,7 @@ class AutoPlanningServiceTest {
 
             assertThat(plannedNumbers(view)).containsExactly("TO-small");
             assertThat(reasonsByOrder(view))
-                    .containsExactly(Map.entry("TO-huge", UnplannedReason.EXCEEDS_LARGEST_VEHICLE.name()));
+                    .containsExactly(Map.entry("TO-huge", UnplannedReason.EXCEEDS_LARGEST_VEHICLE));
             assertInputInvariant(view);
         }
 
@@ -400,7 +400,7 @@ class AutoPlanningServiceTest {
 
             assertThat(plannedNumbers(view)).containsExactly("TO-a");
             assertThat(reasonsByOrder(view))
-                    .containsExactly(Map.entry("TO-b", UnplannedReason.NOT_SERVICEABLE_ON_DATE.name()));
+                    .containsExactly(Map.entry("TO-b", UnplannedReason.NOT_SERVICEABLE_ON_DATE));
             assertInputInvariant(view);
         }
     }
@@ -423,7 +423,7 @@ class AutoPlanningServiceTest {
 
             assertThat(plannedNumbers(view)).isEmpty();
             assertThat(reasonsByOrder(view))
-                    .containsExactly(Map.entry("TO-a", UnplannedReason.TAKEN_WHILE_PLANNING.name()));
+                    .containsExactly(Map.entry("TO-a", UnplannedReason.TAKEN_WHILE_PLANNING));
             assertInputInvariant(view);
         }
 
@@ -441,7 +441,7 @@ class AutoPlanningServiceTest {
             assertThat(view.created()).hasSize(1);
             assertThat(plannedNumbers(view)).containsExactly("TO-a", "TO-c");
             assertThat(reasonsByOrder(view))
-                    .containsExactly(Map.entry("TO-b", UnplannedReason.TAKEN_WHILE_PLANNING.name()));
+                    .containsExactly(Map.entry("TO-b", UnplannedReason.TAKEN_WHILE_PLANNING));
             assertInputInvariant(view);
         }
 
@@ -683,7 +683,7 @@ class AutoPlanningServiceTest {
 
             assertThat(view.proposed()).isEmpty();
             assertThat(view.unplanned()).singleElement()
-                    .satisfies(order -> assertThat(order.reason()).isEqualTo("EXCEEDS_SHIFT"));
+                    .satisfies(order -> assertThat(order.reason()).isEqualTo(UnplannedReason.EXCEEDS_SHIFT));
         }
 
         @Test

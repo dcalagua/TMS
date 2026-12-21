@@ -2,9 +2,11 @@ package com.ebim.tms.planning.application;
 
 import com.ebim.tms.planning.domain.TransportEventSource;
 import com.ebim.tms.planning.domain.TransportEventType;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One entry of a trip's operational timeline as the API reports it (migration V27).
@@ -28,19 +30,20 @@ import java.util.UUID;
  *     when either point is unknown: no position was granted, or the destination has no
  *     coordinates. Display only; nothing compares it with anything (ADR-007, ADR-011).
  */
+@DeclaredNullability
 public record TransportEventView(
         UUID id,
         UUID tripId,
-        UUID tripStopId,
-        Integer stopSequence,
-        String stopDestinationCode,
-        String stopDestinationName,
+        @Nullable UUID tripStopId,
+        @Nullable Integer stopSequence,
+        @Nullable String stopDestinationCode,
+        @Nullable String stopDestinationName,
         TransportEventType eventType,
         OffsetDateTime eventTime,
         OffsetDateTime recordedAt,
         TransportEventSource source,
-        String actorName,
-        String notes,
-        String metadata,
-        BigDecimal distanceToStopKm) {
+        @Nullable String actorName,
+        @Nullable String notes,
+        @Nullable String metadata,
+        @Nullable BigDecimal distanceToStopKm) {
 }

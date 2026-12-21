@@ -1,5 +1,6 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -35,6 +36,7 @@ import java.util.List;
  *     the shipment that genuinely cannot depart is one row among forty.
  *     {@code summary.openAdvisories()} is the total
  */
+@DeclaredNullability
 public record ControlTowerView(
         LocalDate date,
         OffsetDateTime generatedAt,

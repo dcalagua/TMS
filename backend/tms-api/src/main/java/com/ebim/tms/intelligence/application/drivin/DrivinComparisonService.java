@@ -1,5 +1,7 @@
 package com.ebim.tms.intelligence.application.drivin;
 
+import com.ebim.tms.intelligence.application.drivin.DrivinComparisonView.DepotSource;
+import com.ebim.tms.intelligence.application.drivin.DrivinComparisonView.DistanceMode;
 import com.ebim.tms.intelligence.application.drivin.DrivinComparisonView.ExcludedStop;
 import com.ebim.tms.intelligence.application.drivin.DrivinComparisonView.MappingLine;
 import com.ebim.tms.intelligence.application.drivin.DrivinComparisonView.RouteView;
@@ -99,11 +101,11 @@ public class DrivinComparisonService {
         // The depot: the request's, the file's, else the centre of the stops.
         BigDecimal depotLat = options.depotLatitude();
         BigDecimal depotLon = options.depotLongitude();
-        String depotSource = "REQUEST";
+        DepotSource depotSource = DepotSource.REQUEST;
         if (depotLat == null || depotLon == null) {
             depotLat = file.depotLatitude();
             depotLon = file.depotLongitude();
-            depotSource = "FILE";
+            depotSource = DepotSource.FILE;
         }
         if (depotLat == null || depotLon == null) {
             BigDecimal[] centre = centroid(located.values());
@@ -112,7 +114,7 @@ public class DrivinComparisonService {
             }
             depotLat = centre[0];
             depotLon = centre[1];
-            depotSource = "CENTROID";
+            depotSource = DepotSource.CENTROID;
             warnings.add("El archivo no indica el depósito: ambos planes parten del centro geográfico de las paradas.");
         }
 
@@ -154,11 +156,12 @@ public class DrivinComparisonService {
         for (Field field : Field.values()) {
             String column = file.mapping().get(field);
             if (column != null) {
-                mapping.add(new MappingLine(field.name(), column));
+                mapping.add(new MappingLine(field, column));
             }
         }
         return new DrivinComparisonView(fileName, file.rowsRead(), mapping, file.headers(), warnings, excluded,
-                geocoded, depotLat, depotLon, depotSource, result.distanceEstimated() ? "ESTIMATED" : "ROAD",
+                geocoded, depotLat, depotLon, depotSource,
+                result.distanceEstimated() ? DistanceMode.ESTIMATED : DistanceMode.ROAD,
                 result.capacitySource(), result.engine(), result.optimisationMillis(), costPerKm, co2, drivin, ebim,
                 savings(drivin, ebim));
     }

@@ -9,6 +9,7 @@ import com.ebim.tms.planning.domain.TripExceptionType;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
 import com.ebim.tms.shared.audit.AuditActorProvider;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.storage.EvidenceStoragePort;
 import com.ebim.tms.shared.storage.StoredObject;
@@ -21,6 +22,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,9 +38,16 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class IncidentEvidenceService {
 
+    /** What an incident's artefact is ({@code ck_trip_exception_evidence_type}, V88). */
+    public enum IncidentEvidenceType {
+        PHOTO,
+        VIDEO
+    }
+
     /** One artefact as the office sees it: no URL, no storage key. */
-    public record IncidentEvidenceView(UUID id, String evidenceType, String contentType, long sizeBytes,
-            String checksumSha256, String originalFilename, OffsetDateTime uploadedAt) {
+    @DeclaredNullability
+    public record IncidentEvidenceView(UUID id, IncidentEvidenceType evidenceType, String contentType, long sizeBytes,
+            String checksumSha256, @Nullable String originalFilename, OffsetDateTime uploadedAt) {
     }
 
     private final TripExceptionStorePort exceptions;
@@ -95,7 +104,8 @@ public class IncidentEvidenceService {
         requireOffice(scope);
         requireIncident(scope, tripId, exceptionId);
         return store.forException(scope.companyId(), exceptionId).stream()
-                .map(row -> new IncidentEvidenceView(row.id(), row.evidenceType(), row.contentType(), row.sizeBytes(),
+                .map(row -> new IncidentEvidenceView(row.id(), IncidentEvidenceType.valueOf(row.evidenceType()),
+                        row.contentType(), row.sizeBytes(),
                         row.checksumSha256(), row.originalFilename(), row.uploadedAt()))
                 .toList();
     }

@@ -1,5 +1,6 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.util.UUID;
 
 /**
@@ -21,6 +22,7 @@ import java.util.UUID;
  * @param detail         the specifics - the carrier that accepted, or the block and when it lifts.
  *                       Free text because it is read and never switched on
  */
+@DeclaredNullability
 public record ControlTowerBlockerView(
         UUID tripId,
         Integer tripNumber,

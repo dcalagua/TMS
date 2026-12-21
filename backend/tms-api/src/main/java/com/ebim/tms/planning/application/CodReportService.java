@@ -1,7 +1,10 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.CodViews.CollectionKind;
+import com.ebim.tms.planning.application.CodViews.CollectionSource;
 import com.ebim.tms.planning.application.CodViews.CollectionView;
 import com.ebim.tms.planning.application.CodViews.HandInView;
+import com.ebim.tms.planning.application.CodViews.HandoverStatus;
 import com.ebim.tms.planning.application.CodViews.HandoverSummaryView;
 import com.ebim.tms.planning.application.CodViews.HandoverView;
 import com.ebim.tms.planning.application.CodViews.MethodsView;
@@ -17,6 +20,7 @@ import com.ebim.tms.planning.application.port.CodCollectionStorePort.TaskRow;
 import com.ebim.tms.planning.application.port.CodCollectionStorePort.TripRow;
 import com.ebim.tms.planning.application.port.TripStorePort;
 import com.ebim.tms.planning.domain.Trip;
+import com.ebim.tms.planning.domain.TripStatus;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
 import com.ebim.tms.shared.audit.AuditActorProvider;
 import com.ebim.tms.shared.io.DelimitedTextWriter;
@@ -104,14 +108,14 @@ public class CodReportService {
 
     static TripRowView toView(TripRow row, Map<UUID, String> driverNames, Map<UUID, String> carrierNames) {
         BigDecimal covered = row.paid().add(row.credit());
-        return new TripRowView(row.tripId(), row.shipmentNumber(), row.planningDate(), row.tripStatus(),
-                row.driverId(), driverNames.get(row.driverId()), row.carrierId(), carrierNames.get(row.carrierId()),
-                row.currency(), row.ordersWithTerms(), row.ordersDue(), row.due(), row.pending(),
-                new MethodsView(row.cash(), row.transfer(), row.wallet(), row.cheque(), row.credit()),
+        return new TripRowView(row.tripId(), row.shipmentNumber(), row.planningDate(),
+                TripStatus.valueOf(row.tripStatus()), row.driverId(), driverNames.get(row.driverId()), row.carrierId(),
+                carrierNames.get(row.carrierId()), row.currency(), row.ordersWithTerms(), row.ordersDue(), row.due(),
+                row.pending(), new MethodsView(row.cash(), row.transfer(), row.wallet(), row.cheque(), row.credit()),
                 row.paid(), row.credit(), covered, covered.subtract(row.due()), row.handedIn(),
                 row.handoverId() == null ? null
-                        : new HandoverSummaryView(row.handoverId(), row.handoverStatus(), row.handedAmount(),
-                                row.handoverDifference()),
+                        : new HandoverSummaryView(row.handoverId(), HandoverStatus.valueOf(row.handoverStatus()),
+                                row.handedAmount(), row.handoverDifference()),
                 row.tasks(), row.flagged(), row.uncounted());
     }
 
@@ -123,16 +127,19 @@ public class CodReportService {
         byCurrency.forEach((currency, group) -> totals.add(new TotalView(currency, group.size(),
                 sum(group, TripRowView::due), sum(group, TripRowView::pending), sum(group, TripRowView::paid),
                 sum(group, TripRowView::credit), sum(group, TripRowView::difference), sum(group, TripRowView::toHandIn),
-                group.stream().filter(row -> row.handover() != null && "CONFIRMED".equals(row.handover().status()))
+                group.stream().filter(row -> handedOver(row, HandoverStatus.CONFIRMED))
                         .map(row -> row.handover().handedAmount()).reduce(BigDecimal.ZERO, BigDecimal::add),
-                group.stream().filter(row -> row.handover() != null && "PENDING".equals(row.handover().status()))
-                        .count(),
+                group.stream().filter(row -> handedOver(row, HandoverStatus.PENDING)).count(),
                 // V98 (E11): a trip still owes a count while cash is in none - a supplementary one included.
-                group.stream().filter(row -> row.uncounted().signum() > 0
-                        && (row.handover() == null || !"PENDING".equals(row.handover().status()))).count(),
+                group.stream().filter(row -> row.uncounted().signum() > 0 && !handedOver(row, HandoverStatus.PENDING))
+                        .count(),
                 group.stream().filter(row -> row.difference().signum() != 0).count(),
                 group.stream().mapToLong(TripRowView::flaggedCollections).sum())));
         return totals;
+    }
+
+    private static boolean handedOver(TripRowView row, HandoverStatus status) {
+        return row.handover() != null && row.handover().status() == status;
     }
 
     /** One trip: every order with terms or collections, its payments, and the hand-over per currency. */
@@ -193,7 +200,7 @@ public class CodReportService {
                     assignment == null ? null : assignment.destinationName(),
                     delivery != null ? delivery.tripStopId() : stop == null ? null : stop.id(),
                     delivery != null ? delivery.stopSequence() : stop == null ? null : stop.sequence(),
-                    delivery == null || delivery.result() == null ? null : delivery.result().name(),
+                    delivery == null ? null : delivery.result(),
                     term != null ? term.currency() : rows.get(0).currency(),
                     expected, term == null ? List.of() : term.acceptedMethods(), paid, credit,
                     resolved && dueOnTrip != null ? paid.add(credit).subtract(dueOnTrip) : null,
@@ -233,7 +240,7 @@ public class CodReportService {
         UUID carrierId = view.carrierId() != null ? view.carrierId() : trip.acceptedCarrierId();
         String carrierName = view.carrierName() != null ? view.carrierName()
                 : carrierNames(scope, java.util.stream.Stream.of(carrierId)).get(carrierId);
-        return new CodViews.TripDetailView(trip.id(), trip.shipmentNumber(), trip.planningDate(), trip.status().name(),
+        return new CodViews.TripDetailView(trip.id(), trip.shipmentNumber(), trip.planningDate(), trip.status(),
                 view.driverId(), view.driverName(), carrierId, carrierName, orderViews, handIn, taskViews);
     }
 
@@ -255,8 +262,9 @@ public class CodReportService {
             BigDecimal collected = row.here().add(row.elsewhere());
             TripStopView stop = stopByDestination.get(row.destinationId());
             MasterReference place = places.get(row.destinationId());
-            views.add(new CodViews.TaskLineView(row.taskId(), row.customerName(), row.documentType(),
-                    row.documentNumber(), place == null ? null : place.name(), stop == null ? null : stop.id(),
+            views.add(new CodViews.TaskLineView(row.taskId(), row.customerName(),
+                    CollectionTaskViews.DocumentType.valueOf(row.documentType()), row.documentNumber(),
+                    place == null ? null : place.name(), stop == null ? null : stop.id(),
                     stop == null ? null : stop.sequence(), row.currency(), row.amount(), row.here(), row.elsewhere(),
                     row.amount().subtract(collected).max(BigDecimal.ZERO),
                     CollectionTaskViews.statusOf(row.taskStatus(), row.amount(), collected), row.assignedHere(),
@@ -345,15 +353,16 @@ public class CodReportService {
     }
 
     private static CollectionView toView(CollectionRow row, boolean flagged) {
-        return new CollectionView(row.id(), row.kind(), row.method(), row.currency(), row.amount(), row.reference(),
-                row.notes(), row.reason(), row.collectedAt(), row.source(), row.hasVoucher(), flagged,
-                row.collectionTaskId());
+        return new CollectionView(row.id(), CollectionKind.valueOf(row.kind()), row.method(), row.currency(),
+                row.amount(), row.reference(), row.notes(), row.reason(), row.collectedAt(),
+                CollectionSource.valueOf(row.source()), row.hasVoucher(), flagged, row.collectionTaskId());
     }
 
     private static HandoverView toView(HandoverRow row, UUID actor) {
         return new HandoverView(row.id(), row.currency(), row.expectedAmount(), row.handedAmount(), row.difference(),
-                row.status(), row.notes(), row.recordedAt(), actor != null && actor.equals(row.recordedBy()),
-                row.confirmedAt(), row.rejectedAt(), row.rejectionReason(), row.version(), row.supplementNumber());
+                HandoverStatus.valueOf(row.status()), row.notes(), row.recordedAt(),
+                actor != null && actor.equals(row.recordedBy()), row.confirmedAt(), row.rejectedAt(),
+                row.rejectionReason(), row.version(), row.supplementNumber());
     }
 
     private Map<UUID, String> driverNames(CompanyScope scope, java.util.stream.Stream<UUID> ids) {

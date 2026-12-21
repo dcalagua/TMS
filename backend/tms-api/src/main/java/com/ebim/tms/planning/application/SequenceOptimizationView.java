@@ -1,10 +1,14 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.domain.Trip;
+import com.ebim.tms.planning.domain.TripStatus;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One trip's stop order now, against another order - the optimiser's proposal or the route
@@ -14,9 +18,7 @@ import java.util.UUID;
  * @param applicable          whether the trip may still be resequenced (it has not left yet)
  * @param notApplicableReason why not, phrased for the planner, or null
  * @param algorithm           what produced {@link #proposed}: the optimiser's name, or {@code MANUAL}
- * @param provenance          {@code ROAD} when every leg came from a road router, {@code ESTIMATE}
- *                            when any came from the local geodesic estimator (ADR-010), {@code NONE}
- *                            when no leg could be measured at all
+ * @param provenance          what the distances were measured with
  * @param departureAt         when the run is assumed to start
  * @param departureAssumed    true when the trip has no planned departure and the default shift
  *                            start of its planning date was used instead - ETAs are then indicative
@@ -26,19 +28,20 @@ import java.util.UUID;
  *                            current relative order, and never moved by the optimiser
  * @param lastChange          what the trip recorded the last time its order was chosen explicitly
  */
+@DeclaredNullability
 public record SequenceOptimizationView(
         UUID tripId,
         String shipmentNumber,
         long tripVersion,
-        String tripStatus,
+        TripStatus tripStatus,
         boolean applicable,
-        String notApplicableReason,
+        @Nullable String notApplicableReason,
         String algorithm,
-        String provenance,
-        String provider,
+        Provenance provenance,
+        @Nullable String provider,
         OffsetDateTime departureAt,
         boolean departureAssumed,
-        Place origin,
+        @Nullable Place origin,
         Plan current,
         Plan proposed,
         BigDecimal savingsKm,
@@ -46,10 +49,33 @@ public record SequenceOptimizationView(
         long savingsMinutes,
         boolean improved,
         int unlocatedStops,
-        LastChange lastChange) {
+        @Nullable LastChange lastChange) {
 
-    /** A place on the map. Coordinates are null together when the master has none. */
-    public record Place(UUID id, String code, String name, BigDecimal latitude, BigDecimal longitude) {
+    /** What the distances of a stop order were measured with (ADR-010). */
+    public enum Provenance {
+        /** Every leg came from a road router. */
+        ROAD,
+        /** Some leg came from the local geodesic estimator. */
+        ESTIMATE,
+        /** No leg could be measured at all. */
+        NONE
+    }
+
+    /** Who chose the trip's current stop order ({@code ck_trip_sequence_source}, V78 and V97). */
+    public enum ChangeSource {
+        OPTIMIZED,
+        MANUAL,
+        /** The trip's driver, from the portal (ADR-045). */
+        DRIVER
+    }
+
+    /**
+     * A place on the map. Coordinates are null together when the master has none; the id is null when it is
+     * where the vehicle is now rather than a location of the master (ADR-037).
+     */
+    @DeclaredNullability
+    public record Place(@Nullable UUID id, @Nullable String code, @Nullable String name, @Nullable BigDecimal latitude,
+            @Nullable BigDecimal longitude) {
     }
 
     /**
@@ -61,6 +87,7 @@ public record SequenceOptimizationView(
      * @param windowViolations stops reached after their window closes
      * @param unscheduledStops stops with no ETA because a leg before them could not be measured
      */
+    @DeclaredNullability
     public record Plan(List<UUID> destinationIds, BigDecimal distanceKm, long drivingMinutes, long totalMinutes,
             int windowViolations, int unscheduledStops, List<Stop> stops) {
 
@@ -75,12 +102,23 @@ public record SequenceOptimizationView(
      * when it could not be measured; the ETA fields are null from the first unmeasured leg on
      * (ADR-011 - a gap, never a guess).
      */
-    public record Stop(int sequence, UUID destinationId, String code, String name, BigDecimal latitude,
-            BigDecimal longitude, LocalTime windowStart, LocalTime windowEnd, BigDecimal legKm, Long legMinutes,
-            OffsetDateTime etaArrivalAt, OffsetDateTime etaDepartureAt, long waitMinutes, boolean missesWindow) {
+    @DeclaredNullability
+    public record Stop(int sequence, UUID destinationId, @Nullable String code, @Nullable String name,
+            @Nullable BigDecimal latitude, @Nullable BigDecimal longitude, @Nullable LocalTime windowStart,
+            @Nullable LocalTime windowEnd, @Nullable BigDecimal legKm, @Nullable Long legMinutes,
+            @Nullable OffsetDateTime etaArrivalAt, @Nullable OffsetDateTime etaDepartureAt, long waitMinutes,
+            boolean missesWindow) {
     }
 
     /** The trip's record of its last explicit resequencing (V78), or null when there has been none. */
-    public record LastChange(String source, OffsetDateTime at, BigDecimal baselineKm, BigDecimal resultKm) {
+    @DeclaredNullability
+    public record LastChange(ChangeSource source, OffsetDateTime at, BigDecimal baselineKm, BigDecimal resultKm) {
+
+        /** What {@code trip} recorded, or null when nobody has resequenced it. */
+        static LastChange of(Trip trip) {
+            return trip.sequenceSource() == null ? null
+                    : new LastChange(ChangeSource.valueOf(trip.sequenceSource()), trip.sequenceChangedAt(),
+                            trip.sequenceBaselineKm(), trip.sequenceResultKm());
+        }
     }
 }

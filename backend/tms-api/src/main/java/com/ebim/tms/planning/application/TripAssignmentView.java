@@ -1,10 +1,12 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One active order-to-trip assignment as the API reports it.
@@ -14,18 +16,19 @@ import java.util.UUID;
  * orders), and the day a partial assignment exists this view keeps telling the truth about what
  * is actually on the truck.
  */
+@DeclaredNullability
 public record TripAssignmentView(
         UUID assignmentId,
         UUID orderId,
         String orderNumber,
         UUID destinationId,
-        String destinationCode,
-        String destinationName,
-        String customerName,
+        @Nullable String destinationCode,
+        @Nullable String destinationName,
+        @Nullable String customerName,
         LocalDate serviceDate,
         String priority,
-        LocalTime requestedWindowStart,
-        LocalTime requestedWindowEnd,
+        @Nullable LocalTime requestedWindowStart,
+        @Nullable LocalTime requestedWindowEnd,
         BigDecimal assignedWeightKg,
         BigDecimal assignedVolumeM3,
         BigDecimal assignedPallets,
@@ -34,5 +37,5 @@ public record TripAssignmentView(
         // Additive (V62, ADR-022 section 6): the floor this assignment takes and the tallest stack it
         // carries, from the assignment row like the three amounts above. Height null = not measured.
         BigDecimal assignedFloorAreaM2,
-        BigDecimal assignedStackHeightM) {
+        @Nullable BigDecimal assignedStackHeightM) {
 }

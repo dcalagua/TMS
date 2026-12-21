@@ -1,5 +1,4 @@
 import { apiDownload, apiRequest, type DownloadedFile } from './httpClient'
-import type { DeliveryResult, TripStatus } from './planningApi'
 import type { Schemas } from './schemas'
 
 //
@@ -59,180 +58,59 @@ export function removeOrderCashOnDelivery(companyId: string, orderId: string): P
 
 // --- report -----------------------------------------------------------------------------
 
-export interface CodMethods {
-  cash: number
-  transfer: number
-  yapePlin: number
-  check: number
-  credit: number
-}
+export type CodMethods = Schemas['CodViewsMethodsView']
 
-export interface CodHandoverSummary {
-  id: string
-  status: 'PENDING' | 'CONFIRMED'
-  handedAmount: number
-  difference: number
-}
+export type CodHandoverSummary = Schemas['CodViewsHandoverSummaryView']
 
-export interface CodTripRow {
-  tripId: string
-  shipmentNumber: string
-  planningDate: string
-  tripStatus: TripStatus | string
-  driverId: string | null
-  driverName: string | null
-  carrierId: string | null
-  carrierName: string | null
-  currency: string
-  ordersWithTerms: number
-  ordersDue: number
-  due: number
-  pending: number
-  collected: CodMethods
-  paid: number
-  credit: number
-  covered: number
-  difference: number
-  toHandIn: number
-  handover: CodHandoverSummary | null
-  /**
-   * V98: cobros «observados» del viaje — la entrega dejó de figurar como entregada después de cobrar.
-   * Opcional: un servidor anterior no lo trae.
-   */
-  flaggedCollections?: number
-  /** V98: efectivo y cheques aún no contados en ninguna liquidación del viaje. */
-  uncounted?: number
-}
+/**
+ * El `CodViews.TripRowView` del backend.
+ *
+ * - `flaggedCollections` (V98): cobros «observados» del viaje; la entrega dejó de figurar como entregada después de
+ *   cobrar.
+ * - `uncounted` (V98): efectivo y cheques aún no contados en ninguna liquidación del viaje.
+ */
+export type CodTripRow = Schemas['CodViewsTripRowView']
 
-export interface CodTotal {
-  currency: string
-  trips: number
-  due: number
-  pending: number
-  paid: number
-  credit: number
-  difference: number
-  toHandIn: number
-  handedConfirmed: number
-  handoversPending: number
-  tripsWithoutHandover: number
-  tripsWithDifference: number
-}
+export type CodTotal = Schemas['CodViewsTotalView']
 
-export interface CodReport {
-  from: string
-  to: string
-  trips: CodTripRow[]
-  totals: CodTotal[]
-}
+export type CodReport = Schemas['CodViewsReportView']
 
-export interface CodCollection {
-  id: string
-  kind: 'COLLECTION' | 'ADJUSTMENT'
-  method: CashPaymentMethod
-  currency: string
-  amount: number
-  reference: string | null
-  notes: string | null
-  reason: string | null
-  collectedAt: string
-  source: 'CARRIER_PORTAL' | 'OFFICE'
-  hasVoucher: boolean
-  /** V98: la entrega ya no figura como entregada; hay que revisar este cobro. */
-  flagged?: boolean
-  /** V98: el cobro es de una tarea de cobro, no del pedido. */
-  collectionTaskId?: string | null
-}
+/**
+ * El `CodViews.CollectionView` del backend.
+ *
+ * - `flagged` (V98): la entrega ya no figura como entregada; hay que revisar este cobro.
+ * - `collectionTaskId` (V98): el cobro es de una tarea de cobro, no del pedido.
+ */
+export type CodCollection = Schemas['CodViewsCollectionView']
 
-export interface CodOrder {
-  orderId: string
-  orderNumber: string | null
-  customerName: string | null
-  destinationName: string | null
-  stopId: string | null
-  stopSequence: number | null
-  deliveryResult: DeliveryResult | null
-  currency: string
-  expected: number | null
-  acceptedMethods: CashPaymentMethod[]
-  paid: number
-  credit: number
-  difference: number | null
-  collections: CodCollection[]
-  /**
-   * V98: lo que se debe cobrar en ESTE viaje (una reedición -R lleva el saldo que quedó del intento
-   * anterior). `null` cuando no hay nada que cobrar aquí.
-   */
-  dueOnTrip?: number | null
-  /** V98: cuántos de sus cobros están observados. */
-  flaggedCollections?: number
-}
+/**
+ * El `CodViews.OrderView` del backend.
+ *
+ * - `dueOnTrip` (V98): lo que se debe cobrar en ESTE viaje (una reedición -R lleva el saldo que quedó del intento
+ *   anterior). `null` cuando no hay nada que cobrar aquí.
+ * - `flaggedCollections` (V98): cuántos de sus cobros están observados.
+ */
+export type CodOrder = Schemas['CodViewsOrderView']
 
-/** V98: una tarea de cobro sin entrega, vista desde un viaje. */
-export interface CodTripTask {
-  taskId: string
-  customerName: string
-  documentType: string
-  documentNumber: string
-  destinationName: string | null
-  stopId: string | null
-  stopSequence: number | null
-  currency: string
-  amount: number
-  collectedHere: number
-  collectedElsewhere: number
-  remaining: number
-  status: string
-  /** La tarea está asignada a este viaje (si no, se cobró aquí pero ahora va en otro). */
-  assignedHere: boolean
-  collections: CodCollection[]
-}
+/** V98: una tarea de cobro sin entrega, vista desde un viaje. `assignedHere`: la tarea está asignada a este viaje (si
+ * no, se cobró aquí pero ahora va en otro). */
+export type CodTripTask = Schemas['CodViewsTaskLineView']
 
-export interface CodHandover {
-  id: string
-  currency: string
-  expectedAmount: number
-  handedAmount: number
-  difference: number
-  status: 'PENDING' | 'CONFIRMED' | 'REJECTED'
-  notes: string | null
-  recordedAt: string
-  recordedByMe: boolean
-  confirmedAt: string | null
-  rejectedAt: string | null
-  rejectionReason: string | null
-  version: number
-  /** V98: 0 = el primer conteo; 1, 2… = rendiciones complementarias. Ausente en un servidor anterior. */
-  supplementNumber?: number
-}
+/** El `CodViews.HandoverView` del backend. `supplementNumber` (V98): 0 = el primer conteo; 1, 2… = rendiciones
+ * complementarias. */
+export type CodHandover = Schemas['CodViewsHandoverView']
 
-export interface CodHandIn {
-  currency: string
-  expectedNow: number
-  live: CodHandover | null
-  history: CodHandover[]
-  /** V98: lo ya contado en liquidaciones confirmadas. */
-  counted?: number
-  /** V98: efectivo y cheques cobrados después del último conteo: lo que queda por rendir. */
-  uncounted?: number
-  /** V98: cada liquidación confirmada, de la más antigua a la más nueva. */
-  confirmed?: CodHandover[]
-}
+/**
+ * El `CodViews.HandInView` del backend.
+ *
+ * - `counted` (V98): lo ya contado, en liquidaciones confirmadas o por confirmar; las rechazadas no suman.
+ * - `uncounted` (V98): efectivo y cheques cobrados después del último conteo; lo que queda por rendir.
+ * - `confirmed` (V98): cada liquidación confirmada, de la más antigua a la más nueva.
+ */
+export type CodHandIn = Schemas['CodViewsHandInView']
 
-export interface CodTripDetail {
-  tripId: string
-  shipmentNumber: string
-  planningDate: string
-  tripStatus: TripStatus | string
-  driverId: string | null
-  driverName: string | null
-  carrierId: string | null
-  carrierName: string | null
-  orders: CodOrder[]
-  handIn: CodHandIn[]
-  /** V98: las tareas de cobro sin entrega del viaje. Ausente en un servidor anterior. */
-  tasks?: CodTripTask[]
-}
+/** El `CodViews.TripDetailView` del backend. `tasks` (V98): las tareas de cobro sin entrega del viaje. */
+export type CodTripDetail = Schemas['CodViewsTripDetailView']
 
 export interface CodReportParams {
   companyId: string
@@ -303,9 +181,7 @@ export function recordTaskAdjustment(companyId: string, tripId: string, taskId: 
  * confirmada y `uncounted > 0`, `POST /handovers` registra la complementaria.
  */
 export function canRecordSupplementary(handIn: CodHandIn): boolean {
-  if (handIn.live?.status === 'PENDING') return false
-  const confirmed = handIn.confirmed ?? (handIn.live?.status === 'CONFIRMED' ? [handIn.live] : [])
-  return confirmed.length > 0 && (handIn.uncounted ?? 0) > 0
+  return handIn.live?.status !== 'PENDING' && handIn.confirmed.length > 0 && handIn.uncounted > 0
 }
 
 /** `settlement.payment:record`: la liquidación de caja, primer par de ojos. */

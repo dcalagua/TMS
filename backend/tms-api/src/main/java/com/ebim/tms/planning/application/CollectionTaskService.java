@@ -1,7 +1,10 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.CollectionTaskViews.AssignmentSource;
+import com.ebim.tms.planning.application.CollectionTaskViews.DocumentType;
 import com.ebim.tms.planning.application.CollectionTaskViews.TaskCollectionView;
 import com.ebim.tms.planning.application.CollectionTaskViews.TaskListView;
+import com.ebim.tms.planning.application.CollectionTaskViews.TaskSource;
 import com.ebim.tms.planning.application.CollectionTaskViews.TaskView;
 import com.ebim.tms.planning.application.CollectionTaskViews.TripCandidateView;
 import com.ebim.tms.planning.application.port.CodCollectionStorePort;
@@ -11,6 +14,7 @@ import com.ebim.tms.planning.application.port.CollectionTaskStorePort.TaskRow;
 import com.ebim.tms.planning.application.port.CollectionTaskStorePort.TripCandidate;
 import com.ebim.tms.planning.application.port.TripStorePort;
 import com.ebim.tms.planning.domain.Trip;
+import com.ebim.tms.planning.domain.TripStatus;
 import com.ebim.tms.planning.domain.TripStop;
 import com.ebim.tms.shared.api.CodFeatureDisabledException;
 import com.ebim.tms.shared.api.ConflictException;
@@ -170,8 +174,8 @@ public class CollectionTaskService implements CollectionTaskIntakePort {
                     .forEach((carrierId, carrier) -> carrierNames.put(carrierId, carrier.name()));
         }
         return found.stream().map(candidate -> new TripCandidateView(candidate.tripId(), candidate.shipmentNumber(),
-                candidate.tripNumber(), candidate.planningDate(), candidate.status(), candidate.stopId(),
-                candidate.stopSequence(), driverNames.get(candidate.driverId()),
+                candidate.tripNumber(), candidate.planningDate(), TripStatus.valueOf(candidate.status()),
+                candidate.stopId(), candidate.stopSequence(), driverNames.get(candidate.driverId()),
                 carrierNames.get(candidate.carrierId()))).toList();
     }
 
@@ -477,10 +481,11 @@ public class CollectionTaskService implements CollectionTaskIntakePort {
                 .findByIdAndCompanyId(tripId, scope.companyId())
                 .ifPresent(trip -> shipmentNumbers.put(tripId, trip.shipmentNumber())));
         List<TaskCollectionView> views = rows.stream().map(collection -> new TaskCollectionView(collection.id(),
-                collection.tripId(), shipmentNumbers.get(collection.tripId()), collection.kind(), collection.method(),
-                collection.currency(), collection.amount(), collection.reference(), collection.notes(),
-                collection.reason(), collection.collectedAt(), collection.source(), collection.hasVoucher(), false,
-                collection.collectionTaskId())).toList();
+                collection.tripId(), shipmentNumbers.get(collection.tripId()),
+                CodViews.CollectionKind.valueOf(collection.kind()), collection.method(), collection.currency(),
+                collection.amount(), collection.reference(), collection.notes(), collection.reason(),
+                collection.collectedAt(), CodViews.CollectionSource.valueOf(collection.source()),
+                collection.hasVoucher(), false, collection.collectionTaskId())).toList();
         return toView(row, places(scope, List.of(row)).get(row.destinationId()), views);
     }
 
@@ -491,17 +496,21 @@ public class CollectionTaskService implements CollectionTaskIntakePort {
 
     static TaskView toView(TaskRow row, MasterReference place, List<TaskCollectionView> collections) {
         return new TaskView(row.id(), row.destinationId(), place == null ? null : place.code(),
-                place == null ? null : place.name(), row.customerName(), row.documentType(), row.documentNumber(),
-                row.currency(), row.amount(), row.acceptedMethods(), row.dueDate(), row.collectFrom(), row.notes(),
-                row.source(), row.externalSource(), row.externalReference(),
-                CollectionTaskViews.statusOf(row.status(), row.amount(), row.collected()), row.collected(),
-                row.remaining(), row.tripId(), row.tripStopId(), row.shipmentNumber(), row.tripStatus(),
-                row.tripPlanningDate(), row.assignmentSource(), row.assignedAt(), row.cancelReason(),
-                row.cancelledAt(), row.version(), row.createdAt(), row.updatedAt(), collections);
+                place == null ? null : place.name(), row.customerName(), DocumentType.valueOf(row.documentType()),
+                row.documentNumber(), row.currency(), row.amount(), row.acceptedMethods(), row.dueDate(),
+                row.collectFrom(), row.notes(), TaskSource.valueOf(row.source()), row.externalSource(),
+                row.externalReference(), CollectionTaskViews.statusOf(row.status(), row.amount(), row.collected()),
+                row.collected(), row.remaining(), row.tripId(), row.tripStopId(), row.shipmentNumber(),
+                row.tripStatus() == null ? null : TripStatus.valueOf(row.tripStatus()),
+                row.tripPlanningDate(),
+                row.assignmentSource() == null ? null : AssignmentSource.valueOf(row.assignmentSource()),
+                row.assignedAt(), row.cancelReason(), row.cancelledAt(), row.version(), row.createdAt(),
+                row.updatedAt(), collections);
     }
 
     private static Result result(TaskRow row, Outcome outcome) {
-        return new Result(row.id(), outcome, CollectionTaskViews.statusOf(row.status(), row.amount(), row.collected()),
+        return new Result(row.id(), outcome,
+                CollectionTaskViews.statusOf(row.status(), row.amount(), row.collected()).name(),
                 row.tripId());
     }
 

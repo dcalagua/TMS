@@ -1,5 +1,4 @@
 import { apiRequest } from './httpClient'
-import type { CodCollection } from './cashOnDeliveryApi'
 import type { Schemas } from './schemas'
 
 //
@@ -15,64 +14,33 @@ import type { Schemas } from './schemas'
 //   (`iam.company:read|manage`).
 //
 
-export const COLLECTION_TASK_STATUSES = ['OPEN', 'PARTIAL', 'COLLECTED', 'CANCELLED'] as const
-export type CollectionTaskStatus = (typeof COLLECTION_TASK_STATUSES)[number]
+/** El enum `CollectionTaskViews.TaskStatus` del backend, generado desde su contrato. */
+export type CollectionTaskStatus = CollectionTask['status']
 
-export const COLLECTION_DOCUMENT_TYPES = ['INVOICE', 'RECEIPT', 'DEBIT_NOTE', 'OTHER'] as const
-export type CollectionDocumentType = (typeof COLLECTION_DOCUMENT_TYPES)[number]
+export const COLLECTION_TASK_STATUSES: CollectionTaskStatus[] = ['OPEN', 'PARTIAL', 'COLLECTED', 'CANCELLED']
+
+/** El enum `CollectionTaskViews.DocumentType` del backend. */
+export type CollectionDocumentType = CollectionTask['documentType']
+
+export const COLLECTION_DOCUMENT_TYPES: CollectionDocumentType[] = ['INVOICE', 'RECEIPT', 'DEBIT_NOTE', 'OTHER']
 
 /** Una tarea de cobro no acepta crédito: es una deuda que se cobra, no una venta que se fía. */
 export const TASK_PAYMENT_METHODS = ['CASH', 'TRANSFER', 'YAPE_PLIN', 'CHECK'] as const
 export type TaskPaymentMethod = (typeof TASK_PAYMENT_METHODS)[number]
 
 /** Un cobro de la tarea: el `CollectionView` de la cobranza, con el viaje en que se hizo. */
-export interface CollectionTaskCollection extends CodCollection {
-  tripId: string | null
-  shipmentNumber: string | null
-}
+export type CollectionTaskCollection = Schemas['CollectionTaskViewsTaskCollectionView']
 
-export interface CollectionTask {
-  id: string
-  destinationId: string
-  destinationCode: string | null
-  destinationName: string | null
-  customerName: string
-  documentType: CollectionDocumentType
-  documentNumber: string
-  currency: string
-  amount: number
-  acceptedMethods: TaskPaymentMethod[]
-  dueDate: string | null
-  /** Desde qué fecha se puede cobrar (la asignación busca viajes de ese día en adelante). */
-  collectFrom: string
-  notes: string | null
-  source: 'OFFICE' | 'INTEGRATION'
-  externalSource: string | null
-  externalReference: string | null
-  status: CollectionTaskStatus
-  collected: number
-  remaining: number
-  tripId: string | null
-  tripStopId: string | null
-  shipmentNumber: string | null
-  tripStatus: string | null
-  tripPlanningDate: string | null
-  assignmentSource: 'AUTO' | 'OFFICE' | null
-  assignedAt: string | null
-  cancelReason: string | null
-  cancelledAt: string | null
-  version: number
-  createdAt: string
-  updatedAt: string
-  /** Solo en `GET /collection-tasks/{id}`; la lista lo trae vacío. */
-  collections: CollectionTaskCollection[]
-}
+/**
+ * El `CollectionTaskViews.TaskView` del backend.
+ *
+ * - `collectFrom`: desde qué fecha se puede cobrar (la asignación busca viajes de ese día en adelante).
+ * - `collections`: solo en `GET /collection-tasks/{id}`; la lista lo trae vacío.
+ */
+export type CollectionTask = Schemas['CollectionTaskViewsTaskView']
 
-export interface CollectionTaskList {
-  items: CollectionTask[]
-  /** El servidor cortó la lista: hay más tareas que no vinieron. */
-  truncated: boolean
-}
+/** `truncated`: el servidor cortó la lista, hay más tareas que no vinieron. */
+export type CollectionTaskList = Schemas['CollectionTaskViewsTaskListView']
 
 export interface CollectionTaskRequest {
   destinationId: string
@@ -87,17 +55,7 @@ export interface CollectionTaskRequest {
   notes?: string | null
 }
 
-export interface CollectionTaskTripCandidate {
-  tripId: string
-  shipmentNumber: string
-  tripNumber: string | null
-  planningDate: string
-  status: string
-  stopId: string
-  stopSequence: number | null
-  driverName: string | null
-  carrierName: string | null
-}
+export type CollectionTaskTripCandidate = Schemas['CollectionTaskViewsTripCandidateView']
 
 export interface CollectionTaskListParams {
   companyId: string

@@ -1,5 +1,6 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.InsertionOptionsView.BlockedReason;
 import com.ebim.tms.planning.domain.TripStatus;
 
 /**
@@ -13,22 +14,18 @@ import com.ebim.tms.planning.domain.TripStatus;
  *   <li>{@code CONFIRMED} - the plan is committed but nothing is loaded yet: the order joins, capacity
  *       is checked against the frozen snapshot, and the warehouse is told
  *       ({@code TRANSPORT_PLAN_UPDATED}, {@code change=ORDER_ADDED}). Amends ADR-013 section 9.</li>
- *   <li>{@code READY_FOR_DISPATCH} - loaded and documented: refused ({@link #TRUCK_LOADED}). Adding
+ *   <li>{@code READY_FOR_DISPATCH} - loaded and documented: refused ({@link BlockedReason#TRUCK_LOADED}). Adding
  *       goods now means reopening a closed load at the dock, which the warehouse contract does not
  *       have; wait for departure with the goods on board, or cancel and replan.</li>
  *   <li>{@code IN_TRANSIT} - the vehicle left the origin, so the order's goods are on it only if
  *       somebody put them there. Allowed only when the office states it
  *       ({@code goodsOnBoard}: spare stock carried, a load moved from another truck), never assumed
- *       ({@link #GOODS_NOT_ON_BOARD}). Pickup or collection orders do not exist in the model and are
+ *       ({@link BlockedReason#GOODS_NOT_ON_BOARD}). Pickup or collection orders do not exist in the model and are
  *       not invented here.</li>
- *   <li>{@code COMPLETED}, {@code CANCELLED} - nothing joins a finished trip ({@link #TRIP_CLOSED}).</li>
+ *   <li>{@code COMPLETED}, {@code CANCELLED} - nothing joins a finished trip ({@link BlockedReason#TRIP_CLOSED}).</li>
  * </ul>
  */
 final class UrgentInsertionPolicy {
-
-    static final String TRUCK_LOADED = "TRUCK_LOADED";
-    static final String GOODS_NOT_ON_BOARD = "GOODS_NOT_ON_BOARD";
-    static final String TRIP_CLOSED = "TRIP_CLOSED";
 
     private UrgentInsertionPolicy() {
     }
@@ -45,12 +42,12 @@ final class UrgentInsertionPolicy {
     }
 
     /** Why the trip cannot take the order whatever its figures, or null when it can. */
-    static String refusal(TripStatus status, boolean goodsOnBoard) {
+    static BlockedReason refusal(TripStatus status, boolean goodsOnBoard) {
         return switch (status) {
             case DRAFT, CONFIRMED -> null;
-            case READY_FOR_DISPATCH -> TRUCK_LOADED;
-            case IN_TRANSIT -> goodsOnBoard ? null : GOODS_NOT_ON_BOARD;
-            case COMPLETED, CANCELLED -> TRIP_CLOSED;
+            case READY_FOR_DISPATCH -> BlockedReason.TRUCK_LOADED;
+            case IN_TRANSIT -> goodsOnBoard ? null : BlockedReason.GOODS_NOT_ON_BOARD;
+            case COMPLETED, CANCELLED -> BlockedReason.TRIP_CLOSED;
         };
     }
 }

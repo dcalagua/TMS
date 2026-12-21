@@ -1,8 +1,10 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * How far a shipment drives and how long that takes (migration V38).
@@ -30,11 +32,12 @@ import java.util.List;
  * @param unmeasurableLegs legs that could not be estimated at all, because a location has no
  *                         coordinates. Reported so a total that is quietly short is visibly short
  */
+@DeclaredNullability
 public record TripRouteMetrics(
         BigDecimal totalDistanceKm,
         Duration totalDuration,
         List<TripRouteLegView> legs,
-        String provider,
+        @Nullable String provider,
         boolean estimated,
         int unmeasurableLegs) {
 
@@ -57,8 +60,9 @@ public record TripRouteMetrics(
      * @param fromStopSequence the sequence of the stop being left, or {@code null} for the leg out
      *                         of the origin - which has no stop and is not stop zero
      */
+    @DeclaredNullability
     public record TripRouteLegView(
-            Integer fromStopSequence,
+            @Nullable Integer fromStopSequence,
             String fromLabel,
             int toStopSequence,
             String toLabel,

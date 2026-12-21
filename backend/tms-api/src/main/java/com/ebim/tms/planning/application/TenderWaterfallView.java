@@ -4,12 +4,14 @@ import com.ebim.tms.planning.domain.TenderWaterfall;
 import com.ebim.tms.planning.domain.TenderWaterfallCandidate;
 import com.ebim.tms.planning.domain.WaterfallCandidateStatus;
 import com.ebim.tms.planning.domain.WaterfallStatus;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import com.ebim.tms.shared.reference.MasterReference;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A tender waterfall as a screen reads it (migration V40).
@@ -23,6 +25,7 @@ import java.util.UUID;
  *     rather than stored: a deadline is a moment, and a row that had to be updated to become true
  *     would be wrong for as long as nobody updated it
  */
+@DeclaredNullability
 public record TenderWaterfallView(
         UUID id,
         UUID tripId,
@@ -32,9 +35,9 @@ public record TenderWaterfallView(
         int attemptsUsed,
         boolean currentOfferLapsed,
         boolean autoAdvance,
-        String outcomeNote,
+        @Nullable String outcomeNote,
         OffsetDateTime startedAt,
-        OffsetDateTime completedAt,
+        @Nullable OffsetDateTime completedAt,
         List<CandidateView> candidates) {
 
     /**
@@ -44,17 +47,18 @@ public record TenderWaterfallView(
      *     and zero are different: "no tariff entered" is not "free", which is why the ranking puts
      *     an unpriced carrier last rather than first
      */
+    @DeclaredNullability
     public record CandidateView(
             int rank,
             UUID carrierId,
-            String carrierCode,
-            String carrierName,
+            @Nullable String carrierCode,
+            @Nullable String carrierName,
             WaterfallCandidateStatus status,
-            BigDecimal quotedAmount,
-            String quotedCurrency,
-            UUID rateCardId,
-            UUID tenderId,
-            OffsetDateTime decidedAt) {
+            @Nullable BigDecimal quotedAmount,
+            @Nullable String quotedCurrency,
+            @Nullable UUID rateCardId,
+            @Nullable UUID tenderId,
+            @Nullable OffsetDateTime decidedAt) {
     }
 
     static TenderWaterfallView from(TenderWaterfall waterfall, Map<UUID, MasterReference> carriers) {

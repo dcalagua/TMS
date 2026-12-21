@@ -35,6 +35,11 @@ const ORDER: EligibleOrderView = {
   pendingVolumeM3: 3,
   pendingPallets: 30,
   partiallyAllocated: true,
+  planningVolumeM3: 10,
+  floorAreaM2: 0,
+  pendingFloorAreaM2: 0,
+  maxStackHeightM: null,
+  maxUnitHeightM: null,
 };
 
 const TRIPS = [

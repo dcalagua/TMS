@@ -2,6 +2,7 @@ package com.ebim.tms.planning.application;
 
 import com.ebim.tms.planning.application.PlanningProposal.ProposedTrip;
 import com.ebim.tms.planning.application.PlanningProposal.UnplannedOrder;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import com.ebim.tms.shared.reference.MasterReference;
 import com.ebim.tms.shared.reference.PlannableOrder;
 import java.math.BigDecimal;
@@ -10,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * What automatic planning did, or would do.
@@ -31,6 +33,7 @@ import java.util.UUID;
  *                    needs to judge the rest of this record
  * @param vehiclesOffered how many vehicles were free for this date
  */
+@DeclaredNullability
 public record AutoPlanView(
         boolean applied,
         String engine,
@@ -49,7 +52,7 @@ public record AutoPlanView(
          * Where every proposed trip starts, for the proposal's map. Null when the origin has no
          * coordinates - the screen then draws the stops alone.
          */
-        PlaceView origin) {
+        @Nullable PlaceView origin) {
 
     /**
      * One proposed load, in the words of the screen rather than of the engine.
@@ -58,18 +61,21 @@ public record AutoPlanView(
      *              (null when the location has none) and the orders it receives - what the planner
      *              needs to see the proposal on a map before applying it
      */
+    @DeclaredNullability
     public record ProposedTripView(
-            UUID vehicleId, String vehicleCode, UUID routeId, List<String> orderNumbers, int stopCount,
-            List<ProposedStopView> stops) {
+            UUID vehicleId, @Nullable String vehicleCode, @Nullable UUID routeId, List<String> orderNumbers,
+            int stopCount, List<ProposedStopView> stops) {
     }
 
     /** A stop of a proposed trip. Coordinates are null when the location has none. */
-    public record ProposedStopView(UUID locationId, String name, BigDecimal latitude, BigDecimal longitude,
-            List<String> orderNumbers) {
+    @DeclaredNullability
+    public record ProposedStopView(UUID locationId, @Nullable String name, @Nullable BigDecimal latitude,
+            @Nullable BigDecimal longitude, List<String> orderNumbers) {
     }
 
     /** A named place with its coordinates. */
-    public record PlaceView(UUID locationId, String name, BigDecimal latitude, BigDecimal longitude) {
+    @DeclaredNullability
+    public record PlaceView(UUID locationId, @Nullable String name, BigDecimal latitude, BigDecimal longitude) {
     }
 
     /**
@@ -82,7 +88,9 @@ public record AutoPlanView(
     }
 
     /** One order that will not be planned, and why - {@code reason} is the enum name, translated by the UI. */
-    public record UnplannedOrderView(UUID orderId, String orderNumber, String reason) {
+    @DeclaredNullability
+    public record UnplannedOrderView(UUID orderId, @Nullable String orderNumber,
+            PlanningProposal.UnplannedReason reason) {
     }
 
     static AutoPlanView preview(PlanningProposal proposal, Display display) {
@@ -141,6 +149,6 @@ public record AutoPlanView(
     }
 
     private static UnplannedOrderView toView(UnplannedOrder unplanned) {
-        return new UnplannedOrderView(unplanned.orderId(), unplanned.orderNumber(), unplanned.reason().name());
+        return new UnplannedOrderView(unplanned.orderId(), unplanned.orderNumber(), unplanned.reason());
     }
 }

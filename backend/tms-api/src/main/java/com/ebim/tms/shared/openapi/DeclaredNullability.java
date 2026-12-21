@@ -28,6 +28,9 @@ import java.lang.annotation.Target;
  * A record or component under {@code @JsonInclude(NON_NULL)} (or stricter) drops its null keys, so there a
  * {@code @Nullable} component is optional and not nullable - {@code field?: T}.
  *
+ * <p>A figure the record derives in a {@code getX()} or {@code isX()} of its own is serialised too, and follows the
+ * same rule: the {@code @Nullable}, if any, goes on the method.
+ *
  * <h2>Why it is opt-in</h2>
  *
  * <p>Declaring a field non-null that is sometimes null produces a type that lies in the dangerous direction:

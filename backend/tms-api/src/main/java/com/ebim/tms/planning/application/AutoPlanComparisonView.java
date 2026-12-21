@@ -1,7 +1,9 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Several engines' proposals for the same run, measured with one ruler (ADR-034,
@@ -15,7 +17,8 @@ import java.util.List;
  * @param baselineEngine the row the others are compared against ({@code HEURISTIC_V1} when present)
  * @param engines        one row per engine, in the order asked
  */
-public record AutoPlanComparisonView(String baselineEngine, List<Row> engines) {
+@DeclaredNullability
+public record AutoPlanComparisonView(@Nullable String baselineEngine, List<Row> engines) {
 
     public AutoPlanComparisonView {
         engines = List.copyOf(engines);
@@ -27,9 +30,10 @@ public record AutoPlanComparisonView(String baselineEngine, List<Row> engines) {
      * @param distanceSavingPercent kilometres saved against the baseline, in percent; null for the
      *                              baseline itself or when the baseline drives nothing
      */
+    @DeclaredNullability
     public record Row(String engine, int trips, int vehicles, int plannedOrders, int unplannedOrders,
             int lateOrders, BigDecimal totalDistanceKm, long totalDurationMinutes,
-            BigDecimal weightUtilizationPercent, BigDecimal volumeUtilizationPercent, boolean distanceEstimated,
-            BigDecimal distanceSavingPercent) {
+            @Nullable BigDecimal weightUtilizationPercent, @Nullable BigDecimal volumeUtilizationPercent,
+            boolean distanceEstimated, @Nullable BigDecimal distanceSavingPercent) {
     }
 }

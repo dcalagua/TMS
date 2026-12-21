@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 
 import com.ebim.tms.planning.application.RouteComparisonProblem.BaselineRoute;
 import com.ebim.tms.planning.application.RouteComparisonProblem.Stop;
+import com.ebim.tms.planning.application.RouteComparisonResult.CapacitySource;
 import com.ebim.tms.planning.application.optimization.RouteOptimizationProperties;
 import com.ebim.tms.planning.infrastructure.JspritRouteSequenceOptimizer;
 import com.ebim.tms.routing.application.RoutingProperties;
@@ -89,7 +90,7 @@ class RouteComparisonSimulatorTest {
         assertThat(r1.path()).hasSize(3);
         assertThat(result.baseline().reportedKm()).isEqualByComparingTo("61.5");
         assertThat(result.baseline().vehiclesUsed()).isEqualTo(2);
-        assertThat(result.capacitySource()).isEqualTo(RouteComparisonSimulator.CAPACITY_LARGEST_ROUTE);
+        assertThat(result.capacitySource()).isEqualTo(CapacitySource.LARGEST_ROUTE_LOAD);
         assertThat(result.distanceEstimated()).isTrue();
     }
 
@@ -117,7 +118,7 @@ class RouteComparisonSimulatorTest {
         assertThat(prepared.places()).hasSize(2); // the depot and one shared place
         assertThat(prepared.baselineTrips().get(0).stopLocationIds()).hasSize(1);
         assertThat(prepared.vehicles().get(0).maxWeightKg()).isEqualByComparingTo("1000");
-        assertThat(prepared.capacitySource()).isEqualTo(RouteComparisonSimulator.CAPACITY_FROM_FILE);
+        assertThat(prepared.capacitySource()).isEqualTo(CapacitySource.FILE);
     }
 
     @Test

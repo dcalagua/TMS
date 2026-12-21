@@ -48,11 +48,11 @@ const REPORT: CodReport = {
     collected: { cash: 380, transfer: 0, yapePlin: 0, check: 0, credit: 0 },
     paid: 380, credit: 0, covered: 380, difference: 0, toHandIn: 380,
     handover: { id: "h-1", status: "CONFIRMED", handedAmount: 300, difference: 0 },
-    flaggedCollections: 1, uncounted: 80,
+    tasks: 1, flaggedCollections: 1, uncounted: 80,
   }],
   totals: [{
     currency: "PEN", trips: 1, due: 150, pending: 0, paid: 380, credit: 0, difference: 0, toHandIn: 380,
-    handedConfirmed: 300, handoversPending: 0, tripsWithoutHandover: 0, tripsWithDifference: 0,
+    handedConfirmed: 300, handoversPending: 0, tripsWithoutHandover: 0, tripsWithDifference: 0, flaggedCollections: 1,
   }],
 };
 
@@ -171,20 +171,19 @@ describe("«Cobranza en ruta» con tareas de cobro y rendición complementaria",
 });
 
 describe("las reglas de la rendición complementaria", () => {
-  const base: CodHandIn = { currency: "PEN", expectedNow: 0, live: null, history: [] };
+  const base: CodHandIn = {
+    currency: "PEN", expectedNow: 0, live: null, history: [], counted: 0, uncounted: 0, confirmed: [],
+  };
 
   it("solo con una confirmada, ninguna pendiente y algo sin contar", () => {
     expect(canRecordSupplementary(base)).toBe(false);
     expect(canRecordSupplementary({ ...base, live: CONFIRMED, confirmed: [CONFIRMED], uncounted: 0 })).toBe(false);
     expect(canRecordSupplementary({ ...base, live: CONFIRMED, confirmed: [CONFIRMED], uncounted: 10 })).toBe(true);
     expect(canRecordSupplementary({ ...base, live: { ...CONFIRMED, status: "PENDING" }, confirmed: [CONFIRMED], uncounted: 10 })).toBe(false);
-    // Un servidor sin `confirmed` todavía: cuenta la viva confirmada.
-    expect(canRecordSupplementary({ ...base, live: CONFIRMED, uncounted: 10 })).toBe(true);
   });
 
   it("nombra la primera y las complementarias", () => {
     expect(handoverLabel({ supplementNumber: 0 })).toBe("Primera rendición");
-    expect(handoverLabel({})).toBe("Primera rendición");
     expect(handoverLabel({ supplementNumber: 2 })).toBe("Complementaria 2");
   });
 });

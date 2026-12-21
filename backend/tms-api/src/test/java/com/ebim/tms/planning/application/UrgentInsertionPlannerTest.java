@@ -4,6 +4,7 @@ import static com.ebim.tms.planning.application.DynamicPlanningFixtures.NINE;
 import static com.ebim.tms.planning.application.DynamicPlanningFixtures.startAt;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.ebim.tms.planning.application.InsertionOptionsView.BlockedReason;
 import com.ebim.tms.planning.application.UrgentInsertionPlanner.Insertion;
 import com.ebim.tms.planning.application.UrgentInsertionPlanner.Rankable;
 import com.ebim.tms.planning.domain.TripStatus;
@@ -116,11 +117,11 @@ class UrgentInsertionPlannerTest {
         assertThat(UrgentInsertionPolicy.refusal(TripStatus.DRAFT, false)).isNull();
         assertThat(UrgentInsertionPolicy.refusal(TripStatus.CONFIRMED, false)).isNull();
         assertThat(UrgentInsertionPolicy.refusal(TripStatus.READY_FOR_DISPATCH, true))
-                .isEqualTo(UrgentInsertionPolicy.TRUCK_LOADED);
+                .isEqualTo(BlockedReason.TRUCK_LOADED);
         assertThat(UrgentInsertionPolicy.refusal(TripStatus.IN_TRANSIT, false))
-                .isEqualTo(UrgentInsertionPolicy.GOODS_NOT_ON_BOARD);
+                .isEqualTo(BlockedReason.GOODS_NOT_ON_BOARD);
         assertThat(UrgentInsertionPolicy.refusal(TripStatus.IN_TRANSIT, true)).isNull();
-        assertThat(UrgentInsertionPolicy.refusal(TripStatus.COMPLETED, true)).isEqualTo(UrgentInsertionPolicy.TRIP_CLOSED);
+        assertThat(UrgentInsertionPolicy.refusal(TripStatus.COMPLETED, true)).isEqualTo(BlockedReason.TRIP_CLOSED);
         assertThat(UrgentInsertionPolicy.requiresGoodsOnBoard(TripStatus.IN_TRANSIT)).isTrue();
         assertThat(UrgentInsertionPolicy.requiresGoodsOnBoard(TripStatus.CONFIRMED)).isFalse();
     }
@@ -130,8 +131,8 @@ class UrgentInsertionPlannerTest {
     void capacityUse() {
         CapacityLimits limits = new CapacityLimits(new BigDecimal("1000"), new BigDecimal("10"), new BigDecimal("10"));
         CapacityLoad load = new CapacityLoad(new BigDecimal("900"), new BigDecimal("2"), new BigDecimal("3"), 2);
-        String binding = limits.bindingDimension(load);
-        assertThat(binding).isEqualTo("WEIGHT");
+        BindingDimension binding = limits.bindingDimension(load);
+        assertThat(binding).isEqualTo(BindingDimension.WEIGHT);
         assertThat(UrgentInsertionService.usedPercent(limits, load, binding)).isEqualByComparingTo("90.0");
         CapacityLoad over = new CapacityLoad(new BigDecimal("1200"), new BigDecimal("2"), new BigDecimal("3"), 3);
         assertThat(limits.accommodates(over)).isFalse();

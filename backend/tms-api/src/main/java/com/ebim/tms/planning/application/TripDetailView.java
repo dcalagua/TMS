@@ -1,5 +1,6 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import com.ebim.tms.shared.reference.ComplianceFinding;
 import java.util.List;
 
@@ -22,6 +23,7 @@ import java.util.List;
  *     screen needs together with the stops it annotates. An assigned order with no entry here has
  *     simply not been recorded yet.
  */
+@DeclaredNullability
 public record TripDetailView(
         TripView trip,
         List<TripAssignmentView> assignments,

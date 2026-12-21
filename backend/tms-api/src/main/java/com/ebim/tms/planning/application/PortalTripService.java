@@ -290,7 +290,7 @@ public class PortalTripService {
                             task.documentType(), task.documentNumber(), task.currency(), task.amount(),
                             task.acceptedMethods(), task.dueDate(), task.notes(), collected,
                             task.amount().subtract(collected).max(java.math.BigDecimal.ZERO),
-                            CollectionTaskViews.statusOf(task.status(), task.amount(), collected),
+                            CollectionTaskViews.statusOf(task.status(), task.amount(), collected).name(),
                             onTrip.getOrDefault(task.id(), List.of()).stream()
                                     .map(row -> new PortalStopOrderView.PortalCollectionView(row.id(), row.kind(),
                                             row.method(), row.amount(), row.reference(), row.collectedAt(),

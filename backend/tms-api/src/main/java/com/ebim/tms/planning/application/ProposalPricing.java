@@ -1,6 +1,8 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
+import org.jspecify.annotations.Nullable;
 
 /**
  * What a proposed plan would cost, or why that cannot be said (JOB 11, open debt D1).
@@ -24,10 +26,11 @@ import java.math.BigDecimal;
  *                     price to an internal cost, which is a real and useful figure and is not the
  *                     same kind of number throughout - see {@link #mixesPriceAndCost()}
  */
+@DeclaredNullability
 public record ProposalPricing(
-        BigDecimal totalCost,
-        String currency,
-        UnpricedReason reason,
+        @Nullable BigDecimal totalCost,
+        @Nullable String currency,
+        @Nullable UnpricedReason reason,
         int pricedTrips,
         int totalTrips,
         int ownFleetCostedTrips) {

@@ -1,9 +1,12 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.domain.StopExecutionStatus;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A re-optimisation of a trip on the road (ADR-037): where the vehicle is, which stops are fixed, and
@@ -19,6 +22,7 @@ import java.util.UUID;
  * @param windowsAtRiskBefore   pending stops whose ETA misses their window in the current order
  * @param windowsAtRiskAfter    the same in the proposed order
  */
+@DeclaredNullability
 public record EnRouteOptimizationView(
         SequenceOptimizationView comparison,
         Start start,
@@ -28,16 +32,19 @@ public record EnRouteOptimizationView(
         int windowsAtRiskAfter) {
 
     /** Where the vehicle starts from, and what that was read from. */
-    public record Start(String source, BigDecimal latitude, BigDecimal longitude, String label, OffsetDateTime at,
-            OffsetDateTime positionRecordedAt) {
+    @DeclaredNullability
+    public record Start(VehicleStart.Source source, @Nullable BigDecimal latitude, @Nullable BigDecimal longitude,
+            @Nullable String label, OffsetDateTime at, @Nullable OffsetDateTime positionRecordedAt) {
 
         static Start of(VehicleStart start) {
-            return new Start(start.source().name(), start.latitude(), start.longitude(), start.label(), start.at(),
+            return new Start(start.source(), start.latitude(), start.longitude(), start.label(), start.at(),
                     start.positionRecordedAt());
         }
     }
 
     /** A stop the re-optimisation leaves where it is: done, failed, skipped, or being served now. */
-    public record FixedStop(int sequence, UUID destinationId, String code, String name, String executionStatus) {
+    @DeclaredNullability
+    public record FixedStop(int sequence, UUID destinationId, @Nullable String code, @Nullable String name,
+            StopExecutionStatus executionStatus) {
     }
 }

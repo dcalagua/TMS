@@ -43,6 +43,7 @@ function doc(overrides: Partial<DispatchDocumentView> = {}): DispatchDocumentVie
     carrierCode: "TA",
     carrierName: "Transportes Andinos",
     vehicleLicensePlate: "XYZ 999",
+    vehicleTrailerPlate: null,
     driverName: "Ana Pérez",
     driverDocumentNumber: "12345678",
     sealNumber: "PR-77",
@@ -57,7 +58,7 @@ function doc(overrides: Partial<DispatchDocumentView> = {}): DispatchDocumentVie
       { code: "DRIVER_MISMATCH", severity: "WARNING", orderReference: null, lineNumber: null, planned: null, dispatched: null, uom: null, detail: null },
     ],
     orders: [
-      { orderId: "o-1", externalSource: "SAPB1_PE", externalReference: "PED-1011", warehouseOrderNumber: "OUT-9", status: "SHIPPED", handlingUnits: 12, weightKg: 480, volumeM3: 3.2, matchResult: "VARIANCE" },
+      { orderId: "o-1", externalSource: "SAPB1_PE", externalReference: "PED-1011", warehouseOrderNumber: "OUT-9", status: "SHIPPED", handlingUnits: 12, weightKg: 480, volumeM3: 3.2, matchResult: "VARIANCE", stacks: null, effectiveVolumeM3: null, loadingMeters: null, geometryReason: null },
     ],
     ...overrides,
   };

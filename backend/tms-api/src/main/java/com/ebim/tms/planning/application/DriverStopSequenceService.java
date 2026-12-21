@@ -302,7 +302,7 @@ public class DriverStopSequenceService {
                 !submitted.equals(pending),
                 new PortalRouteView.Start(vehicle.source().name(), vehicle.label(), vehicle.latitude(),
                         vehicle.longitude(), vehicle.at()),
-                frame.provenance(), run(before, stopByDestination), run(after, stopByDestination),
+                frame.provenance().name(), run(before, stopByDestination), run(after, stopByDestination),
                 after.distanceKm().subtract(before.distanceKm()).setScale(3, RoundingMode.HALF_UP),
                 after.totalMinutes() - before.totalMinutes(), newlyAtRisk);
     }

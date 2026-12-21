@@ -47,7 +47,7 @@ export function SequenceComparison({ view, afterLabel }: { view: SequenceOptimiz
 
       <RouteComparisonMap
         origin={view.origin ? {
-          id: view.origin.id, label: view.origin.name ?? view.origin.code ?? t("Origen"),
+          id: view.origin.id ?? "origin", label: view.origin.name ?? view.origin.code ?? t("Origen"),
           latitude: view.origin.latitude, longitude: view.origin.longitude,
         } : null}
         before={pointsOf(current)}

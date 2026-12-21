@@ -82,7 +82,7 @@ class LoadGeometryPlanningEnginesTest {
         assertThat(measured.trips()).hasSize(1);
         assertThat(measured.trips().get(0).orderIds()).hasSize(2);
         assertThat(measured.unplanned()).isEmpty();
-        assertThat(measured.trips().get(0).bindingDimension()).isEqualTo("HEIGHT");
+        assertThat(measured.trips().get(0).bindingDimension()).isEqualTo(BindingDimension.HEIGHT);
     }
 
     @ParameterizedTest(name = "{0}")
@@ -103,7 +103,8 @@ class LoadGeometryPlanningEnginesTest {
         PlanningProposal proposal = plan(engine, List.of(floorHungry("f1"), floorHungry("f2")));
 
         assertThat(proposal.trips()).hasSize(2);
-        assertThat(proposal.trips()).allSatisfy(trip -> assertThat(trip.bindingDimension()).isEqualTo("FLOOR"));
+        assertThat(proposal.trips()).allSatisfy(
+                trip -> assertThat(trip.bindingDimension()).isEqualTo(BindingDimension.FLOOR));
     }
 
     // ---- re-stacking per vehicle (ADR-022 section 5) --------------------------------------------

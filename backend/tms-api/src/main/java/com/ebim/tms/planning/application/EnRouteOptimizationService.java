@@ -203,7 +203,7 @@ public class EnRouteOptimizationService {
         metadata.put("source", source);
         metadata.putAll(auditExtras);
         metadata.put("start", frame.start().source().name());
-        metadata.put("provenance", frame.provenance());
+        metadata.put("provenance", frame.provenance().name());
         metadata.put("pendingStops", submitted.size());
         metadata.put("distanceKmBefore", before.distanceKm().toPlainString());
         metadata.put("distanceKmAfter", after.distanceKm().toPlainString());
@@ -261,17 +261,15 @@ public class EnRouteOptimizationService {
                 : savingsKm.multiply(BigDecimal.valueOf(100)).divide(current.distanceKm(), 1, RoundingMode.HALF_UP);
         VehicleStart start = frame.start();
         Place origin = new Place(null, start.source().name(), start.label(), start.latitude(), start.longitude());
-        LastChange last = trip.sequenceSource() == null ? null
-                : new LastChange(trip.sequenceSource(), trip.sequenceChangedAt(), trip.sequenceBaselineKm(),
-                        trip.sequenceResultKm());
         SequenceOptimizationView comparison = new SequenceOptimizationView(trip.id(), trip.shipmentNumber(),
-                trip.version(), trip.status().name(), applicable, reason, optimizer.algorithm(), frame.provenance(),
+                trip.version(), trip.status(), applicable, reason, optimizer.algorithm(), frame.provenance(),
                 null, start.at(), false, origin, current, proposed, savingsKm, savingsPercent,
-                current.totalMinutes() - proposed.totalMinutes(), proposal.improved(), proposal.unlocated(), last);
+                current.totalMinutes() - proposed.totalMinutes(), proposal.improved(), proposal.unlocated(),
+                LastChange.of(trip));
         List<EnRouteOptimizationView.FixedStop> fixed = proposal.fixed().stream().map(stop -> {
             MasterReference place = frame.place(stop.destinationId());
             return new EnRouteOptimizationView.FixedStop(stop.sequence(), stop.destinationId(),
-                    place == null ? null : place.code(), place == null ? null : place.name(), stop.status().name());
+                    place == null ? null : place.code(), place == null ? null : place.name(), stop.status());
         }).toList();
         return new EnRouteOptimizationView(comparison, EnRouteOptimizationView.Start.of(start), fixed,
                 proposal.currentPending(), current.windowViolations(), proposed.windowViolations());

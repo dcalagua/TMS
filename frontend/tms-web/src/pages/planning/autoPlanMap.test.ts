@@ -3,7 +3,7 @@ import type { AutoPlanView, ProposedTripView } from "../../shared/api/planningAp
 import { proposalRoutes } from "./autoPlanMap";
 
 function trip(code: string, stops: ProposedTripView["stops"]): ProposedTripView {
-  return { vehicleId: `v-${code}`, vehicleCode: code, routeId: null, orderNumbers: [], stopCount: stops?.length ?? 0, stops };
+  return { vehicleId: `v-${code}`, vehicleCode: code, routeId: null, orderNumbers: [], stopCount: stops.length, stops };
 }
 
 function plan(proposed: ProposedTripView[], origin: AutoPlanView["origin"]): AutoPlanView {
@@ -41,10 +41,9 @@ describe("proposalRoutes", () => {
     expect(routes[1].stopNames).toEqual(["B"]);
   });
 
-  it("leaves out a trip with no located stop, and an older backend's trips without stops", () => {
+  it("leaves out a trip with no located stop", () => {
     const routes = proposalRoutes(plan([
       trip("T1", [{ locationId: "x", name: "X", latitude: null, longitude: null, orderNumbers: [] }]),
-      trip("T2", undefined),
     ], ORIGIN));
     expect(routes).toEqual([]);
   });

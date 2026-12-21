@@ -2,9 +2,9 @@
 
 > **Status (2026-12-21).** Phase 1 of EBIM guideline **F-02** ("types are generated, never written by hand"),
 > decided in [ADR-049](../architecture/ADR-049-frontend-types-generated-from-openapi.md). Done: the contract
-> corrected in the backend, versioned, the generation, both CI checks and **five slices**: all the responses of
-> fleet, master data, configuration, administration, the read-only reports and orders. Pending: the rest of the
-> hand-written types (section 5).
+> corrected in the backend, versioned, the generation, both CI checks and **six slices**: all the responses of
+> fleet, master data, configuration, administration, the read-only reports, orders and planning. Pending: the rest
+> of the hand-written types (section 5).
 
 ## 1. The pipeline
 
@@ -44,6 +44,9 @@ Everything was corrected in the backend, in `com.ebim.tms.shared.openapi`, and i
 | no `@Nullable` | required | `field: T` |
 | `@Nullable` (`org.jspecify.annotations.Nullable`) | required, `[T, "null"]` | `field: T \| null` |
 | `@Nullable` under `@JsonInclude(NON_NULL)` | optional | `field?: T` |
+
+A figure the record derives in a `getX()` or `isX()` of its own (`TripRouteMetrics.isComplete()` -> `complete`) is
+serialised too, so it follows the same table: the `@Nullable` goes on the method.
 
 Responses only. `BigDecimal` is a JSON number in TMS and is published as `number` (unlike WMS, which sends it as
 a decimal string).
@@ -109,8 +112,8 @@ Per record:
    `"LIVE_POSITION".equals(next.etaBasis())` still compiles when `etaBasis()` returns an enum, and is always false.
    And if the enum lands on an entity column (`@Enumerated`), the column needs a single-column `CHECK`
    (`PersistedEnumConstraintTest`): run `com.ebim.tms.database.*`. When the value is read by hand
-   (`Enum.valueOf(rs.getString(...))`), a value the column admits and the enum lacks becomes a 500: guard it with a
-   test (`LogisticsDocumentV1TypesTest`, `TrackingLinkViewTest`).
+   (`Enum.valueOf(rs.getString(...))`), a value the column admits and the enum lacks becomes a 500: add the pair to
+   `HandReadEnumConstraintTest`, which compares the enum with the column's `CHECK`.
 
 ### First slice (2026-12-18)
 
@@ -192,9 +195,27 @@ The control tower stays for the planning slice: its rows embed `TripView`.
 `ReleaseRefusal` stays hand-written: it is the extension of a problem detail, which the contract does not describe.
 «Cobranza en ruta» (the rest of `cashOnDeliveryApi`) goes with planning, which serves it.
 
+### Sixth slice (2026-12-21): planning
+
+106 types in 10 modules: what the office reads of planning. The carrier portal, served by the same module, is the next
+slice. No exported name changed.
+
+| Module | Types | What really changed |
+|---|---|---|
+| `planningApi` | the run, the trip with its stops, assignments, timeline, exceptions, deliveries, capacity and route, the automatic proposal | the load geometry, the contact, `lines`, `compliance`, `distanceToStopKm`, `videoCount`, `stops` and `origin` required; `pricing.reason` lacked `OWN_FLEET_NOT_COSTABLE` and `pricing` the trips costed as own fleet; the KPIs claimed `plannedRatePercent` and `kilometresPerPlannedOrder`, which the backend never sent; `bindingDimension` and the reason of an unplanned order were `String` (new enum `BindingDimension`) |
+| `routeOptimizationApi`, `dynamicPlanningApi` | the sequence proposal, the comparison of engines, the re-plan on the road, the urgent insertion | `lastChange.source` lacked `DRIVER` (ADR-045); the `id` of the starting point **can** be null (the truck's own position is no master); the blocked reasons include `GOODS_NOT_ON_BOARD`, which only the apply uses (the options are computed with the goods on board); statuses, provenance and reasons were `String` |
+| `controlTowerApi` | the overview, its panels, the board | `tripNumber` of a blocker is never null. The type of an advisory stays open: an unknown one is still painted |
+| `tendersApi` | the tender and the waterfall | `autoAdvance` required |
+| `warehouseApi` | the warehouse's dispatch documents and milestones | `actualDispatchAt`, `externalSource` and `externalReference` are never null; the trailer and the footprint required; outcome, match and milestone were `String`. The code and the severity of a discrepancy stay text: that catalogue grows |
+| `fleetSimulationApi`, `drivinComparisonApi` | the simulator and the comparator | `baselineId` is never null; `invalidReason` was a `String` (14 reasons) |
+| `cashOnDeliveryApi`, `collectionTasksApi` | «Cobranza en ruta», the hand-overs, the collection tasks | `tasks` of a row and `flaggedCollections` of a total were missing; a hand-over in the report may be `REJECTED`; what V98 added is required; kind, source, status and document type were `String` |
+
+`priority` stays text: it belongs to orders and planning reads it through a port. The bodies stay hand-written, and with
+them the unions only a body uses (`SequenceSource`, `PlanningEngineName`, `FleetScenarioKind`).
+
 ## 5. Plan for the rest
 
-**Left:** about 520 exported types in 66 modules of `src/shared/api` (not all mirror a record: list parameters,
+**Left:** about 415 exported types in 65 modules of `src/shared/api` (not all mirror a record: list parameters,
 helpers and request bodies are among them). The contract has 446 paths, 525 operations and 714 schemas.
 
 Suggested order - from the most isolated and stable to the most cross-cutting, one module per slice:
@@ -205,10 +226,12 @@ Suggested order - from the most isolated and stable to the most cross-cutting, o
    tracking~~ - done, fourth slice (section 4).
 4. ~~**Orders**: orders, scheduling and holds, reschedule and redelivery, cash-on-delivery terms, documents,
    tracking links~~ - done, fifth slice (section 4).
-5. **Planning and the carrier portal**: runs, trips, stops, the control tower, proposals, tendering, sequence
-   optimisation, «Cobranza en ruta».
-6. **Settlement**: invoices, payables, accruals, claims, taxes.
-7. **Integration, intelligence and AI** views.
+5. ~~**Planning**: runs, trips, stops, the control tower, proposals, tendering, sequence optimisation, «Cobranza en
+   ruta»~~ - done, sixth slice (section 4).
+6. **The carrier portal and the driver app**: `portalApi`, `documentDeliveriesApi`, `driverRouteApi`, the rest of
+   `driverAppApi`.
+7. **Settlement**: invoices, payables, accruals, claims, taxes, rates.
+8. **Integration, intelligence and AI** views, and dock appointments.
 
 Later phases: request bodies (Bean Validation already marks what is required); the generic `PageResponse<T>`
 helper; a typed client over `paths`; and declaring `produces` on the 508 success responses published as `*/*`.

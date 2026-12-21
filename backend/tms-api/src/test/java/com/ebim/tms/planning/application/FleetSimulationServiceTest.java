@@ -235,7 +235,7 @@ class FleetSimulationServiceTest {
 
         ScenarioResult nowhere = byId(view, "S2");
         assertThat(nowhere.status()).isEqualTo(Status.INVALID);
-        assertThat(nowhere.invalidReason()).isEqualTo("DEPOT_NOT_FOUND");
+        assertThat(nowhere.invalidReason()).isEqualTo(FleetSimulationView.InvalidReason.DEPOT_NOT_FOUND);
         assertThat(nowhere.recommended()).isFalse();
     }
 
@@ -245,7 +245,8 @@ class FleetSimulationServiceTest {
         FleetSimulationView view = service.simulate(SCOPE, RUN, new FleetSimulationRequest(List.of(
                 new Scenario(Kind.FLEET_SIZE, 3, SyntheticPlanningDay.id("no-such-type"), null, null, null, null))));
         assertThat(byId(view, "S1").status()).isEqualTo(Status.INVALID);
-        assertThat(byId(view, "S1").invalidReason()).isEqualTo("UNKNOWN_VEHICLE_TYPE");
+        assertThat(byId(view, "S1").invalidReason())
+                .isEqualTo(FleetSimulationView.InvalidReason.UNKNOWN_VEHICLE_TYPE);
 
         List<Scenario> nine = new ArrayList<>();
         for (int size = 1; size <= 9; size++) {

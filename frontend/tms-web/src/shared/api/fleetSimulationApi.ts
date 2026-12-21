@@ -1,4 +1,5 @@
 import { apiRequest } from './httpClient'
+import type { Schemas } from './schemas'
 
 /** Mirrors `FleetSimulationRequest.Kind` (ADR-040). */
 export type FleetScenarioKind = 'CURRENT_FLEET' | 'FLEET_SIZE' | 'VEHICLE_MIX' | 'WIDER_WINDOWS' | 'SECOND_DEPOT'
@@ -18,69 +19,22 @@ export interface FleetSimulationRequest {
   scenarios: FleetScenarioRequest[]
 }
 
-export type FleetScenarioStatus = 'SOLVED' | 'TIMED_OUT' | 'INVALID'
+export type FleetScenarioStatus = FleetScenarioResult['status']
 
-export type FleetRecommendation = 'ALL_ON_TIME_FEWEST_VEHICLES' | 'FEWEST_LATE_OR_UNPLANNED' | 'NONE'
+export type FleetRecommendation = FleetSimulationView['recommendation']
 
-export type FleetCostUnavailable =
-  | 'NO_TRIPS' | 'NO_AGREEMENT_FOR_SOME_TRIP' | 'MIXED_CURRENCIES' | 'OWN_FLEET_NOT_COSTABLE' | 'NOT_SOLVED'
+export type FleetCostUnavailable = NonNullable<FleetScenarioResult['costUnavailable']>
 
-/** Mirrors `FleetSimulationView.ScenarioResult`. */
-export interface FleetScenarioResult {
-  id: string
-  kind: FleetScenarioKind
-  status: FleetScenarioStatus
-  invalidReason: string | null
-  requestedVehicles: number | null
-  vehicleTypeId: string | null
-  vehicleTypeCode: string | null
-  mix: { vehicleTypeId: string, vehicleTypeCode: string | null, count: number }[]
-  windowMinutes: number | null
-  depotId: string | null
-  depotCode: string | null
-  vehiclesAtDepot: number | null
-  fleetSize: number
-  /** Copies of a real truck the scenario added; priced and charged CO2 as that truck. */
-  virtualVehicles: number
-  vehiclesUsed: number
-  trips: number
-  plannedOrders: number
-  unplannedOrders: number
-  lateOrders: number
-  totalDistanceKm: number | null
-  totalDurationMinutes: number
-  weightUtilizationPercent: number | null
-  volumeUtilizationPercent: number | null
-  estimatedCost: number | null
-  currency: string | null
-  costUnavailable: FleetCostUnavailable | null
-  mixesPriceAndCost: boolean
-  /** Null when any truck used has no emission factor: never a partial sum. */
-  co2Kg: number | null
-  co2CoveredTrips: number
-  costDeltaVsBaseline: number | null
-  distanceDeltaKmVsBaseline: number | null
-  vehiclesUsedDeltaVsBaseline: number
-  recommended: boolean
-  solveMillis: number
-}
+/**
+ * The backend's `FleetSimulationView.ScenarioResult`, generated from its contract.
+ *
+ * - `virtualVehicles`: copies of a real truck the scenario added; priced and charged CO2 as that truck.
+ * - `co2Kg`: null when any truck used has no emission factor - never a partial sum.
+ */
+export type FleetScenarioResult = Schemas['FleetSimulationViewScenarioResult']
 
-/** Mirrors `FleetSimulationView`. */
-export interface FleetSimulationView {
-  runId: string
-  planningDate: string
-  orders: number
-  excludedByCalendar: number
-  availableVehicles: number
-  distanceEstimated: boolean
-  baselineId: string | null
-  recommendedId: string | null
-  recommendation: FleetRecommendation
-  elapsedMillis: number
-  scenarioTimeLimitSeconds: number
-  budgetExhausted: boolean
-  scenarios: FleetScenarioResult[]
-}
+/** The backend's `FleetSimulationView`. */
+export type FleetSimulationView = Schemas['FleetSimulationView']
 
 /**
  * `POST /planning/runs/{id}/fleet-simulation` (ADR-040). Writes nothing; may take up to the

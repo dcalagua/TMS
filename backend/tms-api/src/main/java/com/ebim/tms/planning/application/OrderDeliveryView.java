@@ -3,11 +3,13 @@ package com.ebim.tms.planning.application;
 import com.ebim.tms.planning.domain.DeliveryResult;
 import com.ebim.tms.planning.domain.TransportEventSource;
 import com.ebim.tms.planning.domain.DeliveryQuantities;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import com.ebim.tms.shared.reference.OrderAmounts;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * What happened to one order at one stop, as a screen sees it (migration V28).
@@ -30,19 +32,20 @@ import java.util.UUID;
  * @param evidence the artefacts backing this result up, oldest first; empty when there are none,
  *     which is every delivery in a deployment with no configured store
  */
+@DeclaredNullability
 public record OrderDeliveryView(
         UUID id,
         UUID tripStopId,
-        Integer stopSequence,
+        @Nullable Integer stopSequence,
         UUID orderId,
-        String orderNumber,
+        @Nullable String orderNumber,
         DeliveryResult result,
-        OffsetDateTime deliveredAt,
-        String receiverName,
-        String receiverDocument,
-        String notes,
+        @Nullable OffsetDateTime deliveredAt,
+        @Nullable String receiverName,
+        @Nullable String receiverDocument,
+        @Nullable String notes,
         TransportEventSource source,
-        String recordedByName,
+        @Nullable String recordedByName,
         OffsetDateTime recordedAt,
         List<DeliveryEvidenceView> evidence,
         /**
@@ -52,7 +55,7 @@ public record OrderDeliveryView(
          * zero. Every delivery written before V45 carries null here and made no claim about
          * amounts; showing them as "0 delivered" would invent a shortfall that never happened.
          */
-        DeliveryQuantitiesView quantities,
+        @Nullable DeliveryQuantitiesView quantities,
         /**
          * What happened to each product (V75), by line number: delivered and refused in the line's
          * own unit. Empty when the delivery recorded no per-product detail - a share of a split
@@ -61,8 +64,10 @@ public record OrderDeliveryView(
         List<DeliveryLineView> lines) {
 
     /** One product of the delivery. {@code notes} says why it was refused, when somebody said. */
-    public record DeliveryLineView(UUID orderLineId, Integer lineNumber, String materialCode, String uom,
-            BigDecimal quantityAttempted, BigDecimal quantityDelivered, BigDecimal quantityRefused, String notes) {
+    @DeclaredNullability
+    public record DeliveryLineView(UUID orderLineId, @Nullable Integer lineNumber, @Nullable String materialCode,
+            String uom, BigDecimal quantityAttempted, BigDecimal quantityDelivered, BigDecimal quantityRefused,
+            @Nullable String notes) {
     }
 
     /**
@@ -70,6 +75,7 @@ public record OrderDeliveryView(
      * than left to each screen to subtract - it is the amount a second attempt would carry, and two
      * clients computing it separately is how they come to disagree.
      */
+    @DeclaredNullability
     public record DeliveryQuantitiesView(
             BigDecimal attemptedWeightKg, BigDecimal attemptedVolumeM3, BigDecimal attemptedPallets,
             BigDecimal deliveredWeightKg, BigDecimal deliveredVolumeM3, BigDecimal deliveredPallets,

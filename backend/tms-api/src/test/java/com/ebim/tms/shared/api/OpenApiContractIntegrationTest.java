@@ -166,6 +166,18 @@ class OpenApiContractIntegrationTest {
         assertThat(zone.path("properties").path("code").path("type").toString()).doesNotContain("null");
     }
 
+    /** Jackson writes {@code TripRouteMetrics.isComplete()} too, although {@code complete} is not a component. */
+    @Test
+    @DisplayName("a property derived by a getter of the record is as present as its components")
+    void derivedPropertyIsPresent() throws Exception {
+        JsonNode metrics = document().path("components").path("schemas").path("TripRouteMetrics");
+        List<String> required = new ArrayList<>();
+        metrics.path("required").forEach(name -> required.add(name.asString()));
+
+        assertThat(required).contains("complete", "provider");
+        assertThat(metrics.path("properties").path("complete").path("type").asString()).isEqualTo("boolean");
+    }
+
     /**
      * A {@code @Nullable} component that is another record must not type the <em>shared</em> schema it points
      * to as {@code null}: the generated type would be {@code null} and a screen would see {@code never}.

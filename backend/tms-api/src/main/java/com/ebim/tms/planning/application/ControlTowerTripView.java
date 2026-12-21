@@ -1,7 +1,9 @@
 package com.ebim.tms.planning.application;
 
 import com.ebim.tms.planning.domain.DepartureTimeliness;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.time.OffsetDateTime;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One row of the control tower's operational table: the shipment header everything else in the
@@ -32,14 +34,15 @@ import java.time.OffsetDateTime;
  * @param openExceptions problems raised on this trip that nobody has closed. The column that says
  *     which row to open first
  */
+@DeclaredNullability
 public record ControlTowerTripView(
         TripView trip,
         DepartureTimeliness departureTimeliness,
-        Long departureDelayMinutes,
+        @Nullable Long departureDelayMinutes,
         int stopsTotal,
         int stopsResolved,
         int stopsPastWindow,
-        Integer nextStopSequence,
-        OffsetDateTime nextStopDueAt,
+        @Nullable Integer nextStopSequence,
+        @Nullable OffsetDateTime nextStopDueAt,
         long openExceptions) {
 }

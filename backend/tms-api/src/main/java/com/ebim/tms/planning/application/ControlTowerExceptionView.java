@@ -2,8 +2,10 @@ package com.ebim.tms.planning.application;
 
 import com.ebim.tms.planning.domain.TripExceptionType;
 import com.ebim.tms.planning.domain.TripStatus;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.time.OffsetDateTime;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One row of the open-exceptions panel: a problem raised on one of today's shipments that nobody
@@ -21,13 +23,14 @@ import java.util.UUID;
  * @param reportedAt when the problem happened - operator-supplied, not when it was typed
  *     ({@code TripException})
  */
+@DeclaredNullability
 public record ControlTowerExceptionView(
         UUID id,
         UUID tripId,
-        String shipmentNumber,
-        TripStatus tripStatus,
-        UUID tripStopId,
+        @Nullable String shipmentNumber,
+        @Nullable TripStatus tripStatus,
+        @Nullable UUID tripStopId,
         TripExceptionType exceptionType,
         OffsetDateTime reportedAt,
-        String notes) {
+        @Nullable String notes) {
 }

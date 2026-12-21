@@ -2,8 +2,10 @@ package com.ebim.tms.planning.application;
 
 import com.ebim.tms.planning.domain.TripExceptionStatus;
 import com.ebim.tms.planning.domain.TripExceptionType;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.time.OffsetDateTime;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One operational problem on a trip as the API reports it (migration V27).
@@ -19,18 +21,19 @@ import java.util.UUID;
  * @param videoCount how many videos the carrier attached from the portal (V88); the office lists them
  *     through {@code GET .../exceptions/{id}/evidence}
  */
+@DeclaredNullability
 public record TripExceptionView(
         UUID id,
         UUID tripId,
-        UUID tripStopId,
-        Integer stopSequence,
-        String stopDestinationCode,
-        String stopDestinationName,
+        @Nullable UUID tripStopId,
+        @Nullable Integer stopSequence,
+        @Nullable String stopDestinationCode,
+        @Nullable String stopDestinationName,
         TripExceptionType exceptionType,
         TripExceptionStatus status,
         OffsetDateTime reportedAt,
-        String notes,
-        OffsetDateTime resolvedAt,
-        String resolutionNotes,
+        @Nullable String notes,
+        @Nullable OffsetDateTime resolvedAt,
+        @Nullable String resolutionNotes,
         int videoCount) {
 }

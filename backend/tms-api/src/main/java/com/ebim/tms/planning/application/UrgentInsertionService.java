@@ -1,8 +1,11 @@
 package com.ebim.tms.planning.application;
 
 import com.ebim.tms.planning.application.EnRoutePlanner.StopState;
+import com.ebim.tms.planning.application.InsertionOptionsView.BlockedReason;
+import com.ebim.tms.planning.application.InsertionOptionsView.NotEligibleReason;
 import com.ebim.tms.planning.application.SequenceOptimizationView.Place;
 import com.ebim.tms.planning.application.SequenceOptimizationView.Plan;
+import com.ebim.tms.planning.application.SequenceOptimizationView.Provenance;
 import com.ebim.tms.planning.application.UrgentInsertionPlanner.Insertion;
 import com.ebim.tms.planning.application.port.PlanningRunStorePort;
 import com.ebim.tms.planning.application.port.TripStorePort;
@@ -72,9 +75,6 @@ public class UrgentInsertionService {
 
     static final String INSERTION_METRIC = "tms.planning.urgent_insertions";
 
-    static final String NOT_RELEASED = "NOT_RELEASED";
-    static final String NOT_TODAY = "NOT_TODAY";
-    static final String ALREADY_PLANNED = "ALREADY_PLANNED";
 
     private static final DateTimeFormatter HOUR = DateTimeFormatter.ofPattern("HH:mm");
     private static final int MAX_TRIPS_OF_A_DAY = 1000;
@@ -126,7 +126,7 @@ public class UrgentInsertionService {
         }
         MasterReference destination = destinationLookupPort
                 .findAllInCompany(Set.of(order.destinationId()), scope.companyId()).get(order.destinationId());
-        String notEligible = notEligibleReason(scope, order);
+        NotEligibleReason notEligible = notEligibleReason(scope, order);
         if (notEligible != null) {
             count("not_eligible");
             return view(order, destination, false, notEligible, 0, 0, List.of());
@@ -206,16 +206,16 @@ public class UrgentInsertionService {
     // --- eligibility and candidates ----------------------------------------------------------
 
     /** Why the order cannot be inserted today at all, or null. */
-    private String notEligibleReason(CompanyScope scope, PlannableOrder order) {
+    private NotEligibleReason notEligibleReason(CompanyScope scope, PlannableOrder order) {
         if (orderPlanningPort.findAssignable(order.id(), scope.companyId()).isEmpty()) {
-            return NOT_RELEASED;
+            return NotEligibleReason.NOT_RELEASED;
         }
         if (!order.serviceDate().equals(scope.today())) {
-            return NOT_TODAY;
+            return NotEligibleReason.NOT_TODAY;
         }
         OrderAllocation allocation = orderPlanningPort.allocationsOf(Set.of(order.id()), scope.companyId())
                 .getOrDefault(order.id(), new OrderAllocation(OrderAmounts.wholeOf(order), OrderAmounts.NONE));
-        return allocation.isFullyAllocated() ? ALREADY_PLANNED : null;
+        return allocation.isFullyAllocated() ? NotEligibleReason.ALREADY_PLANNED : null;
     }
 
     /** Today's open trips that leave from the order's origin. */
@@ -281,12 +281,12 @@ public class UrgentInsertionService {
     // --- one trip ----------------------------------------------------------------------------
 
     private record Scored(UrgentInsertionPlanner.Rankable rankable, Trip trip, VehicleCapacityReference vehicle,
-            String blocked, Insertion insertion, String insertAfter, String binding, BigDecimal usedPercent,
-            BigDecimal truckKm, VehicleStart start, String provenance) {
+            BlockedReason blocked, Insertion insertion, String insertAfter, BindingDimension binding,
+            BigDecimal usedPercent, BigDecimal truckKm, VehicleStart start, Provenance provenance) {
 
         InsertionOptionsView.Option option(int rank) {
             boolean onRoad = trip.status() == TripStatus.IN_TRANSIT;
-            return new InsertionOptionsView.Option(rank, trip.id(), trip.shipmentNumber(), trip.status().name(),
+            return new InsertionOptionsView.Option(rank, trip.id(), trip.shipmentNumber(), trip.status(),
                     trip.version(), vehicle == null ? null : vehicle.licensePlate(),
                     vehicle == null ? null : vehicle.carrierName(), onRoad, rankable.feasible(), blocked,
                     UrgentInsertionPolicy.requiresGoodsOnBoard(trip.status()), insertion.position(), insertAfter,
@@ -306,14 +306,14 @@ public class UrgentInsertionService {
         int fixedCount = onRoad ? EnRoutePlanner.fixed(stops).size() : 0;
         List<UUID> movable = onRoad ? EnRoutePlanner.pending(stops) : stops.stream().map(StopState::destinationId).toList();
 
-        String blocked = UrgentInsertionPolicy.refusal(trip.status(), true);
+        BlockedReason blocked = UrgentInsertionPolicy.refusal(trip.status(), true);
         if (blocked == null && trip.isDraft() && (run == null || !run.isDraft())) {
-            blocked = "RUN_CLOSED";
+            blocked = BlockedReason.RUN_CLOSED;
         }
         boolean servedAlready = stops.stream().anyMatch(stop -> stop.destinationId().equals(order.destinationId())
                 && onRoad && !stop.pending());
         if (blocked == null && servedAlready) {
-            blocked = "DESTINATION_ALREADY_SERVED";
+            blocked = BlockedReason.DESTINATION_ALREADY_SERVED;
         }
 
         CapacityLimits limits = trip.isDraft() || !trip.hasCapacitySnapshot()
@@ -322,13 +322,13 @@ public class UrgentInsertionService {
         OrderAmounts pending = order.pending();
         CapacityLoad load = assignments.currentLoad(trip.id(), scope.companyId(), limits)
                 .plus(assignments.sliceLoad(order, pending, scope.companyId(), limits));
-        String binding = limits.bindingDimension(load);
+        BindingDimension binding = limits.bindingDimension(load);
         BigDecimal usedPercent = usedPercent(limits, load, binding);
         if (blocked == null && !limits.admitsUnitHeight(order.maxUnitHeightM())) {
-            blocked = "UNIT_TOO_TALL";
+            blocked = BlockedReason.UNIT_TOO_TALL;
         }
         if (blocked == null && !limits.accommodates(load)) {
-            blocked = "CAPACITY";
+            blocked = BlockedReason.CAPACITY;
         }
 
         Insertion insertion = UrgentInsertionPlanner.cheapest(frame, movable, fixedCount, order.destinationId());
@@ -344,7 +344,7 @@ public class UrgentInsertionService {
         GeoPoint target = frame.pointOf(order.destinationId());
         BigDecimal truckKm = frame.start().point() == null || target == null ? null
                 : frame.start().point().greatCircleKmTo(target).setScale(1, RoundingMode.HALF_UP);
-        boolean measured = !"NONE".equals(frame.provenance());
+        boolean measured = frame.provenance() != Provenance.NONE;
         UrgentInsertionPlanner.Rankable rankable = new UrgentInsertionPlanner.Rankable(blocked == null,
                 Math.max(0, insertion.newViolations()), measured ? insertion.addedKm() : null,
                 measured ? insertion.addedMinutes() : null, usedPercent, truckKm);
@@ -356,23 +356,23 @@ public class UrgentInsertionService {
     }
 
     /** The binding dimension's share of its limit after the insertion, in percent; null when unlimited. */
-    static BigDecimal usedPercent(CapacityLimits limits, CapacityLoad load, String binding) {
+    static BigDecimal usedPercent(CapacityLimits limits, CapacityLoad load, BindingDimension binding) {
         if (binding == null) {
             return null;
         }
         BigDecimal used = switch (binding) {
-            case "WEIGHT" -> load.weightKg();
-            case "VOLUME" -> load.volumeM3();
-            case "FLOOR" -> load.floorAreaM2();
-            case "HEIGHT" -> load.maxStackHeightM();
-            default -> load.pallets();
+            case WEIGHT -> load.weightKg();
+            case VOLUME -> load.volumeM3();
+            case FLOOR -> load.floorAreaM2();
+            case HEIGHT -> load.maxStackHeightM();
+            case PALLETS -> load.pallets();
         };
         BigDecimal limit = switch (binding) {
-            case "WEIGHT" -> limits.maxWeightKg();
-            case "VOLUME" -> limits.maxVolumeM3();
-            case "FLOOR" -> limits.maxFloorAreaM2();
-            case "HEIGHT" -> limits.maxStackHeightM();
-            default -> limits.maxPallets();
+            case WEIGHT -> limits.maxWeightKg();
+            case VOLUME -> limits.maxVolumeM3();
+            case FLOOR -> limits.maxFloorAreaM2();
+            case HEIGHT -> limits.maxStackHeightM();
+            case PALLETS -> limits.maxPallets();
         };
         if (used == null || limit == null || limit.signum() <= 0) {
             return null;
@@ -420,7 +420,7 @@ public class UrgentInsertionService {
     }
 
     private static InsertionOptionsView view(PlannableOrder order, MasterReference destination, boolean eligible,
-            String reason, int considered, int measured, List<InsertionOptionsView.Option> options) {
+            NotEligibleReason reason, int considered, int measured, List<InsertionOptionsView.Option> options) {
         Place place = destination == null ? null : new Place(destination.id(), destination.code(), destination.name(),
                 destination.latitude(), destination.longitude());
         return new InsertionOptionsView(order.id(), order.orderNumber(), order.customerName(), order.priority(),
