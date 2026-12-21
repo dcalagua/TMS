@@ -1,5 +1,6 @@
 import { apiRequest } from './httpClient'
 import type { PageResponse } from './pageResponse'
+import type { Schemas } from './schemas'
 
 /**
  * Conectores de pedidos (ADR-038, V87/V92): Shopify, WooCommerce, Jumpseller y Tiendanube empujan
@@ -11,7 +12,8 @@ import type { PageResponse } from './pageResponse'
 
 const BASE = '/order-connectors'
 
-export type OrderConnectorType = 'SHOPIFY' | 'WOOCOMMERCE' | 'JUMPSELLER' | 'TIENDANUBE' | 'ODOO' | 'SAP_B1'
+/** The backend's `OrderConnectorType` enum. */
+export type OrderConnectorType = Schemas['OrderConnectorView']['type']
 export const ORDER_CONNECTOR_TYPES: readonly OrderConnectorType[] = [
   'SHOPIFY', 'WOOCOMMERCE', 'JUMPSELLER', 'TIENDANUBE', 'ODOO', 'SAP_B1',
 ]
@@ -21,64 +23,28 @@ export function isPulled(type: OrderConnectorType): boolean {
   return type === 'ODOO' || type === 'SAP_B1'
 }
 
-export type SapB1Document = 'ORDERS' | 'DELIVERY_NOTES'
+/** Qué documentos de SAP Business One se leen: el enum `SapB1Document` del backend. */
+export type SapB1Document = NonNullable<Schemas['OrderConnectorView']['sapb1Document']>
 
-export type ConnectorEventStatus = 'RECEIVED' | 'CREATED' | 'UPDATED' | 'UNCHANGED' | 'HELD' | 'SKIPPED' | 'FAILED'
+/** The backend's `ConnectorEventStatus` enum. */
+export type ConnectorEventStatus = Schemas['OrderConnectorEventView']['status']
 export const CONNECTOR_EVENT_STATUSES: readonly ConnectorEventStatus[] = [
   'CREATED', 'UPDATED', 'UNCHANGED', 'HELD', 'SKIPPED', 'FAILED', 'RECEIVED',
 ]
 
-/** Espejo de `OrderConnectorView`. */
-export interface OrderConnectorView {
-  id: string
-  type: OrderConnectorType
-  name: string
-  /** El `externalSource` de cada pedido que escribe, p. ej. `SHOPIFY-1A2B3C4D`. */
-  externalSource: string
-  enabled: boolean
-  integrationClientId: string
-  originId: string
-  originCode: string | null
-  defaultPriority: string
-  serviceDateOffsetDays: number
-  markReadyForPlanning: boolean
-  defaultCountry: string | null
-  geocodeDestinations: boolean
-  /** Estados de la plataforma separados por comas. */
-  acceptStatuses: string
-  cancelStatuses: string
-  odooBaseUrl: string | null
-  odooDatabase: string | null
-  odooUsername: string | null
-  odooWriteBack: boolean
-  keyConfigured: boolean
-  secretHint: string | null
-  /** Null para Odoo, que no recibe webhooks. */
-  webhookPath: string | null
-  /** Sólo si el despliegue configuró su URL pública; si no, la arma la pantalla. */
-  webhookUrl: string | null
-  pollCursor: string | null
-  lastPolledAt: string | null
-  lastPollError: string | null
-  lastEventAt: string | null
-  createdAt: string
-  updatedAt: string
-  version: number
-  /** Tiendanube: el número de la tienda; sus webhooks deben nombrarla. */
-  storeId: string | null
-  /** Tiendanube: hay un token de acceso guardado (nunca vuelve). */
-  apiTokenConfigured: boolean
-  apiTokenHint: string | null
-  sapb1BaseUrl: string | null
-  sapb1CompanyDb: string | null
-  sapb1Username: string | null
-  sapb1Document: SapB1Document | null
-  sapb1WriteBack: boolean
-  /** Campo de usuario U_... para el enlace; null = Comentarios. */
-  sapb1WriteBackField: string | null
-  /** Huella SHA-256 del certificado fijado; null = almacén de confianza del servidor. */
-  sapb1TlsSha256: string | null
-}
+/**
+ * The backend's `OrderConnectorView` record, generated from its contract.
+ *
+ * - `externalSource`: el de cada pedido que escribe, p. ej. `SHOPIFY-1A2B3C4D`.
+ * - `acceptStatuses` / `cancelStatuses`: estados de la plataforma separados por comas.
+ * - `webhookPath`: null para Odoo y SAP B1, que no reciben webhooks. `webhookUrl`: sólo si el despliegue configuró
+ *   su URL pública; si no, la arma la pantalla.
+ * - Tiendanube: `storeId`, el número de la tienda, que sus webhooks deben nombrar; `apiTokenConfigured`, hay un
+ *   token de acceso guardado (nunca vuelve).
+ * - SAP B1: `sapb1WriteBackField`, campo de usuario U_... para el enlace (null = Comentarios); `sapb1TlsSha256`,
+ *   huella SHA-256 del certificado fijado (null = almacén de confianza del servidor).
+ */
+export type OrderConnectorView = Schemas['OrderConnectorView']
 
 export interface OrderConnectorRequest {
   type?: OrderConnectorType
@@ -111,53 +77,16 @@ export interface OrderConnectorRequest {
   sapb1TlsSha256?: string | null
 }
 
-export interface OrderConnectorEventView {
-  id: string
-  connectorId: string
-  topic: string
-  externalId: string
-  externalNumber: string | null
-  status: ConnectorEventStatus
-  detail: string | null
-  orderId: string | null
-  orderNumber: string | null
-  attempts: number
-  sourceUpdatedAt: string | null
-  receivedAt: string
-  processedAt: string | null
-  writtenBackAt: string | null
-  /** FALLIDO y con su contenido guardado. */
-  retryable: boolean
-}
+/** The backend's `OrderConnectorEventView` record. `retryable`: FALLIDO y con su contenido guardado. */
+export type OrderConnectorEventView = Schemas['OrderConnectorEventView']
 
-export interface ConnectionTestView {
-  ok: boolean
-  message: string
-  pendingDeliveries: number | null
-}
+export type ConnectionTestView = Schemas['ConnectionTestView']
 
-export interface PollResult {
-  read: number
-  created: number
-  updated: number
-  held: number
-  skipped: number
-  failed: number
-  duplicates: number
-  writtenBack: number
-  cursor: string | null
-  error: string | null
-}
+/** The backend's `ConnectorPollResult` record: qué hizo «Sincronizar ahora». */
+export type PollResult = Schemas['ConnectorPollResult']
 
-export interface OrderSourceView {
-  connectorId: string
-  connectorName: string
-  connectorType: OrderConnectorType
-  externalId: string
-  externalNumber: string | null
-  lastStatus: ConnectorEventStatus
-  lastReceivedAt: string
-}
+/** The backend's `OrderSourceView` record: de qué conector vino un pedido. */
+export type OrderSourceView = Schemas['OrderSourceView']
 
 export function fetchOrderConnectors(companyId: string, signal?: AbortSignal): Promise<OrderConnectorView[]> {
   return apiRequest<OrderConnectorView[]>(BASE, { companyId, signal })

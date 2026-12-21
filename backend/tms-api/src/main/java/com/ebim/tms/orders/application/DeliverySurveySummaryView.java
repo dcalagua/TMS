@@ -1,5 +1,6 @@
 package com.ebim.tms.orders.application;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.OffsetDateTime;
@@ -7,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The satisfaction tile (V80): the ratings customers gave through their tracking links in a period.
@@ -19,17 +21,20 @@ import java.util.UUID;
  * @param averageRating one decimal, null with no rating
  * @param score null with no rating
  */
+@DeclaredNullability
 public record DeliverySurveySummaryView(
         long count,
-        BigDecimal averageRating,
+        @Nullable BigDecimal averageRating,
         Map<String, Long> distribution,
         long promoters,
         long passives,
         long detractors,
-        Integer score,
+        @Nullable Integer score,
         List<Recent> recent) {
 
-    public record Recent(UUID orderId, String orderNumber, int rating, String comment, OffsetDateTime createdAt) {
+    @DeclaredNullability
+    public record Recent(UUID orderId, String orderNumber, int rating, @Nullable String comment,
+            OffsetDateTime createdAt) {
     }
 
     /** Builds the figures from a count per rating; ratings outside 1..5 cannot exist (a CHECK) and are ignored. */

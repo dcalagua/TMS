@@ -2,8 +2,10 @@ package com.ebim.tms.integration.application;
 
 import com.ebim.tms.integration.domain.IntegrationRequest;
 import com.ebim.tms.integration.domain.IntegrationRequestStatus;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.time.OffsetDateTime;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One inbox row as the administration API shows it: what a partner sent, what happened, and how
@@ -14,21 +16,22 @@ import java.util.UUID;
  * not the customer names inside the body. Reading a retained payload is a database-level
  * operation for someone investigating an incident, not a routine screen.
  */
+@DeclaredNullability
 public record IntegrationRequestView(
         UUID id,
         UUID integrationClientId,
         String operation,
-        String idempotencyKey,
-        String externalSystem,
-        String externalReference,
+        @Nullable String idempotencyKey,
+        @Nullable String externalSystem,
+        @Nullable String externalReference,
         IntegrationRequestStatus status,
         int httpStatus,
         int itemCount,
         int succeededCount,
         int failedCount,
-        UUID resourceId,
-        String errorSummary,
-        String correlationId,
+        @Nullable UUID resourceId,
+        @Nullable String errorSummary,
+        @Nullable String correlationId,
         OffsetDateTime receivedAt,
         OffsetDateTime completedAt,
         int durationMs) {

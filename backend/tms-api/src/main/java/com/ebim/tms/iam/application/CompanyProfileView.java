@@ -1,7 +1,9 @@
 package com.ebim.tms.iam.application;
 
 import com.ebim.tms.iam.domain.CompanyProfileRow;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One company as its administrator sees it: the tenant record, the organization above it, and the
@@ -24,11 +26,12 @@ import java.util.UUID;
  *     CompanyAdministrationService.create} re-asks the database and refuses with 403 regardless of
  *     what the browser decided to render.
  */
+@DeclaredNullability
 public record CompanyProfileView(
         UUID id,
         String code,
         String name,
-        String taxIdentifier,
+        @Nullable String taxIdentifier,
         String timeZone,
         boolean active,
         OrganizationView organization,

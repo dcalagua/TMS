@@ -14,6 +14,7 @@ import com.ebim.tms.integration.domain.connector.ConnectorEventStatus;
 import com.ebim.tms.integration.domain.connector.OrderConnector;
 import com.ebim.tms.integration.domain.connector.OrderConnectorEvent;
 import com.ebim.tms.integration.domain.connector.OrderConnectorType;
+import com.ebim.tms.integration.domain.connector.SapB1Document;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.PageQuery;
@@ -360,8 +361,8 @@ public class OrderConnectorService {
         if (connector == null) {
             return List.of();
         }
-        return List.of(new OrderSourceView(connector.id(), connector.name(), connector.type().name(),
-                event.get().externalId(), event.get().externalNumber(), event.get().status().name(),
+        return List.of(new OrderSourceView(connector.id(), connector.name(), connector.type(),
+                event.get().externalId(), event.get().externalNumber(), event.get().status(),
                 event.get().receivedAt()));
     }
 
@@ -411,12 +412,7 @@ public class OrderConnectorService {
                         + (sapb1AllowPrivateNetwork ? "" : " Si SAP B1 está en una red privada, el equipo de despliegue "
                                 + "debe habilitar TMS_CONNECTORS_SAPB1_ALLOW_PRIVATE_NETWORK y una VPN."));
             }
-            String document = request.sapb1Document() == null || request.sapb1Document().isBlank()
-                    ? SapB1DocumentMapper.DOCUMENT_ORDERS : request.sapb1Document().strip().toUpperCase(Locale.ROOT);
-            if (!document.equals(SapB1DocumentMapper.DOCUMENT_ORDERS)
-                    && !document.equals(SapB1DocumentMapper.DOCUMENT_DELIVERY_NOTES)) {
-                throw new InvalidRequestException("sapb1Document debe ser ORDERS o DELIVERY_NOTES.");
-            }
+            SapB1Document document = sapb1Document(request.sapb1Document());
             String field = request.sapb1WriteBackField() == null || request.sapb1WriteBackField().isBlank() ? null
                     : request.sapb1WriteBackField().strip();
             if (field != null && !field.matches("U_[A-Za-z0-9_]{1,50}")) {
@@ -426,6 +422,18 @@ public class OrderConnectorService {
             connector.configureSapB1(url, required(request.sapb1CompanyDb(), "sapb1CompanyDb"),
                     required(request.sapb1Username(), "sapb1Username"), document,
                     Boolean.TRUE.equals(request.sapb1WriteBack()), field, fingerprint(request.sapb1TlsSha256()), actor);
+        }
+    }
+
+    /** Blank is the default, the sales orders. */
+    private static SapB1Document sapb1Document(String requested) {
+        if (requested == null || requested.isBlank()) {
+            return SapB1Document.ORDERS;
+        }
+        try {
+            return SapB1Document.valueOf(requested.strip().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException unknown) {
+            throw new InvalidRequestException("sapb1Document debe ser ORDERS o DELIVERY_NOTES.");
         }
     }
 

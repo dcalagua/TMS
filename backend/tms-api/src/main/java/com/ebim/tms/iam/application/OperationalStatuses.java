@@ -18,8 +18,8 @@ final class OperationalStatuses {
         }
         return lifecycle.statusOf(organizationIds).entrySet().stream()
                 .collect(Collectors.toMap(Map.Entry::getKey, entry -> new OperationalStatusView(
-                        entry.getValue().state().name(),
-                        entry.getValue().reason() == null ? null : entry.getValue().reason().name(),
+                        entry.getValue().state(),
+                        entry.getValue().reason(),
                         entry.getValue().appliedAt())));
     }
 }

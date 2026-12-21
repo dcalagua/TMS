@@ -1,7 +1,10 @@
 package com.ebim.tms.tracking.application;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
+import com.ebim.tms.tracking.domain.GpsProviderException;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The devices of a GPS connection beside this company's vehicles, for the mapping screen (V85).
@@ -13,17 +16,20 @@ import java.util.UUID;
  * @param vehicles this company's active vehicles - the choices for a mapping, so this screen needs no
  *     fleet permission of its own
  */
-public record GpsDevicesView(boolean ok, String errorKind, String error, List<Device> devices,
-        List<VehicleOption> vehicles) {
+@DeclaredNullability
+public record GpsDevicesView(boolean ok, GpsProviderException.@Nullable Kind errorKind, @Nullable String error,
+        List<Device> devices, List<VehicleOption> vehicles) {
 
     /**
      * @param seenByProvider the vendor listed it in this call (false: only a stored mapping)
      * @param suggestedVehicleId the auto-match by plate or name ({@code GpsDeviceMatcher}), when unique
      */
-    public record Device(String externalDeviceId, String name, String licensePlate, UUID vehicleId,
-            UUID suggestedVehicleId, boolean seenByProvider) {
+    @DeclaredNullability
+    public record Device(String externalDeviceId, @Nullable String name, @Nullable String licensePlate,
+            @Nullable UUID vehicleId, @Nullable UUID suggestedVehicleId, boolean seenByProvider) {
     }
 
+    @DeclaredNullability
     public record VehicleOption(UUID id, String code, String licensePlate) {
     }
 }

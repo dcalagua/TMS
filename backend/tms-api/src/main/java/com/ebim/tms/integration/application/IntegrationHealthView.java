@@ -1,6 +1,8 @@
 package com.ebim.tms.integration.application;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.time.OffsetDateTime;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Whether this company's integrations are working right now (JOB 13).
@@ -33,9 +35,10 @@ import java.time.OffsetDateTime;
  * @param requestsFailed      TMS could not process them. <b>The one an operator must look at</b>,
  *                            because a rejection is the partner's problem and a failure is ours
  */
+@DeclaredNullability
 public record IntegrationHealthView(
         long deliveriesPending,
-        OffsetDateTime oldestPendingAt,
+        @Nullable OffsetDateTime oldestPendingAt,
         long deliveriesFailed,
         long deliveriesProcessed,
         long inactiveSubscriptionsWithBacklog,

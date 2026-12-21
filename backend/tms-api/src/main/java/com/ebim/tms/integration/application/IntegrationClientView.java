@@ -2,9 +2,11 @@ package com.ebim.tms.integration.application;
 
 import com.ebim.tms.integration.domain.IntegrationClient;
 import com.ebim.tms.integration.domain.IntegrationScope;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The administrative view of a credential.
@@ -22,18 +24,19 @@ import java.util.UUID;
  *     master would put a lookup port on a screen that lists credentials. The screen already has the
  *     carrier list it offered in the form
  */
+@DeclaredNullability
 public record IntegrationClientView(
         UUID id,
         String clientId,
         String name,
-        String description,
+        @Nullable String description,
         List<String> scopes,
-        UUID carrierId,
+        @Nullable UUID carrierId,
         boolean active,
-        OffsetDateTime lastUsedAt,
-        OffsetDateTime secretRotatedAt,
-        OffsetDateTime rotationGraceEndsAt,
-        OffsetDateTime revokedAt,
+        @Nullable OffsetDateTime lastUsedAt,
+        @Nullable OffsetDateTime secretRotatedAt,
+        @Nullable OffsetDateTime rotationGraceEndsAt,
+        @Nullable OffsetDateTime revokedAt,
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt) {
 

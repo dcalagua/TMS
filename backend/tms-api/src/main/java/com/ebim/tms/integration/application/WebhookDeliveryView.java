@@ -2,8 +2,10 @@ package com.ebim.tms.integration.application;
 
 import com.ebim.tms.integration.domain.WebhookDelivery;
 import com.ebim.tms.integration.domain.WebhookDeliveryStatus;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.time.OffsetDateTime;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One delivery as the administration API shows it: which event, to which endpoint, how it went and
@@ -18,6 +20,7 @@ import java.util.UUID;
  *     {@link #status} is {@code PENDING}; on a finished delivery it is the last value the scheduler
  *     wrote and says nothing
  */
+@DeclaredNullability
 public record WebhookDeliveryView(
         UUID id,
         UUID subscriptionId,
@@ -28,10 +31,10 @@ public record WebhookDeliveryView(
         WebhookDeliveryStatus status,
         int attemptCount,
         OffsetDateTime nextAttemptAt,
-        OffsetDateTime lastAttemptAt,
-        OffsetDateTime completedAt,
-        Integer lastStatusCode,
-        String lastError,
+        @Nullable OffsetDateTime lastAttemptAt,
+        @Nullable OffsetDateTime completedAt,
+        @Nullable Integer lastStatusCode,
+        @Nullable String lastError,
         OffsetDateTime createdAt) {
 
     public static WebhookDeliveryView from(WebhookDelivery delivery) {

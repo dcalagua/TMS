@@ -1,7 +1,7 @@
 import { CUSTOMER_NOTIFICATION_CHANNELS } from "../../shared/api/customerNotificationsApi";
 import type {
-  CustomerEmailProvider, CustomerNotificationChannel, CustomerNotificationEvent, CustomerNotificationProvider,
-  CustomerNotificationRecipientRule, CustomerNotificationSkipReason, CustomerNotificationStatus,
+  CustomerNotificationChannel, CustomerNotificationEvent, CustomerNotificationRecipientRule,
+  CustomerNotificationSkipReason, CustomerNotificationStatus,
   TemplatePlaceholder,
 } from "../../shared/api/customerNotificationsApi";
 import type { StatusTone } from "../../theme";
@@ -108,13 +108,13 @@ const SKIP_LABEL: Record<CustomerNotificationSkipReason, string> = {
   POLICY_DISABLED: "El aviso se apagó antes de enviarse",
 };
 
-const PROVIDER_LABEL: Record<CustomerNotificationProvider, string> = {
+const PROVIDER_LABEL: Record<string, string> = {
   LOG: "Modo demostración: los mensajes se registran sin enviarse",
   WHATSAPP_CLOUD: "WhatsApp Business (Meta)",
   TWILIO: "Twilio (SMS y WhatsApp)",
 };
 
-const EMAIL_PROVIDER_LABEL: Record<CustomerEmailProvider, string> = {
+const EMAIL_PROVIDER_LABEL: Record<string, string> = {
   LOG: "Correo en modo demostración: se registra sin enviarse",
   MAILHUB: "Correo por EBIM MailHub",
 };
@@ -145,8 +145,8 @@ export const recipientRuleLabel = (value: CustomerNotificationRecipientRule | nu
 export const statusLabel = (value: CustomerNotificationStatus | null | undefined) => lookup(STATUS_LABEL, value);
 export const statusTone = (value: CustomerNotificationStatus): StatusTone => STATUS_TONE[value] ?? "neutral";
 export const skipReasonLabel = (value: CustomerNotificationSkipReason | null | undefined) => lookup(SKIP_LABEL, value);
-export const providerLabel = (value: CustomerNotificationProvider) => lookup(PROVIDER_LABEL, value);
-export const emailProviderLabel = (value: CustomerEmailProvider) => lookup(EMAIL_PROVIDER_LABEL, value);
+export const providerLabel = (value: string) => lookup(PROVIDER_LABEL, value);
+export const emailProviderLabel = (value: string) => lookup(EMAIL_PROVIDER_LABEL, value);
 
 /** Los canales de un aviso; un backend anterior a V86 solo manda `channel`. */
 export function policyChannels(policy: { channel: CustomerNotificationChannel; channels?: CustomerNotificationChannel[] | null }):

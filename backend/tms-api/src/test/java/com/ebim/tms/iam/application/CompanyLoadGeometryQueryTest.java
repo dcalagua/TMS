@@ -36,9 +36,9 @@ class CompanyLoadGeometryQueryTest {
         CompanyLoadGeometryView view = query.current(SCOPE);
 
         assertThat(view.referenceHeightM()).isEqualByComparingTo("2.40");
-        assertThat(view.referenceHeightSource()).isEqualTo("DEPLOYMENT");
+        assertThat(view.referenceHeightSource()).isEqualTo(CompanyLoadGeometryView.Source.DEPLOYMENT);
         assertThat(view.floorFillFactor()).isEqualByComparingTo("0.85");
-        assertThat(view.floorFillFactorSource()).isEqualTo("DEPLOYMENT");
+        assertThat(view.floorFillFactorSource()).isEqualTo(CompanyLoadGeometryView.Source.DEPLOYMENT);
     }
 
     @Test
@@ -49,8 +49,8 @@ class CompanyLoadGeometryQueryTest {
         CompanyLoadGeometryView view = query.current(SCOPE);
 
         assertThat(view.referenceHeightM()).isEqualByComparingTo("2.20");
-        assertThat(view.referenceHeightSource()).isEqualTo("COMPANY");
+        assertThat(view.referenceHeightSource()).isEqualTo(CompanyLoadGeometryView.Source.COMPANY);
         assertThat(view.floorFillFactor()).isEqualByComparingTo("0.90");
-        assertThat(view.floorFillFactorSource()).isEqualTo("COMPANY");
+        assertThat(view.floorFillFactorSource()).isEqualTo(CompanyLoadGeometryView.Source.COMPANY);
     }
 }

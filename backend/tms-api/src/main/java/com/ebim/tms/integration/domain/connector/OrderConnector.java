@@ -119,8 +119,9 @@ public class OrderConnector {
     @Column(name = "sapb1_username")
     private String sapb1Username;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "sapb1_document")
-    private String sapb1Document;
+    private SapB1Document sapb1Document;
 
     @Column(name = "sapb1_write_back", nullable = false)
     private boolean sapb1WriteBack;
@@ -225,7 +226,8 @@ public class OrderConnector {
     }
 
     /** SAP Business One (V92): the Service Layer, the documents read and the optional write-back and pin. */
-    public void configureSapB1(String baseUrl, String companyDb, String username, String document, boolean writeBack,
+    public void configureSapB1(String baseUrl, String companyDb, String username, SapB1Document document,
+            boolean writeBack,
             String writeBackField, String tlsSha256, UUID actorId) {
         if (type != OrderConnectorType.SAP_B1) {
             throw new IllegalStateException("only a SAP Business One connector reads a Service Layer");
@@ -379,7 +381,7 @@ public class OrderConnector {
         return sapb1Username;
     }
 
-    public String sapb1Document() {
+    public SapB1Document sapb1Document() {
         return sapb1Document;
     }
 

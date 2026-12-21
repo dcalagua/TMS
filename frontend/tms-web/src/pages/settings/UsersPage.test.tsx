@@ -38,6 +38,7 @@ const USER: AdministeredUserView = {
   membershipId: "m-1", appUserId: "u-1", email: "ana@example.invalid", fullName: "Ana Torres",
   userActive: true, membershipActive: true, organizationWide: false,
   roleCodes: ["COMPANY_ADMIN", "PLANNER", "VIEWER", "CUSTOM_AUDITOR"], createdAt: "2026-10-01T00:00:00Z",
+  carrierId: null, carrierName: null, accountLinked: true, driverId: null, driverName: null,
 };
 
 function json(body: unknown): Response {

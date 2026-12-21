@@ -1,5 +1,6 @@
 package com.ebim.tms.iam.application;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.util.List;
 
 /**
@@ -10,4 +11,5 @@ import java.util.List;
  * companies and a few dozen permission codes each - and it removes a round trip from the most
  * latency-visible moment in the application.
  */
+@DeclaredNullability
 public record MeView(UserView user, List<CompanyAccessView> companies) {}

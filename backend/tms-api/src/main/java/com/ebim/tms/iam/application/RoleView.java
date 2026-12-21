@@ -1,7 +1,9 @@
 package com.ebim.tms.iam.application;
 
 import com.ebim.tms.iam.domain.RoleCatalogueRow;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One role of the system catalogue, as the access screen offers it.
@@ -18,20 +20,24 @@ import java.util.List;
  *     administrator save a grant that silently does nothing. {@code UserAdministrationService}
  *     refuses it server-side too.
  */
+@DeclaredNullability
 public record RoleView(
         String code,
         String name,
-        String description,
-        String scopeLevel,
+        @Nullable String description,
+        ScopeLevel scopeLevel,
         boolean assignable,
         List<String> permissionCodes) {
+
+    /** The kinds of membership a role is meant for - {@code ck_role_scope_level}. */
+    public enum ScopeLevel { ORGANIZATION, COMPANY, CARRIER, DRIVER }
 
     public static RoleView from(RoleCatalogueRow row) {
         return new RoleView(
                 row.code(),
                 row.name(),
                 row.description(),
-                row.scopeLevel(),
+                ScopeLevel.valueOf(row.scopeLevel()),
                 row.assignableFromCompanyScreen(),
                 row.permissionCodes());
     }

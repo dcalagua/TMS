@@ -3,9 +3,11 @@ package com.ebim.tms.integration.application;
 import com.ebim.tms.integration.domain.WebhookDelivery;
 import com.ebim.tms.integration.domain.WebhookDeliveryAttempt;
 import com.ebim.tms.integration.domain.WebhookAttemptOutcome;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One delivery with everything about it: the exact bytes that were sent, and every attempt that was
@@ -17,6 +19,7 @@ import java.util.UUID;
  *
  * @param payload the body as every attempt sent it, byte for byte
  */
+@DeclaredNullability
 public record WebhookDeliveryDetailView(
         WebhookDeliveryView delivery,
         String payload,
@@ -27,14 +30,15 @@ public record WebhookDeliveryDetailView(
      *     connection, a name that would not resolve. That difference is the first thing an
      *     integrator needs and the reason this is nullable rather than zero
      */
+    @DeclaredNullability
     public record Attempt(
             UUID id,
             int attemptNumber,
             OffsetDateTime attemptedAt,
             int durationMs,
-            Integer statusCode,
+            @Nullable Integer statusCode,
             WebhookAttemptOutcome outcome,
-            String error) {
+            @Nullable String error) {
 
         static Attempt from(WebhookDeliveryAttempt attempt) {
             return new Attempt(

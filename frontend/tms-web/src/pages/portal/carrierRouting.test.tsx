@@ -19,11 +19,15 @@ const company = (overrides: Partial<CompanyAccessView>): CompanyAccessView => ({
   code: "DEMO",
   name: "Demo Lima",
   timeZone: "America/Lima",
+  defaultCountry: "PE",
   organization: { id: "o-1", code: "ORG", name: "Org" },
   permissions: [],
   capabilities: [],
   carrierId: null,
   carrierName: null,
+  driverId: null,
+  driverName: null,
+  operationalStatus: { state: "ACTIVE", reason: null, appliedAt: null },
   ...overrides,
 });
 

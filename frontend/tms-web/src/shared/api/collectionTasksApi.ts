@@ -1,5 +1,6 @@
 import { apiRequest } from './httpClient'
 import type { CodCollection } from './cashOnDeliveryApi'
+import type { Schemas } from './schemas'
 
 //
 // Tareas de cobro (V98, ADR-046): una deuda que el conductor cobra en una parada **sin entrega** —una
@@ -162,12 +163,12 @@ export function unassignCollectionTask(companyId: string, taskId: string, versio
 
 // --- company settings ---------------------------------------------------------------------
 
-export interface CashOnDeliverySettings {
-  /** El conductor puede cobrar aunque la entrega haya fallado (el cliente paga y rechaza la mercadería). */
-  collectOnFailedDelivery: boolean
-  /** Hay tareas de cobro sin entrega (deudas anteriores que se cobran en una parada). */
-  collectWithoutDelivery: boolean
-}
+/**
+ * El `CashOnDeliverySettingsView` del backend, generado desde su contrato. `collectOnFailedDelivery`: el conductor
+ * puede cobrar aunque la entrega haya fallado (el cliente paga y rechaza la mercadería). `collectWithoutDelivery`:
+ * hay tareas de cobro sin entrega (deudas anteriores que se cobran en una parada). Se guardan los dos siempre.
+ */
+export type CashOnDeliverySettings = Schemas['CashOnDeliverySettingsServiceCashOnDeliverySettingsView']
 
 /** `iam.company:read`. */
 export function fetchCashOnDeliverySettings(companyId: string, signal?: AbortSignal): Promise<CashOnDeliverySettings> {

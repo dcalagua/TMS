@@ -1,5 +1,6 @@
 import { apiRequest } from './httpClient'
 import type { OrderDetailView, OrderStatus, RescheduleReasonCode } from './ordersApi'
+import type { Schemas } from './schemas'
 
 /**
  * Reprogramar y reeditar pedidos.
@@ -15,7 +16,8 @@ import type { OrderDetailView, OrderStatus, RescheduleReasonCode } from './order
  * misma...): se muestran con `describePlanningError`.
  */
 
-export type RedeliveryMode = 'REOPEN' | 'REDELIVERY_ORDER'
+/** El enum `RedeliveryMode` del backend: qué hace «Reeditar» en esta empresa. */
+export type RedeliveryMode = Schemas['OrderRedeliverySettingsServiceOrderRedeliverySettingsView']['redeliveryMode']
 
 export const REDELIVERY_MODES: RedeliveryMode[] = ['REOPEN', 'REDELIVERY_ORDER']
 

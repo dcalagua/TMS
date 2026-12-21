@@ -6,6 +6,7 @@ import com.ebim.tms.shared.audit.AuditAction;
 import com.ebim.tms.shared.audit.AuditActorProvider;
 import com.ebim.tms.shared.audit.AuditAggregateType;
 import com.ebim.tms.shared.audit.AuditRecorder;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.settings.DriverStopReorderMode;
 import com.ebim.tms.shared.settings.LoadCheckMode;
@@ -20,17 +21,15 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class DriverAppSettingsService {
 
-    /** What the settings screen reads and writes. */
-    public record DriverAppSettingsView(LoadCheckMode loadCheckMode, Boolean driverCanStartTrip,
+    /** What the settings screen reads: every setting has a value. */
+    @DeclaredNullability
+    public record DriverAppSettingsView(LoadCheckMode loadCheckMode, boolean driverCanStartTrip,
             DriverStopReorderMode driverStopReorder) {
+    }
 
-        public DriverAppSettingsView(LoadCheckMode loadCheckMode) {
-            this(loadCheckMode, null, null);
-        }
-
-        public DriverAppSettingsView(LoadCheckMode loadCheckMode, Boolean driverCanStartTrip) {
-            this(loadCheckMode, driverCanStartTrip, null);
-        }
+    /** What it writes: {@code loadCheckMode} is required; another setting left out keeps its value. */
+    public record DriverAppSettingsRequest(LoadCheckMode loadCheckMode, Boolean driverCanStartTrip,
+            DriverStopReorderMode driverStopReorder) {
     }
 
     private final DriverAppSettingsStorePort settings;
@@ -51,7 +50,7 @@ public class DriverAppSettingsService {
     }
 
     @Transactional
-    public DriverAppSettingsView update(CompanyScope scope, DriverAppSettingsView request) {
+    public DriverAppSettingsView update(CompanyScope scope, DriverAppSettingsRequest request) {
         if (request == null || request.loadCheckMode() == null) {
             throw new InvalidRequestException("loadCheckMode is required: OFF, OPTIONAL or REQUIRED.");
         }

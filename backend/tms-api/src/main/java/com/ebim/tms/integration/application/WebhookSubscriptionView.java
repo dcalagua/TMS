@@ -2,9 +2,11 @@ package com.ebim.tms.integration.application;
 
 import com.ebim.tms.integration.domain.WebhookEventType;
 import com.ebim.tms.integration.domain.WebhookSubscription;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The administrative view of one subscription.
@@ -22,19 +24,20 @@ import java.util.UUID;
  * @param consecutiveFailures the current streak, not a lifetime count. Zero the moment anything is
  *     delivered
  */
+@DeclaredNullability
 public record WebhookSubscriptionView(
         UUID id,
         String name,
-        String description,
+        @Nullable String description,
         String targetUrl,
         List<String> eventTypes,
         boolean active,
-        String suspendedReason,
+        @Nullable String suspendedReason,
         String secretHint,
-        OffsetDateTime secretRotatedAt,
+        @Nullable OffsetDateTime secretRotatedAt,
         int consecutiveFailures,
-        OffsetDateTime lastSuccessAt,
-        OffsetDateTime lastFailureAt,
+        @Nullable OffsetDateTime lastSuccessAt,
+        @Nullable OffsetDateTime lastFailureAt,
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt) {
 

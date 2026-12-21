@@ -2,8 +2,8 @@
 
 > **Status (2026-12-21).** Phase 1 of EBIM guideline **F-02** ("types are generated, never written by hand"),
 > decided in [ADR-049](../architecture/ADR-049-frontend-types-generated-from-openapi.md). Done: the contract
-> corrected in the backend, versioned, the generation, both CI checks and **two slices**: all the responses of
-> fleet and master data. Pending: the rest of the hand-written types (section 5).
+> corrected in the backend, versioned, the generation, both CI checks and **three slices**: all the responses of
+> fleet, master data, configuration and administration. Pending: the rest of the hand-written types (section 5).
 
 ## 1. The pipeline
 
@@ -93,9 +93,12 @@ Per record:
 2. Regenerate (section 3) and replace the interface with the alias.
 3. `npm run typecheck` and the module's tests. What appears is information: usually a fixture that omitted a field
    the backend always sends.
+   A record that is both the request body and the answer is marked only if a null in the body is refused;
+   otherwise it is split in two (`DriverAppSettingsRequest` / `DriverAppSettingsView`).
 4. A union of states is written as `Schemas['X']['field']` (or `NonNullable<...>` when the field is nullable),
    never retyped. If the record publishes a `String` that only takes known codes, give it an enum in the backend
-   first (same JSON) - otherwise the contract cannot publish the union.
+   first (same JSON) - otherwise the contract cannot publish the union. A list of labels that must cover the
+   whole union says so to the compiler: `{ ... } satisfies Record<AuditAction, string>` (`lib/enums.ts`).
 5. A generic envelope is published once per use (`ImportReportCarrierImportPreview`...). The frontend's generic
    takes one of them and opens the generic part: `Omit<Schemas['ImportReportX'], 'items'> & { items: T[] }`.
 
@@ -128,16 +131,31 @@ Six types, no screen import touched, typecheck and the 201 tests of `pages/fleet
 | `fleetDocumentsApi` | the document, the finding, the summary, the policy and their unions | `AgeingBucket.bucket` was a `String` in the backend: now the enum `AgeingRange`, same JSON |
 | `workAssignmentsApi` | `WorkAssignmentView`, its trips, conflicts, status and `ResourceRejectionReason` | `blocking` required |
 
+### Third slice (2026-12-21): configuration and administration
+
+66 types in 14 modules; no exported name of a response changed.
+
+| Module | Types | What really changed |
+|---|---|---|
+| `administrationApi`, and the settings types of `costToServeApi`, `trackingLinksApi`, `rescheduleApi`, `collectionTasksApi`, `driverAppApi` | company settings and profile, load geometry, administered users, roles, cash on delivery, redelivery, driver app | five fields of the settings, two of the load geometry and `RoleView.scopeLevel` were `String` in the backend: now enums. `DriverAppSettingsChanges` is the body, where a setting left out keeps its value |
+| `meApi` | `MeView`, `CompanyAccessView`, `OperationalStatusView`, `OrganizationView`, `UserView` | what an older backend did not send is required now. The portal's offline copy of `/me` may still come from an older version: recent fields keep being read with `?.` |
+| `integrationsApi` | credentials, inbox, webhooks, deliveries, health | nothing |
+| `gpsProvidersApi` | connection, secret, devices | `provider`, `lastPollStatus` (new enum `GpsPollStatus`) and `errorKind` were `String` in the backend |
+| `orderConnectorsApi` | connector, events, test, poll result, source | `type`, `status`, `sapb1Document` (new enum `SapB1Document`), `connectorType` and `lastStatus` were `String` |
+| `trackingWidgetApi` | `TrackingWidgetView` | nothing |
+| `customerNotificationsApi` | policies, history, contact, survey summary and their unions | `body` may be null (a message still queued or skipped). `provider` and `emailProvider` are the name of the deployment's adapter: text on purpose |
+| `notificationsApi` | the bell | nothing |
+| `auditApi` | `AuditEventView`, `AuditAction`, `AuditAggregateType` | the hand-written lists had 33 of 92 actions and 16 of 31 record types: the filters of «Auditoría» could not ask for the others, and 38 actions and 11 record types showed their raw code. Both filters come from `lib/enums.ts` now, and a missing label does not compile |
+
 ## 5. Plan for the rest
 
-**Left:** about 717 exported types in 70 modules of `src/shared/api` (not all mirror a record: list parameters,
-helpers and request bodies are among them). The contract has 446 paths, 525 operations and 713 schemas.
+**Left:** about 650 exported types in 68 modules of `src/shared/api` (not all mirror a record: list parameters,
+helpers and request bodies are among them). The contract has 446 paths, 525 operations and 714 schemas.
 
 Suggested order - from the most isolated and stable to the most cross-cutting, one module per slice:
 
 1. ~~**Rest of fleet and master data**~~ - done, second slice (section 4).
-2. **Configuration and administration**: company settings, users and roles, webhooks, integration clients, GPS
-   providers, tracking widget, notification policies.
+2. ~~**Configuration and administration**~~ - done, third slice (section 4).
 3. **Read-only reports**: KPIs, scorecards, emissions, cost to serve, execution review, live map, shipment
    tracking.
 4. **Orders**: orders, scheduling and holds, reschedule and redelivery, cash-on-delivery terms.

@@ -3,9 +3,11 @@ package com.ebim.tms.notification.application;
 import com.ebim.tms.shared.notification.NotificationEntityType;
 import com.ebim.tms.shared.notification.NotificationSeverity;
 import com.ebim.tms.shared.notification.NotificationType;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.time.OffsetDateTime;
 import java.util.Map;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One alert as the bell reads it.
@@ -26,15 +28,16 @@ import java.util.UUID;
  * @param resolvedAt when the condition behind it closed, or null. Independent of {@link #readAt}:
  *     a problem can be fixed without anybody opening the bell
  */
+@DeclaredNullability
 public record NotificationView(
         UUID id,
         NotificationType type,
         NotificationSeverity severity,
         NotificationEntityType entityType,
         UUID entityId,
-        String entityLabel,
+        @Nullable String entityLabel,
         Map<String, Object> messageArgs,
         OffsetDateTime occurredAt,
-        OffsetDateTime readAt,
-        OffsetDateTime resolvedAt) {
+        @Nullable OffsetDateTime readAt,
+        @Nullable OffsetDateTime resolvedAt) {
 }

@@ -8138,24 +8138,24 @@ export interface components {
         };
         AdministeredUserView: {
             /** Format: uuid */
-            membershipId?: string;
+            membershipId: string;
             /** Format: uuid */
-            appUserId?: string;
-            email?: string;
-            fullName?: string;
-            userActive?: boolean;
-            membershipActive?: boolean;
-            organizationWide?: boolean;
-            roleCodes?: string[];
+            appUserId: string;
+            email: string;
+            fullName: string;
+            userActive: boolean;
+            membershipActive: boolean;
+            organizationWide: boolean;
+            roleCodes: string[];
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: uuid */
-            carrierId?: string;
-            carrierName?: string;
-            accountLinked?: boolean;
+            carrierId: string | null;
+            carrierName: string | null;
+            accountLinked: boolean;
             /** Format: uuid */
-            driverId?: string;
-            driverName?: string;
+            driverId: string | null;
+            driverName: string | null;
         };
         AiGeocodePreviewView: {
             /** Format: uuid */
@@ -8467,21 +8467,21 @@ export interface components {
         };
         AuditEventView: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** Format: date-time */
-            occurredAt?: string;
+            occurredAt: string;
             /** Format: uuid */
-            actorAppUserId?: string;
-            actorEmail?: string;
-            actorMachineLabel?: string;
+            actorAppUserId: string | null;
+            actorEmail: string | null;
+            actorMachineLabel: string | null;
             /** @enum {string} */
-            aggregateType?: "LOCATION" | "CARRIER" | "VEHICLE" | "DRIVER" | "TRANSPORT_ORDER" | "TRIP" | "PLANNING_RUN" | "INTEGRATION_CLIENT" | "MASTER_DATA_IMPORT_BATCH" | "ORDER_IMPORT_BATCH" | "SHIPMENT" | "RATE_CARD" | "TRIP_COST" | "COMPANY" | "APP_USER" | "MEMBERSHIP" | "WEBHOOK_SUBSCRIPTION" | "LOCATION_RESOURCE" | "APPOINTMENT" | "CARRIER_INVOICE" | "OWN_FLEET_COST_PROFILE" | "MATERIAL_PROFILE" | "TOLERANCE_POLICY" | "FREIGHT_ACCRUAL" | "GL_ACCOUNT_MAPPING" | "FREIGHT_CLAIM" | "FLEET_DOCUMENT" | "FLEET_DOCUMENT_POLICY" | "GPS_PROVIDER_CONNECTION" | "COD_HANDOVER" | "COLLECTION_TASK";
+            aggregateType: "LOCATION" | "CARRIER" | "VEHICLE" | "DRIVER" | "TRANSPORT_ORDER" | "TRIP" | "PLANNING_RUN" | "INTEGRATION_CLIENT" | "MASTER_DATA_IMPORT_BATCH" | "ORDER_IMPORT_BATCH" | "SHIPMENT" | "RATE_CARD" | "TRIP_COST" | "COMPANY" | "APP_USER" | "MEMBERSHIP" | "WEBHOOK_SUBSCRIPTION" | "LOCATION_RESOURCE" | "APPOINTMENT" | "CARRIER_INVOICE" | "OWN_FLEET_COST_PROFILE" | "MATERIAL_PROFILE" | "TOLERANCE_POLICY" | "FREIGHT_ACCRUAL" | "GL_ACCOUNT_MAPPING" | "FREIGHT_CLAIM" | "FLEET_DOCUMENT" | "FLEET_DOCUMENT_POLICY" | "GPS_PROVIDER_CONNECTION" | "COD_HANDOVER" | "COLLECTION_TASK";
             /** Format: uuid */
-            aggregateId?: string;
+            aggregateId: string;
             /** @enum {string} */
-            action?: "CREATE" | "UPDATE" | "ACTIVATE" | "DEACTIVATE" | "ASSIGN_ORDER" | "REMOVE_ORDER" | "MOVE_ORDER" | "VEHICLE_CHANGE" | "DRIVER_CHANGE" | "CONFIRM" | "CANCEL" | "CREDENTIAL_CREATE" | "CREDENTIAL_ROTATE" | "CREDENTIAL_REVOKE" | "AUTO_PLAN" | "IMPORT_EXECUTED" | "SHIPMENT_CONFIRMED" | "SHIPMENT_READY" | "SHIPMENT_DISPATCHED" | "SHIPMENT_COMPLETED" | "SHIPMENT_CANCELLED" | "DELIVERY_RESULT_RECORDED" | "COST_ESTIMATED" | "COST_ACTUAL_RECORDED" | "COST_CLOSED" | "COST_REOPENED" | "TENDER_SENT" | "TENDER_ACCEPTED" | "TENDER_REJECTED" | "TENDER_EXPIRED" | "TENDER_CANCELLED" | "ROLES_CHANGED" | "ORDER_REOPENED" | "DISPATCH_OVERRIDDEN" | "ORDER_RELEASED" | "ORDER_HOLD_PLACED" | "ORDER_HOLD_RELEASED" | "WATERFALL_STARTED" | "WATERFALL_ENDED" | "APPOINTMENT_BOOKED" | "APPOINTMENT_RESCHEDULED" | "APPOINTMENT_CANCELLED" | "APPOINTMENT_NO_SHOW" | "RESOURCE_BLOCKED" | "RESOURCE_RELEASED" | "INVOICE_RECEIVED" | "INVOICE_MATCHED" | "INVOICE_APPROVED" | "INVOICE_REJECTED" | "INVOICE_EXPORTED" | "MATERIAL_PROFILE_CREATED" | "MATERIAL_PROFILE_UPDATED" | "TOLERANCE_POLICY_CHANGED" | "ACCRUAL_CREATED" | "ACCRUAL_ADJUSTED" | "ACCRUAL_CONSUMED" | "ACCRUAL_REVERSED" | "ACCRUAL_JOURNAL_EXPORTED" | "GL_MAPPING_CHANGED" | "CREDIT_NOTE_RECEIVED" | "DEBIT_NOTE_RECEIVED" | "PENALTY_ACCEPTED" | "RETENTION_OVERRIDDEN" | "PAYABLE_SCHEDULED" | "PAYABLE_HOLD_PLACED" | "PAYABLE_HOLD_RELEASED" | "PAYMENT_REQUESTED" | "PAYMENT_REQUEST_REJECTED" | "PAYMENT_RECORDED" | "COST_ALLOCATED" | "TRACKING_LINK_CREATED" | "TRACKING_LINK_REVOKED" | "CLAIM_OPENED" | "CLAIM_UPDATED" | "CLAIM_SUBMITTED" | "CLAIM_ACCEPTED" | "CLAIM_PARTIALLY_ACCEPTED" | "CLAIM_REJECTED" | "CLAIM_CLOSED" | "CLAIM_CANCELLED" | "CLAIM_EVIDENCE_ADDED" | "COD_EXPECTATION_SET" | "COD_EXPECTATION_REMOVED" | "COD_COLLECTED" | "COD_ADJUSTED" | "COD_HANDOVER_RECORDED" | "COD_HANDOVER_CONFIRMED" | "COD_HANDOVER_REJECTED" | "ORDER_RESCHEDULED" | "ORDER_REDELIVERY_CREATED" | "COLLECTION_TASK_ASSIGNED" | "COLLECTION_TASK_UNASSIGNED";
-            correlationId?: string;
-            metadata?: {
+            action: "CREATE" | "UPDATE" | "ACTIVATE" | "DEACTIVATE" | "ASSIGN_ORDER" | "REMOVE_ORDER" | "MOVE_ORDER" | "VEHICLE_CHANGE" | "DRIVER_CHANGE" | "CONFIRM" | "CANCEL" | "CREDENTIAL_CREATE" | "CREDENTIAL_ROTATE" | "CREDENTIAL_REVOKE" | "AUTO_PLAN" | "IMPORT_EXECUTED" | "SHIPMENT_CONFIRMED" | "SHIPMENT_READY" | "SHIPMENT_DISPATCHED" | "SHIPMENT_COMPLETED" | "SHIPMENT_CANCELLED" | "DELIVERY_RESULT_RECORDED" | "COST_ESTIMATED" | "COST_ACTUAL_RECORDED" | "COST_CLOSED" | "COST_REOPENED" | "TENDER_SENT" | "TENDER_ACCEPTED" | "TENDER_REJECTED" | "TENDER_EXPIRED" | "TENDER_CANCELLED" | "ROLES_CHANGED" | "ORDER_REOPENED" | "DISPATCH_OVERRIDDEN" | "ORDER_RELEASED" | "ORDER_HOLD_PLACED" | "ORDER_HOLD_RELEASED" | "WATERFALL_STARTED" | "WATERFALL_ENDED" | "APPOINTMENT_BOOKED" | "APPOINTMENT_RESCHEDULED" | "APPOINTMENT_CANCELLED" | "APPOINTMENT_NO_SHOW" | "RESOURCE_BLOCKED" | "RESOURCE_RELEASED" | "INVOICE_RECEIVED" | "INVOICE_MATCHED" | "INVOICE_APPROVED" | "INVOICE_REJECTED" | "INVOICE_EXPORTED" | "MATERIAL_PROFILE_CREATED" | "MATERIAL_PROFILE_UPDATED" | "TOLERANCE_POLICY_CHANGED" | "ACCRUAL_CREATED" | "ACCRUAL_ADJUSTED" | "ACCRUAL_CONSUMED" | "ACCRUAL_REVERSED" | "ACCRUAL_JOURNAL_EXPORTED" | "GL_MAPPING_CHANGED" | "CREDIT_NOTE_RECEIVED" | "DEBIT_NOTE_RECEIVED" | "PENALTY_ACCEPTED" | "RETENTION_OVERRIDDEN" | "PAYABLE_SCHEDULED" | "PAYABLE_HOLD_PLACED" | "PAYABLE_HOLD_RELEASED" | "PAYMENT_REQUESTED" | "PAYMENT_REQUEST_REJECTED" | "PAYMENT_RECORDED" | "COST_ALLOCATED" | "TRACKING_LINK_CREATED" | "TRACKING_LINK_REVOKED" | "CLAIM_OPENED" | "CLAIM_UPDATED" | "CLAIM_SUBMITTED" | "CLAIM_ACCEPTED" | "CLAIM_PARTIALLY_ACCEPTED" | "CLAIM_REJECTED" | "CLAIM_CLOSED" | "CLAIM_CANCELLED" | "CLAIM_EVIDENCE_ADDED" | "COD_EXPECTATION_SET" | "COD_EXPECTATION_REMOVED" | "COD_COLLECTED" | "COD_ADJUSTED" | "COD_HANDOVER_RECORDED" | "COD_HANDOVER_CONFIRMED" | "COD_HANDOVER_REJECTED" | "ORDER_RESCHEDULED" | "ORDER_REDELIVERY_CREATED" | "COLLECTION_TASK_ASSIGNED" | "COLLECTION_TASK_UNASSIGNED";
+            correlationId: string | null;
+            metadata: {
                 [key: string]: string;
             };
         };
@@ -9090,8 +9090,8 @@ export interface components {
             updatedAt?: string;
         };
         CashOnDeliverySettingsServiceCashOnDeliverySettingsView: {
-            collectOnFailedDelivery?: boolean;
-            collectWithoutDelivery?: boolean;
+            collectOnFailedDelivery: boolean;
+            collectWithoutDelivery: boolean;
         };
         CodCollectionServiceAdjustmentCommand: {
             /** @enum {string} */
@@ -9458,21 +9458,21 @@ export interface components {
         };
         CompanyAccessView: {
             /** Format: uuid */
-            id?: string;
-            code?: string;
-            name?: string;
-            timeZone?: string;
-            defaultCountry?: string;
-            organization?: components["schemas"]["OrganizationView"];
-            permissions?: string[];
-            capabilities?: string[];
+            id: string;
+            code: string;
+            name: string;
+            timeZone: string;
+            defaultCountry: string;
+            organization: components["schemas"]["OrganizationView"];
+            permissions: string[];
+            capabilities: string[];
             /** Format: uuid */
-            carrierId?: string;
-            carrierName?: string;
+            carrierId: string | null;
+            carrierName: string | null;
             /** Format: uuid */
-            driverId?: string;
-            driverName?: string;
-            operationalStatus?: components["schemas"]["OperationalStatusView"];
+            driverId: string | null;
+            driverName: string | null;
+            operationalStatus: components["schemas"]["OperationalStatusView"];
         };
         CompanyCreateRequest: {
             code: string;
@@ -9481,10 +9481,12 @@ export interface components {
             timeZone: string;
         };
         CompanyLoadGeometryView: {
-            referenceHeightM?: number;
-            referenceHeightSource?: string;
-            floorFillFactor?: number;
-            floorFillFactorSource?: string;
+            referenceHeightM: number;
+            /** @enum {string} */
+            referenceHeightSource: "COMPANY" | "DEPLOYMENT";
+            floorFillFactor: number;
+            /** @enum {string} */
+            floorFillFactorSource: "COMPANY" | "DEPLOYMENT";
         };
         CompanyProfileRequest: {
             name: string;
@@ -9504,25 +9506,29 @@ export interface components {
         };
         CompanyProfileView: {
             /** Format: uuid */
-            id?: string;
-            code?: string;
-            name?: string;
-            taxIdentifier?: string;
-            timeZone?: string;
-            active?: boolean;
-            organization?: components["schemas"]["OrganizationView"];
-            organizationActive?: boolean;
-            canCreateCompany?: boolean;
-            settings?: components["schemas"]["CompanySettingsView"];
+            id: string;
+            code: string;
+            name: string;
+            taxIdentifier: string | null;
+            timeZone: string;
+            active: boolean;
+            organization: components["schemas"]["OrganizationView"];
+            organizationActive: boolean;
+            canCreateCompany: boolean;
+            settings: components["schemas"]["CompanySettingsView"];
         };
         CompanySettingsView: {
-            defaultCountry?: string;
-            orderNumberPrefix?: string;
-            shipmentNumberPrefix?: string;
-            dispatchConfirmationMode?: string;
-            accrualTrigger?: string;
-            costAllocationBasis?: string;
-            trackingPlateDisplay?: string;
+            defaultCountry: string;
+            orderNumberPrefix: string;
+            shipmentNumberPrefix: string;
+            /** @enum {string} */
+            dispatchConfirmationMode: "MANUAL" | "EXTERNAL_REQUIRED" | "HYBRID";
+            /** @enum {string} */
+            accrualTrigger: "DISPATCHED" | "DELIVERED";
+            /** @enum {string|null} */
+            costAllocationBasis: "WEIGHT" | "EFFECTIVE_VOLUME" | "FLOOR_AREA" | "PALLETS" | "STOPS" | "EQUAL" | null;
+            /** @enum {string} */
+            trackingPlateDisplay: "MASKED" | "HIDDEN";
         };
         ComplianceFinding: {
             /** @enum {string} */
@@ -9543,30 +9549,30 @@ export interface components {
             blocking: boolean;
         };
         ConnectionTestView: {
-            ok?: boolean;
-            message?: string;
+            ok: boolean;
+            message: string;
             /** Format: int32 */
-            pendingDeliveries?: number;
+            pendingDeliveries: number | null;
         };
         ConnectorPollResult: {
             /** Format: int32 */
-            read?: number;
+            read: number;
             /** Format: int32 */
-            created?: number;
+            created: number;
             /** Format: int32 */
-            updated?: number;
+            updated: number;
             /** Format: int32 */
-            held?: number;
+            held: number;
             /** Format: int32 */
-            skipped?: number;
+            skipped: number;
             /** Format: int32 */
-            failed?: number;
+            failed: number;
             /** Format: int32 */
-            duplicates?: number;
+            duplicates: number;
             /** Format: int32 */
-            writtenBack?: number;
-            cursor?: string;
-            error?: string;
+            writtenBack: number;
+            cursor: string | null;
+            error: string | null;
         };
         ControlTowerAdvisoryView: {
             /** @enum {string} */
@@ -9819,15 +9825,15 @@ export interface components {
         };
         CustomerNotificationViewsContactView: {
             /** Format: uuid */
-            orderId?: string;
-            phone?: string;
-            optedOut?: boolean;
+            orderId: string;
+            phone: string | null;
+            optedOut: boolean;
             /** Format: int64 */
-            version?: number;
-            destinationContactName?: string;
-            destinationContactPhone?: string;
-            contactEmail?: string;
-            destinationContactEmail?: string;
+            version: number | null;
+            destinationContactName: string | null;
+            destinationContactPhone: string | null;
+            contactEmail: string | null;
+            destinationContactEmail: string | null;
         };
         CustomerNotificationViewsNotificationFilter: {
             /** @enum {string} */
@@ -9843,43 +9849,43 @@ export interface components {
         };
         CustomerNotificationViewsNotificationView: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** Format: uuid */
-            orderId?: string;
-            orderNumber?: string;
+            orderId: string;
+            orderNumber: string | null;
             /** Format: uuid */
-            tripId?: string;
-            shipmentNumber?: string;
+            tripId: string | null;
+            shipmentNumber: string | null;
             /** Format: uuid */
-            stopId?: string;
+            stopId: string | null;
             /** @enum {string} */
-            eventType?: "TRIP_DISPATCHED" | "ETA_UPDATED" | "DRIVER_NEARBY" | "DRIVER_ARRIVED" | "DELIVERED" | "PARTIALLY_DELIVERED" | "DELIVERY_FAILED";
+            eventType: "TRIP_DISPATCHED" | "ETA_UPDATED" | "DRIVER_NEARBY" | "DRIVER_ARRIVED" | "DELIVERED" | "PARTIALLY_DELIVERED" | "DELIVERY_FAILED";
             /** @enum {string} */
-            channel?: "WHATSAPP" | "SMS" | "EMAIL";
-            recipientMasked?: string;
+            channel: "WHATSAPP" | "SMS" | "EMAIL";
+            recipientMasked: string | null;
             /** @enum {string} */
-            status?: "QUEUED" | "SENT" | "FAILED" | "SKIPPED";
-            /** @enum {string} */
-            skipReason?: "NO_RECIPIENT" | "INVALID_PHONE" | "INVALID_EMAIL" | "OPTED_OUT" | "CHANNEL_NOT_SUPPORTED" | "POLICY_DISABLED";
-            body?: string;
-            provider?: string;
-            providerMessageId?: string;
+            status: "QUEUED" | "SENT" | "FAILED" | "SKIPPED";
+            /** @enum {string|null} */
+            skipReason: "NO_RECIPIENT" | "INVALID_PHONE" | "INVALID_EMAIL" | "OPTED_OUT" | "CHANNEL_NOT_SUPPORTED" | "POLICY_DISABLED" | null;
+            body: string | null;
+            provider: string | null;
+            providerMessageId: string | null;
             /** Format: int32 */
-            attempts?: number;
-            lastError?: string;
+            attempts: number;
+            lastError: string | null;
             /** Format: date-time */
-            occurredAt?: string;
+            occurredAt: string;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: date-time */
-            sentAt?: string;
+            sentAt: string | null;
             /** Format: date-time */
-            nextAttemptAt?: string;
-            hasTrackingLink?: boolean;
+            nextAttemptAt: string | null;
+            hasTrackingLink: boolean;
         };
         CustomerNotificationViewsPlaceholder: {
-            key?: string;
-            sample?: string;
+            key: string;
+            sample: string;
         };
         CustomerNotificationViewsPolicyRequest: {
             enabled: boolean;
@@ -9898,45 +9904,45 @@ export interface components {
         };
         CustomerNotificationViewsPolicyView: {
             /** @enum {string} */
-            eventType?: "TRIP_DISPATCHED" | "ETA_UPDATED" | "DRIVER_NEARBY" | "DRIVER_ARRIVED" | "DELIVERED" | "PARTIALLY_DELIVERED" | "DELIVERY_FAILED";
-            configured?: boolean;
-            enabled?: boolean;
+            eventType: "TRIP_DISPATCHED" | "ETA_UPDATED" | "DRIVER_NEARBY" | "DRIVER_ARRIVED" | "DELIVERED" | "PARTIALLY_DELIVERED" | "DELIVERY_FAILED";
+            configured: boolean;
+            enabled: boolean;
             /** @enum {string} */
-            channel?: "WHATSAPP" | "SMS" | "EMAIL";
+            channel: "WHATSAPP" | "SMS" | "EMAIL";
             /** @enum {string} */
-            recipientRule?: "DESTINATION_CONTACT" | "ORDER_CONTACT" | "ORDER_THEN_DESTINATION";
-            templateBody?: string;
-            defaultTemplateBody?: string;
-            templateKey?: string;
-            includeTrackingLink?: boolean;
+            recipientRule: "DESTINATION_CONTACT" | "ORDER_CONTACT" | "ORDER_THEN_DESTINATION";
+            templateBody: string;
+            defaultTemplateBody: string;
+            templateKey: string | null;
+            includeTrackingLink: boolean;
             /** Format: int32 */
-            etaThresholdMinutes?: number;
+            etaThresholdMinutes: number | null;
             /** Format: int64 */
-            version?: number;
+            version: number | null;
             /** Format: date-time */
-            updatedAt?: string;
-            channels?: ("WHATSAPP" | "SMS" | "EMAIL")[];
-            suggestedTemplateKey?: string;
-            emailTemplateKey?: string;
+            updatedAt: string | null;
+            channels: ("WHATSAPP" | "SMS" | "EMAIL")[];
+            suggestedTemplateKey: string;
+            emailTemplateKey: string;
         };
         CustomerNotificationViewsSettingsView: {
-            provider?: string;
-            providerReady?: boolean;
-            dispatchEnabled?: boolean;
-            placeholders?: components["schemas"]["CustomerNotificationViewsPlaceholder"][];
-            policies?: components["schemas"]["CustomerNotificationViewsPolicyView"][];
-            emailProvider?: string;
-            emailProviderReady?: boolean;
+            provider: string;
+            providerReady: boolean;
+            dispatchEnabled: boolean;
+            placeholders: components["schemas"]["CustomerNotificationViewsPlaceholder"][];
+            policies: components["schemas"]["CustomerNotificationViewsPolicyView"][];
+            emailProvider: string;
+            emailProviderReady: boolean;
         };
         CustomerNotificationViewsSummaryView: {
             /** Format: int64 */
-            queued?: number;
+            queued: number;
             /** Format: int64 */
-            sent?: number;
+            sent: number;
             /** Format: int64 */
-            failed?: number;
+            failed: number;
             /** Format: int64 */
-            skipped?: number;
+            skipped: number;
         };
         DelayRiskCalibrationBucket: {
             label?: string;
@@ -10145,30 +10151,30 @@ export interface components {
         };
         DeliverySurveySummaryView: {
             /** Format: int64 */
-            count?: number;
-            averageRating?: number;
-            distribution?: {
+            count: number;
+            averageRating: number | null;
+            distribution: {
                 [key: string]: number;
             };
             /** Format: int64 */
-            promoters?: number;
+            promoters: number;
             /** Format: int64 */
-            passives?: number;
+            passives: number;
             /** Format: int64 */
-            detractors?: number;
+            detractors: number;
             /** Format: int32 */
-            score?: number;
-            recent?: components["schemas"]["DeliverySurveySummaryViewRecent"][];
+            score: number | null;
+            recent: components["schemas"]["DeliverySurveySummaryViewRecent"][];
         };
         DeliverySurveySummaryViewRecent: {
             /** Format: uuid */
-            orderId?: string;
-            orderNumber?: string;
+            orderId: string;
+            orderNumber: string;
             /** Format: int32 */
-            rating?: number;
-            comment?: string;
+            rating: number;
+            comment: string | null;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
         };
         DiscrepancyExplanationView: {
             /** Format: uuid */
@@ -10371,12 +10377,19 @@ export interface components {
         DocumentReturnRequest: {
             remark?: string;
         };
-        DriverAppSettingsServiceDriverAppSettingsView: {
+        DriverAppSettingsServiceDriverAppSettingsRequest: {
             /** @enum {string} */
             loadCheckMode?: "OFF" | "OPTIONAL" | "REQUIRED";
             driverCanStartTrip?: boolean;
             /** @enum {string} */
             driverStopReorder?: "FREE" | "APPROVAL" | "DISABLED";
+        };
+        DriverAppSettingsServiceDriverAppSettingsView: {
+            /** @enum {string} */
+            loadCheckMode: "OFF" | "OPTIONAL" | "REQUIRED";
+            driverCanStartTrip: boolean;
+            /** @enum {string} */
+            driverStopReorder: "FREE" | "APPROVAL" | "DISABLED";
         };
         DriverFilter: {
             code?: string;
@@ -11679,53 +11692,55 @@ export interface components {
             };
         };
         GpsConnectionSecretView: {
-            connection?: components["schemas"]["GpsConnectionView"];
-            webhookSecret?: string;
-            notice?: string;
+            connection: components["schemas"]["GpsConnectionView"];
+            webhookSecret: string | null;
+            notice: string | null;
         };
         GpsConnectionView: {
             /** Format: uuid */
-            id?: string;
-            provider?: string;
-            displayName?: string;
-            enabled?: boolean;
-            sourceSlug?: string;
-            endpointUrl?: string;
-            accountLabel?: string;
-            accessConfigured?: boolean;
-            credentialHint?: string;
+            id: string;
+            /** @enum {string} */
+            provider: "GEOTAB" | "WIALON" | "GENERIC_WEBHOOK";
+            displayName: string;
+            enabled: boolean;
+            sourceSlug: string;
+            endpointUrl: string | null;
+            accountLabel: string | null;
+            accessConfigured: boolean;
+            credentialHint: string | null;
             /** Format: date-time */
-            accessUpdatedAt?: string;
-            fieldMapping?: {
+            accessUpdatedAt: string | null;
+            fieldMapping: {
                 [key: string]: string;
-            };
+            } | null;
             /** Format: int32 */
-            pollIntervalSeconds?: number;
-            polled?: boolean;
-            pollingEnabled?: boolean;
-            webhookPath?: string;
+            pollIntervalSeconds: number;
+            polled: boolean;
+            pollingEnabled: boolean;
+            webhookPath: string | null;
             /** Format: date-time */
-            lastPollAt?: string;
-            lastPollStatus?: string;
-            lastPollError?: string;
+            lastPollAt: string | null;
+            /** @enum {string|null} */
+            lastPollStatus: "OK" | "FAILED" | "AUTH_FAILED" | "RATE_LIMITED" | "SKIPPED_SUSPENDED" | "CIRCUIT_OPEN" | null;
+            lastPollError: string | null;
             /** Format: int32 */
-            lastPollPositions?: number;
+            lastPollPositions: number | null;
             /** Format: int32 */
-            consecutiveFailures?: number;
+            consecutiveFailures: number;
             /** Format: date-time */
-            circuitOpenUntil?: string;
+            circuitOpenUntil: string | null;
             /** Format: date-time */
-            nextPollAt?: string;
+            nextPollAt: string | null;
             /** Format: date-time */
-            lastReceivedAt?: string;
+            lastReceivedAt: string | null;
             /** Format: int64 */
-            mappedDevices?: number;
+            mappedDevices: number;
             /** Format: int64 */
-            version?: number;
+            version: number;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: date-time */
-            updatedAt?: string;
+            updatedAt: string;
         };
         GpsDeviceMappingRequest: {
             devices: components["schemas"]["GpsDeviceMappingRequestItem"][];
@@ -11737,27 +11752,28 @@ export interface components {
             vehicleId?: string;
         };
         GpsDevicesView: {
-            ok?: boolean;
-            errorKind?: string;
-            error?: string;
-            devices?: components["schemas"]["GpsDevicesViewDevice"][];
-            vehicles?: components["schemas"]["GpsDevicesViewVehicleOption"][];
+            ok: boolean;
+            /** @enum {string|null} */
+            errorKind: "AUTH" | "RATE_LIMITED" | "UNAVAILABLE" | null;
+            error: string | null;
+            devices: components["schemas"]["GpsDevicesViewDevice"][];
+            vehicles: components["schemas"]["GpsDevicesViewVehicleOption"][];
         };
         GpsDevicesViewDevice: {
-            externalDeviceId?: string;
-            name?: string;
-            licensePlate?: string;
+            externalDeviceId: string;
+            name: string | null;
+            licensePlate: string | null;
             /** Format: uuid */
-            vehicleId?: string;
+            vehicleId: string | null;
             /** Format: uuid */
-            suggestedVehicleId?: string;
-            seenByProvider?: boolean;
+            suggestedVehicleId: string | null;
+            seenByProvider: boolean;
         };
         GpsDevicesViewVehicleOption: {
             /** Format: uuid */
-            id?: string;
-            code?: string;
-            licensePlate?: string;
+            id: string;
+            code: string;
+            licensePlate: string;
         };
         GpsRelayResult: {
             /** Format: int32 */
@@ -12016,58 +12032,58 @@ export interface components {
             carrierId?: string;
         };
         IntegrationClientSecretView: {
-            client?: components["schemas"]["IntegrationClientView"];
-            clientId?: string;
-            secret?: string;
-            bearerToken?: string;
+            client: components["schemas"]["IntegrationClientView"];
+            clientId: string;
+            secret: string;
+            bearerToken: string;
             /** Format: date-time */
-            previousSecretValidUntil?: string;
-            notice?: string;
+            previousSecretValidUntil: string | null;
+            notice: string;
         };
         IntegrationClientView: {
             /** Format: uuid */
-            id?: string;
-            clientId?: string;
-            name?: string;
-            description?: string;
-            scopes?: string[];
+            id: string;
+            clientId: string;
+            name: string;
+            description: string | null;
+            scopes: string[];
             /** Format: uuid */
-            carrierId?: string;
-            active?: boolean;
+            carrierId: string | null;
+            active: boolean;
             /** Format: date-time */
-            lastUsedAt?: string;
+            lastUsedAt: string | null;
             /** Format: date-time */
-            secretRotatedAt?: string;
+            secretRotatedAt: string | null;
             /** Format: date-time */
-            rotationGraceEndsAt?: string;
+            rotationGraceEndsAt: string | null;
             /** Format: date-time */
-            revokedAt?: string;
+            revokedAt: string | null;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: date-time */
-            updatedAt?: string;
+            updatedAt: string;
         };
         IntegrationHealthView: {
             /** Format: int64 */
-            deliveriesPending?: number;
+            deliveriesPending: number;
             /** Format: date-time */
-            oldestPendingAt?: string;
+            oldestPendingAt: string | null;
             /** Format: int64 */
-            deliveriesFailed?: number;
+            deliveriesFailed: number;
             /** Format: int64 */
-            deliveriesProcessed?: number;
+            deliveriesProcessed: number;
             /** Format: int64 */
-            inactiveSubscriptionsWithBacklog?: number;
+            inactiveSubscriptionsWithBacklog: number;
             /** Format: date-time */
-            requestsSince?: string;
+            requestsSince: string;
             /** Format: int64 */
-            requestsSucceeded?: number;
+            requestsSucceeded: number;
             /** Format: int64 */
-            requestsPartial?: number;
+            requestsPartial: number;
             /** Format: int64 */
-            requestsRejected?: number;
+            requestsRejected: number;
             /** Format: int64 */
-            requestsFailed?: number;
+            requestsFailed: number;
         };
         IntegrationIdentityControllerIntegrationIdentity: {
             clientId?: string;
@@ -12086,38 +12102,38 @@ export interface components {
         };
         IntegrationRequestView: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** Format: uuid */
-            integrationClientId?: string;
-            operation?: string;
-            idempotencyKey?: string;
-            externalSystem?: string;
-            externalReference?: string;
+            integrationClientId: string;
+            operation: string;
+            idempotencyKey: string | null;
+            externalSystem: string | null;
+            externalReference: string | null;
             /** @enum {string} */
-            status?: "SUCCEEDED" | "PARTIAL" | "REJECTED" | "FAILED";
+            status: "SUCCEEDED" | "PARTIAL" | "REJECTED" | "FAILED";
             /** Format: int32 */
-            httpStatus?: number;
+            httpStatus: number;
             /** Format: int32 */
-            itemCount?: number;
+            itemCount: number;
             /** Format: int32 */
-            succeededCount?: number;
+            succeededCount: number;
             /** Format: int32 */
-            failedCount?: number;
+            failedCount: number;
             /** Format: uuid */
-            resourceId?: string;
-            errorSummary?: string;
-            correlationId?: string;
+            resourceId: string | null;
+            errorSummary: string | null;
+            correlationId: string | null;
             /** Format: date-time */
-            receivedAt?: string;
+            receivedAt: string;
             /** Format: date-time */
-            completedAt?: string;
+            completedAt: string;
             /** Format: int32 */
-            durationMs?: number;
+            durationMs: number;
         };
         IntegrationScopeView: {
-            code?: string;
-            group?: string;
-            requiresCarrier?: boolean;
+            code: string;
+            group: string;
+            requiresCarrier: boolean;
         };
         IssuedTrackingLinkView: {
             link?: components["schemas"]["TrackingLinkView"];
@@ -12922,8 +12938,8 @@ export interface components {
             updatedAt: string;
         };
         MeView: {
-            user?: components["schemas"]["UserView"];
-            companies?: components["schemas"]["CompanyAccessView"][];
+            user: components["schemas"]["UserView"];
+            companies: components["schemas"]["CompanyAccessView"][];
         };
         MoveOrderRequest: {
             /** Format: uuid */
@@ -12931,36 +12947,38 @@ export interface components {
         };
         NotificationFeedView: {
             /** Format: int64 */
-            unreadCount?: number;
-            notifications?: components["schemas"]["NotificationView"][];
+            unreadCount: number;
+            notifications: components["schemas"]["NotificationView"][];
         };
         NotificationView: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** @enum {string} */
-            type?: "TRIP_DELAYED" | "EXCEPTION_OPENED" | "TENDER_REJECTED" | "TENDER_EXPIRED" | "DRIVER_LICENSE_EXPIRING" | "TRIP_COMPLETED" | "TRIP_DISPATCHED" | "TRIP_READY_TO_CLOSE" | "DELIVERY_FAILED" | "TRIP_MESSAGE_RECEIVED" | "AI_DELAY_RISK_HIGH" | "AI_CRITICAL_FINDING";
+            type: "TRIP_DELAYED" | "EXCEPTION_OPENED" | "TENDER_REJECTED" | "TENDER_EXPIRED" | "DRIVER_LICENSE_EXPIRING" | "TRIP_COMPLETED" | "TRIP_DISPATCHED" | "TRIP_READY_TO_CLOSE" | "DELIVERY_FAILED" | "TRIP_MESSAGE_RECEIVED" | "AI_DELAY_RISK_HIGH" | "AI_CRITICAL_FINDING";
             /** @enum {string} */
-            severity?: "INFO" | "WARNING" | "CRITICAL";
+            severity: "INFO" | "WARNING" | "CRITICAL";
             /** @enum {string} */
-            entityType?: "TRIP" | "DRIVER";
+            entityType: "TRIP" | "DRIVER";
             /** Format: uuid */
-            entityId?: string;
-            entityLabel?: string;
-            messageArgs?: {
+            entityId: string;
+            entityLabel: string | null;
+            messageArgs: {
                 [key: string]: unknown;
             };
             /** Format: date-time */
-            occurredAt?: string;
+            occurredAt: string;
             /** Format: date-time */
-            readAt?: string;
+            readAt: string | null;
             /** Format: date-time */
-            resolvedAt?: string;
+            resolvedAt: string | null;
         };
         OperationalStatusView: {
-            state?: string;
-            reason?: string;
+            /** @enum {string} */
+            state: "ACTIVE" | "SUSPENDED";
+            /** @enum {string|null} */
+            reason: "NON_PAYMENT" | "MANUAL" | "TERMINATED" | null;
             /** Format: date-time */
-            appliedAt?: string;
+            appliedAt: string | null;
         };
         OrderAttempts: {
             /** Format: int32 */
@@ -13035,28 +13053,29 @@ export interface components {
         };
         OrderConnectorEventView: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** Format: uuid */
-            connectorId?: string;
-            topic?: string;
-            externalId?: string;
-            externalNumber?: string;
-            status?: string;
-            detail?: string;
+            connectorId: string;
+            topic: string;
+            externalId: string;
+            externalNumber: string | null;
+            /** @enum {string} */
+            status: "RECEIVED" | "CREATED" | "UPDATED" | "UNCHANGED" | "HELD" | "SKIPPED" | "FAILED";
+            detail: string | null;
             /** Format: uuid */
-            orderId?: string;
-            orderNumber?: string;
+            orderId: string | null;
+            orderNumber: string | null;
             /** Format: int32 */
-            attempts?: number;
+            attempts: number;
             /** Format: date-time */
-            sourceUpdatedAt?: string;
+            sourceUpdatedAt: string | null;
             /** Format: date-time */
-            receivedAt?: string;
+            receivedAt: string;
             /** Format: date-time */
-            processedAt?: string;
+            processedAt: string | null;
             /** Format: date-time */
-            writtenBackAt?: string;
-            retryable?: boolean;
+            writtenBackAt: string | null;
+            retryable: boolean;
         };
         OrderConnectorRequest: {
             type?: string;
@@ -13091,54 +13110,56 @@ export interface components {
         };
         OrderConnectorView: {
             /** Format: uuid */
-            id?: string;
-            type?: string;
-            name?: string;
-            externalSource?: string;
-            enabled?: boolean;
+            id: string;
+            /** @enum {string} */
+            type: "SHOPIFY" | "WOOCOMMERCE" | "ODOO" | "JUMPSELLER" | "TIENDANUBE" | "SAP_B1";
+            name: string;
+            externalSource: string;
+            enabled: boolean;
             /** Format: uuid */
-            integrationClientId?: string;
+            integrationClientId: string;
             /** Format: uuid */
-            originId?: string;
-            originCode?: string;
-            defaultPriority?: string;
+            originId: string;
+            originCode: string | null;
+            defaultPriority: string;
             /** Format: int32 */
-            serviceDateOffsetDays?: number;
-            markReadyForPlanning?: boolean;
-            defaultCountry?: string;
-            geocodeDestinations?: boolean;
-            acceptStatuses?: string;
-            cancelStatuses?: string;
-            odooBaseUrl?: string;
-            odooDatabase?: string;
-            odooUsername?: string;
-            odooWriteBack?: boolean;
-            keyConfigured?: boolean;
-            secretHint?: string;
-            webhookPath?: string;
-            webhookUrl?: string;
-            pollCursor?: string;
+            serviceDateOffsetDays: number;
+            markReadyForPlanning: boolean;
+            defaultCountry: string | null;
+            geocodeDestinations: boolean;
+            acceptStatuses: string;
+            cancelStatuses: string;
+            odooBaseUrl: string | null;
+            odooDatabase: string | null;
+            odooUsername: string | null;
+            odooWriteBack: boolean;
+            keyConfigured: boolean;
+            secretHint: string | null;
+            webhookPath: string | null;
+            webhookUrl: string | null;
+            pollCursor: string | null;
             /** Format: date-time */
-            lastPolledAt?: string;
-            lastPollError?: string;
+            lastPolledAt: string | null;
+            lastPollError: string | null;
             /** Format: date-time */
-            lastEventAt?: string;
+            lastEventAt: string | null;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: date-time */
-            updatedAt?: string;
+            updatedAt: string;
             /** Format: int64 */
-            version?: number;
-            storeId?: string;
-            apiTokenConfigured?: boolean;
-            apiTokenHint?: string;
-            sapb1BaseUrl?: string;
-            sapb1CompanyDb?: string;
-            sapb1Username?: string;
-            sapb1Document?: string;
-            sapb1WriteBack?: boolean;
-            sapb1WriteBackField?: string;
-            sapb1TlsSha256?: string;
+            version: number;
+            storeId: string | null;
+            apiTokenConfigured: boolean;
+            apiTokenHint: string | null;
+            sapb1BaseUrl: string | null;
+            sapb1CompanyDb: string | null;
+            sapb1Username: string | null;
+            /** @enum {string|null} */
+            sapb1Document: "ORDERS" | "DELIVERY_NOTES" | null;
+            sapb1WriteBack: boolean;
+            sapb1WriteBackField: string | null;
+            sapb1TlsSha256: string | null;
         };
         OrderDeliveryView: {
             /** Format: uuid */
@@ -13499,7 +13520,7 @@ export interface components {
         };
         OrderRedeliverySettingsServiceOrderRedeliverySettingsView: {
             /** @enum {string} */
-            redeliveryMode?: "REOPEN" | "REDELIVERY_ORDER";
+            redeliveryMode: "REOPEN" | "REDELIVERY_ORDER";
         };
         OrderRequest: {
             externalSource?: string;
@@ -13562,14 +13583,16 @@ export interface components {
         };
         OrderSourceView: {
             /** Format: uuid */
-            connectorId?: string;
-            connectorName?: string;
-            connectorType?: string;
-            externalId?: string;
-            externalNumber?: string;
-            lastStatus?: string;
+            connectorId: string;
+            connectorName: string;
+            /** @enum {string} */
+            connectorType: "SHOPIFY" | "WOOCOMMERCE" | "ODOO" | "JUMPSELLER" | "TIENDANUBE" | "SAP_B1";
+            externalId: string;
+            externalNumber: string | null;
+            /** @enum {string} */
+            lastStatus: "RECEIVED" | "CREATED" | "UPDATED" | "UNCHANGED" | "HELD" | "SKIPPED" | "FAILED";
             /** Format: date-time */
-            lastReceivedAt?: string;
+            lastReceivedAt: string;
         };
         OrderStatusCountsView: {
             counts?: {
@@ -13756,9 +13779,9 @@ export interface components {
         };
         OrganizationView: {
             /** Format: uuid */
-            id?: string;
-            code?: string;
-            name?: string;
+            id: string;
+            code: string;
+            name: string;
         };
         OriginShipmentNumberingServiceOriginShipmentNumberingRequest: {
             prefix: string;
@@ -15321,12 +15344,13 @@ export interface components {
             version?: number;
         };
         RoleView: {
-            code?: string;
-            name?: string;
-            description?: string;
-            scopeLevel?: string;
-            assignable?: boolean;
-            permissionCodes?: string[];
+            code: string;
+            name: string;
+            description: string | null;
+            /** @enum {string} */
+            scopeLevel: "ORGANIZATION" | "COMPANY" | "CARRIER" | "DRIVER";
+            assignable: boolean;
+            permissionCodes: string[];
         };
         RouteDetailView: {
             /** Format: uuid */
@@ -16314,15 +16338,15 @@ export interface components {
             version?: number;
         };
         TrackingWidgetServiceTrackingWidgetView: {
-            configured?: boolean;
-            enabled?: boolean;
-            widgetKey?: string;
-            allowedOrigins?: string[];
-            themeColor?: string;
+            configured: boolean;
+            enabled: boolean;
+            widgetKey: string | null;
+            allowedOrigins: string[];
+            themeColor: string;
             /** Format: int64 */
-            version?: number;
+            version: number | null;
             /** Format: date-time */
-            updatedAt?: string;
+            updatedAt: string | null;
         };
         TransportEventView: {
             /** Format: uuid */
@@ -16983,9 +17007,9 @@ export interface components {
         };
         UserView: {
             /** Format: uuid */
-            id?: string;
-            email?: string;
-            fullName?: string;
+            id: string;
+            email: string;
+            fullName: string;
         };
         VehicleFilter: {
             code?: string;
@@ -17212,51 +17236,51 @@ export interface components {
             cancelled?: number;
         };
         WebhookDeliveryDetailView: {
-            delivery?: components["schemas"]["WebhookDeliveryView"];
-            payload?: string;
-            attempts?: components["schemas"]["WebhookDeliveryDetailViewAttempt"][];
+            delivery: components["schemas"]["WebhookDeliveryView"];
+            payload: string;
+            attempts: components["schemas"]["WebhookDeliveryDetailViewAttempt"][];
         };
         WebhookDeliveryDetailViewAttempt: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** Format: int32 */
-            attemptNumber?: number;
+            attemptNumber: number;
             /** Format: date-time */
-            attemptedAt?: string;
+            attemptedAt: string;
             /** Format: int32 */
-            durationMs?: number;
+            durationMs: number;
             /** Format: int32 */
-            statusCode?: number;
+            statusCode: number | null;
             /** @enum {string} */
-            outcome?: "DELIVERED" | "RETRYABLE_FAILURE" | "PERMANENT_FAILURE";
-            error?: string;
+            outcome: "DELIVERED" | "RETRYABLE_FAILURE" | "PERMANENT_FAILURE";
+            error: string | null;
         };
         WebhookDeliveryView: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** Format: uuid */
-            subscriptionId?: string;
-            subscriptionName?: string;
+            subscriptionId: string;
+            subscriptionName: string;
             /** Format: uuid */
-            eventId?: string;
-            eventType?: string;
+            eventId: string;
+            eventType: string;
             /** Format: date-time */
-            occurredAt?: string;
+            occurredAt: string;
             /** @enum {string} */
-            status?: "PENDING" | "PROCESSED" | "FAILED";
+            status: "PENDING" | "PROCESSED" | "FAILED";
             /** Format: int32 */
-            attemptCount?: number;
+            attemptCount: number;
             /** Format: date-time */
-            nextAttemptAt?: string;
+            nextAttemptAt: string;
             /** Format: date-time */
-            lastAttemptAt?: string;
+            lastAttemptAt: string | null;
             /** Format: date-time */
-            completedAt?: string;
+            completedAt: string | null;
             /** Format: int32 */
-            lastStatusCode?: number;
-            lastError?: string;
+            lastStatusCode: number | null;
+            lastError: string | null;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
         };
         WebhookSubscriptionRequest: {
             name: string;
@@ -17265,34 +17289,34 @@ export interface components {
             eventTypes: string[];
         };
         WebhookSubscriptionSecretView: {
-            subscription?: components["schemas"]["WebhookSubscriptionView"];
-            secret?: string;
-            signatureHeader?: string;
-            signedPayloadFormat?: string;
-            notice?: string;
+            subscription: components["schemas"]["WebhookSubscriptionView"];
+            secret: string;
+            signatureHeader: string;
+            signedPayloadFormat: string;
+            notice: string;
         };
         WebhookSubscriptionView: {
             /** Format: uuid */
-            id?: string;
-            name?: string;
-            description?: string;
-            targetUrl?: string;
-            eventTypes?: string[];
-            active?: boolean;
-            suspendedReason?: string;
-            secretHint?: string;
+            id: string;
+            name: string;
+            description: string | null;
+            targetUrl: string;
+            eventTypes: string[];
+            active: boolean;
+            suspendedReason: string | null;
+            secretHint: string;
             /** Format: date-time */
-            secretRotatedAt?: string;
+            secretRotatedAt: string | null;
             /** Format: int32 */
-            consecutiveFailures?: number;
+            consecutiveFailures: number;
             /** Format: date-time */
-            lastSuccessAt?: string;
+            lastSuccessAt: string | null;
             /** Format: date-time */
-            lastFailureAt?: string;
+            lastFailureAt: string | null;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: date-time */
-            updatedAt?: string;
+            updatedAt: string;
         };
         WorkAssignmentRequest: {
             /** Format: date */
@@ -17540,7 +17564,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DriverAppSettingsServiceDriverAppSettingsView"];
+                "application/json": components["schemas"]["DriverAppSettingsServiceDriverAppSettingsRequest"];
             };
         };
         responses: {

@@ -1,6 +1,7 @@
 import { appEnv } from "../config/env";
 import { ApiError, apiRequest, type ProblemDetails } from "./httpClient";
 import type { PublicTrackingView } from "./trackingLinksApi";
+import type { Schemas } from "./schemas";
 
 /**
  * El widget de seguimiento para la web del cliente (V86, addendum 2 de ADR-029).
@@ -10,16 +11,11 @@ import type { PublicTrackingView } from "./trackingLinksApi";
  * pública (va en el HTML de la tienda); lo que protege un pedido son los cuatro dígitos del teléfono.
  */
 
-export interface TrackingWidgetView {
-  /** `false`: nunca se guardó, todavía no tiene clave. */
-  configured: boolean;
-  enabled: boolean;
-  widgetKey: string | null;
-  allowedOrigins: string[];
-  themeColor: string;
-  version: number | null;
-  updatedAt: string | null;
-}
+/**
+ * El `TrackingWidgetView` del backend, generado desde su contrato. `configured` false: nunca se guardó, todavía
+ * no tiene clave.
+ */
+export type TrackingWidgetView = Schemas["TrackingWidgetServiceTrackingWidgetView"];
 
 export interface TrackingWidgetRequest {
   enabled: boolean;

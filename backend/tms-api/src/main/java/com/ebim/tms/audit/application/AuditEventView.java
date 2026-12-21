@@ -3,9 +3,11 @@ package com.ebim.tms.audit.application;
 import com.ebim.tms.audit.domain.AuditEvent;
 import com.ebim.tms.shared.audit.AuditAction;
 import com.ebim.tms.shared.audit.AuditAggregateType;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.time.OffsetDateTime;
 import java.util.Map;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One entry of the audit trail, as a compliance or administration screen reads it.
@@ -26,16 +28,17 @@ import java.util.UUID;
  * @param actorMachineLabel the credential that did it, or null when a person did
  * @param metadata          the action's own annotation - never a payload, never credentials
  */
+@DeclaredNullability
 public record AuditEventView(
         UUID id,
         OffsetDateTime occurredAt,
-        UUID actorAppUserId,
-        String actorEmail,
-        String actorMachineLabel,
+        @Nullable UUID actorAppUserId,
+        @Nullable String actorEmail,
+        @Nullable String actorMachineLabel,
         AuditAggregateType aggregateType,
         UUID aggregateId,
         AuditAction action,
-        String correlationId,
+        @Nullable String correlationId,
         Map<String, String> metadata) {
 
     static AuditEventView from(AuditEvent event, Map<String, String> metadata) {

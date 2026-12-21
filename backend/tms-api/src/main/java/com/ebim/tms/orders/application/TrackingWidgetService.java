@@ -8,6 +8,7 @@ import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
 import com.ebim.tms.shared.audit.AuditActorProvider;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import com.ebim.tms.shared.security.CompanyScope;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -18,6 +19,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
@@ -36,8 +38,10 @@ public class TrackingWidgetService {
     /**
      * The widget as the settings screen shows it. {@code configured=false}: never saved - no key yet.
      */
-    public record TrackingWidgetView(boolean configured, boolean enabled, String widgetKey, List<String> allowedOrigins,
-            String themeColor, Long version, OffsetDateTime updatedAt) {
+    @DeclaredNullability
+    public record TrackingWidgetView(boolean configured, boolean enabled, @Nullable String widgetKey,
+            List<String> allowedOrigins, String themeColor, @Nullable Long version,
+            @Nullable OffsetDateTime updatedAt) {
 
         static TrackingWidgetView of(TrackingWidget widget) {
             return new TrackingWidgetView(true, widget.enabled(), widget.widgetKey(), widget.allowedOrigins(),

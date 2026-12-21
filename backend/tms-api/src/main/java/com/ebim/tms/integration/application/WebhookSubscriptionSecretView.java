@@ -1,6 +1,7 @@
 package com.ebim.tms.integration.application;
 
 import com.ebim.tms.integration.domain.WebhookSecrets;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 
 /**
  * The one and only response that ever contains a signing secret: what {@code create} and
@@ -15,6 +16,7 @@ import com.ebim.tms.integration.domain.WebhookSecrets;
  * moment somebody is about to go and write the verification code on the other side, and a secret
  * handed over without saying what to do with it is a secret nobody checks.
  */
+@DeclaredNullability
 public record WebhookSubscriptionSecretView(
         WebhookSubscriptionView subscription,
         String secret,

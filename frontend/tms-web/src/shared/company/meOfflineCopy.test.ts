@@ -8,9 +8,10 @@ import { clearMeCopy, readMeCopy, writeMeCopy } from "./meOfflineCopy";
  */
 
 const company = (carrierId: string | null): CompanyAccessView => ({
-  id: "c-1", code: "DEMO", name: "Demo", timeZone: "America/Lima",
+  id: "c-1", code: "DEMO", name: "Demo", timeZone: "America/Lima", defaultCountry: "PE",
   organization: { id: "o-1", code: "ORG", name: "Org" }, permissions: [], capabilities: [],
-  carrierId, carrierName: carrierId ? "Transportes Andinos" : null,
+  carrierId, carrierName: carrierId ? "Transportes Andinos" : null, driverId: null, driverName: null,
+  operationalStatus: { state: "ACTIVE", reason: null, appliedAt: null },
 });
 
 const me = (carrierId: string | null): MeView => ({

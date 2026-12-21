@@ -1,5 +1,6 @@
 import { appEnv } from "../config/env";
 import { ApiError, apiRequest, type ProblemDetails } from "./httpClient";
+import type { Schemas } from "./schemas";
 
 /**
  * Enlaces de seguimiento para el cliente (migración V74, ADR-029).
@@ -10,8 +11,8 @@ import { ApiError, apiRequest, type ProblemDetails } from "./httpClient";
  * sesión de quien lo abre —un empleado que prueba el enlace— no debe cambiar lo que se ve.
  */
 
-/** Cómo el enlace muestra la placa: los tres últimos caracteres, o nada. Espejo de `TrackingPlateDisplay`. */
-export type TrackingPlateDisplay = "MASKED" | "HIDDEN";
+/** El enum `TrackingPlateDisplay` del backend: los tres últimos caracteres de la placa, o nada. */
+export type TrackingPlateDisplay = Schemas["CompanySettingsView"]["trackingPlateDisplay"];
 export const TRACKING_PLATE_DISPLAYS: readonly TrackingPlateDisplay[] = ["MASKED", "HIDDEN"];
 
 export type TrackingLinkState = "ACTIVE" | "EXPIRED" | "REVOKED";

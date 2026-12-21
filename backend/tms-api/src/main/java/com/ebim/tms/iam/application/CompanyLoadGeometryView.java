@@ -1,5 +1,6 @@
 package com.ebim.tms.iam.application;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
 
 /**
@@ -19,9 +20,13 @@ import java.math.BigDecimal;
  *                               the vehicle type does not declare its own; never null
  * @param floorFillFactorSource  {@code COMPANY} or {@code DEPLOYMENT}, as above
  */
+@DeclaredNullability
 public record CompanyLoadGeometryView(
         BigDecimal referenceHeightM,
-        String referenceHeightSource,
+        Source referenceHeightSource,
         BigDecimal floorFillFactor,
-        String floorFillFactorSource) {
+        Source floorFillFactorSource) {
+
+    /** Where a value in force comes from: the company's own column or the deployment's property. */
+    public enum Source { COMPANY, DEPLOYMENT }
 }

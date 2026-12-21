@@ -1,4 +1,5 @@
 import { apiDownload, apiRequest, type DownloadedFile } from './httpClient'
+import type { Schemas } from './schemas'
 
 //
 // Costo para servir (migración V68, ADR-026): el costo de cada viaje repartido entre sus pedidos
@@ -10,9 +11,10 @@ import { apiDownload, apiRequest, type DownloadedFile } from './httpClient'
 export const COST_TO_SERVE_GROUPS = ['CUSTOMER', 'DESTINATION', 'ROUTE'] as const
 export type CostToServeGroupBy = (typeof COST_TO_SERVE_GROUPS)[number]
 
-/** Mirrors `CostAllocationBasis`. */
-export const COST_ALLOCATION_BASES = ['WEIGHT', 'EFFECTIVE_VOLUME', 'FLOOR_AREA', 'PALLETS', 'STOPS', 'EQUAL'] as const
-export type CostAllocationBasis = (typeof COST_ALLOCATION_BASES)[number]
+/** The backend's `CostAllocationBasis` enum, as `CompanySettingsView` publishes it. */
+export type CostAllocationBasis = NonNullable<Schemas['CompanySettingsView']['costAllocationBasis']>
+export const COST_ALLOCATION_BASES: readonly CostAllocationBasis[] =
+  ['WEIGHT', 'EFFECTIVE_VOLUME', 'FLOOR_AREA', 'PALLETS', 'STOPS', 'EQUAL']
 
 /** Mirrors `AllocationCostSource`. */
 export type AllocationCostSource = 'INVOICED' | 'ACTUAL' | 'ESTIMATED'

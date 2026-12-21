@@ -1,7 +1,9 @@
 package com.ebim.tms.iam.application;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One company the caller may operate in, with the access they hold there.
@@ -12,6 +14,7 @@ import java.util.UUID;
  * either one in the browser changes nothing - every endpoint re-checks server-side, against
  * the company selected by the {@code X-Company-Id} header.
  */
+@DeclaredNullability
 public record CompanyAccessView(
         UUID id,
         String code,
@@ -26,10 +29,10 @@ public record CompanyAccessView(
         List<String> permissions,
         List<String> capabilities,
         /** The carrier this account acts for here (ADR-018); null for everyone but carrier users. */
-        UUID carrierId,
-        String carrierName,
+        @Nullable UUID carrierId,
+        @Nullable String carrierName,
         /** The fleet driver this login is (ADR-044), or null for anyone but a carrier's driver. */
-        UUID driverId,
-        String driverName,
+        @Nullable UUID driverId,
+        @Nullable String driverName,
         /** The organization's operational state (lifecycle.v1, ADR-021): the banner's input, never a grant. */
         OperationalStatusView operationalStatus) {}

@@ -573,7 +573,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DriverAppSettingsServiceDriverAppSettingsView"
+                "$ref": "#/components/schemas/DriverAppSettingsServiceDriverAppSettingsRequest"
               }
             }
           },
@@ -24757,23 +24757,51 @@
             "format": "date-time"
           },
           "carrierId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "carrierName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "accountLinked": {
             "type": "boolean"
           },
           "driverId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "driverName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "accountLinked",
+          "appUserId",
+          "carrierId",
+          "carrierName",
+          "createdAt",
+          "driverId",
+          "driverName",
+          "email",
+          "fullName",
+          "membershipActive",
+          "membershipId",
+          "organizationWide",
+          "roleCodes",
+          "userActive"
+        ]
       },
       "AiGeocodePreviewView": {
         "type": "object",
@@ -25679,14 +25707,23 @@
             "format": "date-time"
           },
           "actorAppUserId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "actorEmail": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "actorMachineLabel": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "aggregateType": {
             "type": "string",
@@ -25826,7 +25863,10 @@
             ]
           },
           "correlationId": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "metadata": {
             "type": "object",
@@ -25834,7 +25874,19 @@
               "type": "string"
             }
           }
-        }
+        },
+        "required": [
+          "action",
+          "actorAppUserId",
+          "actorEmail",
+          "actorMachineLabel",
+          "aggregateId",
+          "aggregateType",
+          "correlationId",
+          "id",
+          "metadata",
+          "occurredAt"
+        ]
       },
       "AuditFilter": {
         "type": "object",
@@ -27848,7 +27900,11 @@
           "collectWithoutDelivery": {
             "type": "boolean"
           }
-        }
+        },
+        "required": [
+          "collectOnFailedDelivery",
+          "collectWithoutDelivery"
+        ]
       },
       "CodCollectionServiceAdjustmentCommand": {
         "type": "object",
@@ -28927,23 +28983,50 @@
             }
           },
           "carrierId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "carrierName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "driverId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "driverName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "operationalStatus": {
             "$ref": "#/components/schemas/OperationalStatusView"
           }
-        }
+        },
+        "required": [
+          "capabilities",
+          "carrierId",
+          "carrierName",
+          "code",
+          "defaultCountry",
+          "driverId",
+          "driverName",
+          "id",
+          "name",
+          "operationalStatus",
+          "organization",
+          "permissions",
+          "timeZone"
+        ]
       },
       "CompanyCreateRequest": {
         "type": "object",
@@ -28982,15 +29065,29 @@
             "type": "number"
           },
           "referenceHeightSource": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "COMPANY",
+              "DEPLOYMENT"
+            ]
           },
           "floorFillFactor": {
             "type": "number"
           },
           "floorFillFactorSource": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "COMPANY",
+              "DEPLOYMENT"
+            ]
           }
-        }
+        },
+        "required": [
+          "floorFillFactor",
+          "floorFillFactorSource",
+          "referenceHeightM",
+          "referenceHeightSource"
+        ]
       },
       "CompanyProfileRequest": {
         "type": "object",
@@ -29081,7 +29178,10 @@
             "type": "string"
           },
           "taxIdentifier": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "timeZone": {
             "type": "string"
@@ -29101,7 +29201,19 @@
           "settings": {
             "$ref": "#/components/schemas/CompanySettingsView"
           }
-        }
+        },
+        "required": [
+          "active",
+          "canCreateCompany",
+          "code",
+          "id",
+          "name",
+          "organization",
+          "organizationActive",
+          "settings",
+          "taxIdentifier",
+          "timeZone"
+        ]
       },
       "CompanySettingsView": {
         "type": "object",
@@ -29116,18 +29228,52 @@
             "type": "string"
           },
           "dispatchConfirmationMode": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "MANUAL",
+              "EXTERNAL_REQUIRED",
+              "HYBRID"
+            ]
           },
           "accrualTrigger": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "DISPATCHED",
+              "DELIVERED"
+            ]
           },
           "costAllocationBasis": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "WEIGHT",
+              "EFFECTIVE_VOLUME",
+              "FLOOR_AREA",
+              "PALLETS",
+              "STOPS",
+              "EQUAL",
+              null
+            ]
           },
           "trackingPlateDisplay": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "MASKED",
+              "HIDDEN"
+            ]
           }
-        }
+        },
+        "required": [
+          "accrualTrigger",
+          "costAllocationBasis",
+          "defaultCountry",
+          "dispatchConfirmationMode",
+          "orderNumberPrefix",
+          "shipmentNumberPrefix",
+          "trackingPlateDisplay"
+        ]
       },
       "ComplianceFinding": {
         "type": "object",
@@ -29219,10 +29365,18 @@
             "type": "string"
           },
           "pendingDeliveries": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           }
-        }
+        },
+        "required": [
+          "message",
+          "ok",
+          "pendingDeliveries"
+        ]
       },
       "ConnectorPollResult": {
         "type": "object",
@@ -29260,12 +29414,30 @@
             "format": "int32"
           },
           "cursor": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "error": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "created",
+          "cursor",
+          "duplicates",
+          "error",
+          "failed",
+          "held",
+          "read",
+          "skipped",
+          "updated",
+          "writtenBack"
+        ]
       },
       "ControlTowerAdvisoryView": {
         "type": "object",
@@ -29948,28 +30120,56 @@
             "format": "uuid"
           },
           "phone": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "optedOut": {
             "type": "boolean"
           },
           "version": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int64"
           },
           "destinationContactName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "destinationContactPhone": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "contactEmail": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "destinationContactEmail": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "contactEmail",
+          "destinationContactEmail",
+          "destinationContactName",
+          "destinationContactPhone",
+          "optedOut",
+          "orderId",
+          "phone",
+          "version"
+        ]
       },
       "CustomerNotificationViewsNotificationFilter": {
         "type": "object",
@@ -30021,17 +30221,29 @@
             "format": "uuid"
           },
           "orderNumber": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "tripId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "shipmentNumber": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "stopId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "eventType": {
@@ -30055,7 +30267,10 @@
             ]
           },
           "recipientMasked": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "status": {
             "type": "string",
@@ -30067,31 +30282,47 @@
             ]
           },
           "skipReason": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "NO_RECIPIENT",
               "INVALID_PHONE",
               "INVALID_EMAIL",
               "OPTED_OUT",
               "CHANNEL_NOT_SUPPORTED",
-              "POLICY_DISABLED"
+              "POLICY_DISABLED",
+              null
             ]
           },
           "body": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "provider": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "providerMessageId": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "attempts": {
             "type": "integer",
             "format": "int32"
           },
           "lastError": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "occurredAt": {
             "type": "string",
@@ -30102,17 +30333,46 @@
             "format": "date-time"
           },
           "sentAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "nextAttemptAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "hasTrackingLink": {
             "type": "boolean"
           }
-        }
+        },
+        "required": [
+          "attempts",
+          "body",
+          "channel",
+          "createdAt",
+          "eventType",
+          "hasTrackingLink",
+          "id",
+          "lastError",
+          "nextAttemptAt",
+          "occurredAt",
+          "orderId",
+          "orderNumber",
+          "provider",
+          "providerMessageId",
+          "recipientMasked",
+          "sentAt",
+          "shipmentNumber",
+          "skipReason",
+          "status",
+          "stopId",
+          "tripId"
+        ]
       },
       "CustomerNotificationViewsPlaceholder": {
         "type": "object",
@@ -30123,7 +30383,11 @@
           "sample": {
             "type": "string"
           }
-        }
+        },
+        "required": [
+          "key",
+          "sample"
+        ]
       },
       "CustomerNotificationViewsPolicyRequest": {
         "type": "object",
@@ -30235,21 +30499,33 @@
             "type": "string"
           },
           "templateKey": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "includeTrackingLink": {
             "type": "boolean"
           },
           "etaThresholdMinutes": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           },
           "version": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int64"
           },
           "updatedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "channels": {
@@ -30269,7 +30545,24 @@
           "emailTemplateKey": {
             "type": "string"
           }
-        }
+        },
+        "required": [
+          "channel",
+          "channels",
+          "configured",
+          "defaultTemplateBody",
+          "emailTemplateKey",
+          "enabled",
+          "etaThresholdMinutes",
+          "eventType",
+          "includeTrackingLink",
+          "recipientRule",
+          "suggestedTemplateKey",
+          "templateBody",
+          "templateKey",
+          "updatedAt",
+          "version"
+        ]
       },
       "CustomerNotificationViewsSettingsView": {
         "type": "object",
@@ -30301,7 +30594,16 @@
           "emailProviderReady": {
             "type": "boolean"
           }
-        }
+        },
+        "required": [
+          "dispatchEnabled",
+          "emailProvider",
+          "emailProviderReady",
+          "placeholders",
+          "policies",
+          "provider",
+          "providerReady"
+        ]
       },
       "CustomerNotificationViewsSummaryView": {
         "type": "object",
@@ -30322,7 +30624,13 @@
             "type": "integer",
             "format": "int64"
           }
-        }
+        },
+        "required": [
+          "failed",
+          "queued",
+          "sent",
+          "skipped"
+        ]
       },
       "DelayRiskCalibrationBucket": {
         "type": "object",
@@ -30889,7 +31197,10 @@
             "format": "int64"
           },
           "averageRating": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "distribution": {
             "type": "object",
@@ -30911,7 +31222,10 @@
             "format": "int64"
           },
           "score": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           },
           "recent": {
@@ -30920,7 +31234,17 @@
               "$ref": "#/components/schemas/DeliverySurveySummaryViewRecent"
             }
           }
-        }
+        },
+        "required": [
+          "averageRating",
+          "count",
+          "detractors",
+          "distribution",
+          "passives",
+          "promoters",
+          "recent",
+          "score"
+        ]
       },
       "DeliverySurveySummaryViewRecent": {
         "type": "object",
@@ -30937,13 +31261,23 @@
             "format": "int32"
           },
           "comment": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "createdAt": {
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "comment",
+          "createdAt",
+          "orderId",
+          "orderNumber",
+          "rating"
+        ]
       },
       "DiscrepancyExplanationView": {
         "type": "object",
@@ -31548,7 +31882,7 @@
           }
         }
       },
-      "DriverAppSettingsServiceDriverAppSettingsView": {
+      "DriverAppSettingsServiceDriverAppSettingsRequest": {
         "type": "object",
         "properties": {
           "loadCheckMode": {
@@ -31571,6 +31905,35 @@
             ]
           }
         }
+      },
+      "DriverAppSettingsServiceDriverAppSettingsView": {
+        "type": "object",
+        "properties": {
+          "loadCheckMode": {
+            "type": "string",
+            "enum": [
+              "OFF",
+              "OPTIONAL",
+              "REQUIRED"
+            ]
+          },
+          "driverCanStartTrip": {
+            "type": "boolean"
+          },
+          "driverStopReorder": {
+            "type": "string",
+            "enum": [
+              "FREE",
+              "APPROVAL",
+              "DISABLED"
+            ]
+          }
+        },
+        "required": [
+          "driverCanStartTrip",
+          "driverStopReorder",
+          "loadCheckMode"
+        ]
       },
       "DriverFilter": {
         "type": "object",
@@ -35589,12 +35952,23 @@
             "$ref": "#/components/schemas/GpsConnectionView"
           },
           "webhookSecret": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "notice": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "connection",
+          "notice",
+          "webhookSecret"
+        ]
       },
       "GpsConnectionView": {
         "type": "object",
@@ -35604,7 +35978,12 @@
             "format": "uuid"
           },
           "provider": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "GEOTAB",
+              "WIALON",
+              "GENERIC_WEBHOOK"
+            ]
           },
           "displayName": {
             "type": "string"
@@ -35616,23 +35995,38 @@
             "type": "string"
           },
           "endpointUrl": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "accountLabel": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "accessConfigured": {
             "type": "boolean"
           },
           "credentialHint": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "accessUpdatedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "fieldMapping": {
-            "type": "object",
+            "type": [
+              "object",
+              "null"
+            ],
             "additionalProperties": {
               "type": "string"
             }
@@ -35648,20 +36042,44 @@
             "type": "boolean"
           },
           "webhookPath": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "lastPollAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "lastPollStatus": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "OK",
+              "FAILED",
+              "AUTH_FAILED",
+              "RATE_LIMITED",
+              "SKIPPED_SUSPENDED",
+              "CIRCUIT_OPEN",
+              null
+            ]
           },
           "lastPollError": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "lastPollPositions": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           },
           "consecutiveFailures": {
@@ -35669,15 +36087,24 @@
             "format": "int32"
           },
           "circuitOpenUntil": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "nextPollAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "lastReceivedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "mappedDevices": {
@@ -35696,7 +36123,36 @@
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "accessConfigured",
+          "accessUpdatedAt",
+          "accountLabel",
+          "circuitOpenUntil",
+          "consecutiveFailures",
+          "createdAt",
+          "credentialHint",
+          "displayName",
+          "enabled",
+          "endpointUrl",
+          "fieldMapping",
+          "id",
+          "lastPollAt",
+          "lastPollError",
+          "lastPollPositions",
+          "lastPollStatus",
+          "lastReceivedAt",
+          "mappedDevices",
+          "nextPollAt",
+          "pollIntervalSeconds",
+          "polled",
+          "pollingEnabled",
+          "provider",
+          "sourceSlug",
+          "updatedAt",
+          "version",
+          "webhookPath"
+        ]
       },
       "GpsDeviceMappingRequest": {
         "type": "object",
@@ -35743,10 +36199,22 @@
             "type": "boolean"
           },
           "errorKind": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "AUTH",
+              "RATE_LIMITED",
+              "UNAVAILABLE",
+              null
+            ]
           },
           "error": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "devices": {
             "type": "array",
@@ -35760,7 +36228,14 @@
               "$ref": "#/components/schemas/GpsDevicesViewVehicleOption"
             }
           }
-        }
+        },
+        "required": [
+          "devices",
+          "error",
+          "errorKind",
+          "ok",
+          "vehicles"
+        ]
       },
       "GpsDevicesViewDevice": {
         "type": "object",
@@ -35769,23 +36244,43 @@
             "type": "string"
           },
           "name": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "licensePlate": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "vehicleId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "suggestedVehicleId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "seenByProvider": {
             "type": "boolean"
           }
-        }
+        },
+        "required": [
+          "externalDeviceId",
+          "licensePlate",
+          "name",
+          "seenByProvider",
+          "suggestedVehicleId",
+          "vehicleId"
+        ]
       },
       "GpsDevicesViewVehicleOption": {
         "type": "object",
@@ -35800,7 +36295,12 @@
           "licensePlate": {
             "type": "string"
           }
-        }
+        },
+        "required": [
+          "code",
+          "id",
+          "licensePlate"
+        ]
       },
       "GpsRelayResult": {
         "type": "object",
@@ -36597,13 +37097,24 @@
             "type": "string"
           },
           "previousSecretValidUntil": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "notice": {
             "type": "string"
           }
-        }
+        },
+        "required": [
+          "bearerToken",
+          "client",
+          "clientId",
+          "notice",
+          "previousSecretValidUntil",
+          "secret"
+        ]
       },
       "IntegrationClientView": {
         "type": "object",
@@ -36619,7 +37130,10 @@
             "type": "string"
           },
           "description": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "scopes": {
             "type": "array",
@@ -36628,26 +37142,41 @@
             }
           },
           "carrierId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "active": {
             "type": "boolean"
           },
           "lastUsedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "secretRotatedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "rotationGraceEndsAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "revokedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "createdAt": {
@@ -36658,7 +37187,22 @@
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "active",
+          "carrierId",
+          "clientId",
+          "createdAt",
+          "description",
+          "id",
+          "lastUsedAt",
+          "name",
+          "revokedAt",
+          "rotationGraceEndsAt",
+          "scopes",
+          "secretRotatedAt",
+          "updatedAt"
+        ]
       },
       "IntegrationHealthView": {
         "type": "object",
@@ -36668,7 +37212,10 @@
             "format": "int64"
           },
           "oldestPendingAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "deliveriesFailed": {
@@ -36703,7 +37250,19 @@
             "type": "integer",
             "format": "int64"
           }
-        }
+        },
+        "required": [
+          "deliveriesFailed",
+          "deliveriesPending",
+          "deliveriesProcessed",
+          "inactiveSubscriptionsWithBacklog",
+          "oldestPendingAt",
+          "requestsFailed",
+          "requestsPartial",
+          "requestsRejected",
+          "requestsSince",
+          "requestsSucceeded"
+        ]
       },
       "IntegrationIdentityControllerIntegrationIdentity": {
         "type": "object",
@@ -36766,13 +37325,22 @@
             "type": "string"
           },
           "idempotencyKey": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "externalSystem": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "externalReference": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "status": {
             "type": "string",
@@ -36800,14 +37368,23 @@
             "format": "int32"
           },
           "resourceId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "errorSummary": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "correlationId": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "receivedAt": {
             "type": "string",
@@ -36821,7 +37398,26 @@
             "type": "integer",
             "format": "int32"
           }
-        }
+        },
+        "required": [
+          "completedAt",
+          "correlationId",
+          "durationMs",
+          "errorSummary",
+          "externalReference",
+          "externalSystem",
+          "failedCount",
+          "httpStatus",
+          "id",
+          "idempotencyKey",
+          "integrationClientId",
+          "itemCount",
+          "operation",
+          "receivedAt",
+          "resourceId",
+          "status",
+          "succeededCount"
+        ]
       },
       "IntegrationScopeView": {
         "type": "object",
@@ -36835,7 +37431,12 @@
           "requiresCarrier": {
             "type": "boolean"
           }
-        }
+        },
+        "required": [
+          "code",
+          "group",
+          "requiresCarrier"
+        ]
       },
       "IssuedTrackingLinkView": {
         "type": "object",
@@ -39416,7 +40017,11 @@
               "$ref": "#/components/schemas/CompanyAccessView"
             }
           }
-        }
+        },
+        "required": [
+          "companies",
+          "user"
+        ]
       },
       "MoveOrderRequest": {
         "type": "object",
@@ -39443,7 +40048,11 @@
               "$ref": "#/components/schemas/NotificationView"
             }
           }
-        }
+        },
+        "required": [
+          "notifications",
+          "unreadCount"
+        ]
       },
       "NotificationView": {
         "type": "object",
@@ -39489,7 +40098,10 @@
             "format": "uuid"
           },
           "entityLabel": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "messageArgs": {
             "type": "object",
@@ -39500,29 +40112,68 @@
             "format": "date-time"
           },
           "readAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "resolvedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "entityId",
+          "entityLabel",
+          "entityType",
+          "id",
+          "messageArgs",
+          "occurredAt",
+          "readAt",
+          "resolvedAt",
+          "severity",
+          "type"
+        ]
       },
       "OperationalStatusView": {
         "type": "object",
         "properties": {
           "state": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "SUSPENDED"
+            ]
           },
           "reason": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "NON_PAYMENT",
+              "MANUAL",
+              "TERMINATED",
+              null
+            ]
           },
           "appliedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "appliedAt",
+          "reason",
+          "state"
+        ]
       },
       "OrderAttempts": {
         "type": "object",
@@ -39738,27 +40389,51 @@
             "type": "string"
           },
           "externalNumber": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "status": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "RECEIVED",
+              "CREATED",
+              "UPDATED",
+              "UNCHANGED",
+              "HELD",
+              "SKIPPED",
+              "FAILED"
+            ]
           },
           "detail": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "orderId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "orderNumber": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "attempts": {
             "type": "integer",
             "format": "int32"
           },
           "sourceUpdatedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "receivedAt": {
@@ -39766,17 +40441,40 @@
             "format": "date-time"
           },
           "processedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "writtenBackAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "retryable": {
             "type": "boolean"
           }
-        }
+        },
+        "required": [
+          "attempts",
+          "connectorId",
+          "detail",
+          "externalId",
+          "externalNumber",
+          "id",
+          "orderId",
+          "orderNumber",
+          "processedAt",
+          "receivedAt",
+          "retryable",
+          "sourceUpdatedAt",
+          "status",
+          "topic",
+          "writtenBackAt"
+        ]
       },
       "OrderConnectorRequest": {
         "type": "object",
@@ -39912,7 +40610,15 @@
             "format": "uuid"
           },
           "type": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "SHOPIFY",
+              "WOOCOMMERCE",
+              "ODOO",
+              "JUMPSELLER",
+              "TIENDANUBE",
+              "SAP_B1"
+            ]
           },
           "name": {
             "type": "string"
@@ -39932,7 +40638,10 @@
             "format": "uuid"
           },
           "originCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "defaultPriority": {
             "type": "string"
@@ -39945,7 +40654,10 @@
             "type": "boolean"
           },
           "defaultCountry": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "geocodeDestinations": {
             "type": "boolean"
@@ -39957,13 +40669,22 @@
             "type": "string"
           },
           "odooBaseUrl": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "odooDatabase": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "odooUsername": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "odooWriteBack": {
             "type": "boolean"
@@ -39972,26 +40693,47 @@
             "type": "boolean"
           },
           "secretHint": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "webhookPath": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "webhookUrl": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "pollCursor": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "lastPolledAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "lastPollError": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "lastEventAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "createdAt": {
@@ -40007,36 +40749,107 @@
             "format": "int64"
           },
           "storeId": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "apiTokenConfigured": {
             "type": "boolean"
           },
           "apiTokenHint": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "sapb1BaseUrl": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "sapb1CompanyDb": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "sapb1Username": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "sapb1Document": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "ORDERS",
+              "DELIVERY_NOTES",
+              null
+            ]
           },
           "sapb1WriteBack": {
             "type": "boolean"
           },
           "sapb1WriteBackField": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "sapb1TlsSha256": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "acceptStatuses",
+          "apiTokenConfigured",
+          "apiTokenHint",
+          "cancelStatuses",
+          "createdAt",
+          "defaultCountry",
+          "defaultPriority",
+          "enabled",
+          "externalSource",
+          "geocodeDestinations",
+          "id",
+          "integrationClientId",
+          "keyConfigured",
+          "lastEventAt",
+          "lastPollError",
+          "lastPolledAt",
+          "markReadyForPlanning",
+          "name",
+          "odooBaseUrl",
+          "odooDatabase",
+          "odooUsername",
+          "odooWriteBack",
+          "originCode",
+          "originId",
+          "pollCursor",
+          "sapb1BaseUrl",
+          "sapb1CompanyDb",
+          "sapb1Document",
+          "sapb1TlsSha256",
+          "sapb1Username",
+          "sapb1WriteBack",
+          "sapb1WriteBackField",
+          "secretHint",
+          "serviceDateOffsetDays",
+          "storeId",
+          "type",
+          "updatedAt",
+          "version",
+          "webhookPath",
+          "webhookUrl"
+        ]
       },
       "OrderDeliveryView": {
         "type": "object",
@@ -41101,7 +41914,10 @@
               "REDELIVERY_ORDER"
             ]
           }
-        }
+        },
+        "required": [
+          "redeliveryMode"
+        ]
       },
       "OrderRequest": {
         "type": "object",
@@ -41316,22 +42132,51 @@
             "type": "string"
           },
           "connectorType": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "SHOPIFY",
+              "WOOCOMMERCE",
+              "ODOO",
+              "JUMPSELLER",
+              "TIENDANUBE",
+              "SAP_B1"
+            ]
           },
           "externalId": {
             "type": "string"
           },
           "externalNumber": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "lastStatus": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "RECEIVED",
+              "CREATED",
+              "UPDATED",
+              "UNCHANGED",
+              "HELD",
+              "SKIPPED",
+              "FAILED"
+            ]
           },
           "lastReceivedAt": {
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "connectorId",
+          "connectorName",
+          "connectorType",
+          "externalId",
+          "externalNumber",
+          "lastReceivedAt",
+          "lastStatus"
+        ]
       },
       "OrderStatusCountsView": {
         "type": "object",
@@ -41938,7 +42783,12 @@
           "name": {
             "type": "string"
           }
-        }
+        },
+        "required": [
+          "code",
+          "id",
+          "name"
+        ]
       },
       "OriginShipmentNumberingServiceOriginShipmentNumberingRequest": {
         "type": "object",
@@ -46531,10 +47381,19 @@
             "type": "string"
           },
           "description": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "scopeLevel": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "ORGANIZATION",
+              "COMPANY",
+              "CARRIER",
+              "DRIVER"
+            ]
           },
           "assignable": {
             "type": "boolean"
@@ -46545,7 +47404,15 @@
               "type": "string"
             }
           }
-        }
+        },
+        "required": [
+          "assignable",
+          "code",
+          "description",
+          "name",
+          "permissionCodes",
+          "scopeLevel"
+        ]
       },
       "RouteDetailView": {
         "type": "object",
@@ -49486,7 +50353,10 @@
             "type": "boolean"
           },
           "widgetKey": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "allowedOrigins": {
             "type": "array",
@@ -49498,14 +50368,29 @@
             "type": "string"
           },
           "version": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int64"
           },
           "updatedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "allowedOrigins",
+          "configured",
+          "enabled",
+          "themeColor",
+          "updatedAt",
+          "version",
+          "widgetKey"
+        ]
       },
       "TransportEventView": {
         "type": "object",
@@ -51470,7 +52355,12 @@
           "fullName": {
             "type": "string"
           }
-        }
+        },
+        "required": [
+          "email",
+          "fullName",
+          "id"
+        ]
       },
       "VehicleFilter": {
         "type": "object",
@@ -52382,7 +53272,12 @@
               "$ref": "#/components/schemas/WebhookDeliveryDetailViewAttempt"
             }
           }
-        }
+        },
+        "required": [
+          "attempts",
+          "delivery",
+          "payload"
+        ]
       },
       "WebhookDeliveryDetailViewAttempt": {
         "type": "object",
@@ -52404,7 +53299,10 @@
             "format": "int32"
           },
           "statusCode": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           },
           "outcome": {
@@ -52416,9 +53314,21 @@
             ]
           },
           "error": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "attemptNumber",
+          "attemptedAt",
+          "durationMs",
+          "error",
+          "id",
+          "outcome",
+          "statusCode"
+        ]
       },
       "WebhookDeliveryView": {
         "type": "object",
@@ -52462,25 +53372,53 @@
             "format": "date-time"
           },
           "lastAttemptAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "completedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "lastStatusCode": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           },
           "lastError": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "createdAt": {
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "attemptCount",
+          "completedAt",
+          "createdAt",
+          "eventId",
+          "eventType",
+          "id",
+          "lastAttemptAt",
+          "lastError",
+          "lastStatusCode",
+          "nextAttemptAt",
+          "occurredAt",
+          "status",
+          "subscriptionId",
+          "subscriptionName"
+        ]
       },
       "WebhookSubscriptionRequest": {
         "type": "object",
@@ -52534,7 +53472,14 @@
           "notice": {
             "type": "string"
           }
-        }
+        },
+        "required": [
+          "notice",
+          "secret",
+          "signatureHeader",
+          "signedPayloadFormat",
+          "subscription"
+        ]
       },
       "WebhookSubscriptionView": {
         "type": "object",
@@ -52547,7 +53492,10 @@
             "type": "string"
           },
           "description": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "targetUrl": {
             "type": "string"
@@ -52562,13 +53510,19 @@
             "type": "boolean"
           },
           "suspendedReason": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "secretHint": {
             "type": "string"
           },
           "secretRotatedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "consecutiveFailures": {
@@ -52576,11 +53530,17 @@
             "format": "int32"
           },
           "lastSuccessAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "lastFailureAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "createdAt": {
@@ -52591,7 +53551,23 @@
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "active",
+          "consecutiveFailures",
+          "createdAt",
+          "description",
+          "eventTypes",
+          "id",
+          "lastFailureAt",
+          "lastSuccessAt",
+          "name",
+          "secretHint",
+          "secretRotatedAt",
+          "suspendedReason",
+          "targetUrl",
+          "updatedAt"
+        ]
       },
       "WorkAssignmentRequest": {
         "type": "object",

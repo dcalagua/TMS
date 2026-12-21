@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.ebim.tms.integration.domain.connector.OrderConnectorType;
+import com.ebim.tms.integration.domain.connector.SapB1Document;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -211,8 +212,8 @@ class ConnectorMappersIITest {
             ((ObjectNode) cancelled.get("document")).put("Cancelled", "tYES");
             ((ObjectNode) cancelled.get("document")).put("DocumentStatus", "bost_Close");
             assertThat(SapB1DocumentMapper.map(cancelled, LIMA).status()).isEqualTo("cancelled");
-            assertThat(SapB1DocumentMapper.entitySet("DELIVERY_NOTES")).isEqualTo("DeliveryNotes");
-            assertThat(SapB1DocumentMapper.entitySet("ORDERS")).isEqualTo("Orders");
+            assertThat(SapB1Document.DELIVERY_NOTES.entitySet()).isEqualTo("DeliveryNotes");
+            assertThat(SapB1Document.ORDERS.entitySet()).isEqualTo("Orders");
         }
 
         @Test

@@ -1,13 +1,13 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import type { OperationalStatusView } from "../api/meApi";
+import type { CompanyAccessView, OperationalStatusView } from "../api/meApi";
 import { TenantSuspendedBanner } from "./TenantSuspendedBanner";
 
 /**
  * ADR-021: el aviso fijo de cuenta suspendida. Es UX; el servidor rechaza las escrituras igual.
  */
 
-function company(operationalStatus: OperationalStatusView | null | undefined) {
+function company(operationalStatus: OperationalStatusView) {
   return { operationalStatus };
 }
 
@@ -20,8 +20,9 @@ describe("el aviso de cuenta suspendida", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("no aparece con un backend anterior que no envía el estado", () => {
-    const { container } = render(<TenantSuspendedBanner company={company(undefined)} />);
+  it("no aparece con una copia de /me guardada por una versión anterior, sin el estado", () => {
+    const old = {} as Pick<CompanyAccessView, "operationalStatus">;
+    const { container } = render(<TenantSuspendedBanner company={old} />);
 
     expect(container).toBeEmptyDOMElement();
   });

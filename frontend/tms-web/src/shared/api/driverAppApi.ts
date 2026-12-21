@@ -1,5 +1,6 @@
 import { apiDownload, apiRequest, apiUpload, type DownloadedFile } from './httpClient'
 import { IDEMPOTENCY_KEY_HEADER } from './portalApi'
+import type { Schemas } from './schemas'
 
 //
 // Driver app parity (V82, ADR-018 addendum): the trip chat, the load check before the first stop
@@ -109,7 +110,8 @@ export function fetchUnreadTrips(companyId: string, signal?: AbortSignal): Promi
 
 // --- load check ------------------------------------------------------------------------------
 
-export type LoadCheckMode = 'OFF' | 'OPTIONAL' | 'REQUIRED'
+/** El enum `LoadCheckMode` del backend, tal como lo publica la configuración de la app del conductor. */
+export type LoadCheckMode = Schemas['DriverAppSettingsServiceDriverAppSettingsView']['loadCheckMode']
 export type LoadCheckOutcome = 'CONFIRMED' | 'WITH_DISCREPANCIES'
 export type LoadDiscrepancyKind = 'MISSING' | 'EXTRA' | 'DAMAGED'
 export const LOAD_DISCREPANCY_KINDS: LoadDiscrepancyKind[] = ['MISSING', 'EXTRA', 'DAMAGED']
@@ -193,28 +195,25 @@ export function downloadTripLoadCheckPhoto(companyId: string, tripId: string,
 }
 
 /**
- * La configuración de la app del conductor (V82, ADR-044). `driverCanStartTrip`: si el conductor puede
- * iniciar el viaje desde el portal o la app (empresas en MANUAL o HYBRID). Por defecto, sí.
+ * La configuración de la app del conductor (V82), generada desde el contrato. `driverCanStartTrip` (ADR-044): si
+ * el conductor puede iniciar el viaje desde el portal o la app (empresas en MANUAL o HYBRID); por defecto, sí.
+ * `driverStopReorder` (ADR-045): si puede reordenar sus paradas pendientes en ruta - FREE (por defecto: se
+ * aplica), APPROVAL (propone y la oficina aprueba) o DISABLED.
  */
-export interface DriverAppSettings {
-  loadCheckMode: LoadCheckMode
-  /** Ausente en un servidor anterior a ADR-044. */
-  driverCanStartTrip?: boolean
-  /**
-   * ADR-045: si el conductor puede reordenar sus paradas pendientes en ruta - FREE (por defecto: se aplica),
-   * APPROVAL (propone y la oficina aprueba) o DISABLED. Ausente en un servidor anterior; al guardar, ausente
-   * queda como estaba.
-   */
-  driverStopReorder?: 'FREE' | 'APPROVAL' | 'DISABLED'
-}
+export type DriverAppSettings = Schemas['DriverAppSettingsServiceDriverAppSettingsView']
+
+/** Lo que se guarda: `loadCheckMode` siempre; lo demás, si falta, queda como estaba. */
+export type DriverAppSettingsChanges = Pick<DriverAppSettings, 'loadCheckMode'> & Partial<DriverAppSettings>
 
 /** `iam.company:read`. */
 export function fetchDriverAppSettings(companyId: string, signal?: AbortSignal): Promise<DriverAppSettings> {
   return apiRequest('/admin/companies/current/driver-app', { companyId, signal })
 }
 
-/** `iam.company:manage`. `loadCheckMode` siempre; `driverCanStartTrip` ausente queda como estaba. */
-export function saveDriverAppSettings(companyId: string, changes: DriverAppSettings): Promise<DriverAppSettings> {
+/** `iam.company:manage`. */
+export function saveDriverAppSettings(
+  companyId: string, changes: DriverAppSettingsChanges,
+): Promise<DriverAppSettings> {
   return apiRequest('/admin/companies/current/driver-app', { method: 'PUT', companyId, body: changes })
 }
 

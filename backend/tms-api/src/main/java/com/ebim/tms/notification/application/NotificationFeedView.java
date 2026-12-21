@@ -1,5 +1,6 @@
 package com.ebim.tms.notification.application;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.util.List;
 
 /**
@@ -18,5 +19,6 @@ import java.util.List;
  *     {@code NotificationService.MAX_FEED_SIZE}. Read ones are kept in the list on purpose: the
  *     panel is the last thing that happened, not an inbox that empties
  */
+@DeclaredNullability
 public record NotificationFeedView(long unreadCount, List<NotificationView> notifications) {
 }
