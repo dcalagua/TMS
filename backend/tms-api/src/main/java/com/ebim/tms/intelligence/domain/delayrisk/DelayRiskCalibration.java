@@ -1,7 +1,9 @@
 package com.ebim.tms.intelligence.domain.delayrisk;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.util.ArrayList;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Predicted against actual (ADR-036 section 6): per band and per tenth of probability, how many
@@ -23,7 +25,9 @@ public final class DelayRiskCalibration {
      * @param meanPredicted mean predicted probability, or null when empty
      * @param actualRate    share that arrived late, or null when empty
      */
-    public record Bucket(String label, double from, double to, int stops, Double meanPredicted, Double actualRate) {
+    @DeclaredNullability
+    public record Bucket(String label, double from, double to, int stops, @Nullable Double meanPredicted,
+            @Nullable Double actualRate) {
     }
 
     /**
@@ -31,7 +35,9 @@ public final class DelayRiskCalibration {
      * @param baseRateBrier   the Brier score of always predicting the period's own late share - the
      *                        bar a model has to clear to be worth anything
      */
-    public record Summary(int stops, int late, Double brierScore, Double baseRateBrier, List<Bucket> bands,
+    @DeclaredNullability
+    public record Summary(int stops, int late, @Nullable Double brierScore, @Nullable Double baseRateBrier,
+            List<Bucket> bands,
             List<Bucket> bins) {
 
         public Summary {

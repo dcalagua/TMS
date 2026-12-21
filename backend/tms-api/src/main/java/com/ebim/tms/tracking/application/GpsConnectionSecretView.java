@@ -1,11 +1,16 @@
 package com.ebim.tms.tracking.application;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
+import org.jspecify.annotations.Nullable;
+
 /**
  * The one response that carries a secret: a generic-webhook connection's signing secret, on creation
  * and on rotation (V85). It is not stored in clear and is never shown again; the screen says so.
  * {@code webhookSecret} is null for polled vendors, whose credential was typed by the caller.
  */
-public record GpsConnectionSecretView(GpsConnectionView connection, String webhookSecret, String notice) {
+@DeclaredNullability
+public record GpsConnectionSecretView(GpsConnectionView connection, @Nullable String webhookSecret,
+        @Nullable String notice) {
 
     static GpsConnectionSecretView of(GpsConnectionView connection, String webhookSecret) {
         return new GpsConnectionSecretView(connection, webhookSecret, webhookSecret == null ? null

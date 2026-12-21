@@ -3,6 +3,7 @@ package com.ebim.tms.planning.application;
 import com.ebim.tms.planning.application.SequenceOptimizationView.LastChange;
 import com.ebim.tms.planning.application.SequenceOptimizationView.Place;
 import com.ebim.tms.planning.application.SequenceOptimizationView.Plan;
+import com.ebim.tms.planning.application.SequenceOptimizationView.Provenance;
 import com.ebim.tms.planning.application.SequenceOptimizationView.Stop;
 import com.ebim.tms.planning.application.optimization.RouteOptimizationProperties;
 import com.ebim.tms.planning.application.optimization.RouteSequenceOptimizer;
@@ -195,7 +196,7 @@ public class TripSequenceOptimizationService {
         metadata.put("shipmentNumber", trip.shipmentNumber());
         metadata.put("source", source);
         metadata.put("algorithm", MANUAL.equals(source) ? MANUAL : optimizer.algorithm());
-        metadata.put("provenance", context.provenance());
+        metadata.put("provenance", context.provenance().name());
         metadata.put("distanceKmBefore", before.distanceKm().toPlainString());
         metadata.put("distanceKmAfter", after.distanceKm().toPlainString());
         metadata.put("windowViolationsBefore", before.windowViolations());
@@ -352,11 +353,12 @@ public class TripSequenceOptimizationService {
             return legs.get(new RoutingPort.Leg(from, to));
         }
 
-        String provenance() {
+        Provenance provenance() {
             if (legs.isEmpty()) {
-                return "NONE";
+                return Provenance.NONE;
             }
-            return legs.values().stream().anyMatch(TravelEstimate::isEstimated) ? "ESTIMATE" : "ROAD";
+            return legs.values().stream().anyMatch(TravelEstimate::isEstimated) ? Provenance.ESTIMATE
+                    : Provenance.ROAD;
         }
 
         String provider() {
@@ -436,13 +438,10 @@ public class TripSequenceOptimizationService {
                         ? "The shipment is " + trip.status() + ": its stop order can no longer be changed."
                         : "The shipment has fewer than two stops: there is nothing to reorder.";
         int unlocated = (int) current.destinationIds().stream().filter(id -> context.pointOf(id) == null).count();
-        LastChange last = trip.sequenceSource() == null ? null
-                : new LastChange(trip.sequenceSource(), trip.sequenceChangedAt(), trip.sequenceBaselineKm(),
-                        trip.sequenceResultKm());
-        return new SequenceOptimizationView(trip.id(), trip.shipmentNumber(), trip.version(), trip.status().name(),
+        return new SequenceOptimizationView(trip.id(), trip.shipmentNumber(), trip.version(), trip.status(),
                 applicable, reason, algorithm, context.provenance(), context.provider(), context.departure(),
                 context.departureAssumed(), context.origin(), current, proposed, savingsKm, savingsPercent,
-                current.totalMinutes() - proposed.totalMinutes(), improved, unlocated, last);
+                current.totalMinutes() - proposed.totalMinutes(), improved, unlocated, LastChange.of(trip));
     }
 
     // --- helpers ---------------------------------------------------------------------------

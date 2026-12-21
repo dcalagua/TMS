@@ -1,8 +1,10 @@
 package com.ebim.tms.planning.application;
 
 import com.ebim.tms.planning.domain.TripStatus;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 
 /**
  * How many shipments the range produced, what became of them, and whether they left when they were
@@ -31,6 +33,7 @@ import java.util.Map;
  *                        measured. Null and not zero, for the reason {@code KpiRate} gives
  * @param completionPercent {@code tripsCompleted / tripsRun}, or null when nothing ran
  */
+@DeclaredNullability
 public record KpiShipmentsView(
         long trips,
         long tripsRun,
@@ -39,6 +42,6 @@ public record KpiShipmentsView(
         Map<TripStatus, Long> byStatus,
         long departuresMeasured,
         long departuresLate,
-        BigDecimal onTimeDeparturePercent,
-        BigDecimal completionPercent) {
+        @Nullable BigDecimal onTimeDeparturePercent,
+        @Nullable BigDecimal completionPercent) {
 }

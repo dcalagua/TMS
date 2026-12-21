@@ -375,13 +375,13 @@ public class TripService {
             int position, String source, java.math.BigDecimal baselineKm, java.math.BigDecimal resultKm) {
         Trip trip = lockedTrip(scope, tripId);
         requireCurrentVersion("trip", trip.version(), version);
-        String refusal = UrgentInsertionPolicy.refusal(trip.status(), goodsOnBoard);
+        InsertionOptionsView.BlockedReason refusal = UrgentInsertionPolicy.refusal(trip.status(), goodsOnBoard);
         if (refusal != null) {
             throw new ConflictException(switch (refusal) {
-                case UrgentInsertionPolicy.TRUCK_LOADED -> "Trip " + trip.tripNumber()
+                case TRUCK_LOADED -> "Trip " + trip.tripNumber()
                         + " is loaded and ready for dispatch: an urgent order cannot join it now. Add it once it is on"
                         + " the road with the goods on board, or choose another trip.";
-                case UrgentInsertionPolicy.GOODS_NOT_ON_BOARD -> "Trip " + trip.tripNumber()
+                case GOODS_NOT_ON_BOARD -> "Trip " + trip.tripNumber()
                         + " is on the road and left without this order's goods. It can take the order only if the"
                         + " goods are already on the vehicle: confirm that, or choose a trip that has not left.";
                 default -> "Trip " + trip.tripNumber() + " is " + trip.status() + " and can no longer take orders.";

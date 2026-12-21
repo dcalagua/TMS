@@ -10,11 +10,18 @@ import java.util.List;
  *
  * @param distanceEstimated true when any leg was the local straight-line estimate rather than a road
  *                          measurement - the same flag a planning proposal carries
- * @param capacitySource    where the vehicles' capacities came from: {@code FILE},
- *                          {@code LARGEST_ROUTE_LOAD} or {@code NONE}
+ * @param capacitySource    where the vehicles' capacities came from
  */
-public record RouteComparisonResult(Side baseline, Side ebim, boolean distanceEstimated, String capacitySource,
-        String engine, long optimisationMillis) {
+public record RouteComparisonResult(Side baseline, Side ebim, boolean distanceEstimated,
+        CapacitySource capacitySource, String engine, long optimisationMillis) {
+
+    /** Where the vehicles' capacities came from. */
+    public enum CapacitySource {
+        FILE,
+        /** The file has none: every vehicle takes the heaviest route it already carries. */
+        LARGEST_ROUTE_LOAD,
+        NONE
+    }
 
     /** One plan, totals and routes. */
     public record Side(int vehiclesUsed, int stops, int unplannedStops, BigDecimal totalKm, long totalMinutes,

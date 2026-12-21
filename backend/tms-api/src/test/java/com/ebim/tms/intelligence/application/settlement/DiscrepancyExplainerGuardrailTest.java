@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import com.ebim.tms.intelligence.application.AiAssistant;
 import com.ebim.tms.intelligence.domain.AiAvailability;
+import com.ebim.tms.intelligence.domain.AiConfidence;
 import com.ebim.tms.intelligence.domain.AiNarrationStatus;
 import com.ebim.tms.intelligence.domain.AiResult;
 import com.ebim.tms.settlement.application.CarrierInvoiceView;
@@ -66,7 +67,7 @@ class DiscrepancyExplainerGuardrailTest {
         assertThat(view.baselineRecommendation()).isEqualTo(DiscrepancyRecommendation.REJECT);
         assertThat(view.aiStatus()).isEqualTo(AiNarrationStatus.GENERATED);
         assertThat(view.recommendation()).isEqualTo(DiscrepancyRecommendation.INVESTIGATE);
-        assertThat(view.confidence()).isEqualTo("LOW");
+        assertThat(view.confidence()).isEqualTo(AiConfidence.LOW);
     }
 
     @Test

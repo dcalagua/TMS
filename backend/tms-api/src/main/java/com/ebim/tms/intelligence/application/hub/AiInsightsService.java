@@ -5,6 +5,7 @@ import com.ebim.tms.fleet.application.FleetDocumentService;
 import com.ebim.tms.fleet.application.FleetDocumentView;
 import com.ebim.tms.intelligence.application.delayrisk.DelayRiskService;
 import com.ebim.tms.intelligence.application.delayrisk.DelayRiskViews;
+import com.ebim.tms.intelligence.domain.copilot.FindingSeverity;
 import com.ebim.tms.intelligence.domain.delayrisk.RiskBand;
 import com.ebim.tms.masterdata.application.LocationGeocodingAttentionService;
 import com.ebim.tms.planning.application.TripMessageService;
@@ -13,6 +14,7 @@ import com.ebim.tms.settlement.application.SettlementService;
 import com.ebim.tms.settlement.domain.InvoiceStatus;
 import com.ebim.tms.shared.api.PageQuery;
 import com.ebim.tms.shared.api.PageResponse;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import com.ebim.tms.shared.reference.FleetDocumentStatus;
 import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.security.Permission;
@@ -28,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -79,8 +82,9 @@ public class AiInsightsService {
      * @param link the screen where it is worked
      * @param args further placeholders for the sentence (never a person's name, phone or address)
      */
-    public record Insight(String kind, String severity, String reference, Long metric, BigDecimal amount,
-            String currency, String link, Map<String, Object> args) {
+    @DeclaredNullability
+    public record Insight(String kind, FindingSeverity severity, @Nullable String reference, @Nullable Long metric,
+            @Nullable BigDecimal amount, @Nullable String currency, String link, Map<String, Object> args) {
 
         public Insight {
             args = args == null ? Map.of() : java.util.Collections.unmodifiableMap(new LinkedHashMap<>(args));
@@ -92,6 +96,7 @@ public class AiInsightsService {
      * @param recoverable the open invoice differences above what was expected, per currency
      * @param unavailable the families the caller may not read
      */
+    @DeclaredNullability
     public record InsightsView(LocalDate date, OffsetDateTime generatedAt, List<Insight> insights,
             Map<String, Long> totals, Map<String, BigDecimal> recoverable, List<String> unavailable) {
 
@@ -103,7 +108,8 @@ public class AiInsightsService {
         }
     }
 
-    private static final List<String> SEVERITY_ORDER = List.of("CRITICAL", "HIGH", "MEDIUM", "LOW");
+    private static final List<FindingSeverity> SEVERITY_ORDER = List.of(FindingSeverity.CRITICAL, FindingSeverity.HIGH,
+            FindingSeverity.MEDIUM, FindingSeverity.LOW);
 
     public InsightsView today(CompanyScope scope) {
         LocalDate today = scope.today();
@@ -160,9 +166,9 @@ public class AiInsightsService {
             args.put("destination", trip.worstStopName());
             args.put("expectedDelayMinutes", trip.expectedDelayMinutes());
             args.put("provenance", trip.provenance() == null ? null : trip.provenance().name());
-            insights.add(new Insight("DELAY_RISK", trip.band() == RiskBand.HIGH ? "HIGH" : "MEDIUM",
-                    trip.shipmentNumber(), Math.round(trip.probability() * 100), null, null,
-                    tripLink(trip.tripId()), args));
+            FindingSeverity severity = trip.band() == RiskBand.HIGH ? FindingSeverity.HIGH : FindingSeverity.MEDIUM;
+            insights.add(new Insight("DELAY_RISK", severity, trip.shipmentNumber(),
+                    Math.round(trip.probability() * 100), null, null, tripLink(trip.tripId()), args));
         }
     }
 
@@ -186,7 +192,8 @@ public class AiInsightsService {
             args.put("expected", invoice.expectedAmount());
             args.put("status", invoice.status() == null ? null : invoice.status().name());
             boolean over = invoice.differenceAmount() != null && invoice.differenceAmount().signum() > 0;
-            insights.add(new Insight("INVOICE_DISCREPANCY", over ? "HIGH" : "MEDIUM", invoice.invoiceNumber(), null,
+            FindingSeverity severity = over ? FindingSeverity.HIGH : FindingSeverity.MEDIUM;
+            insights.add(new Insight("INVOICE_DISCREPANCY", severity, invoice.invoiceNumber(), null,
                     invoice.differenceAmount(), invoice.currency(), "/settlement?invoice=" + invoice.id(), args));
         }
     }
@@ -203,8 +210,8 @@ public class AiInsightsService {
                 args.put("documentType", document.documentType() == null ? null : document.documentType().name());
                 args.put("mandatory", document.mandatory());
                 args.put("expiresOn", document.expiresOn() == null ? null : document.expiresOn().toString());
-                String severity = status == FleetDocumentStatus.EXPIRED ? (document.mandatory() ? "HIGH" : "MEDIUM")
-                        : "LOW";
+                FindingSeverity severity = status == FleetDocumentStatus.EXPIRED
+                        ? (document.mandatory() ? FindingSeverity.HIGH : FindingSeverity.MEDIUM) : FindingSeverity.LOW;
                 insights.add(new Insight(kind, severity, document.subjectCode(), document.daysToExpiry(), null, null,
                         "/fleet/documents", args));
             }
@@ -221,7 +228,7 @@ public class AiInsightsService {
             args.put("name", item.name());
             args.put("precision", item.precision() == null ? null : item.precision().name());
             insights.add(new Insight(missing ? "ADDRESS_MISSING_COORDINATES" : "ADDRESS_IMPRECISE",
-                    missing ? "MEDIUM" : "LOW", item.code(), null, null, null,
+                    missing ? FindingSeverity.MEDIUM : FindingSeverity.LOW, item.code(), null, null, null,
                     "/masters/locations?search=" + item.code(), args));
         }
     }
@@ -239,9 +246,9 @@ public class AiInsightsService {
                             && Duration.between(trip.lastMessageAt(), now).compareTo(MESSAGE_WAITING_LONG) > 0;
                     Map<String, Object> args = new LinkedHashMap<>();
                     args.put("lastMessageAt", trip.lastMessageAt() == null ? null : trip.lastMessageAt().toString());
-                    insights.add(new Insight("DRIVER_MESSAGE_UNREAD", waitingLong ? "HIGH" : "MEDIUM",
-                            trip.shipmentNumber(), (long) trip.unreadCount(), null, null, tripLink(trip.tripId()),
-                            args));
+                    FindingSeverity severity = waitingLong ? FindingSeverity.HIGH : FindingSeverity.MEDIUM;
+                    insights.add(new Insight("DRIVER_MESSAGE_UNREAD", severity, trip.shipmentNumber(),
+                            (long) trip.unreadCount(), null, null, tripLink(trip.tripId()), args));
                 });
     }
 

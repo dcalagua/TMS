@@ -3,11 +3,13 @@ package com.ebim.tms.orders.application;
 import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import com.ebim.tms.shared.security.CompanyScope;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
@@ -29,6 +31,7 @@ public class OrderBulkRescheduleService {
     }
 
     /** One result per order. */
+    @DeclaredNullability
     public record BulkRescheduleResult(int submitted, int rescheduled, int refused, List<Item> results) {
 
         public BulkRescheduleResult {
@@ -44,13 +47,20 @@ public class OrderBulkRescheduleService {
             return refused > 0;
         }
 
+        /** What became of one order of the batch. */
+        public enum Outcome {
+            RESCHEDULED,
+            REFUSED
+        }
+
         /**
-         * @param outcome {@code RESCHEDULED} or {@code REFUSED}
          * @param releasedFromShipment the trip(s) the order came off, null when none
          * @param message why it was refused, null when it was not
          */
-        public record Item(int index, UUID orderId, String orderNumber, boolean rescheduled, String outcome,
-                LocalDate fromServiceDate, LocalDate serviceDate, String releasedFromShipment, String message) {
+        @DeclaredNullability
+        public record Item(int index, UUID orderId, @Nullable String orderNumber, boolean rescheduled, Outcome outcome,
+                @Nullable LocalDate fromServiceDate, @Nullable LocalDate serviceDate,
+                @Nullable String releasedFromShipment, @Nullable String message) {
         }
     }
 
@@ -66,11 +76,12 @@ public class OrderBulkRescheduleService {
             try {
                 OrderRescheduleService.Outcome outcome = rescheduleService.rescheduleOne(scope, orderId, single);
                 items.add(new BulkRescheduleResult.Item(index, orderId, outcome.order().orderNumber(), true,
-                        "RESCHEDULED", outcome.fromServiceDate(), outcome.order().serviceDate(),
-                        outcome.release().shipmentNumbers(), null));
+                        BulkRescheduleResult.Outcome.RESCHEDULED, outcome.fromServiceDate(),
+                        outcome.order().serviceDate(), outcome.release().shipmentNumbers(), null));
             } catch (ConflictException | ResourceNotFoundException | InvalidRequestException
                     | AccessDeniedException refused) {
-                items.add(new BulkRescheduleResult.Item(index, orderId, null, false, "REFUSED", null, null, null,
+                items.add(new BulkRescheduleResult.Item(index, orderId, null, false,
+                        BulkRescheduleResult.Outcome.REFUSED, null, null, null,
                         refused.getMessage()));
             }
         }

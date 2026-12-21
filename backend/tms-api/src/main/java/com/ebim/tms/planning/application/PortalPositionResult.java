@@ -1,5 +1,7 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
+
 /**
  * What the intake did with a batch of phone positions (ADR-033 section 3).
  *
@@ -10,5 +12,6 @@ package com.ebim.tms.planning.application;
  * @param refused  rejected as invalid (a clock far in the future, a point older than the intake
  *                 accepts). Also not retried: the next fix replaces it
  */
+@DeclaredNullability
 public record PortalPositionResult(int recorded, int skipped, int refused) {
 }

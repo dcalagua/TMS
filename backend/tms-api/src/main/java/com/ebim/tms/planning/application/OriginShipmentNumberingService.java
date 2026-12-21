@@ -5,6 +5,7 @@ import com.ebim.tms.shared.api.ConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
 import com.ebim.tms.shared.audit.AuditActorProvider;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import com.ebim.tms.shared.reference.OriginLookupPort;
 import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.settings.CompanySettingsPort;
@@ -37,6 +38,7 @@ public class OriginShipmentNumberingService {
     }
 
     /** One origin's numbering as the «Orígenes» form shows it. */
+    @DeclaredNullability
     public record OriginShipmentNumberingView(UUID originId, String prefix, long lastValue, String nextNumber) {
     }
 

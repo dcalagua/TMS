@@ -1,5 +1,6 @@
 package com.ebim.tms.shared.api;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.util.List;
 
 /**
@@ -14,6 +15,7 @@ import java.util.List;
  * @param size          page size actually applied, after server-side clamping
  * @param totalElements total number of rows matching the filter <em>inside the company scope</em>
  */
+@DeclaredNullability
 public record PageResponse<T>(List<T> content, int page, int size, long totalElements) {
 
     public PageResponse {

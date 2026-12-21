@@ -74,8 +74,8 @@ public class CostToServeTool implements AskTool {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("from", report.from().toString());
         data.put("to", report.to().toString());
-        data.put("groupBy", report.groupBy());
-        data.put("allocationBasis", report.basis());
+        data.put("groupBy", report.groupBy().name());
+        data.put("allocationBasis", report.basis().name());
         data.put("marginAvailable", false);
         data.put("note", "Cost only: TMS has no sales tariff, so there is no revenue or margin.");
         data.put("search", search);

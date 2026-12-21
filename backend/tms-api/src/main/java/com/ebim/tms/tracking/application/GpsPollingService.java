@@ -10,6 +10,7 @@ import com.ebim.tms.tracking.application.port.GpsPollClaimsPort.Claim;
 import com.ebim.tms.tracking.application.port.GpsPollClaimsPort.Verdict;
 import com.ebim.tms.tracking.application.port.GpsProviderClient;
 import com.ebim.tms.tracking.application.port.GpsProviderClient.Fix;
+import com.ebim.tms.tracking.domain.GpsPollStatus;
 import com.ebim.tms.tracking.domain.GpsProvider;
 import com.ebim.tms.tracking.domain.GpsProviderConnection;
 import com.ebim.tms.tracking.domain.GpsProviderException;
@@ -106,8 +107,8 @@ public class GpsPollingService {
             } catch (RuntimeException unexpected) {
                 // One tenant's bad day must not stop the others' polls.
                 log.error("GPS poll of connection {} failed unexpectedly", claim.connectionId(), unexpected);
-                complete(claim, "FAILED", "Unexpected error: " + unexpected.getClass().getSimpleName(), null,
-                        Verdict.FAILURE, null, null);
+                complete(claim, GpsPollStatus.FAILED, "Unexpected error: " + unexpected.getClass().getSimpleName(),
+                        null, Verdict.FAILURE, null, null);
             }
         }
         return due.size();
@@ -116,13 +117,15 @@ public class GpsPollingService {
     void pollOne(Claim claim) {
         Optional<CompanyScope> scope = companyScopeLoader.loadActiveCompanyScope(claim.companyId());
         if (scope.isEmpty()) {
-            complete(claim, "SKIPPED_SUSPENDED", "The company is not active.", null, Verdict.NEUTRAL, null, null);
+            complete(claim, GpsPollStatus.SKIPPED_SUSPENDED, "The company is not active.", null, Verdict.NEUTRAL,
+                    null, null);
             return;
         }
         TenantOperationGate gate = tenantGate.getIfAvailable();
         if (gate != null && gate.currentSuspension(scope.get()).isPresent()) {
-            complete(claim, "SKIPPED_SUSPENDED", "The organization is suspended (ADR-021); no positions are taken.",
-                    null, Verdict.NEUTRAL, null, null);
+            complete(claim, GpsPollStatus.SKIPPED_SUSPENDED,
+                    "The organization is suspended (ADR-021); no positions are taken.", null, Verdict.NEUTRAL,
+                    null, null);
             return;
         }
         Timer.Sample sample = Timer.start(meterRegistry);
@@ -145,7 +148,8 @@ public class GpsPollingService {
         GpsProviderConnection connection = found.get();
         GpsProviderClient client = clients.get(connection.provider());
         if (client == null) {
-            complete(claim, "FAILED", "No adapter for " + connection.provider() + ".", null, Verdict.FAILURE, null, null);
+            complete(claim, GpsPollStatus.FAILED, "No adapter for " + connection.provider() + ".", null,
+                    Verdict.FAILURE, null, null);
             return;
         }
         OffsetDateTime started = OffsetDateTime.now(clock);
@@ -155,12 +159,13 @@ public class GpsPollingService {
         try {
             List<Fix> fixes = client.fetchPositions(credentials.account(connection), since);
             GpsRelayResult result = relay.relay(scope, connection, fixes, false);
-            complete(claim, "OK", null, result.recorded(), Verdict.SUCCESS, null, started.minus(CURSOR_OVERLAP));
+            complete(claim, GpsPollStatus.OK, null, result.recorded(), Verdict.SUCCESS, null,
+                    started.minus(CURSOR_OVERLAP));
         } catch (GpsProviderException failure) {
-            String status = switch (failure.kind()) {
-                case AUTH -> "AUTH_FAILED";
-                case RATE_LIMITED -> "RATE_LIMITED";
-                case UNAVAILABLE -> "FAILED";
+            GpsPollStatus status = switch (failure.kind()) {
+                case AUTH -> GpsPollStatus.AUTH_FAILED;
+                case RATE_LIMITED -> GpsPollStatus.RATE_LIMITED;
+                case UNAVAILABLE -> GpsPollStatus.FAILED;
             };
             OffsetDateTime next = null;
             if (failure.kind() == GpsProviderException.Kind.RATE_LIMITED) {
@@ -172,19 +177,19 @@ public class GpsPollingService {
             complete(claim, status, failure.getMessage(), null, Verdict.FAILURE, next, null);
         } catch (IllegalStateException unreadable) {
             // The credential cannot be opened (the deployment key changed): an administrator re-enters it.
-            complete(claim, "AUTH_FAILED", "The stored credential cannot be read; enter it again.", null,
+            complete(claim, GpsPollStatus.AUTH_FAILED, "The stored credential cannot be read; enter it again.", null,
                     Verdict.FAILURE, null, null);
         } catch (com.ebim.tms.shared.api.InvalidRequestException refused) {
-            complete(claim, "FAILED", refused.getMessage(), null, Verdict.FAILURE, null, null);
+            complete(claim, GpsPollStatus.FAILED, refused.getMessage(), null, Verdict.FAILURE, null, null);
         }
     }
 
-    private void complete(Claim claim, String status, String error, Integer positions, Verdict verdict,
+    private void complete(Claim claim, GpsPollStatus status, String error, Integer positions, Verdict verdict,
             OffsetDateTime nextPollAt, OffsetDateTime cursor) {
         OffsetDateTime now = OffsetDateTime.now(clock);
         claims.complete(claim, now, status, error, positions, verdict, properties.polling().failuresToOpen(),
                 now.plus(properties.polling().openFor()), nextPollAt, cursor);
-        Counter.builder(POLLS_METRIC).tag("provider", claim.provider().name()).tag("outcome", status)
+        Counter.builder(POLLS_METRIC).tag("provider", claim.provider().name()).tag("outcome", status.name())
                 .register(meterRegistry).increment();
         if (verdict == Verdict.FAILURE) {
             log.warn("GPS poll of connection {} ({}): {} - {}", claim.connectionId(), claim.provider(), status, error);

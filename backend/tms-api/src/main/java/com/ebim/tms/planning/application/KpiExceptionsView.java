@@ -1,6 +1,8 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
+import org.jspecify.annotations.Nullable;
 
 /**
  * How much went wrong, and how much of it somebody is still sitting on
@@ -17,5 +19,6 @@ import java.math.BigDecimal;
  *                     100, because one shipment can carry several problems. See
  *                     {@code KpiRate.per100}. Null when nothing ran
  */
-public record KpiExceptionsView(long exceptions, long open, long resolved, BigDecimal per100Trips) {
+@DeclaredNullability
+public record KpiExceptionsView(long exceptions, long open, long resolved, @Nullable BigDecimal per100Trips) {
 }

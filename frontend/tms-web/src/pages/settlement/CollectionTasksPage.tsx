@@ -57,7 +57,8 @@ export function CollectionTasksPage() {
   const listQuery = useQuery({
     queryKey: [TASKS_KEY, companyId, status, q, range.from, range.to],
     queryFn: ({ signal }) => fetchCollectionTasks({
-      companyId, status: status || null, q: q || null, from: range.from || null, to: range.to || null, signal,
+      companyId, status: status || undefined, q: q || undefined,
+      from: range.from || undefined, to: range.to || undefined, signal,
     }),
     enabled: companyId !== "",
     placeholderData: keepPreviousData,

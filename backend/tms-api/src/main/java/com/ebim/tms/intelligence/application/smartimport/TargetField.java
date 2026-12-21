@@ -1,6 +1,8 @@
 package com.ebim.tms.intelligence.application.smartimport;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One field of a smart-import target, as the mapping step and the model see it.
@@ -16,12 +18,13 @@ import java.util.List;
  * @param generated     when left unmapped, TMS fills it (a code derived from the file and the row)
  * @param hint          one English sentence for the model about what the field holds
  */
+@DeclaredNullability
 public record TargetField(
         String key,
         FieldKind kind,
         boolean required,
         int maxLength,
-        String unit,
+        @Nullable QuantityUnit unit,
         List<String> allowedValues,
         boolean generated,
         String hint) {
@@ -34,7 +37,7 @@ public record TargetField(
         return new TargetField(key, kind, required, maxLength, null, List.of(), false, hint);
     }
 
-    static TargetField quantity(String key, FieldKind kind, String unit, String hint) {
+    static TargetField quantity(String key, FieldKind kind, @Nullable QuantityUnit unit, String hint) {
         return new TargetField(key, kind, false, 0, unit, List.of(), false, hint);
     }
 

@@ -36,6 +36,7 @@ const VIEW: PublicTrackingView = {
   timeZone: "America/Lima",
   expiresAt: "2026-11-30T15:00:00Z",
   generatedAt: "2026-11-30T14:30:00Z",
+  survey: { available: false, submitted: false, rating: null },
 };
 
 let fetchMock: ReturnType<typeof vi.fn>;

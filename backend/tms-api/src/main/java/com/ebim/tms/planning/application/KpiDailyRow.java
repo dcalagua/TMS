@@ -1,7 +1,9 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One operating day of the range, as a chart column and as a row of the detail table
@@ -33,6 +35,7 @@ import java.time.LocalDate;
  * @param exceptions             problems raised against the day's shipments
  * @param exceptionsOpen         of those, still open
  */
+@DeclaredNullability
 public record KpiDailyRow(
         LocalDate date,
         long trips,
@@ -40,10 +43,10 @@ public record KpiDailyRow(
         long tripsCompleted,
         long departuresMeasured,
         long departuresLate,
-        BigDecimal onTimeDeparturePercent,
+        @Nullable BigDecimal onTimeDeparturePercent,
         long deliveriesRecorded,
         long deliveriesDelivered,
-        BigDecimal deliverySuccessPercent,
+        @Nullable BigDecimal deliverySuccessPercent,
         long exceptions,
         long exceptionsOpen) {
 }

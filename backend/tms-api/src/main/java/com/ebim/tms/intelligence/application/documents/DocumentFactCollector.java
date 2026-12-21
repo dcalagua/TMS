@@ -80,8 +80,8 @@ public class DocumentFactCollector {
         if (context.documentDeliveryId() != null) {
             require(scope, Permission.PLANNING_DOCUMENT_DELIVERY_READ);
             DocumentDeliveryRowView row = deliveries.detail(scope, context.documentDeliveryId()).delivery();
-            facts = facts.withDelivery(new DocumentFacts.Delivery(row.id(), row.tripId(), row.documentType(),
-                    row.documentNumber(), row.dispatchedAt(), row.reportedAt(),
+            facts = facts.withDelivery(new DocumentFacts.Delivery(row.id(), row.tripId(),
+                    row.documentType().name(), row.documentNumber(), row.dispatchedAt(), row.reportedAt(),
                     row.status() == null ? null : row.status().name()));
         }
         if (tripId != null) {
@@ -163,7 +163,7 @@ public class DocumentFactCollector {
 
     private static DocumentFacts.Regime regime(TaxRegimeView view) {
         return new DocumentFacts.Regime(view.country(), view.vatLabel(),
-                view.taxId() == null ? null : view.taxId().rule(),
+                view.taxId() == null ? null : view.taxId().rule().name(),
                 view.documentNumber() == null ? null : view.documentNumber().pattern(),
                 view.documentNumber() == null ? null : view.documentNumber().placeholder(),
                 view.allowedVatRates(), view.breakdownTolerance());
@@ -172,9 +172,10 @@ public class DocumentFactCollector {
     private static DocumentFacts.RegisteredDocument registered(LogisticsDocumentPort.Document document) {
         LogisticsDocumentPort.Fiscal fiscal = document.fiscal() == null ? LogisticsDocumentPort.Fiscal.NONE
                 : document.fiscal();
-        return new DocumentFacts.RegisteredDocument(document.id(), document.documentType(), document.documentNumber(),
-                document.issueDate(), document.issuerTaxId(), fiscal.fiscalCountry(), fiscal.authorizationNumber(),
-                fiscal.transportStartDate(), fiscal.carrierTaxId(), fiscal.vehiclePlate());
+        return new DocumentFacts.RegisteredDocument(document.id(), document.documentType().name(),
+                document.documentNumber(), document.issueDate(), document.issuerTaxId(), fiscal.fiscalCountry(),
+                fiscal.authorizationNumber(), fiscal.transportStartDate(), fiscal.carrierTaxId(),
+                fiscal.vehiclePlate());
     }
 
     private static void require(CompanyScope scope, Permission permission) {

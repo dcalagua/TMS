@@ -1,5 +1,6 @@
 package com.ebim.tms.fleet.application;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import com.ebim.tms.shared.reference.ComplianceEnforcement;
 import com.ebim.tms.shared.reference.ComplianceFinding;
 import com.ebim.tms.shared.reference.FleetDocumentSubject;
@@ -24,6 +25,7 @@ public final class FleetComplianceViews {
      * @param missingMandatory active vehicles and drivers without a document of a mandatory type
      * @param ageing           how the active documents spread over time, in a fixed bucket order
      */
+    @DeclaredNullability
     public record Summary(
             LocalDate today,
             int alertDays,
@@ -36,14 +38,17 @@ public final class FleetComplianceViews {
             List<AgeingBucket> ageing) {
     }
 
-    /**
-     * @param bucket one of EXPIRED_OVER_90, EXPIRED_31_90, EXPIRED_1_30, DUE_0_7, DUE_8_30, DUE_31_90,
-     *               DUE_OVER_90, NO_DATE - stable codes a screen translates
-     */
-    public record AgeingBucket(String bucket, long count) {
+    /** How far a document's expiry is, in display order - stable codes a screen translates. */
+    public enum AgeingRange {
+        EXPIRED_OVER_90, EXPIRED_31_90, EXPIRED_1_30, DUE_0_7, DUE_8_30, DUE_31_90, DUE_OVER_90, NO_DATE
+    }
+
+    @DeclaredNullability
+    public record AgeingBucket(AgeingRange bucket, long count) {
     }
 
     /** An active vehicle or driver without any document of a mandatory type. */
+    @DeclaredNullability
     public record MissingDocument(
             FleetDocumentSubject subjectType,
             UUID subjectId,
@@ -54,6 +59,7 @@ public final class FleetComplianceViews {
     }
 
     /** One vehicle's or one driver's file: every document, active or not, and what is wrong today. */
+    @DeclaredNullability
     public record SubjectCompliance(
             FleetDocumentSubject subjectType,
             UUID subjectId,
@@ -64,9 +70,11 @@ public final class FleetComplianceViews {
     }
 
     /** The company's policy, with the default beside each type so a screen can say what it changed. */
+    @DeclaredNullability
     public record Policy(int alertDays, List<TypePolicy> types) {
     }
 
+    @DeclaredNullability
     public record TypePolicy(
             FleetDocumentType documentType,
             FleetDocumentSubject subjectType,

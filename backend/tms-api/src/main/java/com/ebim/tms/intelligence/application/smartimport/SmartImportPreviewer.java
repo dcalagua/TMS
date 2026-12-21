@@ -1,5 +1,7 @@
 package com.ebim.tms.intelligence.application.smartimport;
 
+import com.ebim.tms.intelligence.application.smartimport.PreviewRow.Duplicate.Kind;
+import com.ebim.tms.intelligence.application.smartimport.PreviewRow.Geocode.Plan;
 import com.ebim.tms.orders.application.imports.OrderImportColumn;
 import com.ebim.tms.orders.application.imports.OrderImportReport;
 import com.ebim.tms.orders.application.imports.OrderImportService;
@@ -91,21 +93,21 @@ public class SmartImportPreviewer {
             ExistingMasters.Entry existing = snapshot.byCode().get(ExistingMasters.upper(code));
             String place = ExistingMasters.nameAddressKey(values.get("name"), values.get("address"));
             if (existing != null) {
-                duplicate = new PreviewRow.Duplicate("CODE", existing.code(), existing.name());
+                duplicate = new PreviewRow.Duplicate(Kind.CODE, existing.code(), existing.name());
                 issues.add(RowIssue.info("code", "EXISTS", existing.code()));
             } else if (values.containsKey("name") && snapshot.bySecondary().containsKey(place)) {
                 ExistingMasters.Entry similar = snapshot.bySecondary().get(place);
-                duplicate = new PreviewRow.Duplicate("NAME_ADDRESS", similar.code(), similar.name());
+                duplicate = new PreviewRow.Duplicate(Kind.NAME_ADDRESS, similar.code(), similar.name());
                 issues.add(RowIssue.warning("name", "POSSIBLE_DUPLICATE", similar.code()));
             }
             Integer earlier = codesInFile.putIfAbsent(ExistingMasters.upper(code), row.rowNumber());
             if (earlier != null) {
-                duplicate = new PreviewRow.Duplicate("IN_FILE", String.valueOf(earlier), null);
+                duplicate = new PreviewRow.Duplicate(Kind.IN_FILE, String.valueOf(earlier), null);
                 issues.add(RowIssue.error("code", "DUPLICATE_IN_FILE", "row " + earlier));
             } else if (values.containsKey("name")) {
                 Integer samePlace = placesInFile.putIfAbsent(place, row.rowNumber());
                 if (samePlace != null && duplicate == null) {
-                    duplicate = new PreviewRow.Duplicate("IN_FILE", String.valueOf(samePlace), null);
+                    duplicate = new PreviewRow.Duplicate(Kind.IN_FILE, String.valueOf(samePlace), null);
                     issues.add(RowIssue.warning("name", "POSSIBLE_DUPLICATE_IN_FILE", "row " + samePlace));
                 }
             }
@@ -120,14 +122,14 @@ public class SmartImportPreviewer {
     private PreviewRow.Geocode geocodePlan(Map<String, String> values, MasterRequests.Context context,
             boolean geocoderOn) {
         if (values.containsKey("latitude") && values.containsKey("longitude")) {
-            return new PreviewRow.Geocode("HAS_COORDINATES", null);
+            return new PreviewRow.Geocode(Plan.HAS_COORDINATES, null);
         }
         GeocodeQuery query = new GeocodeQuery(values.get("address"), values.get("district"), values.get("province"),
                 values.get("department"), MasterRequests.country(values.get("country"), context.defaultCountry()));
         if (!query.isSearchable()) {
-            return new PreviewRow.Geocode("NO_ADDRESS", null);
+            return new PreviewRow.Geocode(Plan.NO_ADDRESS, null);
         }
-        return new PreviewRow.Geocode(geocoderOn ? "WILL_GEOCODE" : "GEOCODER_OFF", query.freeText());
+        return new PreviewRow.Geocode(geocoderOn ? Plan.WILL_GEOCODE : Plan.GEOCODER_OFF, query.freeText());
     }
 
     // --- vehicles --------------------------------------------------------------------------------
@@ -147,7 +149,7 @@ public class SmartImportPreviewer {
             validate(MasterRequests.vehicle(values, row.rowNumber(), context), issues);
 
             String plate = ExistingMasters.plateKey(values.get("licensePlate"));
-            PreviewRow.Duplicate duplicate = identity(snapshot, code, plate, "PLATE", issues, "licensePlate");
+            PreviewRow.Duplicate duplicate = identity(snapshot, code, plate, Kind.PLATE, issues, "licensePlate");
             duplicate = inFile(codesInFile, platesInFile, code, plate, row.rowNumber(), issues, "licensePlate",
                     duplicate);
             values.put("code", code);
@@ -178,7 +180,8 @@ public class SmartImportPreviewer {
             validate(MasterRequests.driver(values, row.rowNumber(), context), issues);
 
             String document = ExistingMasters.documentKey(values.get("documentNumber"));
-            PreviewRow.Duplicate duplicate = identity(snapshot, code, document, "DOCUMENT", issues, "documentNumber");
+            PreviewRow.Duplicate duplicate = identity(snapshot, code, document, Kind.DOCUMENT, issues,
+                    "documentNumber");
             duplicate = inFile(codesInFile, documentsInFile, code, document, row.rowNumber(), issues, "documentNumber",
                     duplicate);
             values.put("code", code);
@@ -243,7 +246,7 @@ public class SmartImportPreviewer {
             }
             PreviewRow.Duplicate duplicate = null;
             if (duplicates.contains(reference)) {
-                duplicate = new PreviewRow.Duplicate("CODE", reference, null);
+                duplicate = new PreviewRow.Duplicate(Kind.CODE, reference, null);
                 rowIssues.add(RowIssue.info("externalReference", "EXISTS", reference));
             }
             preview.add(new PreviewRow(rows.get(index).rowNumber(), PreviewRow.statusOf(rowIssues, duplicate),
@@ -333,11 +336,11 @@ public class SmartImportPreviewer {
     }
 
     private static PreviewRow.Duplicate identity(ExistingMasters.Snapshot snapshot, String code, String secondary,
-            String kind, List<RowIssue> issues, String secondaryField) {
+            Kind kind, List<RowIssue> issues, String secondaryField) {
         ExistingMasters.Entry existing = snapshot.byCode().get(ExistingMasters.upper(code));
         if (existing != null) {
             issues.add(RowIssue.info("code", "EXISTS", existing.code()));
-            return new PreviewRow.Duplicate("CODE", existing.code(), existing.name());
+            return new PreviewRow.Duplicate(Kind.CODE, existing.code(), existing.name());
         }
         ExistingMasters.Entry same = secondary.isEmpty() ? null : snapshot.bySecondary().get(secondary);
         if (same != null) {
@@ -353,13 +356,13 @@ public class SmartImportPreviewer {
         Integer earlier = codes.putIfAbsent(ExistingMasters.upper(code), rowNumber);
         if (earlier != null) {
             issues.add(RowIssue.error("code", "DUPLICATE_IN_FILE", "row " + earlier));
-            return new PreviewRow.Duplicate("IN_FILE", String.valueOf(earlier), null);
+            return new PreviewRow.Duplicate(Kind.IN_FILE, String.valueOf(earlier), null);
         }
         if (!secondary.isEmpty()) {
             Integer same = secondaries.putIfAbsent(secondary, rowNumber);
             if (same != null) {
                 issues.add(RowIssue.error(secondaryField, "DUPLICATE_IN_FILE", "row " + same));
-                return new PreviewRow.Duplicate("IN_FILE", String.valueOf(same), null);
+                return new PreviewRow.Duplicate(Kind.IN_FILE, String.valueOf(same), null);
             }
         }
         return current;

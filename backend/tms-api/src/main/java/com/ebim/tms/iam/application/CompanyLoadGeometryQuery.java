@@ -4,6 +4,7 @@ import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.settings.CompanySettings;
 import com.ebim.tms.shared.settings.CompanySettingsPort;
 import com.ebim.tms.shared.settings.LoadGeometrySettings;
+import java.math.BigDecimal;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,9 +16,6 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class CompanyLoadGeometryQuery {
-
-    static final String COMPANY = "COMPANY";
-    static final String DEPLOYMENT = "DEPLOYMENT";
 
     private final CompanySettingsPort companySettingsPort;
     private final LoadGeometrySettings loadGeometrySettings;
@@ -32,8 +30,12 @@ public class CompanyLoadGeometryQuery {
         CompanySettings own = companySettingsPort.settingsOf(scope.companyId());
         return new CompanyLoadGeometryView(
                 loadGeometrySettings.referenceHeight(own),
-                own.referenceLoadHeightM() != null ? COMPANY : DEPLOYMENT,
+                sourceOf(own.referenceLoadHeightM()),
                 loadGeometrySettings.floorFillFactorOf(scope.companyId()),
-                own.loadFloorFillFactor() != null ? COMPANY : DEPLOYMENT);
+                sourceOf(own.loadFloorFillFactor()));
+    }
+
+    private static CompanyLoadGeometryView.Source sourceOf(BigDecimal own) {
+        return own != null ? CompanyLoadGeometryView.Source.COMPANY : CompanyLoadGeometryView.Source.DEPLOYMENT;
     }
 }

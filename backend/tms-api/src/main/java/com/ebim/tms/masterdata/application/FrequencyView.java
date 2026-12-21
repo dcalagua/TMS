@@ -2,16 +2,19 @@ package com.ebim.tms.masterdata.application;
 
 import com.ebim.tms.masterdata.domain.Frequency;
 import com.ebim.tms.masterdata.domain.FrequencyWeeklyRule;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /** API-facing view of a {@link Frequency}, kept separate from the JPA entity (review chain rule). */
+@DeclaredNullability
 public record FrequencyView(
         UUID id,
         String code,
         String name,
-        String description,
+        @Nullable String description,
         boolean active,
         java.util.List<WeeklyRuleView> weeklyRules,
         OffsetDateTime createdAt,
@@ -23,7 +26,9 @@ public record FrequencyView(
                 frequency.createdAt(), frequency.updatedAt());
     }
 
-    public record WeeklyRuleView(int dayOfWeek, boolean enabled, LocalTime cutoffTime, Integer leadTimeDays) {
+    @DeclaredNullability
+    public record WeeklyRuleView(int dayOfWeek, boolean enabled, @Nullable LocalTime cutoffTime,
+            @Nullable Integer leadTimeDays) {
         static WeeklyRuleView from(FrequencyWeeklyRule rule) {
             return new WeeklyRuleView(rule.dayOfWeek(), rule.enabled(), rule.cutoffTime(), rule.leadTimeDays());
         }

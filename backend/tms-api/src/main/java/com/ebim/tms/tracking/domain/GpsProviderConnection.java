@@ -87,8 +87,9 @@ public class GpsProviderConnection {
     @Column(name = "last_poll_at")
     private OffsetDateTime lastPollAt;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "last_poll_status")
-    private String lastPollStatus;
+    private GpsPollStatus lastPollStatus;
 
     @Column(name = "last_poll_error")
     private String lastPollError;
@@ -244,7 +245,7 @@ public class GpsProviderConnection {
         return lastPollAt;
     }
 
-    public String lastPollStatus() {
+    public GpsPollStatus lastPollStatus() {
         return lastPollStatus;
     }
 

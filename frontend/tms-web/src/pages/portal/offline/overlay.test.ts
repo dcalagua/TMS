@@ -18,7 +18,7 @@ function doc(documentId: string, overrides: Partial<PortalDocument> = {}): Porta
 
 const DETAIL: PortalTripDetail = {
   trip: {
-    tripId: "t-1", shipmentNumber: "SH-1", status: "DISPATCHED", planningDate: "2026-10-12", dispatchedAt: null,
+    tripId: "t-1", shipmentNumber: "SH-1", status: "IN_TRANSIT", planningDate: "2026-10-12", dispatchedAt: null,
     originName: null, vehicleLicensePlate: null, driverName: null, stopCount: 2, documentCount: 4,
     pendingCount: 3, deliveredCount: 0, rejectedCount: 0, notDeliveredCount: 0, returnedCount: 1,
   },

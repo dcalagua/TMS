@@ -11,6 +11,7 @@ import com.ebim.tms.shared.api.IdempotencyConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
 import com.ebim.tms.shared.audit.AuditActorProvider;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.storage.StoredObjectContent;
 import java.time.Clock;
@@ -18,6 +19,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,16 +48,20 @@ public class TripMessageService {
     static final int MAX_UNREAD_TRIPS = 50;
 
     /** One message as either side reads it. {@code mine}: written by the caller. */
-    public record TripMessageView(UUID id, MessageAuthorSide authorSide, String authorName, String body,
-            boolean hasPhoto, OffsetDateTime sentAt, OffsetDateTime readAt, boolean mine) {
+    @DeclaredNullability
+    public record TripMessageView(UUID id, MessageAuthorSide authorSide, @Nullable String authorName,
+            @Nullable String body, boolean hasPhoto, OffsetDateTime sentAt, @Nullable OffsetDateTime readAt,
+            boolean mine) {
     }
 
     /** A trip's chat, oldest first, with how many of the other side's messages the caller has not read. */
+    @DeclaredNullability
     public record TripMessageThreadView(UUID tripId, String shipmentNumber, List<TripMessageView> messages,
             int unreadCount, boolean photosEnabled) {
     }
 
     /** The office's inbox line for one trip. */
+    @DeclaredNullability
     public record UnreadTripView(UUID tripId, String shipmentNumber, int unreadCount, OffsetDateTime lastMessageAt) {
     }
 

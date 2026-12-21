@@ -3,6 +3,7 @@ package com.ebim.tms.planning.application;
 import com.ebim.tms.planning.application.PlanningProposal.ProposedTrip;
 import com.ebim.tms.planning.application.RouteComparisonProblem.BaselineRoute;
 import com.ebim.tms.planning.application.RouteComparisonProblem.Stop;
+import com.ebim.tms.planning.application.RouteComparisonResult.CapacitySource;
 import com.ebim.tms.planning.application.RouteComparisonResult.Route;
 import com.ebim.tms.planning.application.RouteComparisonResult.Side;
 import com.ebim.tms.planning.application.optimization.RouteOptimizationProperties;
@@ -60,10 +61,6 @@ public class RouteComparisonSimulator {
     static final int ROUTED_PLACES_LIMIT = 250;
     static final Duration MAX_SEARCH = Duration.ofSeconds(60);
 
-    public static final String CAPACITY_FROM_FILE = "FILE";
-    public static final String CAPACITY_LARGEST_ROUTE = "LARGEST_ROUTE_LOAD";
-    public static final String CAPACITY_NONE = "NONE";
-
     private final OptimizedVrpPlanningEngine engine;
     private final PlanningTravelResolver travelResolver;
     private final RoutingPort routingPort;
@@ -108,7 +105,7 @@ public class RouteComparisonSimulator {
     record Prepared(UUID depotId, Map<UUID, MasterReference> places, List<PlannableOrder> orders,
             Map<String, PlannableOrder> orderByStop, Map<UUID, Integer> serviceMinutes,
             List<VehicleCapacityReference> vehicles, Map<UUID, BaselineRoute> routeByVehicle,
-            Map<UUID, String> stopKeyByOrder, String capacitySource, List<ProposedTrip> baselineTrips) {
+            Map<UUID, String> stopKeyByOrder, CapacitySource capacitySource, List<ProposedTrip> baselineTrips) {
 
         PlanningInput inputWith(TravelMatrix travel) {
             return new PlanningInput(depotId, LocalDate.now(), orders, vehicles, List.of(), travel, serviceMinutes,
@@ -184,8 +181,9 @@ public class RouteComparisonSimulator {
             largestKg = largestKg.max(kg);
             largestM3 = largestM3.max(m3);
         }
-        String capacitySource = fileCapacities ? CAPACITY_FROM_FILE
-                : largestKg.signum() > 0 || largestM3.signum() > 0 ? CAPACITY_LARGEST_ROUTE : CAPACITY_NONE;
+        CapacitySource capacitySource = fileCapacities ? CapacitySource.FILE
+                : largestKg.signum() > 0 || largestM3.signum() > 0 ? CapacitySource.LARGEST_ROUTE_LOAD
+                        : CapacitySource.NONE;
 
         List<VehicleCapacityReference> vehicles = new ArrayList<>();
         Map<UUID, BaselineRoute> routeByVehicle = new LinkedHashMap<>();
@@ -196,14 +194,14 @@ public class RouteComparisonSimulator {
                 throw new InvalidRequestException("Route " + route.routeId() + " appears twice.");
             }
             BigDecimal kg = switch (capacitySource) {
-                case CAPACITY_FROM_FILE -> route.capacityKg();
-                case CAPACITY_LARGEST_ROUTE -> largestKg.signum() > 0 ? largestKg : null;
-                default -> null;
+                case FILE -> route.capacityKg();
+                case LARGEST_ROUTE_LOAD -> largestKg.signum() > 0 ? largestKg : null;
+                case NONE -> null;
             };
             BigDecimal m3 = switch (capacitySource) {
-                case CAPACITY_FROM_FILE -> route.capacityM3();
-                case CAPACITY_LARGEST_ROUTE -> largestM3.signum() > 0 ? largestM3 : null;
-                default -> null;
+                case FILE -> route.capacityM3();
+                case LARGEST_ROUTE_LOAD -> largestM3.signum() > 0 ? largestM3 : null;
+                case NONE -> null;
             };
             String label = route.vehicleLabel() == null ? route.routeId() : route.vehicleLabel();
             vehicles.add(new VehicleCapacityReference(vehicleId, label, label, null, null, null, null, kg, m3, null,

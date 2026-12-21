@@ -211,7 +211,7 @@ export function InvoiceFormDrawer({ companyId, onClose, onSaved }: InvoiceFormDr
     queryFn: ({ signal }) => fetchInvoices(companyId, { carrierId, size: 100 }, signal),
   });
   const referenceable = (referencedQuery.data?.content ?? [])
-    .filter((invoice) => (invoice.documentKind ?? "INVOICE") === "INVOICE" && invoice.status !== "REJECTED");
+    .filter((invoice) => invoice.documentKind === "INVOICE" && invoice.status !== "REJECTED");
 
   const total = Number(totalAmount);
   const withholdingPreview = regime && totalAmount?.trim() !== "" && Number.isFinite(total)
@@ -375,7 +375,7 @@ export function InvoiceFormDrawer({ companyId, onClose, onSaved }: InvoiceFormDr
           <AiDocumentReader
             companyId={companyId}
             documentType="INVOICE"
-            context={{ carrierId: carrierId || null }}
+            context={{ carrierId: carrierId || undefined }}
             onApply={applyAiReading}
           />
           <Typography variant="caption" color="text.secondary">

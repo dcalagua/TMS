@@ -231,14 +231,11 @@ export function InvoiceWorkspaceDrawer({
           )}
 
           {/* --- el pago (fase 65): lo que el ERP informó. Se gestiona en Cuentas por pagar. --- */}
-          {(invoice.dueDate || (invoice.paidAmount ?? 0) > 0 || PAYMENT_STATUSES.includes(invoice.status)) && (
+          {(invoice.dueDate || invoice.paidAmount > 0 || PAYMENT_STATUSES.includes(invoice.status)) && (
             <DetailSection title={t("Pago")}>
               <KeyFacts columns={3} items={[
                 { label: t("Vencimiento"), value: invoice.dueDate ? fmtDate(invoice.dueDate) : null },
-                {
-                  label: t("Pagado"),
-                  value: invoice.paidAmount === undefined ? null : amount(invoice.paidAmount, invoice.currency),
-                },
+                { label: t("Pagado"), value: amount(invoice.paidAmount, invoice.currency) },
                 {
                   label: t("Estado de pago"),
                   value: PAYMENT_STATUSES.includes(invoice.status)
@@ -251,7 +248,7 @@ export function InvoiceWorkspaceDrawer({
           )}
 
           {/* --- lo fiscal (ADR-027): comprobante, desglose, retenciones y notas, en el vocabulario del régimen --- */}
-          {invoice.fiscal && (() => {
+          {(() => {
             const fiscal = invoice.fiscal;
             const vat = fiscal.vatLabel ?? t("Impuesto");
             const kindLabel = enumLabel("documentKind", fiscal.documentKind);

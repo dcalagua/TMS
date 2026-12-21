@@ -1,12 +1,8 @@
 import { apiDownload, apiRequest, apiUpload, type DownloadedFile } from './httpClient'
-import type {
-  DocumentDeliveryReason, DocumentDeliveryStatus, DocumentEvidenceType,
-} from './documentDeliveriesApi'
-import type { DocumentKind, ReportedWithholding, WithholdingView } from './settlementApi'
-import type {
-  DeliveryResult, StopExecutionStatus, TransportEventSource, TripExceptionType,
-} from './planningApi'
+import type { DocumentDeliveryReason, DocumentDeliveryStatus } from './documentDeliveriesApi'
+import type { DeliveryResult, StopExecutionStatus, TripExceptionType } from './planningApi'
 import type { CashPaymentMethod } from './cashOnDeliveryApi'
+import type { Schemas } from './schemas'
 
 //
 // El portal de transportistas (ADR-018 §6). Lo usa un usuario con membresía de transportista y
@@ -21,195 +17,98 @@ export const IDEMPOTENCY_KEY_HEADER = 'Idempotency-Key'
 export const MAX_REPORT_PHOTOS = 5
 
 /**
+ * Un viaje guardado en el teléfono (ADR-019) pudo escribirlo una versión anterior del portal: sin los campos `K`, que
+ * el servidor siempre manda. Por eso aquí son opcionales, y el compilador exige leerlos con `?.` o `??`. Solo se
+ * nombra el campo; su forma sale del contrato.
+ */
+type AbsentInOldCopies<T, K extends keyof T> = Omit<T, K> & Partial<Pick<T, K>>
+
+/**
  * ADR-044: en qué sección del portal va el viaje. `UPCOMING` = confirmado o listo, aún sin salir
  * (solo lectura salvo la carga, el chat y «Iniciar viaje»); `ON_ROAD` = en ruta; `FINISHED` = cerrado.
  */
-export type PortalTripPhase = 'UPCOMING' | 'ON_ROAD' | 'FINISHED'
+export type PortalTripPhase = Schemas['PortalTripSummaryView']['phase']
 
-export interface PortalTripSummary {
-  tripId: string
-  shipmentNumber: string
-  status: string
-  /** ADR-044. Ausente en una copia guardada por una versión anterior: se deduce de `status`. */
-  phase?: PortalTripPhase
-  planningDate: string
-  /** ADR-044: la salida planificada, para ordenar los próximos. */
-  plannedDepartureAt?: string | null
-  /** El despacho del almacén, si no la salida real del viaje; null mientras no salió. */
-  dispatchedAt: string | null
-  originName: string | null
-  vehicleLicensePlate: string | null
-  driverName: string | null
-  stopCount: number
-  documentCount: number
-  pendingCount: number
-  deliveredCount: number
-  rejectedCount: number
-  notDeliveredCount: number
-  returnedCount: number
-  /**
-   * Los pedidos del viaje y cuántos ya tienen su entrega registrada en él, con cualquier resultado.
-   * Opcionales: una lista guardada sin señal por una versión anterior del portal no los trae.
-   */
-  orderCount?: number
-  recordedOrderCount?: number
-  /**
-   * Solo con el viaje en ruta (ADR-033): si la torre ya ve el camión sin ayuda del conductor. `gpsReporting`
-   * es «el GPS del camión mandó posición en los últimos 30 min»; el portal no ve las cuentas de GPS del
-   * embarcador (V85), así que dice si un GPS está reportando, no si hay uno instalado.
-   */
-  locationFeed?: PortalLocationFeed | null
-}
+/**
+ * The backend's `PortalTripSummaryView` record, generated from its contract.
+ *
+ * - `phase` (ADR-044): en una copia anterior falta y se deduce de `status` (`portalTripPhase`).
+ * - `dispatchedAt`: el despacho del almacén, si no la salida real del viaje; null mientras no salió.
+ * - `orderCount` y `recordedOrderCount`: los pedidos del viaje y cuántos ya tienen su entrega registrada en él, con
+ *   cualquier resultado.
+ * - `locationFeed`: solo con el viaje en ruta (ADR-033).
+ */
+export type PortalTripSummary = AbsentInOldCopies<Schemas['PortalTripSummaryView'],
+  'phase' | 'plannedDepartureAt' | 'orderCount' | 'recordedOrderCount' | 'locationFeed'>
 
-export interface PortalLocationFeed {
-  gpsReporting: boolean
-  lastPositionAt: string | null
-  /** `DEVICE`: este teléfono o la app del conductor. `GPS`: el equipo del camión. */
-  lastPositionSource: 'DEVICE' | 'GPS' | null
-}
+/**
+ * Si la torre ya ve el camión sin ayuda del conductor (ADR-033). `gpsReporting` es «el GPS del camión mandó posición en
+ * los últimos 30 min»; el portal no ve las cuentas de GPS del embarcador (V85), así que dice si un GPS está reportando,
+ * no si hay uno instalado. En `lastPositionSource`, `DEVICE` es este teléfono o la app del conductor.
+ */
+export type PortalLocationFeed = Schemas['PortalTripSummaryViewLocationFeed']
 
-export interface EvidenceRef {
-  id: string
-  evidenceType: DocumentEvidenceType
-  contentType: string
-  uploadedAt: string
-}
+/** The backend's `DocumentEvidenceRefView`: una foto o firma, sin sus bytes. */
+export type EvidenceRef = Schemas['DocumentEvidenceRefView']
 
-export interface PortalDocument {
-  /** The tracking row (`document_delivery.id`). */
-  id: string
-  /** The logistics document (ADR-015). The report endpoint addresses the document by this id. */
-  documentId: string
-  documentType: string
-  documentNumber: string
-  orderNumbers: string[]
-  customerName: string | null
-  status: DocumentDeliveryStatus
-  reasonCode: DocumentDeliveryReason | null
-  remark: string | null
-  reportedAt: string | null
-  recordedAt: string | null
-  returnedAt: string | null
-  /** False once the office confirmed the return: the report is then final. */
-  editable: boolean
-  evidence: EvidenceRef[]
-  /**
-   * ADR-028: the authority's identity of the document (an Ecuadorian guide's clave de acceso), or
-   * null when the ERP sent none. Optional: a trip cached offline before V69 has no such field.
-   */
-  fiscal?: PortalDocumentFiscal | null
-}
+/**
+ * The backend's `PortalDocumentView` record. `id` is the tracking row (`document_delivery.id`); the report endpoint
+ * addresses the document by `documentId`, the logistics document (ADR-015). `editable` is false once the office
+ * confirmed the return: the report is then final.
+ */
+export type PortalDocument = AbsentInOldCopies<Schemas['PortalDocumentView'], 'fiscal'>
 
-/** Mirrors `LogisticsDocumentPort.FiscalIdentity`. */
-export interface PortalDocumentFiscal {
-  fiscalCountry: string | null
-  fiscalDocumentCode: string | null
-  authorizationNumber: string | null
-}
+/**
+ * ADR-028: the authority's identity of the document (an Ecuadorian guide's clave de acceso). The document carries null
+ * when the ERP sent none.
+ */
+export type PortalDocumentFiscal = Schemas['LogisticsDocumentPortFiscalIdentity']
 
-export interface PortalStop {
-  /** `null` for the trailing group of documents whose order matched no stop. */
-  stopId: string | null
-  sequence: number | null
-  destinationName: string | null
-  address: string | null
-  /**
-   * V75: who receives at the destination, their phone and what the driver must know there, as the
-   * office set them on the location. Absent on a trip cached by an older version of the portal.
-   */
-  contactName?: string | null
-  contactPhone?: string | null
-  deliveryInstructions?: string | null
-  /** WGS84 of the stop's destination (ADR-019 §2, additive): opens navigation. Absent on older servers. */
-  latitude?: number | null
-  longitude?: number | null
-  documents: PortalDocument[]
-  /**
-   * V70: where the vehicle is in this stop, and the moves the server allows next (empty unless the
-   * trip is on the road). Absent on a trip cached by an older version of the portal; null on the
-   * trailing group without a stop.
-   */
-  executionStatus?: StopExecutionStatus | null
-  allowedExecutionTransitions?: StopExecutionStatus[] | null
-  actualArrivalAt?: string | null
-  serviceStartedAt?: string | null
-  actualDepartureAt?: string | null
-  /** V70: the orders delivered here, each with what was recorded for it. */
-  orders?: PortalStopOrder[]
-  /** V98: debts to collect at this stop without a delivery. Absent on an older server or cached trip. */
-  collectionTasks?: PortalCollectionTask[]
-}
+/**
+ * The backend's `PortalStopView` record.
+ *
+ * - `stopId` is null for the trailing group of documents whose order matched no stop, and with it the sequence and
+ *   everything about the execution.
+ * - V70: `executionStatus` is where the vehicle is in this stop, and `allowedExecutionTransitions` the moves the server
+ *   allows next (empty unless the trip is on the road); `orders` are the ones delivered here.
+ * - V75: the contact, the phone and what the driver must know there, as the office set them on the location.
+ * - V98: `collectionTasks` are debts to collect at this stop without a delivery.
+ */
+export type PortalStop = AbsentInOldCopies<
+  Omit<Schemas['PortalStopView'], 'documents' | 'orders'> & { documents: PortalDocument[]; orders: PortalStopOrder[] },
+  'contactName' | 'contactPhone' | 'deliveryInstructions' | 'latitude' | 'longitude' | 'executionStatus'
+  | 'allowedExecutionTransitions' | 'actualArrivalAt' | 'serviceStartedAt' | 'actualDepartureAt' | 'orders'
+  | 'collectionTasks'>
 
-/** An order delivered at a portal stop (V70). The assigned amounts bound a partial delivery. */
-export interface PortalStopOrder {
-  orderId: string
-  orderNumber: string
-  customerName: string | null
-  assignedWeightKg: number | null
-  assignedVolumeM3: number | null
-  assignedPallets: number | null
-  /** Null while nothing was recorded for this order at this stop. */
-  delivery: PortalDelivery | null
-  /**
-   * V75: the order's products, so a partial delivery can say which came back. Empty when only part
-   * of the order travels on this trip (its refusal is in kilos); absent on an older cached trip.
-   */
-  lines?: PortalOrderLine[]
-  /**
-   * V93 (ADR-041): lo que el pedido pide cobrar en la puerta y lo ya registrado. `null` (o ausente en
-   * un viaje guardado antes) cuando no hay nada que cobrar.
-   */
-  cashOnDelivery?: PortalCashOnDelivery | null
-}
+/**
+ * An order delivered at a portal stop (V70), the backend's `PortalStopOrderView`. The assigned amounts bound a partial
+ * delivery; `delivery` is null while nothing was recorded for this order at this stop. `lines` (V75) are its products,
+ * so a partial delivery can say which came back: empty when only part of the order travels on this trip (its refusal is
+ * in kilos). `cashOnDelivery` (V93, ADR-041) es lo que el pedido pide cobrar en la puerta: null si nada.
+ */
+export type PortalStopOrder = AbsentInOldCopies<
+  Omit<Schemas['PortalStopOrderView'], 'delivery' | 'cashOnDelivery'> & {
+    delivery: PortalDelivery | null
+    cashOnDelivery: PortalCashOnDelivery | null
+  },
+  'lines' | 'cashOnDelivery'>
 
-/** Cobro contra entrega de un pedido, como lo ve el conductor (V93). */
-export interface PortalCashOnDelivery {
-  currency: string
-  amount: number
-  acceptedMethods: CashPaymentMethod[]
-  /** Dinero cobrado: todo menos crédito, neto de correcciones, en cualquier viaje. */
-  paid: number
-  onCredit: number
-  /** Lo que falta cobrar, nunca negativo. */
-  remaining: number
-  collections: PortalCollection[]
-  /**
-   * V98: la empresa deja cobrar aunque la entrega haya fallado (el cliente paga y rechaza la
-   * mercadería). Ausente en un servidor anterior o en una copia guardada antes: no se permite.
-   */
-  collectOnFailedDelivery?: boolean
-}
+/**
+ * Cobro contra entrega de un pedido, como lo ve el conductor (V93). `paid` es dinero cobrado: todo menos crédito, neto
+ * de correcciones, en cualquier viaje; `remaining`, lo que falta cobrar, nunca negativo. `collectOnFailedDelivery`
+ * (V98): la empresa deja cobrar aunque la entrega haya fallado; si falta, no se permite.
+ */
+export type PortalCashOnDelivery = AbsentInOldCopies<Schemas['PortalStopOrderViewPortalCashOnDeliveryView'],
+  'collectOnFailedDelivery'>
 
 /**
  * V98 (ADR-046): una deuda que se cobra en esta parada sin entrega —una factura anterior—. Solo llegan
  * las de las paradas del viaje, y ninguna si la empresa tiene apagadas las tareas de cobro.
  */
-export interface PortalCollectionTask {
-  taskId: string
-  customerName: string
-  documentType: 'INVOICE' | 'RECEIPT' | 'DEBIT_NOTE' | 'OTHER' | string
-  documentNumber: string
-  currency: string
-  amount: number
-  acceptedMethods: CashPaymentMethod[]
-  dueDate: string | null
-  notes: string | null
-  collected: number
-  remaining: number
-  status: 'OPEN' | 'PARTIAL' | 'COLLECTED' | 'CANCELLED' | string
-  collections: PortalCollection[]
-}
+export type PortalCollectionTask = Schemas['PortalStopOrderViewPortalCollectionTaskView']
 
-export interface PortalCollection {
-  id: string
-  kind: 'COLLECTION' | 'ADJUSTMENT'
-  method: CashPaymentMethod
-  amount: number
-  reference: string | null
-  collectedAt: string
-  hasVoucher: boolean
-  source: string
-}
+/** Un pago registrado, o su corrección con signo. */
+export type PortalCollection = Schemas['PortalStopOrderViewPortalCollectionView']
 
 /** Un cobro en la puerta (V93): con la entrega, o solo (`COLLECT`). */
 export interface PortalCollectionInput {
@@ -225,94 +124,42 @@ export interface PortalCollectionInput {
 }
 
 /** One product of an order (V75): how many were ordered, in what unit, and what one weighs. */
-export interface PortalOrderLine {
-  orderLineId: string
-  lineNumber: number
-  materialCode: string
-  materialDescription: string | null
-  quantity: number
-  uom: string
-  unitWeightKg: number | null
-}
+export type PortalOrderLine = Schemas['PortalStopOrderViewPortalOrderLineView']
 
 /** One product the customer refused (V75), in the line's own unit. */
-export interface PortalRefusedLine {
-  orderLineId: string
-  lineNumber: number | null
-  materialCode: string | null
-  quantity: number
-  uom: string
-  notes: string | null
-}
+export type PortalRefusedLine = Schemas['PortalDeliveryViewRefusedLineView']
 
-/** The delivery the carrier (or the office, correcting it) recorded - `source` says who. */
-export interface PortalDelivery {
-  id: string
-  result: DeliveryResult
-  deliveredAt: string | null
-  receiverName: string | null
-  receiverDocument: string | null
-  notes: string | null
-  source: TransportEventSource
-  recordedAt: string | null
-  evidenceCount: number
-  refusedWeightKg: number | null
-  refusedVolumeM3: number | null
-  refusedPallets: number | null
-  /** V75: the products that came back. Absent on an older cached trip. */
-  refusedLines?: PortalRefusedLine[]
-}
+/**
+ * The delivery the carrier (or the office, correcting it) recorded - `source` says who. `refusedLines` (V75) are the
+ * products that came back.
+ */
+export type PortalDelivery = AbsentInOldCopies<Schemas['PortalDeliveryView'], 'refusedLines'>
 
-/** A problem on the trip (V70), reported by the carrier or by the office. */
-export interface PortalIncident {
-  id: string
-  tripStopId: string | null
-  stopSequence: number | null
-  exceptionType: TripExceptionType
-  status: 'OPEN' | 'RESOLVED'
-  reportedAt: string
-  notes: string | null
-  resolvedAt: string | null
-  /** V88: videos attached from the portal. Absent on an older cached trip. */
-  videoCount?: number
-}
+/** A problem on the trip (V70), reported by the carrier or by the office. V88: `videoCount`, attached from the portal. */
+export type PortalIncident = AbsentInOldCopies<Schemas['PortalIncidentView'], 'videoCount'>
 
-export interface PortalTripDetail {
-  trip: PortalTripSummary
-  /**
-   * False when the deployment has no evidence store: `DELIVERED` (photo mandatory) cannot be
-   * reported for a document, and a delivery result is recorded without photo or signature (V70).
-   */
-  evidenceEnabled: boolean
-  stops: PortalStop[]
-  /** V70. Absent on a trip cached by an older version of the portal. */
-  incidents?: PortalIncident[]
-  /**
-   * ADR-037: the office changed the stop order after departure (re-optimised on the road, or added an
-   * urgent stop). `stops` already come in the new order; this is what the banner says. Null otherwise.
-   */
-  routeChange?: PortalRouteChange | null
-  /**
-   * ADR-044: si el conductor puede iniciar el viaje desde aquí y, si no, por qué. Solo mientras el
-   * viaje es «Próximo»; null (o ausente) en ruta o finalizado.
-   */
-  start?: PortalTripStart | null
-}
+/**
+ * The backend's `PortalTripDetailView` record.
+ *
+ * - `evidenceEnabled` is false when the deployment has no evidence store: `DELIVERED` (photo mandatory) cannot be
+ *   reported for a document, and a delivery result is recorded without photo or signature (V70).
+ * - `routeChange` (ADR-037): the office changed the stop order after departure (re-optimised on the road, or added an
+ *   urgent stop). `stops` already come in the new order; this is what the banner says. Null otherwise.
+ * - `start` (ADR-044): si el conductor puede iniciar el viaje desde aquí y, si no, por qué. Solo mientras el viaje es
+ *   «Próximo»; null en ruta o finalizado.
+ */
+export type PortalTripDetail = AbsentInOldCopies<
+  Omit<Schemas['PortalTripDetailView'], 'trip' | 'stops' | 'incidents'> & {
+    trip: PortalTripSummary
+    stops: PortalStop[]
+    incidents: PortalIncident[]
+  },
+  'incidents' | 'routeChange' | 'start'>
 
 /** Por qué «Iniciar viaje» está deshabilitado (ADR-044). */
-export type PortalTripStartBlocker =
-  | 'EXTERNAL_CONFIRMATION_REQUIRED'
-  | 'DRIVER_START_DISABLED'
-  | 'LOAD_CHECK_REQUIRED'
-  | 'NO_VEHICLE'
-  | 'NO_DRIVER'
+export type PortalTripStartBlocker = PortalTripStart['blockers'][number]
 
-export interface PortalTripStart {
-  allowed: boolean
-  blockers: PortalTripStartBlocker[]
-  dispatchMode: 'MANUAL' | 'HYBRID' | 'EXTERNAL_REQUIRED'
-  loadCheckMode: 'OFF' | 'OPTIONAL' | 'REQUIRED'
-}
+export type PortalTripStart = Schemas['PortalTripDetailViewTripStart']
 
 /** La sección de un viaje, también para una copia antigua sin `phase`. */
 export function portalTripPhase(trip: Pick<PortalTripSummary, 'phase' | 'status'>): PortalTripPhase {
@@ -322,14 +169,11 @@ export function portalTripPhase(trip: Pick<PortalTripSummary, 'phase' | 'status'
   return 'UPCOMING'
 }
 
-/** Mirrors `PortalTripDetailView.RouteChange`. */
-export interface PortalRouteChange {
-  changedAt: string
-  /** ADR-045: DRIVER cuando el orden lo eligió el conductor (libre o aprobado por la oficina). */
-  source: 'OPTIMIZED' | 'MANUAL' | 'DRIVER'
-  baselineKm: number | null
-  resultKm: number | null
-}
+/**
+ * The backend's `PortalTripDetailView.RouteChange`. ADR-045: `source` es DRIVER cuando el orden lo eligió el conductor
+ * (libre o aprobado por la oficina).
+ */
+export type PortalRouteChange = Schemas['PortalTripDetailViewRouteChange']
 
 /** The stop moves a carrier makes from the portal (V70). Skipping a stop is the office's decision. */
 export type PortalStopTransition = 'arrive' | 'service' | 'complete' | 'fail'
@@ -571,7 +415,8 @@ export function sendPortalExecution(
           ...(action.transition === 'arrive' && action.latitude != null && action.longitude != null
             ? { latitude: action.latitude, longitude: action.longitude }
             : {}),
-        },
+        } satisfies Schemas['PortalArrivalRequest']
+          | Schemas['TripStopExecutionRequest'] | Schemas['TripStopFailureRequest'],
       })
     case 'DELIVERY':
       return apiUpload<PortalTripDetail>(
@@ -599,7 +444,7 @@ export function sendPortalExecution(
             ? { latitude: action.latitude, longitude: action.longitude }
             : {}),
           ...(action.odometerKm != null ? { odometerKm: action.odometerKm } : {}),
-        },
+        } satisfies Schemas['PortalTripStartRequest'],
       })
     case 'INCIDENT':
       if (action.video) {
@@ -620,7 +465,7 @@ export function sendPortalExecution(
           exceptionType: action.exceptionType,
           occurredAt: action.occurredAt,
           notes: action.notes ?? null,
-        },
+        } satisfies Schemas['TripExceptionRequest'],
       })
   }
 }
@@ -640,53 +485,24 @@ export function downloadPortalEvidence(
 // teléfono: una factura no se reporta desde la calle, así que sin señal la pantalla sólo lo dice.
 
 /** El estado que ve el transportista, no el `InvoiceStatus` de la oficina. */
-export const PORTAL_INVOICE_STATUSES = [
-  'IN_REVIEW', 'APPROVED', 'SCHEDULED', 'PARTIALLY_PAID', 'PAID', 'ON_HOLD', 'REJECTED',
-] as const
-export type PortalInvoiceStatus = (typeof PORTAL_INVOICE_STATUSES)[number]
+export type PortalInvoiceStatus = PortalInvoiceSummary['status']
 
-export interface PortalInvoiceSummary {
-  id: string
-  invoiceNumber: string
-  documentKind: DocumentKind
-  /** El código del país (01, 04…); null en el régimen genérico. */
-  fiscalDocumentCode: string | null
-  invoiceDate: string
-  currency: string
-  totalAmount: number
-  status: PortalInvoiceStatus
-  dueDate: string | null
-  paidAmount: number
-  /** Null mientras la factura no está aprobada: aún no hay un saldo que pagar. */
-  openBalance: number | null
-  /** Lo que el cargador retiene o deposita aparte; null = ninguna retención. */
-  withholdingTotalAmount: number | null
-}
+/**
+ * The backend's `PortalInvoiceViews.Summary`. `fiscalDocumentCode` es el código del país (01, 04…), null en el régimen
+ * genérico; `openBalance` es null mientras la factura no está aprobada: aún no hay un saldo que pagar;
+ * `withholdingTotalAmount`, lo que el cargador retiene o deposita aparte, null si no hay ninguna retención.
+ */
+export type PortalInvoiceSummary = Schemas['PortalInvoiceViewsSummary']
 
-export interface PortalInvoiceLine {
-  lineNumber: number
-  description: string | null
-  lineAmount: number
-  chargeCode: string
-}
+export type PortalInvoiceLine = Schemas['PortalInvoiceViewsLine']
 
-export interface PortalInvoicePayment {
-  paymentReference: string
-  paidOn: string
-  amount: number
-  withholdings: ReportedWithholding[]
-}
+export type PortalInvoicePayment = Schemas['PortalInvoiceViewsPayment']
 
-export interface PortalInvoiceDetail extends PortalInvoiceSummary {
-  /** El nombre del impuesto del régimen con que se recibió (IGV, IVA…). */
-  vatLabel: string | null
-  withholdings: WithholdingView[]
-  netAmount: number | null
-  payableAmount: number | null
-  rejectionReason: string | null
-  lines: PortalInvoiceLine[]
-  payments: PortalInvoicePayment[]
-}
+/**
+ * The backend's `PortalInvoiceViews.Detail`. `vatLabel` es el nombre del impuesto del régimen con que se recibió (IGV,
+ * IVA…); aquí `withholdingTotalAmount` es cero, no null, si no hay ninguna retención.
+ */
+export type PortalInvoiceDetail = Schemas['PortalInvoiceViewsDetail']
 
 /** `portal.invoice:read`. */
 export function fetchPortalInvoices(companyId: string, signal?: AbortSignal): Promise<PortalInvoiceSummary[]> {
@@ -700,23 +516,14 @@ export function fetchPortalInvoice(companyId: string, invoiceId: string, signal?
 
 // --- ubicación compartida (ADR-033) ----------------------------------------------------------
 
-/** Una ubicación del teléfono, tal como la midió `watchPosition`. */
-export interface PortalPositionInput {
-  /** ISO-8601: cuándo la midió el teléfono, no cuándo se envía. */
-  recordedAt: string
-  latitude: number
-  longitude: number
-  accuracyM?: number | null
-  speedKph?: number | null
-  headingDegrees?: number | null
-}
+/**
+ * Una ubicación del teléfono, tal como la midió `watchPosition`: el `PortalPositionRequest.Point` del backend,
+ * generado desde su contrato. `recordedAt` (ISO-8601) es cuándo la midió el teléfono, no cuándo se envía.
+ */
+export type PortalPositionInput = Schemas['PortalPositionRequestPoint']
 
-/** Mirrors `PortalPositionResult`: guardadas, omitidas (repetidas, muy seguidas o imprecisas) y rechazadas. */
-export interface PortalPositionResult {
-  recorded: number
-  skipped: number
-  refused: number
-}
+/** The backend's `PortalPositionResult`: guardadas, omitidas (repetidas, muy seguidas o imprecisas) y rechazadas. */
+export type PortalPositionResult = Schemas['PortalPositionResult']
 
 /**
  * `portal.stop:execute`. Solo con el viaje en ruta (409 si no). El mismo endpoint que usa la app
@@ -732,7 +539,7 @@ export function reportPortalPositions(
     method: 'POST',
     companyId,
     headers: { [IDEMPOTENCY_KEY_HEADER]: idempotencyKey },
-    body: { source: 'PORTAL_WEB', positions },
+    body: { source: 'PORTAL_WEB', positions } satisfies Schemas['PortalPositionRequest'],
   })
 }
 
@@ -741,77 +548,22 @@ export function reportPortalPositions(
 // Lo que el conductor (o el transportista, para todos sus conductores) cobró en un día, lo que tiene
 // que rendir y si ya lo contó la oficina. Solo lectura: TMS registra, no mueve dinero (D-01).
 
-export interface PortalCashMethods {
-  cash: number
-  transfer: number
-  yapePlin: number
-  check: number
-  credit: number
-}
+export type PortalCashMethods = Schemas['PortalCashSummaryViewByMethod']
 
-export interface PortalCashTotal {
-  currency: string
-  byMethod: PortalCashMethods
-  paid: number
-  credit: number
-  toHandIn: number
-  handedIn: number
-  pendingHandIn: number
-  stillToCollect: number
-}
+export type PortalCashTotal = Schemas['PortalCashSummaryViewCurrencyTotal']
 
-export type PortalCashHandoverStatus = 'NOT_COUNTED' | 'PENDING' | 'CONFIRMED'
+export type PortalCashHandoverStatus = Schemas['PortalCashSummaryViewHandover']['status']
 
-export interface PortalCashTripCurrency {
-  currency: string
-  byMethod: PortalCashMethods
-  paid: number
-  credit: number
-  toHandIn: number
-  stillToCollect: number
-  handover: {
-    status: PortalCashHandoverStatus | string
-    expectedAmount: number
-    handedAmount: number
-    outstanding: number
-  } | null
-}
+export type PortalCashTripCurrency = Schemas['PortalCashSummaryViewTripCurrency']
 
-export interface PortalCashItem {
-  kind: 'ORDER' | 'TASK'
-  id: string
-  label: string
-  customerName: string | null
-  currency: string
-  amount: number
-  collectedHere: number
-  remaining: number
-  deliveryResult: DeliveryResult | null
-  collections: { method: CashPaymentMethod; amount: number; reference: string | null; collectedAt: string }[]
-}
+/** Un pedido con cobro (`ORDER`) o una tarea de cobro (`TASK`). */
+export type PortalCashItem = Schemas['PortalCashSummaryViewItem']
 
-export interface PortalCashStop {
-  stopId: string
-  sequence: number | null
-  destinationName: string | null
-  items: PortalCashItem[]
-}
+export type PortalCashStop = Schemas['PortalCashSummaryViewStopCash']
 
-export interface PortalCashTrip {
-  tripId: string
-  shipmentNumber: string
-  tripStatus: string
-  driverName: string | null
-  currencies: PortalCashTripCurrency[]
-  stops: PortalCashStop[]
-}
+export type PortalCashTrip = Schemas['PortalCashSummaryViewTripCash']
 
-export interface PortalCashSummary {
-  date: string
-  scope: 'DRIVER' | 'CARRIER'
-  totals: PortalCashTotal[]
-  trips: PortalCashTrip[]
-}
+export type PortalCashSummary = Schemas['PortalCashSummaryView']
 
 /** «Mi caja» de un día (por defecto, hoy en el servidor). */
 export function fetchPortalCashSummary(companyId: string, date: string | null,

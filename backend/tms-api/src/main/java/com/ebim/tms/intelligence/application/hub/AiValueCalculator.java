@@ -7,6 +7,7 @@ import com.ebim.tms.intelligence.application.hub.AiValueViews.OmittedMetric;
 import com.ebim.tms.intelligence.application.hub.AiValueViews.TrendPoint;
 import com.ebim.tms.intelligence.application.hub.AiValueViews.ValueMetric;
 import com.ebim.tms.intelligence.application.hub.AiValueViews.ValueReportView;
+import com.ebim.tms.intelligence.application.hub.AiValueViews.ValueUnit;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.DayOfWeek;
@@ -157,7 +158,7 @@ public final class AiValueCalculator {
             kmInputs.put("trips", trips);
             kmInputs.put("baselineKm", km(baseline));
             kmInputs.put("resultKm", km(result));
-            metrics.add(new ValueMetric("KM_SAVED", true, null, km(saved), "KM", null, null, false, kmInputs));
+            metrics.add(new ValueMetric("KM_SAVED", true, null, km(saved), ValueUnit.KM, null, null, false, kmInputs));
 
             Map<String, Object> moneyInputs = new LinkedHashMap<>();
             moneyInputs.put("kmSaved", km(saved));
@@ -165,12 +166,12 @@ public final class AiValueCalculator {
             moneyInputs.put("costPerKmSource", costPerKm.source().name());
             moneyInputs.put("profiles", costPerKm.profiles());
             if (costPerKm.value() == null) {
-                metrics.add(new ValueMetric("OPTIMIZATION_SAVINGS", false, "NO_COST_PER_KM", null, "MONEY", null,
-                        currency, false, moneyInputs));
+                metrics.add(new ValueMetric("OPTIMIZATION_SAVINGS", false, "NO_COST_PER_KM", null, ValueUnit.MONEY,
+                        null, currency, false, moneyInputs));
             } else {
                 BigDecimal money = money(saved.multiply(costPerKm.value()));
                 totalMoney = totalMoney.add(money);
-                metrics.add(new ValueMetric("OPTIMIZATION_SAVINGS", true, null, money, "MONEY", money, currency,
+                metrics.add(new ValueMetric("OPTIMIZATION_SAVINGS", true, null, money, ValueUnit.MONEY, money, currency,
                         costPerKm.source() == CostPerKmSource.SETTING, moneyInputs));
             }
 
@@ -181,10 +182,10 @@ public final class AiValueCalculator {
             co2Inputs.put("fallbackFactor", fallback);
             boolean co2Known = kmWithFactor.signum() > 0 || kmWithFallback.signum() > 0;
             if (!co2Known && saved.signum() > 0) {
-                metrics.add(new ValueMetric("CO2_AVOIDED", false, "NO_EMISSION_FACTOR", null, "KG_CO2E", null, null,
-                        false, co2Inputs));
+                metrics.add(new ValueMetric("CO2_AVOIDED", false, "NO_EMISSION_FACTOR", null, ValueUnit.KG_CO2E, null,
+                        null, false, co2Inputs));
             } else {
-                metrics.add(new ValueMetric("CO2_AVOIDED", true, null, kg(co2), "KG_CO2E", null, null,
+                metrics.add(new ValueMetric("CO2_AVOIDED", true, null, kg(co2), ValueUnit.KG_CO2E, null, null,
                         kmWithFallback.signum() > 0, co2Inputs));
             }
 
@@ -199,14 +200,14 @@ public final class AiValueCalculator {
             planningInputs.put("trips", trips);
             planningInputs.put("minutesPerTrip", assumptions.planningMinutesPerOptimizedTrip());
             planningInputs.put("hourlyLaborCost", labor);
-            metrics.add(new ValueMetric("PLANNING_HOURS_SAVED", true, null, hours, "HOURS", planningMoney,
+            metrics.add(new ValueMetric("PLANNING_HOURS_SAVED", true, null, hours, ValueUnit.HOURS, planningMoney,
                     planningMoney == null ? null : currency, true, planningInputs));
         }
 
         // --- freight audit: money recovered ----------------------------------------------------
         Map<String, BigDecimal> otherCurrencies = new TreeMap<>();
         if (facts.recovery() == null) {
-            metrics.add(unavailable("INVOICE_RECOVERED", "NO_PERMISSION", "MONEY"));
+            metrics.add(unavailable("INVOICE_RECOVERED", "NO_PERMISSION", ValueUnit.MONEY));
         } else {
             Map<String, BigDecimal> recoveredByCurrency = new TreeMap<>();
             Map<String, BigDecimal> observedByCurrency = new TreeMap<>();
@@ -227,8 +228,8 @@ public final class AiValueCalculator {
             inputs.put("observed", money(observedByCurrency.getOrDefault(currency, BigDecimal.ZERO)));
             inputs.put("invoicesWithDiscrepancy", withDiscrepancy);
             inputs.put("otherCurrencies", new TreeMap<>(otherCurrencies));
-            metrics.add(new ValueMetric("INVOICE_RECOVERED", true, null, recovered, "MONEY", recovered, currency,
-                    false, inputs));
+            metrics.add(new ValueMetric("INVOICE_RECOVERED", true, null, recovered, ValueUnit.MONEY, recovered,
+                    currency, false, inputs));
         }
 
         // --- AI readings: documents and orders ---------------------------------------------------
@@ -254,15 +255,15 @@ public final class AiValueCalculator {
             inputs.put("minutesEach", minutes);
             inputs.put("hours", hours);
             inputs.put("hourlyLaborCost", labor);
-            metrics.add(new ValueMetric((String) reading[0], true, null, BigDecimal.valueOf(count), "COUNT", value,
-                    value == null ? null : currency, true, inputs));
+            metrics.add(new ValueMetric((String) reading[0], true, null, BigDecimal.valueOf(count), ValueUnit.COUNT,
+                    value, value == null ? null : currency, true, inputs));
         }
 
         // --- customer satisfaction ----------------------------------------------------------------
         if (facts.satisfaction() == null || facts.satisfactionTotal() == null) {
-            metrics.add(unavailable("CUSTOMER_SATISFACTION", "NO_PERMISSION", "RATING"));
+            metrics.add(unavailable("CUSTOMER_SATISFACTION", "NO_PERMISSION", ValueUnit.RATING));
         } else if (facts.satisfactionTotal().count() == 0) {
-            metrics.add(unavailable("CUSTOMER_SATISFACTION", "NO_SURVEYS", "RATING"));
+            metrics.add(unavailable("CUSTOMER_SATISFACTION", "NO_SURVEYS", ValueUnit.RATING));
         } else {
             List<SatisfactionBucket> rated = facts.satisfaction().stream()
                     .filter(bucket -> bucket.count() > 0 && bucket.averageRating() != null).toList();
@@ -272,12 +273,13 @@ public final class AiValueCalculator {
             inputs.put("firstAverage", rated.isEmpty() ? null : rated.get(0).averageRating());
             inputs.put("lastAverage", rated.isEmpty() ? null : rated.get(rated.size() - 1).averageRating());
             metrics.add(new ValueMetric("CUSTOMER_SATISFACTION", true, null, facts.satisfactionTotal().averageRating(),
-                    "RATING", null, null, false, inputs));
+                    ValueUnit.RATING, null, null, false, inputs));
         }
 
         List<TrendPoint> trend = trend(buckets, assumptions, costPerKm, facts);
         List<OmittedMetric> omitted = List.of(new OmittedMetric("LATE_DELIVERIES_AVOIDED", "NOT_OBSERVABLE"));
-        return new ValueReportView(from, to, currency, bucketing, generatedAt, assumptions, costPerKm, metrics,
+        return new ValueReportView(from, to, currency, bucketing, generatedAt,
+                AiValueAssumptionsView.from(assumptions), costPerKm, metrics,
                 money(totalMoney), totalHours.setScale(1, RoundingMode.HALF_UP), otherCurrencies, trend, omitted);
     }
 
@@ -346,16 +348,16 @@ public final class AiValueCalculator {
         return factor == null ? null : nz(day.savedKm()).multiply(factor);
     }
 
-    private static ValueMetric unavailable(String code, String reason, String unit) {
+    private static ValueMetric unavailable(String code, String reason, ValueUnit unit) {
         return new ValueMetric(code, false, reason, null, unit, null, null, false, Map.of());
     }
 
-    private static String unitOf(String code) {
+    private static ValueUnit unitOf(String code) {
         return switch (code) {
-            case "KM_SAVED" -> "KM";
-            case "CO2_AVOIDED" -> "KG_CO2E";
-            case "PLANNING_HOURS_SAVED" -> "HOURS";
-            default -> "MONEY";
+            case "KM_SAVED" -> ValueUnit.KM;
+            case "CO2_AVOIDED" -> ValueUnit.KG_CO2E;
+            case "PLANNING_HOURS_SAVED" -> ValueUnit.HOURS;
+            default -> ValueUnit.MONEY;
         };
     }
 

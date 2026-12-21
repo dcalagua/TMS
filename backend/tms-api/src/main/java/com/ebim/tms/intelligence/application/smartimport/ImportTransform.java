@@ -35,21 +35,21 @@ public enum ImportTransform {
     LATLNG_LNG(Set.of(FieldKind.LONGITUDE), null),
     /** Digits only (and a leading +): phones, document numbers. */
     DIGITS(Set.of(FieldKind.PHONE, FieldKind.CODE, FieldKind.TEXT), null),
-    TONNES_TO_KG(Set.of(FieldKind.DECIMAL, FieldKind.INTEGER), "KG"),
-    GRAMS_TO_KG(Set.of(FieldKind.DECIMAL, FieldKind.INTEGER), "KG"),
-    LITRES_TO_M3(Set.of(FieldKind.DECIMAL, FieldKind.INTEGER), "M3"),
-    CM3_TO_M3(Set.of(FieldKind.DECIMAL, FieldKind.INTEGER), "M3"),
-    HOURS_TO_MINUTES(Set.of(FieldKind.DECIMAL, FieldKind.INTEGER), "MIN"),
-    SECONDS_TO_MINUTES(Set.of(FieldKind.DECIMAL, FieldKind.INTEGER), "MIN");
+    TONNES_TO_KG(Set.of(FieldKind.DECIMAL, FieldKind.INTEGER), QuantityUnit.KG),
+    GRAMS_TO_KG(Set.of(FieldKind.DECIMAL, FieldKind.INTEGER), QuantityUnit.KG),
+    LITRES_TO_M3(Set.of(FieldKind.DECIMAL, FieldKind.INTEGER), QuantityUnit.M3),
+    CM3_TO_M3(Set.of(FieldKind.DECIMAL, FieldKind.INTEGER), QuantityUnit.M3),
+    HOURS_TO_MINUTES(Set.of(FieldKind.DECIMAL, FieldKind.INTEGER), QuantityUnit.MIN),
+    SECONDS_TO_MINUTES(Set.of(FieldKind.DECIMAL, FieldKind.INTEGER), QuantityUnit.MIN);
 
     /** Text transforms: they make sense on words, not on numbers, times or coordinates. */
     private static final Set<FieldKind> TEXTUAL = Set.of(FieldKind.TEXT, FieldKind.CODE, FieldKind.ENUM,
             FieldKind.ENUM_LIST, FieldKind.EMAIL, FieldKind.PHONE);
 
     private final Set<FieldKind> kinds;
-    private final String unit;
+    private final QuantityUnit unit;
 
-    ImportTransform(Set<FieldKind> kinds, String unit) {
+    ImportTransform(Set<FieldKind> kinds, QuantityUnit unit) {
         this.kinds = kinds;
         this.unit = unit;
     }
@@ -65,7 +65,7 @@ public enum ImportTransform {
         if (!kinds.contains(field.kind())) {
             return false;
         }
-        return unit == null || unit.equals(field.unit());
+        return unit == null || unit == field.unit();
     }
 
     /**

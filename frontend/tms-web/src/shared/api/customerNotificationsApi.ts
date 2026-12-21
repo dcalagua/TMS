@@ -1,5 +1,6 @@
 import { apiRequest } from "./httpClient";
 import type { PageResponse } from "./pageResponse";
+import type { Query, Schemas } from "./schemas";
 
 /**
  * Avisos al cliente (ADR-032, V80): las políticas por evento, el historial de lo que se envió y el
@@ -12,9 +13,8 @@ import type { PageResponse } from "./pageResponse";
 
 const BASE = "/customer-notifications";
 
-export type CustomerNotificationEvent =
-  | "TRIP_DISPATCHED" | "ETA_UPDATED" | "DRIVER_NEARBY" | "DRIVER_ARRIVED"
-  | "DELIVERED" | "PARTIALLY_DELIVERED" | "DELIVERY_FAILED";
+/** El enum `CustomerNoticeType` del backend. */
+export type CustomerNotificationEvent = Schemas["CustomerNotificationViewsPolicyView"]["eventType"];
 
 export const CUSTOMER_NOTIFICATION_EVENTS: readonly CustomerNotificationEvent[] = [
   "TRIP_DISPATCHED", "ETA_UPDATED", "DRIVER_NEARBY", "DRIVER_ARRIVED",
@@ -22,128 +22,62 @@ export const CUSTOMER_NOTIFICATION_EVENTS: readonly CustomerNotificationEvent[] 
 ];
 
 /** `EMAIL` desde V86: sale por EBIM MailHub con la plantilla `tms-aviso-*` del evento (addendum de ADR-032). */
-export type CustomerNotificationChannel = "WHATSAPP" | "SMS" | "EMAIL";
+export type CustomerNotificationChannel = Schemas["CustomerNotificationViewsPolicyView"]["channel"];
 export const CUSTOMER_NOTIFICATION_CHANNELS: readonly CustomerNotificationChannel[] = ["WHATSAPP", "SMS", "EMAIL"];
 
-export type CustomerNotificationRecipientRule = "DESTINATION_CONTACT" | "ORDER_CONTACT" | "ORDER_THEN_DESTINATION";
+export type CustomerNotificationRecipientRule = Schemas["CustomerNotificationViewsPolicyView"]["recipientRule"];
 export const CUSTOMER_NOTIFICATION_RECIPIENT_RULES: readonly CustomerNotificationRecipientRule[] = [
   "ORDER_THEN_DESTINATION", "DESTINATION_CONTACT", "ORDER_CONTACT",
 ];
 
-export type CustomerNotificationProvider = "LOG" | "WHATSAPP_CLOUD" | "TWILIO";
-export type CustomerEmailProvider = "LOG" | "MAILHUB";
 
-export type CustomerNotificationStatus = "QUEUED" | "SENT" | "FAILED" | "SKIPPED";
+export type CustomerNotificationStatus = Schemas["CustomerNotificationViewsNotificationView"]["status"];
 export const CUSTOMER_NOTIFICATION_STATUSES: readonly CustomerNotificationStatus[] = ["QUEUED", "SENT", "FAILED", "SKIPPED"];
 
 export type CustomerNotificationSkipReason =
-  | "NO_RECIPIENT" | "INVALID_PHONE" | "INVALID_EMAIL" | "OPTED_OUT" | "CHANNEL_NOT_SUPPORTED" | "POLICY_DISABLED";
+  NonNullable<Schemas["CustomerNotificationViewsNotificationView"]["skipReason"]>;
 
-export interface TemplatePlaceholder {
-  key: string;
-  sample: string;
-}
+export type TemplatePlaceholder = Schemas["CustomerNotificationViewsPlaceholder"];
 
-export interface CustomerNotificationPolicy {
-  eventType: CustomerNotificationEvent;
-  /** `false`: la empresa aún no lo guardó y lo que se ve son los valores sugeridos. */
-  configured: boolean;
-  enabled: boolean;
-  channel: CustomerNotificationChannel;
-  recipientRule: CustomerNotificationRecipientRule;
-  templateBody: string;
-  defaultTemplateBody: string;
-  /** El nombre de la plantilla aprobada en WhatsApp Business, si el proveedor la exige. */
-  templateKey: string | null;
-  includeTrackingLink: boolean;
-  /** Solo `ETA_UPDATED`: cuántos minutos tiene que moverse la hora estimada para volver a avisar. */
-  etaThresholdMinutes: number | null;
-  version: number | null;
-  updatedAt: string | null;
-  /** Todos los canales del aviso (V86); `channel` es el primero. */
-  channels: CustomerNotificationChannel[];
-  /** La plantilla del paquete de WhatsApp para este evento (docs/integrations/whatsapp-templates). */
-  suggestedTemplateKey: string;
-  /** La plantilla de MailHub que usa el canal de correo para este evento. */
-  emailTemplateKey: string;
-}
+/**
+ * El `CustomerNotificationViews.PolicyView` del backend, generado desde su contrato.
+ *
+ * - `configured` false: la empresa aún no lo guardó y lo que se ve son los valores sugeridos.
+ * - `templateKey`: la plantilla aprobada en WhatsApp Business, si el proveedor la exige; `suggestedTemplateKey`, la
+ *   del paquete de WhatsApp para este evento (docs/integrations/whatsapp-templates); `emailTemplateKey`, la de
+ *   MailHub que usa el canal de correo.
+ * - `etaThresholdMinutes`: solo `ETA_UPDATED`, cuántos minutos tiene que moverse la hora para volver a avisar.
+ * - `channels` (V86): todos los canales del aviso; `channel` es el primero.
+ */
+export type CustomerNotificationPolicy = Schemas["CustomerNotificationViewsPolicyView"];
 
-export interface CustomerNotificationSettings {
-  provider: CustomerNotificationProvider;
-  providerReady: boolean;
-  dispatchEnabled: boolean;
-  placeholders: TemplatePlaceholder[];
-  policies: CustomerNotificationPolicy[];
-  emailProvider: CustomerEmailProvider;
-  emailProviderReady: boolean;
-}
+/**
+ * El `CustomerNotificationViews.SettingsView` del backend. `provider` (`LOG`, `WHATSAPP_CLOUD`, `TWILIO`) y
+ * `emailProvider` (`LOG`, `MAILHUB`) son el nombre del adaptador que eligió el despliegue: texto, no un enum.
+ */
+export type CustomerNotificationSettings = Schemas["CustomerNotificationViewsSettingsView"];
 
-export interface CustomerNotificationPolicyRequest {
-  enabled: boolean;
-  /** El primero de `channels`, para un backend que aún lea un solo canal. */
-  channel: CustomerNotificationChannel;
-  channels: CustomerNotificationChannel[];
-  recipientRule: CustomerNotificationRecipientRule;
-  templateBody: string;
-  templateKey: string | null;
-  includeTrackingLink: boolean;
-  etaThresholdMinutes: number | null;
-  version: number | null;
-}
+/**
+ * - `channel`: El primero de `channels`, para un backend que aún lea un solo canal.
+ */
+export type CustomerNotificationPolicyRequest = Schemas["CustomerNotificationViewsPolicyRequest"];
 
-export interface CustomerNotificationView {
-  id: string;
-  orderId: string;
-  orderNumber: string | null;
-  tripId: string | null;
-  shipmentNumber: string | null;
-  stopId: string | null;
-  eventType: CustomerNotificationEvent;
-  channel: CustomerNotificationChannel;
-  recipientMasked: string | null;
-  status: CustomerNotificationStatus;
-  skipReason: CustomerNotificationSkipReason | null;
-  /** El texto tal como salió, con el enlace de seguimiento sustituido por «[enlace de seguimiento]». */
-  body: string;
-  provider: string | null;
-  providerMessageId: string | null;
-  attempts: number;
-  lastError: string | null;
-  occurredAt: string;
-  createdAt: string;
-  sentAt: string | null;
-  nextAttemptAt: string | null;
-  hasTrackingLink: boolean;
-}
+/**
+ * El `CustomerNotificationViews.NotificationView` del backend. `body` es el texto tal como salió, con el enlace de
+ * seguimiento sustituido por «[enlace de seguimiento]»; `null` mientras el aviso espera en la cola o si se omitió.
+ */
+export type CustomerNotificationView = Schemas["CustomerNotificationViewsNotificationView"];
 
-export interface CustomerNotificationQuery {
+export type CustomerNotificationQuery = Omit<Query<"/customer-notifications">, "status" | "eventType"> & {
+  /** `""`: todos. */
   status?: CustomerNotificationStatus | "";
   eventType?: CustomerNotificationEvent | "";
-  orderId?: string;
-  from?: string;
-  to?: string;
-  page?: number;
-  size?: number;
-}
+};
 
-export interface CustomerNotificationSummary {
-  queued: number;
-  sent: number;
-  failed: number;
-  skipped: number;
-}
+export type CustomerNotificationSummary = Schemas["CustomerNotificationViewsSummaryView"];
 
-export interface OrderNotificationContact {
-  orderId: string;
-  phone: string | null;
-  optedOut: boolean;
-  version: number | null;
-  destinationContactName: string | null;
-  destinationContactPhone: string | null;
-  /** El correo del destinatario para este pedido (V86). */
-  contactEmail: string | null;
-  destinationContactEmail: string | null;
-}
+/** El contacto de avisos de un pedido y, como respaldo, el del destino. `contactEmail` es de V86. */
+export type OrderNotificationContact = Schemas["CustomerNotificationViewsContactView"];
 
 export function fetchCustomerNotificationSettings(
   companyId: string, signal?: AbortSignal,
@@ -197,7 +131,7 @@ export function fetchOrderNotificationContact(
 
 export function saveOrderNotificationContact(
   companyId: string, orderId: string,
-  body: { phone: string | null; contactEmail: string | null; optedOut: boolean; version: number | null },
+  body: Schemas["CustomerNotificationViewsContactRequest"],
 ): Promise<OrderNotificationContact> {
   return apiRequest<OrderNotificationContact>(`${BASE}/orders/${encodeURIComponent(orderId)}/contact`, {
     method: "PUT", companyId, body,
@@ -206,25 +140,13 @@ export function saveOrderNotificationContact(
 
 // ── Encuesta de entrega: el resumen de la oficina ─────────────────────────────────────────────────
 
-export interface DeliverySurveyComment {
-  orderId: string;
-  orderNumber: string;
-  rating: number;
-  comment: string | null;
-  createdAt: string;
-}
+export type DeliverySurveyComment = Schemas["DeliverySurveySummaryViewRecent"];
 
-export interface DeliverySurveySummary {
-  count: number;
-  averageRating: number | null;
-  distribution: Record<"1" | "2" | "3" | "4" | "5", number>;
-  promoters: number;
-  passives: number;
-  detractors: number;
-  /** % de 5 estrellas menos % de 1 a 3; `null` sin respuestas. */
-  score: number | null;
-  recent: DeliverySurveyComment[];
-}
+/**
+ * El `DeliverySurveySummaryView` del backend. `distribution` trae siempre las claves "1" a "5"; `score`, % de 5
+ * estrellas menos % de 1 a 3, `null` sin respuestas.
+ */
+export type DeliverySurveySummary = Schemas["DeliverySurveySummaryView"];
 
 export function fetchDeliverySurveySummary(
   companyId: string, range: { from: string; to: string }, signal?: AbortSignal,

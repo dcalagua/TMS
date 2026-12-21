@@ -1,67 +1,37 @@
 import { apiRequest } from "./httpClient";
+import type { Schemas } from "./schemas";
 
 /**
- * Refleja el `NotificationType` del backend (migración V32).
+ * El enum `NotificationType` del backend (migración V32), tal como lo publica su contrato.
  *
  * Cada valor es además una clave de presentación: la API manda un tipo y unos argumentos en
  * lugar de una frase, porque un mensaje ya redactado llegaría en el idioma que al servidor le
  * apeteciera — y seguiría en él después de que el operador cambiara de idioma.
  */
-export const NOTIFICATION_TYPES = [
-  "TRIP_DELAYED",
-  "EXCEPTION_OPENED",
-  "TENDER_REJECTED",
-  "TENDER_EXPIRED",
-  "DRIVER_LICENSE_EXPIRING",
-  "TRIP_COMPLETED",
-  "DELIVERY_FAILED",
-  "TRIP_DISPATCHED",
-  "TRIP_READY_TO_CLOSE",
-  "TRIP_MESSAGE_RECEIVED",
-  // V90: alertas proactivas de la IA (ADR-035, adenda «AI hub»).
-  "AI_DELAY_RISK_HIGH",
-  "AI_CRITICAL_FINDING",
-] as const;
-export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
+export type NotificationType = NotificationView["type"];
 
-/** Refleja `NotificationSeverity`. Fija por tipo, nunca la elige quien levanta la alerta. */
-export const NOTIFICATION_SEVERITIES = ["INFO", "WARNING", "CRITICAL"] as const;
-export type NotificationSeverity = (typeof NOTIFICATION_SEVERITIES)[number];
+/** El enum `NotificationSeverity`. Fija por tipo, nunca la elige quien levanta la alerta. */
+export type NotificationSeverity = NotificationView["severity"];
 
-/** Refleja `NotificationEntityType` — de qué va la alerta, y a dónde lleva. */
-export const NOTIFICATION_ENTITY_TYPES = ["TRIP", "DRIVER"] as const;
-export type NotificationEntityType = (typeof NOTIFICATION_ENTITY_TYPES)[number];
+/** El enum `NotificationEntityType` — de qué va la alerta, y a dónde lleva. */
+export type NotificationEntityType = NotificationView["entityType"];
 
 /**
- * Refleja el `NotificationView` del backend.
+ * El `NotificationView` del backend, generado desde su contrato.
  *
  * `messageArgs` es deliberadamente laxo: es la bolsa de marcadores de una frase, su forma
  * cambia por tipo, y tiparlo por tipo pondría una segunda copia del contrato de mensajes del
  * backend en TypeScript que podría acabar discrepando.
  */
-export interface NotificationView {
-  id: string;
-  type: NotificationType;
-  severity: NotificationSeverity;
-  entityType: NotificationEntityType;
-  entityId: string;
-  entityLabel: string | null;
-  messageArgs: Record<string, string | number | null>;
-  occurredAt: string;
-  readAt: string | null;
-  resolvedAt: string | null;
-}
+export type NotificationView = Schemas["NotificationView"];
 
 /**
- * Refleja el `NotificationFeedView` del backend.
+ * El `NotificationFeedView` del backend, generado desde su contrato.
  *
  * `unreadCount` cuenta todo el histórico, no `notifications.length` — la lista está topada y la
  * insignia no, así que una mesa que dejó apilarse cien alertas lo dice.
  */
-export interface NotificationFeedView {
-  unreadCount: number;
-  notifications: NotificationView[];
-}
+export type NotificationFeedView = Schemas["NotificationFeedView"];
 
 /**
  * La insignia y el panel en una sola petición.

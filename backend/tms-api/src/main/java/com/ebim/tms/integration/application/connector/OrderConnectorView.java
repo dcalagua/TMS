@@ -1,8 +1,12 @@
 package com.ebim.tms.integration.application.connector;
 
 import com.ebim.tms.integration.domain.connector.OrderConnector;
+import com.ebim.tms.integration.domain.connector.OrderConnectorType;
+import com.ebim.tms.integration.domain.connector.SapB1Document;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.time.OffsetDateTime;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * An order connector as the settings screen shows it. Never the secret nor the Tiendanube access token:
@@ -14,47 +18,48 @@ import java.util.UUID;
  * @param webhookUrl  the full URL when the deployment set {@code tms.connectors.public-api-base-url};
  *                    otherwise null and the screen builds it from the API address it already uses
  */
+@DeclaredNullability
 public record OrderConnectorView(
         UUID id,
-        String type,
+        OrderConnectorType type,
         String name,
         String externalSource,
         boolean enabled,
         UUID integrationClientId,
         UUID originId,
-        String originCode,
+        @Nullable String originCode,
         String defaultPriority,
         int serviceDateOffsetDays,
         boolean markReadyForPlanning,
-        String defaultCountry,
+        @Nullable String defaultCountry,
         boolean geocodeDestinations,
         String acceptStatuses,
         String cancelStatuses,
-        String odooBaseUrl,
-        String odooDatabase,
-        String odooUsername,
+        @Nullable String odooBaseUrl,
+        @Nullable String odooDatabase,
+        @Nullable String odooUsername,
         boolean odooWriteBack,
         boolean keyConfigured,
-        String secretHint,
-        String webhookPath,
-        String webhookUrl,
-        String pollCursor,
-        OffsetDateTime lastPolledAt,
-        String lastPollError,
-        OffsetDateTime lastEventAt,
+        @Nullable String secretHint,
+        @Nullable String webhookPath,
+        @Nullable String webhookUrl,
+        @Nullable String pollCursor,
+        @Nullable OffsetDateTime lastPolledAt,
+        @Nullable String lastPollError,
+        @Nullable OffsetDateTime lastEventAt,
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt,
         long version,
-        String storeId,
+        @Nullable String storeId,
         boolean apiTokenConfigured,
-        String apiTokenHint,
-        String sapb1BaseUrl,
-        String sapb1CompanyDb,
-        String sapb1Username,
-        String sapb1Document,
+        @Nullable String apiTokenHint,
+        @Nullable String sapb1BaseUrl,
+        @Nullable String sapb1CompanyDb,
+        @Nullable String sapb1Username,
+        @Nullable SapB1Document sapb1Document,
         boolean sapb1WriteBack,
-        String sapb1WriteBackField,
-        String sapb1TlsSha256) {
+        @Nullable String sapb1WriteBackField,
+        @Nullable String sapb1TlsSha256) {
 
     static OrderConnectorView of(OrderConnector connector, String originCode, String publicApiBaseUrl) {
         String path = connector.type().isWebhook()
@@ -62,7 +67,7 @@ public record OrderConnectorView(
                 : null;
         String url = path == null || publicApiBaseUrl == null || publicApiBaseUrl.isBlank() ? null
                 : publicApiBaseUrl.replaceAll("/+$", "") + path;
-        return new OrderConnectorView(connector.id(), connector.type().name(), connector.name(),
+        return new OrderConnectorView(connector.id(), connector.type(), connector.name(),
                 connector.externalSource(), connector.enabled(), connector.integrationClientId(),
                 connector.originId(), originCode, connector.defaultPriority(), connector.serviceDateOffsetDays(),
                 connector.markReadyForPlanning(), connector.defaultCountry(), connector.geocodeDestinations(),

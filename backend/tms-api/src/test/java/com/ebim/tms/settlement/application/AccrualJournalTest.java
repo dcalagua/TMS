@@ -66,8 +66,8 @@ class AccrualJournalTest {
     void sides() {
         List<AccrualJournalView.Row> rows = journal().rows();
         assertThat(rows).extracting(AccrualJournalView.Row::amount).allMatch(amount -> amount.signum() > 0);
-        assertThat(rows.get(4).debitConcept()).isEqualTo("FREIGHT_ACCRUAL");
-        assertThat(rows.get(4).creditConcept()).isEqualTo("FREIGHT_EXPENSE");
+        assertThat(rows.get(4).debitConcept()).isEqualTo(GlConcept.FREIGHT_ACCRUAL);
+        assertThat(rows.get(4).creditConcept()).isEqualTo(GlConcept.FREIGHT_EXPENSE);
     }
 
     private static AccrualJournalView journal() {

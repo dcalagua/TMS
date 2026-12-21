@@ -1,6 +1,8 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
+import org.jspecify.annotations.Nullable;
 
 /**
  * How much of the demand for these operating days is on a truck
@@ -29,6 +31,7 @@ import java.math.BigDecimal;
  * @param plannedPercent {@code planned / inputOrders}, or null when the range holds no orders at
  *                      all - which must not read as 0% planned
  */
+@DeclaredNullability
 public record KpiOrdersView(
         long inputOrders,
         long planned,
@@ -36,5 +39,5 @@ public record KpiOrdersView(
         long readyToPlan,
         long notReady,
         long cancelled,
-        BigDecimal plannedPercent) {
+        @Nullable BigDecimal plannedPercent) {
 }

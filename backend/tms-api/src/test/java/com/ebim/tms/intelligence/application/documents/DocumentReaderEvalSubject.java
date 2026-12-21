@@ -82,7 +82,8 @@ public class DocumentReaderEvalSubject implements EvalSubject {
         view.fields().forEach((name, field) -> actualFields.put(name, field.value()));
         if ("GENERATED".equals(wantStatus)) {
             boolean expectedDocument = Json.bool(expected, "expectedDocument", true);
-            boolean flagged = view.warnings().stream().anyMatch(warning -> "NOT_EXPECTED_DOCUMENT".equals(warning.code()));
+            boolean flagged = view.warnings().stream()
+                    .anyMatch(warning -> warning.code() == DocumentExtractionView.WarningCode.NOT_EXPECTED_DOCUMENT);
             checks.add(Check.of("expected-document", expectedDocument != flagged, expectedDocument, !flagged));
             Map<String, Object> fields = Json.map(expected, "fields");
             Map<String, DocumentFieldCatalog.FieldSpec> specs = DocumentFieldCatalog.byName(type);

@@ -48,14 +48,19 @@ const FINDINGS: ExecutionFindingPage = {
   ],
 };
 
+const COUNTS: ExecutionSummaryView["totals"]["countsByType"] = {
+  LONG_STOP: 3, SLOW_MOVEMENT: 0, CUSTOMER_WAIT: 2, DEPOT_DELAY: 0, OUT_OF_SEQUENCE: 0, ARRIVAL_NOT_MARKED: 0,
+  LOCATION_MISMATCH: 0,
+};
+
 const SUMMARY: ExecutionSummaryView = {
   rows: [{
     id: "c-1", name: "Transportes Litoral", trips: 12, reviewedTrips: 10, tripsWithFindings: 4,
-    countsByType: { LONG_STOP: 3, CUSTOMER_WAIT: 2 }, minutesLost: 95,
+    countsByType: COUNTS, minutesLost: 95,
   }],
   totals: {
     id: null, name: null, trips: 12, reviewedTrips: 10, tripsWithFindings: 4,
-    countsByType: { LONG_STOP: 3, CUSTOMER_WAIT: 2 }, minutesLost: 95,
+    countsByType: COUNTS, minutesLost: 95,
   },
 };
 

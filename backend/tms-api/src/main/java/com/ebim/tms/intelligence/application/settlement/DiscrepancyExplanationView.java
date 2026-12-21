@@ -1,11 +1,14 @@
 package com.ebim.tms.intelligence.application.settlement;
 
+import com.ebim.tms.intelligence.domain.AiConfidence;
 import com.ebim.tms.intelligence.domain.AiNarrationStatus;
 import com.ebim.tms.settlement.domain.DiscrepancyType;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * IA-3's answer: why an invoice differs, and what a person might do about it. A recommendation, never
@@ -19,23 +22,24 @@ import java.util.UUID;
  * @param recommendation the model's suggestion, or {@code null} without AI
  * @param confidence LOW, MEDIUM or HIGH, or {@code null} without AI
  */
+@DeclaredNullability
 public record DiscrepancyExplanationView(
         UUID discrepancyId,
         UUID invoiceId,
         DiscrepancyType type,
-        BigDecimal expectedAmount,
-        BigDecimal invoicedAmount,
-        BigDecimal differenceAmount,
+        @Nullable BigDecimal expectedAmount,
+        @Nullable BigDecimal invoicedAmount,
+        @Nullable BigDecimal differenceAmount,
         String currency,
         DiscrepancyRecommendation baselineRecommendation,
         String baselineReason,
         AiNarrationStatus aiStatus,
-        String aiModel,
+        @Nullable String aiModel,
         boolean aiCached,
-        String summary,
+        @Nullable String summary,
         List<String> likelyCauses,
-        DiscrepancyRecommendation recommendation,
-        String confidence,
+        @Nullable DiscrepancyRecommendation recommendation,
+        @Nullable AiConfidence confidence,
         OffsetDateTime generatedAt) {
 
     public DiscrepancyExplanationView {

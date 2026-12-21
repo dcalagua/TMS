@@ -1,11 +1,13 @@
 package com.ebim.tms.intelligence.application.hub;
 
 import com.ebim.tms.intelligence.domain.AiAvailability;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 
 /**
  * {@code GET /intelligence/hub} (ADR-035 addendum "AI hub"): every AI capability of TMS for this
@@ -16,12 +18,13 @@ import java.util.Map;
  * @param capabilities in the order the hub shows them
  * @param featureSwitches the operator's per-feature kill switches, every model feature listed
  */
+@DeclaredNullability
 public record AiHubView(
         OffsetDateTime generatedAt,
         AiAvailability availability,
         boolean installationEnabled,
         boolean companyEnabled,
-        String model,
+        @Nullable String model,
         List<Capability> capabilities,
         Usage usage,
         Proactive proactive,
@@ -41,11 +44,22 @@ public record AiHubView(
      * @param enabled false: switched off for every company until the operator turns it back on
      * @param property the configuration property that switches it
      */
+    @DeclaredNullability
     public record FeatureSwitch(String feature, boolean enabled, String property) {
 
         public static String property(String feature) {
             return "tms.ai.features." + feature.toLowerCase(java.util.Locale.ROOT).replace('_', '-') + ".enabled";
         }
+    }
+
+    /**
+     * What a capability is: a language model (needs the AI switches and spends tokens), a model fitted from the
+     * company's history (no tokens) or a deterministic algorithm (no tokens).
+     */
+    public enum CapabilityKind {
+        LANGUAGE_MODEL,
+        STATISTICAL,
+        ALGORITHM
     }
 
     /**
@@ -68,18 +82,19 @@ public record AiHubView(
      * @param callsThisMonth metered calls this calendar month (company zone); null when not metered
      * @param detail further facts for the card (model sample size, optimised trips, ...)
      */
+    @DeclaredNullability
     public record Capability(
             String code,
-            String kind,
-            String feature,
+            CapabilityKind kind,
+            @Nullable String feature,
             boolean on,
             String reason,
-            String link,
+            @Nullable String link,
             boolean accessible,
-            Instant lastUsedAt,
-            Long callsThisMonth,
-            Long okCallsThisMonth,
-            Long tokensThisMonth,
+            @Nullable Instant lastUsedAt,
+            @Nullable Long callsThisMonth,
+            @Nullable Long okCallsThisMonth,
+            @Nullable Long tokensThisMonth,
             Map<String, Object> detail) {
 
         public Capability {
@@ -93,6 +108,7 @@ public record AiHubView(
      * @param costPerMillionTokens the company's assumption, or null (no estimate)
      * @param estimatedCostToday tokens today ÷ 1 000 000 × the price, or null
      */
+    @DeclaredNullability
     public record Usage(
             long dailyTokenBudget,
             long tokensUsedToday,
@@ -100,10 +116,10 @@ public record AiHubView(
             long callsThisMonth,
             List<FeatureUsage> byFeatureToday,
             List<FeatureUsage> byFeatureThisMonth,
-            BigDecimal costPerMillionTokens,
+            @Nullable BigDecimal costPerMillionTokens,
             String costCurrency,
-            BigDecimal estimatedCostToday,
-            BigDecimal estimatedCostThisMonth) {
+            @Nullable BigDecimal estimatedCostToday,
+            @Nullable BigDecimal estimatedCostThisMonth) {
 
         public Usage {
             byFeatureToday = List.copyOf(byFeatureToday);
@@ -111,6 +127,7 @@ public record AiHubView(
         }
     }
 
+    @DeclaredNullability
     public record FeatureUsage(String feature, long calls, long okCalls, long tokens) {
     }
 
@@ -119,6 +136,7 @@ public record AiHubView(
      * @param scheduled whether the installation runs the sweep ({@code tms.ai.proactive.enabled})
      * @param intervalMinutes between sweeps when scheduled
      */
+    @DeclaredNullability
     public record Proactive(boolean enabled, boolean scheduled, long intervalMinutes) {
     }
 }

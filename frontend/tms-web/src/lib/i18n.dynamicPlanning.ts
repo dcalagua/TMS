@@ -76,6 +76,7 @@ export const EN_DYNAMIC_PLANNING: Record<string, string> = {
   "No cabe": "Does not fit",
   "Bulto más alto que el vehículo": "Unit taller than the vehicle",
   "Ya cargado: listo para salir": "Already loaded: ready to leave",
+  "En ruta sin la mercancía": "On the road without the goods",
   "Ya pasó por ese destino": "Already went past that destination",
   "Plan cerrado": "Plan closed",
   // Portal

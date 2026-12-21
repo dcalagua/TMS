@@ -81,7 +81,8 @@ describe("cómo se lee una factura sin comparación", () => {
       id: INVOICE, carrierId: "c-1", carrierName: "Transportes SA",
       invoiceNumber: "INV-001", invoiceDate: "2026-04-05", currency: "PEN",
       totalAmount: 1800, status: "DISCREPANCY", matchStatus: "UNMATCHABLE",
-      expectedAmount: null, differenceAmount: null, openDiscrepancyCount: 1,
+      expectedAmount: null, differenceAmount: null, openDiscrepancyCount: 1, documentKind: "INVOICE",
+      fiscalDocumentCode: "01", dueDate: null, paidAmount: 0, invoicedAmount: null,
     };
 
     // Ni el esperado ni la diferencia existen. Si alguien los tratara como 0, la diferencia
@@ -171,6 +172,7 @@ describe("fase 50: exportación, códigos de cargo y tolerancias", () => {
       id: "l-2", lineNumber: 2, tripId: TRIP, shipmentNumber: "SH-1", chargeCode: "PENALTY",
       description: "Penalidad por demora", quantity: null, unitAmount: null, lineAmount: 80,
       expectedAmount: null, expectedBasis: null, actualAmount: null, differenceAmount: null,
+      penaltyReason: null, penaltyReferenceType: null, penaltyReferenceId: null,
     };
     expect(penalty.expectedAmount).toBeNull();
     expect(enumLabel("chargeCode", penalty.chargeCode)).toBe("Penalidad");
@@ -190,8 +192,7 @@ describe("Facturado al lado de Esperado (hallazgo E2E)", () => {
     expect(comparableInvoiced({ totalAmount: 1450, invoicedAmount: 1450 })).toEqual({ amount: 1450, withTaxes: null });
   });
 
-  it("sin cotejo (o con un servidor anterior), el total del comprobante", () => {
+  it("sin cotejo, el total del comprobante", () => {
     expect(comparableInvoiced({ totalAmount: 1450, invoicedAmount: null })).toEqual({ amount: 1450, withTaxes: null });
-    expect(comparableInvoiced({ totalAmount: 1450 })).toEqual({ amount: 1450, withTaxes: null });
   });
 });

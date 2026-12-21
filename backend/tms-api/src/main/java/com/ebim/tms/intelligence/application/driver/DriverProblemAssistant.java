@@ -2,6 +2,7 @@ package com.ebim.tms.intelligence.application.driver;
 
 import com.ebim.tms.intelligence.application.AiAssistant;
 import com.ebim.tms.intelligence.domain.AiAvailability;
+import com.ebim.tms.intelligence.domain.AiConfidence;
 import com.ebim.tms.intelligence.domain.AiContent;
 import com.ebim.tms.intelligence.domain.AiFeatures;
 import com.ebim.tms.intelligence.domain.AiNarrationStatus;
@@ -130,7 +131,8 @@ public class DriverProblemAssistant {
         }
         Suggestion found = suggestion.get();
         return new ProblemClassificationView(AiNarrationStatus.GENERATED, result.model(), request.context(),
-                found.category(), found.description(), found.urgency(), found.confidence(), allowed,
+                found.category(), found.description(), AiConfidence.valueOf(found.urgency()),
+                AiConfidence.valueOf(found.confidence()), allowed,
                 OffsetDateTime.now(clock));
     }
 

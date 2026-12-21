@@ -235,6 +235,11 @@ export function FleetSimulationResults({ view, sentence, best }: { view: FleetSi
       {view.budgetExhausted && (
         <Alert severity="info">{t("Algún escenario no terminó dentro del tiempo máximo. Simula menos escenarios a la vez.")}</Alert>
       )}
+      {view.scenarios.some((s) => s.costIncompleteTrips > 0) && (
+        <Alert severity="warning">
+          {t("El costo de los escenarios marcados «Costo incompleto» puede quedarse corto: alguna tarifa cobra algo que no se pudo calcular porque falta un dato. Revisa que las paradas tengan coordenadas, los pedidos su peso, volumen y pallets, y las unidades sus medidas.")}
+        </Alert>
+      )}
 
       {best && (
         <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: { xs: "1fr 1fr", md: "repeat(5, 1fr)" } }}>
@@ -290,6 +295,11 @@ export function FleetSimulationResults({ view, sentence, best }: { view: FleetSi
                     {s.virtualVehicles > 0 && (
                       <Tooltip title={t("Camiones que no existen: copias de uno real, costeadas como él.")}>
                         <Chip size="small" variant="outlined" label={t("+{{n}} simulados", { n: s.virtualVehicles })} />
+                      </Tooltip>
+                    )}
+                    {s.costIncompleteTrips > 0 && (
+                      <Tooltip title={t("{{n}} de {{total}} viajes con algún cargo sin calcular.", { n: s.costIncompleteTrips, total: s.trips })}>
+                        <Chip size="small" color="warning" variant="outlined" label={t("Costo incompleto")} />
                       </Tooltip>
                     )}
                     {s.status === "TIMED_OUT" && <Chip size="small" color="warning" label={t("Sin tiempo")} />}

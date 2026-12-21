@@ -1,9 +1,11 @@
 package com.ebim.tms.planning.application;
 
 import com.ebim.tms.planning.domain.StopExecutionStatus;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One row of the "which deliveries are running late" panel: a stop on a shipment that is out, that
@@ -22,19 +24,20 @@ import java.util.UUID;
  *     got there, to now when it has not - or null when it is still inside its window or has none.
  *     Null is the honest answer for a stop with no window: it cannot be late against nothing
  */
+@DeclaredNullability
 public record ControlTowerStopView(
         UUID stopId,
         UUID tripId,
-        String shipmentNumber,
+        @Nullable String shipmentNumber,
         int sequence,
         UUID destinationId,
-        String destinationCode,
-        String destinationName,
+        @Nullable String destinationCode,
+        @Nullable String destinationName,
         StopExecutionStatus executionStatus,
-        LocalTime serviceWindowStart,
-        LocalTime serviceWindowEnd,
-        OffsetDateTime windowEndsAt,
-        Long minutesPastWindow,
-        OffsetDateTime actualArrivalAt,
-        String vehicleLicensePlate) {
+        @Nullable LocalTime serviceWindowStart,
+        @Nullable LocalTime serviceWindowEnd,
+        @Nullable OffsetDateTime windowEndsAt,
+        @Nullable Long minutesPastWindow,
+        @Nullable OffsetDateTime actualArrivalAt,
+        @Nullable String vehicleLicensePlate) {
 }

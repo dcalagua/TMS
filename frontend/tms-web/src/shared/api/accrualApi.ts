@@ -1,6 +1,6 @@
 import { apiDownload, apiRequest, type DownloadedFile } from './httpClient'
 import type { PageResponse } from './pageResponse'
-import type { WithholdingKind } from './settlementApi'
+import type { Query, Schemas } from './schemas'
 
 //
 // Provisiones de flete (migración V65, ADR-023 §1): la obligación con el transportista entre el
@@ -9,165 +9,59 @@ import type { WithholdingKind } from './settlementApi'
 // el asiento es un archivo para el ERP.
 //
 
-/** Mirrors `AccrualStatus`. */
-export const ACCRUAL_STATUSES = ['OPEN', 'PARTIALLY_SETTLED', 'SETTLED', 'REVERSED'] as const
-export type AccrualStatus = (typeof ACCRUAL_STATUSES)[number]
+export type AccrualStatus = AccrualSummaryView['status']
+export const ACCRUAL_STATUSES: readonly AccrualStatus[] = ['OPEN', 'PARTIALLY_SETTLED', 'SETTLED', 'REVERSED']
 
-export type AccrualBasis = 'ESTIMATED' | 'ACTUAL'
-export type AccrualEntryType = 'ACCRUE' | 'ADJUST' | 'CONSUME' | 'REVERSE'
-export type UnaccruedReason = 'NO_CARRIER' | 'NO_TRIP_COST' | 'NOT_CALCULABLE' | 'PENDING_SWEEP'
+export type AccrualBasis = AccrualSummaryView['basis']
+export type AccrualEntryType = AccrualEntryView['entryType']
+export type UnaccruedReason = UnaccruedTripRow['reason']
 
 /**
- * Mirrors `GlConcept` (ADR-027: sin conceptos de un país). `WITHHOLDING_PAYABLE` lleva además la
+ * The backend's `GlConcept` enum (ADR-027: sin conceptos de un país). `WITHHOLDING_PAYABLE` lleva además la
  * clase de retención: una cuenta para la detracción y otra para la retención, o una para todas.
  */
-export const GL_CONCEPTS = [
+export type GlConcept = GlAccountMappingView['concept']
+export const GL_CONCEPTS: readonly GlConcept[] = [
   'FREIGHT_EXPENSE', 'FREIGHT_ACCRUAL', 'CARRIER_PAYABLE', 'VAT_CREDIT', 'WITHHOLDING_PAYABLE',
-] as const
-export type GlConcept = (typeof GL_CONCEPTS)[number]
-export type GlScopeType = 'COMPANY' | 'ORIGIN' | 'ROUTE'
+]
+export type GlScopeType = GlAccountMappingView['scopeType']
 
-/** Mirrors `AccrualSummaryView`. `balance` es negativo cuando se facturó por encima de lo provisionado. */
-export interface AccrualSummaryView {
-  id: string
-  tripId: string
-  shipmentNumber: string | null
-  carrierId: string | null
-  carrierName: string | null
-  currency: string
-  status: AccrualStatus
-  basis: AccrualBasis
-  serviceDate: string
-  accruedAmount: number
-  consumedAmount: number
-  reversedAmount: number
-  balance: number
-  createdAt: string
-}
+/**
+ * The backend's `AccrualSummaryView` record, generated from its contract. `balance` es negativo cuando se facturó por
+ * encima de lo provisionado.
+ */
+export type AccrualSummaryView = Schemas['AccrualSummaryView']
 
-/** Mirrors `AccrualEntryView`: `amount` con signo, lo que el movimiento hizo al saldo. */
-export interface AccrualEntryView {
-  id: string
-  entryType: AccrualEntryType
-  amount: number
-  period: string
-  sourceType: string
-  sourceKey: string
-  carrierInvoiceId: string | null
-  reason: string | null
-  createdBy: string | null
-  createdAt: string
-}
+/** The backend's `AccrualEntryView`: `amount` con signo, lo que el movimiento hizo al saldo. */
+export type AccrualEntryView = Schemas['AccrualEntryView']
 
-export interface AccrualView {
-  summary: AccrualSummaryView
-  entries: AccrualEntryView[]
-}
+export type AccrualView = Schemas['AccrualView']
 
-export interface AccrualAgingRow {
-  carrierId: string | null
-  carrierName: string | null
-  currency: string
-  accruals: number
-  days0To30: number
-  days31To60: number
-  days61To90: number
-  over90: number
-  total: number
-}
+export type AccrualAgingRow = Schemas['AccrualAgingViewRow']
 
-export interface AccrualAgingView {
-  asOf: string
-  rows: AccrualAgingRow[]
-}
+export type AccrualAgingView = Schemas['AccrualAgingView']
 
-export interface UnaccruedTripRow {
-  tripId: string
-  shipmentNumber: string | null
-  carrierId: string | null
-  carrierName: string | null
-  executedAt: string
-  reason: UnaccruedReason
-}
+export type UnaccruedTripRow = Schemas['UnaccruedTripsViewRow']
 
-export interface UnaccruedTripsView {
-  from: string
-  to: string
-  trigger: 'DISPATCHED' | 'DELIVERED'
-  rows: UnaccruedTripRow[]
-  truncated: boolean
-}
+export type UnaccruedTripsView = Schemas['UnaccruedTripsView']
 
-export interface AccrualJournalRow {
-  entryId: string
-  entryDate: string
-  entryType: AccrualEntryType
-  sourceType: string
-  sourceKey: string
-  tripId: string
-  shipmentNumber: string | null
-  carrierCode: string | null
-  carrierName: string | null
-  invoiceNumber: string | null
-  currency: string
-  amount: number
-  debitConcept: GlConcept
-  debitAccount: string | null
-  debitCostCenter: string | null
-  creditConcept: GlConcept
-  creditAccount: string | null
-  creditCostCenter: string | null
-  reason: string | null
-}
+export type AccrualJournalRow = Schemas['AccrualJournalViewRow']
 
-/** Mirrors `AccrualJournalView`. `warnings` nombra cada concepto sin cuenta: la cuenta queda vacía, nunca inventada. */
-export interface AccrualJournalView {
-  period: string
-  rows: AccrualJournalRow[]
-  warnings: string[]
-}
+/** The backend's `AccrualJournalView`. `warnings` nombra cada concepto sin cuenta: la cuenta queda vacía, nunca inventada. */
+export type AccrualJournalView = Schemas['AccrualJournalView']
 
-export interface AccrualSweepResult {
-  created: number
-  adjusted: number
-  consumed: number
-  unaccrued: number
-  /** Trips whose accrual failed in this pass (logged server-side; the next pass retries them). */
-  failed?: number
-}
+/** `failed`: trips whose accrual failed in this pass (logged server-side; the next pass retries them). */
+export type AccrualSweepResult = Schemas['AccrualSweepResult']
 
-export interface GlAccountMappingView {
-  id: string
-  concept: GlConcept
-  /** Sólo en `WITHHOLDING_PAYABLE`; null = toda retención sin cuenta propia. */
-  withholdingKind?: WithholdingKind | null
-  scopeType: GlScopeType
-  scopeId: string | null
-  scopeName: string | null
-  accountCode: string
-  costCenterCode: string | null
-  active: boolean
-  updatedAt: string
-}
+/** `withholdingKind` sólo en `WITHHOLDING_PAYABLE`; null = toda retención sin cuenta propia. */
+export type GlAccountMappingView = Schemas['GlAccountMappingView']
 
-export interface GlAccountMappingRequest {
-  concept: GlConcept
-  withholdingKind?: WithholdingKind | null
-  scopeType?: GlScopeType
-  scopeId?: string | null
-  accountCode: string
-  costCenterCode?: string | null
-}
+export type GlAccountMappingRequest = Schemas['GlAccountMappingRequest']
 
-export interface AccrualListParams {
-  page?: number
-  size?: number
-  /** Mes del servicio, `YYYY-MM`. */
-  period?: string
-  carrierId?: string
-  currency?: string
-  status?: AccrualStatus
-}
+/**
+ * - `period`: Mes del servicio, `YYYY-MM`.
+ */
+export type AccrualListParams = Query<'/settlement/accruals'>
 
 export function fetchAccruals(
   companyId: string, params: AccrualListParams = {}, signal?: AbortSignal,
@@ -192,7 +86,7 @@ export function fetchAccrual(companyId: string, id: string, signal?: AbortSignal
 
 export function reverseAccrual(companyId: string, id: string, reason: string): Promise<AccrualView> {
   return apiRequest<AccrualView>(`/settlement/accruals/${id}/reverse`, {
-    method: 'POST', companyId, body: { reason },
+    method: 'POST', companyId, body: { reason } satisfies Schemas['AccrualReverseRequest'],
   })
 }
 

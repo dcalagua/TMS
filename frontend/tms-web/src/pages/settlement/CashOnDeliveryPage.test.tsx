@@ -46,13 +46,14 @@ const ROW: CodTripRow = {
   collected: { cash: 300, transfer: 0, yapePlin: 100, check: 0, credit: 0 },
   paid: 400, credit: 0, covered: 400, difference: -50, toHandIn: 300,
   handover: { id: "h-1", status: "PENDING", handedAmount: 290, difference: -10 },
+  tasks: 0, flaggedCollections: 0, uncounted: 0,
 };
 
 const REPORT: CodReport = {
   from: "2026-11-24", to: "2026-11-30", trips: [ROW],
   totals: [{
     currency: "PEN", trips: 1, due: 450, pending: 0, paid: 400, credit: 0, difference: -50, toHandIn: 300,
-    handedConfirmed: 0, handoversPending: 1, tripsWithoutHandover: 0, tripsWithDifference: 1,
+    handedConfirmed: 0, handoversPending: 1, tripsWithoutHandover: 0, tripsWithDifference: 1, flaggedCollections: 0,
   }],
 };
 
@@ -63,20 +64,22 @@ function detail(recordedByMe: boolean): CodTripDetail {
     orders: [{
       orderId: "o-1", orderNumber: "TO-1", customerName: "Bodega Rosita", destinationName: "Bodega Rosita",
       stopId: "s-1", stopSequence: 1, deliveryResult: "DELIVERED", currency: "PEN", expected: 150,
-      acceptedMethods: ["CASH", "YAPE_PLIN"], paid: 100, credit: 0, difference: -50,
+      acceptedMethods: ["CASH", "YAPE_PLIN"], paid: 100, credit: 0, difference: -50, dueOnTrip: 150, flaggedCollections: 0,
       collections: [{
         id: "c-1", kind: "COLLECTION", method: "YAPE_PLIN", currency: "PEN", amount: 100, reference: "OP-9",
         notes: null, reason: null, collectedAt: "2026-11-30T15:00:00Z", source: "CARRIER_PORTAL", hasVoucher: true,
+        flagged: false, collectionTaskId: null,
       }],
     }],
     handIn: [{
-      currency: "PEN", expectedNow: 300, history: [],
+      currency: "PEN", expectedNow: 300, history: [], counted: 300, uncounted: 0, confirmed: [],
       live: {
         id: "h-1", currency: "PEN", expectedAmount: 300, handedAmount: 290, difference: -10, status: "PENDING",
         notes: null, recordedAt: "2026-11-30T20:00:00Z", recordedByMe, confirmedAt: null, rejectedAt: null,
-        rejectionReason: null, version: 0,
+        rejectionReason: null, version: 0, supplementNumber: 0,
       },
     }],
+    tasks: [],
   };
 }
 
@@ -108,7 +111,8 @@ beforeEach(() => {
     }
     if (url.includes("/handovers/h-1/confirm") && init?.method === "POST") {
       const next = detail(false);
-      return json({ ...next, handIn: [{ ...next.handIn[0], live: { ...next.handIn[0].live, status: "CONFIRMED", confirmedAt: "2026-11-30T21:00:00Z" } }] });
+      const confirmed = { ...next.handIn[0].live, status: "CONFIRMED", confirmedAt: "2026-11-30T21:00:00Z" };
+      return json({ ...next, handIn: [{ ...next.handIn[0], live: confirmed, confirmed: [confirmed], counted: 300 }] });
     }
     if (url.includes(`/cash-on-delivery/trips/${TRIP}`)) return json(detail(recordedByMe));
     return json(REPORT);

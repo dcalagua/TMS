@@ -92,7 +92,7 @@ export function totalCaveat(quote: OwnFleetQuoteView): string | null {
 
 /** `120 km × 0,65 PEN` o `3,5 h × 18,00 PEN`, y null para un cargo fijo o una línea sin cantidad. */
 export function quantityText(line: OwnFleetQuoteLine, currency: string | null): string | null {
-  if (line.quantity === null || line.rate === null || line.unit === null) {
+  if (line.quantity === null || line.unit === null) {
     return null
   }
   const unit = line.unit === 'KM' ? 'km' : 'h'

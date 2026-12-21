@@ -1,14 +1,26 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The answer to {@code PUT /portal/trips/{id}/stop-sequence} (ADR-045).
  *
- * @param outcome    {@code APPLIED} (FREE: the order is the trip's now), {@code PROPOSED} (APPROVAL: sent to the
- *                   office) or {@code REPLAYED} (the same {@code Idempotency-Key} again: nothing was done twice)
+ * @param outcome    what saving did
  * @param proposalId the proposal, when {@code PROPOSED}
  * @param route      the route as it is now
  */
-public record StopReorderResultView(String outcome, UUID proposalId, PortalRouteView route) {
+@DeclaredNullability
+public record StopReorderResultView(Outcome outcome, @Nullable UUID proposalId, PortalRouteView route) {
+
+    /** What saving a new order did. */
+    public enum Outcome {
+        /** FREE: the order is the trip's now. */
+        APPLIED,
+        /** APPROVAL: sent to the office. */
+        PROPOSED,
+        /** The same {@code Idempotency-Key} again: nothing was done twice. */
+        REPLAYED
+    }
 }

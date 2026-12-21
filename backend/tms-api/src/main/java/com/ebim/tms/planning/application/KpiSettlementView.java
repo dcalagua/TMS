@@ -1,10 +1,12 @@
 package com.ebim.tms.planning.application;
 
 import com.ebim.tms.planning.domain.KpiRate;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import com.ebim.tms.shared.reference.SettlementKpiPort;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * How freight settlement went over the range (V64, ADR-024 part 1, item 7;
@@ -19,13 +21,14 @@ import java.util.UUID;
  *                               none was received
  * @param cycleMedianHours       received to approved, median, in hours; null when none was approved
  */
+@DeclaredNullability
 public record KpiSettlementView(
         long invoicesReceived,
         long invoicesApproved,
         long invoicesWithDiscrepancy,
-        BigDecimal discrepancyRatePercent,
-        BigDecimal cycleMedianHours,
-        BigDecimal cycleP90Hours,
+        @Nullable BigDecimal discrepancyRatePercent,
+        @Nullable BigDecimal cycleMedianHours,
+        @Nullable BigDecimal cycleP90Hours,
         List<CarrierRow> byCarrier) {
 
     /**
@@ -34,18 +37,19 @@ public record KpiSettlementView(
      * @param amountObserved positive header differences matching flagged (billed over expected)
      * @param amountSaved    the part of {@code amountObserved} refused
      */
+    @DeclaredNullability
     public record CarrierRow(
             UUID carrierId,
-            String carrierName,
+            @Nullable String carrierName,
             String currency,
             long invoices,
             long approved,
             long withDiscrepancy,
-            BigDecimal discrepancyRatePercent,
+            @Nullable BigDecimal discrepancyRatePercent,
             BigDecimal amountObserved,
             BigDecimal amountSaved,
-            BigDecimal cycleMedianHours,
-            BigDecimal cycleP90Hours) {
+            @Nullable BigDecimal cycleMedianHours,
+            @Nullable BigDecimal cycleP90Hours) {
     }
 
     public static KpiSettlementView from(SettlementKpiPort.SettlementKpiTotals totals) {

@@ -1,5 +1,8 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
+import org.jspecify.annotations.Nullable;
+
 /**
  * The control tower's KPI strip: one operating day, counted server-side.
  *
@@ -38,6 +41,7 @@ package com.ebim.tms.planning.application;
  *                           {@code orders.order:read}. Zero would be a claim about the backlog
  *                           that this response is not entitled to make
  */
+@DeclaredNullability
 public record ControlTowerSummaryView(
         long tripsDraft,
         long tripsScheduled,
@@ -49,7 +53,7 @@ public record ControlTowerSummaryView(
         long openExceptions,
         long outstandingStops,
         long stopsPastWindow,
-        Long ordersUnplanned,
+        @Nullable Long ordersUnplanned,
         /**
          * How many of today's shipments cannot depart in their current state (JOB 12).
          *

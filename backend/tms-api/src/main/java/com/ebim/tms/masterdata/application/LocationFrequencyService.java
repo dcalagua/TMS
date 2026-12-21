@@ -68,7 +68,7 @@ public class LocationFrequencyService {
         UUID actorId = auditActorProvider.requireAppUserId();
         LocationFrequency association = new LocationFrequency(scope.companyId(), locationId, request.frequencyId(),
                 request.effectiveFrom(), request.effectiveTo(), actorId);
-        return LocationFrequencyView.from(locationFrequencyStore.save(association), frequency);
+        return LocationFrequencyView.from(locationFrequencyStore.saveAndFlush(association), frequency);
     }
 
     @Transactional

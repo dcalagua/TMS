@@ -3,7 +3,9 @@ package com.ebim.tms.intelligence.application.addresses;
 import com.ebim.tms.masterdata.application.GeocodePreviewView;
 import com.ebim.tms.masterdata.domain.GeocodeDecision;
 import com.ebim.tms.shared.geocoding.GeocodeResult;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The geocoder's candidates for an address, with IA-5's normalisation beside them.
@@ -16,8 +18,9 @@ import java.util.UUID;
  * @param rawStatus what the address as typed gave, so the screen can say "sin IA no se encontraba"
  * @param outcome {@link GeocodeDecision}'s verdict on {@code preview} - the same rule the bulk job uses
  */
+@DeclaredNullability
 public record AiGeocodePreviewView(
-        UUID locationId,
+        @Nullable UUID locationId,
         AddressNormalizationView normalization,
         GeocodePreviewView preview,
         boolean usedNormalized,

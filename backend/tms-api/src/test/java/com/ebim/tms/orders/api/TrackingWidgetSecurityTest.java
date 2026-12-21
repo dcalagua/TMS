@@ -25,6 +25,8 @@ import com.ebim.tms.orders.application.TrackingLinkProperties;
 import com.ebim.tms.orders.application.TrackingWidgetLookupService;
 import com.ebim.tms.orders.application.TrackingWidgetProperties;
 import com.ebim.tms.orders.domain.CustomerTrackingStatus;
+import com.ebim.tms.orders.domain.TrackingTimeline.StepCode;
+import com.ebim.tms.orders.domain.TrackingTimeline.StepState;
 import com.ebim.tms.shared.api.ApiExceptionHandler;
 import com.ebim.tms.shared.api.ApiExceptionResponder;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
@@ -269,7 +271,7 @@ class TrackingWidgetSecurityTest {
         OffsetDateTime at = OffsetDateTime.of(2026, 11, 30, 11, 0, 0, 0, ZoneOffset.ofHours(-5));
         PublicTrackingView view = new PublicTrackingView("Distribuidora Andina", "TO-000123", "PED-778",
                 "Tienda Miraflores", CustomerTrackingStatus.IN_TRANSIT,
-                List.of(new PublicTrackingView.Step("RECEIVED", "DONE", at.minusDays(1), null)), null,
+                List.of(new PublicTrackingView.Step(StepCode.RECEIVED, StepState.DONE, at.minusDays(1), null)), null,
                 "Transportes Rápidos", "•••-123", null, "America/Lima", at.plusMinutes(30), at,
                 new PublicTrackingView.Survey(false, false, null));
         return new PublicWidgetLookupView("a".repeat(43), "/t/" + "a".repeat(43), view);

@@ -27,5 +27,8 @@ public interface LocationFrequencyStorePort {
 
     LocationFrequency save(LocationFrequency entity);
 
+    /** Inserts and flushes at once, so the returned row already carries its timestamps. */
+    LocationFrequency saveAndFlush(LocationFrequency entity);
+
     void delete(LocationFrequency entity);
 }

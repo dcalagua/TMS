@@ -37,7 +37,8 @@ export function toQueryParams(filters: ShipmentFilters): ShipmentTrackingQuery {
     dateFrom: filters.dateFrom || undefined,
     dateTo: filters.dateTo || undefined,
     carrierId: filters.carrierId || undefined,
-    status: filters.status || undefined,
+    // Un `TripStatus` o `""`: la página lo valida al leerlo de la URL.
+    status: (filters.status || undefined) as ShipmentTrackingQuery["status"],
     documents: filters.documents || undefined,
     q: filters.q.trim() || undefined,
   };

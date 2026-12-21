@@ -1,4 +1,5 @@
 import { apiRequest, apiUpload } from "./httpClient";
+import type { Schemas } from "./schemas";
 
 /**
  * «Importación inteligente» (ADR-035, adenda del importador): leer una exportación de Drivin (o de
@@ -10,133 +11,40 @@ import { apiRequest, apiUpload } from "./httpClient";
 
 const BASE = "/intelligence/import";
 
-export type SmartImportTarget = "LOCATIONS" | "CUSTOMERS" | "VEHICLES" | "DRIVERS" | "ORDERS";
-export type ImportPreset = "AUTO" | "DRIVIN";
-export type FieldKind =
-  | "TEXT" | "CODE" | "INTEGER" | "DECIMAL" | "TIME" | "DATE" | "LATITUDE" | "LONGITUDE" | "PHONE" | "EMAIL"
-  | "ENUM" | "ENUM_LIST";
-export type ImportTransform =
-  | "NONE" | "UPPERCASE" | "TITLE_CASE" | "DISTRICT" | "RANGE_START" | "RANGE_END" | "SPLIT_FIRST_NAME"
-  | "SPLIT_LAST_NAME" | "LATLNG_LAT" | "LATLNG_LNG" | "DIGITS" | "TONNES_TO_KG" | "GRAMS_TO_KG" | "LITRES_TO_M3"
-  | "CM3_TO_M3" | "HOURS_TO_MINUTES" | "SECONDS_TO_MINUTES";
-export type MappingConfidence = "HIGH" | "MEDIUM" | "LOW";
-export type MappingSource = "AI" | "PRESET" | "MANUAL";
-export type IssueSeverity = "ERROR" | "WARNING" | "INFO";
-export type RowStatus = "VALID" | "WARNING" | "ERROR" | "DUPLICATE";
+export type SmartImportTarget = SmartImportAnalysis["target"];
+export type ImportPreset = SmartImportAnalysis["preset"];
+export type FieldKind = TargetField["kind"];
+export type ImportTransform = ColumnMapping["transform"];
+export type MappingConfidence = NonNullable<ColumnMapping["confidence"]>;
+export type MappingSource = ColumnMapping["source"];
+export type IssueSeverity = RowIssue["severity"];
+export type RowStatus = PreviewRow["status"];
 
-export interface TargetField {
-  key: string;
-  kind: FieldKind;
-  required: boolean;
-  maxLength: number;
-  unit: "KG" | "M3" | "MIN" | null;
-  allowedValues: string[];
-  generated: boolean;
-  hint: string;
-}
+export type TargetField = Schemas["TargetField"];
 
-export interface ColumnMapping {
-  field: string;
-  column: string | null;
-  transform: ImportTransform;
-  constant: string | null;
-  confidence: MappingConfidence | null;
-  source: MappingSource;
-  reason: string | null;
-}
+export type ColumnMapping = Schemas["ColumnMapping"];
 
-export interface MappingIssue {
-  field: string | null;
-  column: string | null;
-  severity: IssueSeverity;
-  code: string;
-  message: string;
-}
+export type MappingIssue = Schemas["MappingIssue"];
 
-export interface ColumnProfile {
-  column: string;
-  shape: string;
-  filled: number;
-  distinct: number;
-  /** Lo que la IA puede ver de la columna: ejemplos enmascarados. */
-  samples: string[];
-}
+/** `samples`: lo que la IA puede ver de la columna, ejemplos enmascarados. */
+export type ColumnProfile = Schemas["ColumnProfile"];
 
-export interface RowIssue {
-  field: string | null;
-  severity: IssueSeverity;
-  code: string;
-  message: string | null;
-}
+export type RowIssue = Schemas["RowIssue"];
 
-export interface PreviewRow {
-  rowNumber: number;
-  status: RowStatus;
-  values: Record<string, string>;
-  issues: RowIssue[];
-  duplicate: { kind: string; existingCode: string | null; existingName: string | null } | null;
-  geocode: { plan: "HAS_COORDINATES" | "WILL_GEOCODE" | "NO_ADDRESS" | "GEOCODER_OFF"; query: string | null } | null;
-}
+export type PreviewRow = Schemas["PreviewRow"];
 
-export interface SmartImportAnalysis {
-  target: SmartImportTarget;
-  preset: ImportPreset;
-  fileName: string;
-  fileHash: string;
-  rowCount: number;
-  headers: string[];
-  columns: ColumnProfile[];
-  /** Hasta tres valores por columna, tal cual: datos de la persona que solo se le muestran a ella. */
-  examples: Record<string, string[]>;
-  fields: TargetField[];
-  mapping: ColumnMapping[];
-  mappingIssues: MappingIssue[];
-  unusedColumns: string[];
-  mappingBlocking: boolean;
-  mappingSource: MappingSource;
-  aiStatus: string;
-  aiModel: string | null;
-  aiNotes: string[];
-  summary: { total: number; valid: number; warnings: number; errors: number; duplicates: number };
-  geocoding: {
-    provider: string; available: boolean; withCoordinates: number; toGeocode: number; withoutAddress: number;
-  } | null;
-  duplicateCheckComplete: boolean;
-  rows: PreviewRow[];
-}
+/** `examples`: hasta tres valores por columna, tal cual (datos de la persona que solo se le muestran a ella). */
+export type SmartImportAnalysis = Schemas["SmartImportAnalysis"];
 
-export interface CommitRow {
-  rowNumber: number;
-  values: Record<string, string>;
-}
+export type CommitRow = Schemas["SmartImportCommitRequestRow"];
 
-export interface SmartImportCommitRequest {
-  target: SmartImportTarget;
-  fileHash: string;
-  preset: ImportPreset;
-  rows: CommitRow[];
-}
+export type SmartImportCommitRequest = Schemas["SmartImportCommitRequest"];
 
-export type CommitOutcome = "CREATED" | "SKIPPED_DUPLICATE" | "FAILED";
+export type CommitOutcome = CommitRowResult["outcome"];
 
-export interface CommitRowResult {
-  rowNumber: number;
-  outcome: CommitOutcome;
-  code: string | null;
-  id: string | null;
-  reference: string | null;
-  issues: RowIssue[];
-}
+export type CommitRowResult = Schemas["SmartImportCommitReportRowResult"];
 
-export interface SmartImportCommitReport {
-  target: SmartImportTarget;
-  received: number;
-  created: number;
-  skipped: number;
-  failed: number;
-  withoutCoordinates: number;
-  rows: CommitRowResult[];
-}
+export type SmartImportCommitReport = Schemas["SmartImportCommitReport"];
 
 /** Lo máximo que el backend acepta por lote de confirmación. */
 export const COMMIT_BATCH_MAX = 200;

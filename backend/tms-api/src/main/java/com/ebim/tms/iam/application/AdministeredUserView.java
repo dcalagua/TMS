@@ -1,9 +1,11 @@
 package com.ebim.tms.iam.application;
 
 import com.ebim.tms.iam.domain.AdministeredUserRow;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One person who can act in the company being administered, with the roles they hold there.
@@ -27,6 +29,7 @@ import java.util.UUID;
  *     name is display text that a translation may change, and this is what the roles endpoint keys
  *     on.
  */
+@DeclaredNullability
 public record AdministeredUserView(
         UUID membershipId,
         UUID appUserId,
@@ -37,16 +40,16 @@ public record AdministeredUserView(
         boolean organizationWide,
         List<String> roleCodes,
         OffsetDateTime createdAt,
-        UUID carrierId,
-        String carrierName,
+        @Nullable UUID carrierId,
+        @Nullable String carrierName,
         /**
          * Whether the person has a sign-in account (ADR-031). False for a profile invited before the
          * invitation email existed, or whose invitation could not be issued: «Reenviar invitación».
          */
         boolean accountLinked,
         /** The fleet driver this carrier user is (ADR-044), or null for an operator and an office user. */
-        UUID driverId,
-        String driverName) {
+        @Nullable UUID driverId,
+        @Nullable String driverName) {
 
     public static AdministeredUserView from(AdministeredUserRow row, List<String> roleCodes, String carrierName) {
         return from(row, roleCodes, carrierName, null);

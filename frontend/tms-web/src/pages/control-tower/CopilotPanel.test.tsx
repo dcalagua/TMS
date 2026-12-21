@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { BriefingView } from "../../shared/api/intelligenceApi";
+import type { BriefingView, FindingCode } from "../../shared/api/intelligenceApi";
 import { aiStatusMessage, findingAction, itemLabel } from "./copilotFindings";
 
 /**
@@ -24,7 +24,9 @@ import { CopilotPanel } from "./CopilotPanel";
 const FINDINGS: BriefingView["findings"] = [
   {
     code: "STOPS_PAST_WINDOW", severity: "CRITICAL", count: 4, link: "/trips/t-1",
-    items: [{ reference: "SH-000123 #2 CLI-9", kind: null, metric: 75, amount: null, currency: null, link: "/trips/t-1" }],
+    items: [{
+      reference: "SH-000123 #2 CLI-9", kind: null, metric: 75, amount: null, currency: null, link: "/trips/t-1", factors: [],
+    }],
     whyItMatters: null, whatToDo: null,
   },
   {
@@ -114,18 +116,18 @@ describe("el copiloto de la torre", () => {
 
 describe("las frases del copiloto", () => {
   it("cada elemento lleva su cifra", () => {
-    expect(itemLabel("STOPS_PAST_WINDOW", { reference: "SH-1 #1", kind: null, metric: 30, amount: null, currency: null, link: null }))
+    expect(itemLabel("STOPS_PAST_WINDOW", { reference: "SH-1 #1", kind: null, metric: 30, amount: null, currency: null, link: "/trips", factors: [] }))
       .toMatch(/^SH-1 #1 · .*fuera de ventana$/);
-    expect(itemLabel("FLEET_DOCUMENTS_EXPIRED", { reference: "DRV-01", kind: null, metric: -3, amount: null, currency: null, link: null }))
+    expect(itemLabel("FLEET_DOCUMENTS_EXPIRED", { reference: "DRV-01", kind: null, metric: -3, amount: null, currency: null, link: "/trips", factors: [] }))
       .toBe("DRV-01 · vencido hace 3 días");
-    expect(itemLabel("FLEET_DOCUMENTS_EXPIRING", { reference: "VH-1", kind: null, metric: 1, amount: null, currency: null, link: null }))
+    expect(itemLabel("FLEET_DOCUMENTS_EXPIRING", { reference: "VH-1", kind: null, metric: 1, amount: null, currency: null, link: "/trips", factors: [] }))
       .toBe("VH-1 · vence en 1 día");
   });
 
   it("la acción del modelo gana a la de por defecto; un código desconocido no rompe", () => {
     expect(findingAction({ code: "DELAY_RISK", whatToDo: "Haga X." })).toBe("Haga X.");
     expect(findingAction({ code: "DELAY_RISK", whatToDo: null })).toMatch(/Avise al cliente/);
-    expect(findingAction({ code: "SOMETHING_NEW", whatToDo: null })).toMatch(/Revise el detalle/);
+    expect(findingAction({ code: "SOMETHING_NEW" as FindingCode, whatToDo: null })).toMatch(/Revise el detalle/);
   });
 
   it("cada estado sin texto tiene su frase, y GENERATED ninguna", () => {

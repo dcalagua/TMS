@@ -6,6 +6,7 @@ import com.ebim.tms.fleet.application.DriverView;
 import com.ebim.tms.fleet.application.VehicleFilter;
 import com.ebim.tms.fleet.application.VehicleService;
 import com.ebim.tms.fleet.application.VehicleView;
+import com.ebim.tms.intelligence.application.smartimport.SmartImportCommitReport.Outcome;
 import com.ebim.tms.masterdata.application.LocationFilter;
 import com.ebim.tms.masterdata.application.LocationRequest;
 import com.ebim.tms.masterdata.application.LocationService;
@@ -66,9 +67,9 @@ public class SmartImportWriter {
         List<SmartImportCommitReport.RowResult> results = new ArrayList<>(rows.size());
         for (PreviewRow row : rows) {
             String code = row.values().get("code");
-            if (PreviewRow.ERROR.equals(row.status())) {
+            if (row.status() == RowStatus.ERROR) {
                 results.add(failed(row.rowNumber(), code, errors(row)));
-            } else if (PreviewRow.DUPLICATE.equals(row.status())) {
+            } else if (row.status() == RowStatus.DUPLICATE) {
                 results.add(skipped(row, code));
             } else {
                 results.add(writeOne(scope, target, row, code, context));
@@ -98,7 +99,7 @@ public class SmartImportWriter {
         };
         try {
             UUID id = create.get();
-            return new SmartImportCommitReport.RowResult(row.rowNumber(), SmartImportCommitReport.CREATED, code, id,
+            return new SmartImportCommitReport.RowResult(row.rowNumber(), Outcome.CREATED, code, id,
                     null, List.of());
         } catch (ConflictException conflict) {
             // A uniqueness rule of the module. The same code now existing (an earlier batch of this
@@ -106,7 +107,7 @@ public class SmartImportWriter {
             // - another record's plate, document or licence - is a refusal the person must see.
             if (existsByCode(scope, target, code)) {
                 return new SmartImportCommitReport.RowResult(row.rowNumber(),
-                        SmartImportCommitReport.SKIPPED_DUPLICATE, code, null, null,
+                        Outcome.SKIPPED_DUPLICATE, code, null, null,
                         List.of(RowIssue.info("code", "EXISTS", code)));
             }
             return failed(row.rowNumber(), code, List.of(RowIssue.error(null, "MASTER_RULE", conflict.getMessage())));
@@ -144,9 +145,9 @@ public class SmartImportWriter {
         Map<String, List<PreviewRow>> groups = new LinkedHashMap<>();
         for (PreviewRow row : rows) {
             String reference = row.values().get("externalReference");
-            if (PreviewRow.ERROR.equals(row.status())) {
+            if (row.status() == RowStatus.ERROR) {
                 results.put(row.rowNumber(), failed(row.rowNumber(), reference, errors(row)));
-            } else if (PreviewRow.DUPLICATE.equals(row.status())) {
+            } else if (row.status() == RowStatus.DUPLICATE) {
                 results.put(row.rowNumber(), skipped(row, reference));
             } else {
                 groups.computeIfAbsent(reference, key -> new ArrayList<>()).add(row);
@@ -202,7 +203,7 @@ public class SmartImportWriter {
             OrderImportReport.OrderPreview order = byReference.get(reference);
             boolean created = order != null && order.outcome() == OrderImportReport.Outcome.CREATE;
             results.put(row.rowNumber(), new SmartImportCommitReport.RowResult(row.rowNumber(),
-                    created ? SmartImportCommitReport.CREATED : SmartImportCommitReport.SKIPPED_DUPLICATE, reference,
+                    created ? Outcome.CREATED : Outcome.SKIPPED_DUPLICATE, reference,
                     null, order == null ? null : order.orderNumber(),
                     created ? List.of() : List.of(RowIssue.info("externalReference", "EXISTS", reference))));
         }
@@ -216,12 +217,12 @@ public class SmartImportWriter {
 
     private static SmartImportCommitReport.RowResult skipped(PreviewRow row, String code) {
         String existing = row.duplicate() == null ? code : row.duplicate().existingCode();
-        return new SmartImportCommitReport.RowResult(row.rowNumber(), SmartImportCommitReport.SKIPPED_DUPLICATE, code,
+        return new SmartImportCommitReport.RowResult(row.rowNumber(), Outcome.SKIPPED_DUPLICATE, code,
                 null, null, List.of(RowIssue.info(null, "EXISTS", existing)));
     }
 
     private static SmartImportCommitReport.RowResult failed(int rowNumber, String code, List<RowIssue> issues) {
-        return new SmartImportCommitReport.RowResult(rowNumber, SmartImportCommitReport.FAILED, code, null, null,
+        return new SmartImportCommitReport.RowResult(rowNumber, Outcome.FAILED, code, null, null,
                 issues);
     }
 }

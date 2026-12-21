@@ -1,7 +1,9 @@
 package com.ebim.tms.intelligence.application.smartimport;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.util.List;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 
 /**
  * What the importer understood of a file: its columns, the proposed (or given) mapping with what is
@@ -23,6 +25,7 @@ import java.util.Map;
  * @param duplicateCheckComplete false when the company has so many masters that the check by name,
  *                      plate or document only saw part of them
  */
+@DeclaredNullability
 public record SmartImportAnalysis(
         SmartImportTarget target,
         ImportPreset preset,
@@ -39,14 +42,15 @@ public record SmartImportAnalysis(
         boolean mappingBlocking,
         MappingSource mappingSource,
         String aiStatus,
-        String aiModel,
+        @Nullable String aiModel,
         List<String> aiNotes,
         Summary summary,
-        Geocoding geocoding,
+        @Nullable Geocoding geocoding,
         boolean duplicateCheckComplete,
         List<PreviewRow> rows) {
 
     /** Row counts by status. */
+    @DeclaredNullability
     public record Summary(int total, int valid, int warnings, int errors, int duplicates) {
 
         static Summary of(List<PreviewRow> rows) {
@@ -56,10 +60,10 @@ public record SmartImportAnalysis(
             int duplicates = 0;
             for (PreviewRow row : rows) {
                 switch (row.status()) {
-                    case PreviewRow.VALID -> valid++;
-                    case PreviewRow.WARNING -> warnings++;
-                    case PreviewRow.ERROR -> errors++;
-                    default -> duplicates++;
+                    case VALID -> valid++;
+                    case WARNING -> warnings++;
+                    case ERROR -> errors++;
+                    case DUPLICATE -> duplicates++;
                 }
             }
             return new Summary(rows.size(), valid, warnings, errors, duplicates);
@@ -77,6 +81,7 @@ public record SmartImportAnalysis(
      *                            AI address normaliser (IA-5) and wait for a person's «Aplicar»
      * @param withoutAddress      rows with neither
      */
+    @DeclaredNullability
     public record Geocoding(String provider, boolean available, int withCoordinates, int toGeocode,
             int withoutAddress) {
     }

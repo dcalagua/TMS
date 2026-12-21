@@ -5,8 +5,7 @@ import {
   HistoryRounded, PersonRounded, MemoryRounded, EventRounded, CategoryRounded, BoltRounded, FingerprintRounded,
 } from "@mui/icons-material";
 import {
-  AUDIT_ACTIONS, AUDIT_AGGREGATE_TYPES, fetchAuditEvents,
-  type AuditAction, type AuditAggregateType, type AuditEventView,
+  fetchAuditEvents, type AuditAction, type AuditAggregateType, type AuditEventView,
 } from "../../shared/api/auditApi";
 import type { ApiError } from "../../shared/api/httpClient";
 import { describeApiError } from "../../shared/api/problemMessages";
@@ -15,11 +14,18 @@ import {
   DataTable, FilterBar, PageHeader, Pagination, type DataTableColumn,
 } from "../../shared/ui/components";
 import { ICON_TINTS } from "../../shared/ui/navConfig";
-import { enumLabel } from "../../lib/enums";
+import { enumLabel, enumOptions } from "../../lib/enums";
 import { t } from "../../lib/i18n";
 import { fmtDateTime } from "../../lib/locale";
 
 const PAGE_SIZE = 25;
+
+/** Todas las opciones de un filtro, por orden alfabético: las acciones pasan de noventa. */
+function filterOptions(group: "auditAction" | "auditAggregateType") {
+  return enumOptions(group)
+    .map(({ value, label }) => ({ id: value, label }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+}
 
 interface AppliedFilters {
   aggregateType: AuditAggregateType | "";
@@ -187,10 +193,10 @@ export function AuditPage() {
           { type: "dateRange", from: "from", to: "to", label: t("Cuándo"), icon: <EventRounded />, mode: "datetime" },
           { type: "select", key: "aggregateType", label: t("Sobre qué"), icon: <CategoryRounded />,
             allLabel: t("Todos"),
-            options: AUDIT_AGGREGATE_TYPES.map((type) => ({ id: type, label: enumLabel("auditAggregateType", type) })) },
+            options: filterOptions("auditAggregateType") },
           { type: "select", key: "action", label: t("Acción"), icon: <BoltRounded />,
             allLabel: t("Todas"),
-            options: AUDIT_ACTIONS.map((action) => ({ id: action, label: enumLabel("auditAction", action) })) },
+            options: filterOptions("auditAction") },
           { type: "text", key: "aggregateId", label: t("ID del registro"), icon: <FingerprintRounded /> },
         ]}
       />

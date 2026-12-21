@@ -1,5 +1,7 @@
 package com.ebim.tms.planning.application.port;
 
+import com.ebim.tms.planning.domain.ExecutionFindingSeverity;
+import com.ebim.tms.planning.domain.ExecutionFindingType;
 import com.ebim.tms.shared.reference.GeoPoint;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -20,21 +22,23 @@ public interface ExecutionReviewStorePort {
     }
 
     record FindingRow(UUID id, UUID tripId, UUID tripStopId, Integer stopSequence, UUID locationId,
-            String type, String severity, OffsetDateTime startedAt, OffsetDateTime endedAt,
+            ExecutionFindingType type, ExecutionFindingSeverity severity, OffsetDateTime startedAt,
+            OffsetDateTime endedAt,
             BigDecimal durationMinutes, BigDecimal latitude, BigDecimal longitude, Integer distanceM,
             BigDecimal expectedMinutes, BigDecimal actualMinutes, String detail, String shipmentNumber,
             UUID carrierId, UUID driverId) {
     }
 
     /** A finding to write; {@code detail} already serialised. */
-    record NewFinding(UUID tripStopId, UUID locationId, String type, String severity, OffsetDateTime startedAt,
-            OffsetDateTime endedAt, BigDecimal durationMinutes, BigDecimal latitude, BigDecimal longitude,
-            Integer distanceM, BigDecimal expectedMinutes, BigDecimal actualMinutes, String detail) {
+    record NewFinding(UUID tripStopId, UUID locationId, ExecutionFindingType type,
+            ExecutionFindingSeverity severity, OffsetDateTime startedAt, OffsetDateTime endedAt,
+            BigDecimal durationMinutes, BigDecimal latitude, BigDecimal longitude, Integer distanceM,
+            BigDecimal expectedMinutes, BigDecimal actualMinutes, String detail) {
     }
 
     /** The report's filter, resolved: instants in the company's zone; null fields do not filter. */
-    record Filter(UUID companyId, OffsetDateTime from, OffsetDateTime before, String type, UUID carrierId,
-            UUID driverId, UUID locationId) {
+    record Filter(UUID companyId, OffsetDateTime from, OffsetDateTime before, ExecutionFindingType type,
+            UUID carrierId, UUID driverId, UUID locationId) {
     }
 
     /** Trips that left in the window, per carrier or driver: how many, how many reviewed, how many with findings. */
@@ -42,7 +46,7 @@ public interface ExecutionReviewStorePort {
     }
 
     /** Findings of the window per carrier or driver and type, with the minutes they cost. */
-    record TypeTotals(UUID keyId, String type, long count, BigDecimal minutesLost) {
+    record TypeTotals(UUID keyId, ExecutionFindingType type, long count, BigDecimal minutesLost) {
     }
 
     /** One visit to a destination: when, how long, and where the phone was at «Llegué». */

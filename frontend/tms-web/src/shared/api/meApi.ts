@@ -1,63 +1,34 @@
 import { apiRequest } from "./httpClient";
+import type { Schemas } from "./schemas";
 
-export interface OrganizationView {
-  id: string;
-  code: string;
-  name: string;
-}
+/** El `OrganizationView` del backend, generado desde su contrato. */
+export type OrganizationView = Schemas["OrganizationView"];
 
 /**
  * El estado operativo de la organización de una empresa, tal como EBIM MasterAdmin lo fijó por
  * última vez (`lifecycle.v1`, ADR-021). Es el insumo del aviso «Cuenta suspendida» y nada más: con
  * `SUSPENDED` el backend rechaza toda escritura con `423 tenant-suspended` muestre lo que muestre
- * la pantalla, y la lectura sigue disponible.
+ * la pantalla, y la lectura sigue disponible. `reason` solo viene con `SUSPENDED`.
  */
-export interface OperationalStatusView {
-  state: "ACTIVE" | "SUSPENDED";
-  /** Solo con `SUSPENDED`. */
-  reason: "NON_PAYMENT" | "MANUAL" | "TERMINATED" | null;
-  appliedAt: string | null;
-}
+export type OperationalStatusView = Schemas["OperationalStatusView"];
 
 /**
- * Una empresa en la que quien llama puede operar, reflejo del `CompanyAccessView` del backend.
+ * Una empresa en la que quien llama puede operar: el `CompanyAccessView` del backend, generado desde su contrato.
  * `permissions` y `capabilities` son insumo de UX, no concesiones: esconder o mostrar una
  * entrada de menú a partir de ellos no cambia nada de lo que el backend permite, porque cada
  * endpoint vuelve a comprobar el permiso fino contra la empresa que llega en `X-Company-Id`.
+ *
+ * - `defaultCountry` (D1): ISO 3166-1 alfa-2, `PE` si la empresa no tiene fila. De aquí parten el país de una
+ *   ubicación nueva y los valores por defecto de los formularios.
+ * - `carrierId` (ADR-018 §1): el transportista de una membresía de transportista, o `null` en una de oficina.
+ * - `driverId` (ADR-044): el conductor de la flota de una membresía `CARRIER_DRIVER`. Con él, el portal solo
+ *   enseña los viajes de ese conductor. `null` para un operador o una membresía de oficina.
+ * - `operationalStatus` (ADR-021): el estado de su organización; `ACTIVE` si MasterAdmin nunca mandó uno.
+ *
+ * El servidor los manda todos, pero la copia con la que el portal arranca sin señal (`meOfflineCopy`) pudo guardarla
+ * una versión anterior: por eso un campo reciente se sigue leyendo con `?.`.
  */
-export interface CompanyAccessView {
-  id: string;
-  code: string;
-  name: string;
-  timeZone: string;
-  /**
-   * D1: `company_settings.default_country` (ISO 3166-1 alfa-2), `PE` si la empresa no tiene fila.
-   * De aquí parten el país de una ubicación nueva y los valores por defecto de los formularios.
-   * Opcional porque un backend anterior no lo envía; su ausencia se trata como `PE`.
-   */
-  defaultCountry?: string | null;
-  organization: OrganizationView;
-  permissions: string[];
-  capabilities: string[];
-  /**
-   * ADR-018 §1: el transportista de una membresía de transportista, o `null` para una membresía
-   * de oficina. Opcional en el tipo porque un backend anterior a V57 no lo envía, y su ausencia
-   * significa exactamente lo mismo que `null`.
-   */
-  carrierId?: string | null;
-  carrierName?: string | null;
-  /**
-   * ADR-044: el conductor de la flota de una membresía `CARRIER_DRIVER`. Con él, el portal solo
-   * enseña los viajes de ese conductor. `null` (o ausente) para un operador o una membresía de oficina.
-   */
-  driverId?: string | null;
-  driverName?: string | null;
-  /**
-   * ADR-021: el estado operativo de su organización. Opcional porque un backend anterior a V58 no
-   * lo envía; su ausencia equivale a `ACTIVE`.
-   */
-  operationalStatus?: OperationalStatusView | null;
-}
+export type CompanyAccessView = Schemas["CompanyAccessView"];
 
 /** ¿Está suspendida la operación de esta empresa? Solo UX: el servidor es la autoridad. */
 export function isOperationSuspended(
@@ -137,16 +108,11 @@ export function isCarrierScoped(company: Pick<CompanyAccessView, "carrierId"> | 
   return company?.carrierId !== undefined && company.carrierId !== null && company.carrierId !== "";
 }
 
-export interface UserView {
-  id: string;
-  email: string;
-  fullName: string;
-}
+/** El `UserView` del backend: el perfil de quien inició sesión. */
+export type UserView = Schemas["UserView"];
 
-export interface MeView {
-  user: UserView;
-  companies: CompanyAccessView[];
-}
+/** El `MeView` del backend, generado desde su contrato. */
+export type MeView = Schemas["MeView"];
 
 /** Todo lo necesario justo después del login: perfil, empresas seleccionables y los
  * permisos/capabilities por empresa, en una sola llamada. */

@@ -1,6 +1,8 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One row of the "which vehicles are carrying the most" panel: a shipment and how full the truck
@@ -13,5 +15,6 @@ import java.math.BigDecimal;
  *     so a screen cannot invent a fourth answer: a null is "we do not know how full this is", and
  *     rendering it as 0% would read as an empty truck
  */
-public record ControlTowerWorkloadView(TripView trip, BigDecimal percentUsed) {
+@DeclaredNullability
+public record ControlTowerWorkloadView(TripView trip, @Nullable BigDecimal percentUsed) {
 }

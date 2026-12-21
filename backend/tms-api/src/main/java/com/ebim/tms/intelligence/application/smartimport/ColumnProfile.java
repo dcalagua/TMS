@@ -1,5 +1,6 @@
 package com.ebim.tms.intelligence.application.smartimport;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -18,6 +19,7 @@ import java.util.regex.Pattern;
  * @param distinct distinct non-blank values (counted up to 1000)
  * @param samples  up to five non-blank cells, masked by {@link SampleMasker}
  */
+@DeclaredNullability
 public record ColumnProfile(String column, String shape, int filled, int distinct, List<String> samples) {
 
     public static final int MAX_SAMPLES = 5;

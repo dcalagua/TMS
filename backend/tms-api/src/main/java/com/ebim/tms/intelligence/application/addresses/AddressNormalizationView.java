@@ -1,6 +1,8 @@
 package com.ebim.tms.intelligence.application.addresses;
 
 import com.ebim.tms.intelligence.domain.AiNarrationStatus;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
+import org.jspecify.annotations.Nullable;
 
 /**
  * IA-5's answer: the address split into the parts a geocoder and the location form understand.
@@ -14,20 +16,21 @@ import com.ebim.tms.intelligence.domain.AiNarrationStatus;
  *     geocoder gets
  * @param confidence the model's certainty, 0..1
  */
+@DeclaredNullability
 public record AddressNormalizationView(
         AiNarrationStatus aiStatus,
-        String aiModel,
+        @Nullable String aiModel,
         boolean aiCached,
         String original,
-        String street,
-        String number,
-        String district,
-        String city,
-        String region,
-        String country,
-        String reference,
-        String normalizedLine,
-        Double confidence) {
+        @Nullable String street,
+        @Nullable String number,
+        @Nullable String district,
+        @Nullable String city,
+        @Nullable String region,
+        @Nullable String country,
+        @Nullable String reference,
+        @Nullable String normalizedLine,
+        @Nullable Double confidence) {
 
     public boolean generated() {
         return aiStatus == AiNarrationStatus.GENERATED;

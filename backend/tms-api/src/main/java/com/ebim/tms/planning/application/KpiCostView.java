@@ -1,8 +1,10 @@
 package com.ebim.tms.planning.application;
 
 import com.ebim.tms.planning.domain.KpiRate;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import com.ebim.tms.shared.reference.TripCostTotals;
 import java.math.BigDecimal;
+import org.jspecify.annotations.Nullable;
 
 /**
  * What the range cost against what the tariffs said it would, in one currency
@@ -33,6 +35,7 @@ import java.math.BigDecimal;
  *                            because "1,200 over" means nothing without knowing whether the base
  *                            was 4,000 or 400,000
  */
+@DeclaredNullability
 public record KpiCostView(
         String currency,
         long tripsEstimated,
@@ -42,8 +45,8 @@ public record KpiCostView(
         long tripsComparable,
         BigDecimal comparableEstimated,
         BigDecimal comparableActual,
-        BigDecimal variance,
-        BigDecimal variancePercent) {
+        @Nullable BigDecimal variance,
+        @Nullable BigDecimal variancePercent) {
 
     /**
      * Translates the port's totals into the report's row, deriving the two figures that are

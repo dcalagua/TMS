@@ -213,8 +213,9 @@ public class PortalTripService {
         // ADR-037: a stop order the office changed after departure is news to the driver.
         PortalTripDetailView.RouteChange routeChange = trip.sequenceChangedAt() != null
                 && trip.actualDepartureAt() != null && trip.sequenceChangedAt().isAfter(trip.actualDepartureAt())
-                ? new PortalTripDetailView.RouteChange(trip.sequenceChangedAt(), trip.sequenceSource(),
-                        trip.sequenceBaselineKm(), trip.sequenceResultKm())
+                ? new PortalTripDetailView.RouteChange(trip.sequenceChangedAt(),
+                        SequenceOptimizationView.ChangeSource.of(trip), trip.sequenceBaselineKm(),
+                        trip.sequenceResultKm())
                 : null;
         // ADR-044: may the driver start it, and if not, why - only while it has not left.
         PortalTripDetailView.TripStart start = PortalTripSummaryView.Phase.of(trip.status())
@@ -257,9 +258,7 @@ public class PortalTripService {
             byOrder.put(orderId, new PortalStopOrderView.PortalCashOnDeliveryView(term.currency(), term.amount(),
                     term.acceptedMethods(), paid, credit, remaining,
                     onTrip.getOrDefault(orderId, List.of()).stream()
-                            .map(row -> new PortalStopOrderView.PortalCollectionView(row.id(), row.kind(),
-                                    row.method(), row.amount(), row.reference(), row.collectedAt(), row.hasVoucher(),
-                                    row.source()))
+                            .map(PortalStopOrderView.PortalCollectionView::of)
                             .toList(), collectOnFailedDelivery));
         });
         return byOrder;
@@ -287,14 +286,13 @@ public class PortalTripService {
             java.math.BigDecimal collected = covered.getOrDefault(task.id(), java.math.BigDecimal.ZERO);
             byStop.computeIfAbsent(task.tripStopId(), key -> new ArrayList<>())
                     .add(new PortalStopOrderView.PortalCollectionTaskView(task.id(), task.customerName(),
-                            task.documentType(), task.documentNumber(), task.currency(), task.amount(),
+                            CollectionTaskViews.DocumentType.valueOf(task.documentType()), task.documentNumber(),
+                            task.currency(), task.amount(),
                             task.acceptedMethods(), task.dueDate(), task.notes(), collected,
                             task.amount().subtract(collected).max(java.math.BigDecimal.ZERO),
                             CollectionTaskViews.statusOf(task.status(), task.amount(), collected),
                             onTrip.getOrDefault(task.id(), List.of()).stream()
-                                    .map(row -> new PortalStopOrderView.PortalCollectionView(row.id(), row.kind(),
-                                            row.method(), row.amount(), row.reference(), row.collectedAt(),
-                                            row.hasVoucher(), row.source()))
+                                    .map(PortalStopOrderView.PortalCollectionView::of)
                                     .toList()));
         }
         return byStop;
@@ -404,7 +402,8 @@ public class PortalTripService {
         }
         boolean device = isDeviceProvider(latest.provider());
         boolean fresh = latest.occurredAt() != null && !latest.occurredAt().isBefore(now.minus(GPS_FEED_FRESH));
-        return new PortalTripSummaryView.LocationFeed(!device && fresh, latest.occurredAt(), device ? "DEVICE" : "GPS");
+        return new PortalTripSummaryView.LocationFeed(!device && fresh, latest.occurredAt(),
+                device ? PortalTripSummaryView.PositionSource.DEVICE : PortalTripSummaryView.PositionSource.GPS);
     }
 
     /** The driver's own phone: the web portal or the native app (PortalPositionService's provider slugs). */

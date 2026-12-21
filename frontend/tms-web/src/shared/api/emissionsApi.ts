@@ -1,4 +1,5 @@
 import { apiDownload, apiRequest, type DownloadedFile } from './httpClient'
+import type { Query, Schemas } from './schemas'
 
 /**
  * Huella de carbono (migración V73): kg CO₂e de un viaje (su distancia × el factor del tipo de
@@ -8,88 +9,26 @@ import { apiDownload, apiRequest, type DownloadedFile } from './httpClient'
  * **Sin factor no hay cifra**: `status` distinto de `CALCULATED` es «sin datos», nunca cero.
  */
 
-/** Mirrors `EmissionCalculator.Status`. */
-export type EmissionStatus = 'CALCULATED' | 'NO_VEHICLE' | 'NO_FACTOR' | 'NO_DISTANCE'
+/** El enum `EmissionCalculator.Status` del backend: por qué hay o no hay cifra. */
+export type EmissionStatus = Schemas['TripEmissionView']['status']
 
-/** Mirrors `FuelType` (V73). */
-export type FuelType = 'DIESEL' | 'GASOLINE' | 'LPG' | 'CNG' | 'ELECTRIC' | 'HYBRID' | 'OTHER'
+/** El enum `FuelType` del backend (V73). */
+export type FuelType = NonNullable<Schemas['TripEmissionView']['fuelType']>
 
 export const FUEL_TYPES: FuelType[] = ['DIESEL', 'GASOLINE', 'LPG', 'CNG', 'ELECTRIC', 'HYBRID', 'OTHER']
 
-export interface OrderEmission {
-  assignmentId: string
-  orderId: string
-  orderNumber: string
-  customerLabel: string | null
-  destinationId: string | null
-  destinationLabel: string | null
-  basisQuantity: number | null
-  share: number | null
-  /** Null cuando el pedido no se pudo medir en la base (o el viaje no tiene cifra). */
-  kgCo2e: number | null
-}
+/** `kgCo2e` es null cuando el pedido no se pudo medir en la base (o el viaje no tiene cifra). */
+export type OrderEmission = Schemas['TripEmissionViewOrderEmission']
 
-/** Mirrors `TripEmissionView`. */
-export interface TripEmissionView {
-  tripId: string
-  shipmentNumber: string | null
-  status: EmissionStatus
-  kgCo2e: number | null
-  distanceKm: number | null
-  /** Algún tramo salió del estimador local: la huella también es estimada. */
-  estimated: boolean
-  unmeasurableLegs: number
-  provider: string | null
-  vehiclePlate: string | null
-  vehicleTypeId: string | null
-  vehicleTypeCode: string | null
-  vehicleTypeName: string | null
-  fuelType: FuelType | null
-  factorKgCo2ePerKm: number | null
-  basis: string
-  weightKg: number | null
-  gramsPerTonneKm: number | null
-  unallocatedOrderCount: number
-  unallocatedReason: string | null
-  orders: OrderEmission[]
-}
+/** `estimated`: algún tramo salió del estimador local, así que la huella también es estimada. */
+export type TripEmissionView = Schemas['TripEmissionView']
 
-export type EmissionGroupBy = 'CUSTOMER' | 'DESTINATION' | 'ROUTE'
+export type EmissionGroupBy = Schemas['EmissionReportView']['groupBy']
 
-export interface EmissionReportView {
-  from: string
-  to: string
-  groupBy: EmissionGroupBy
-  basis: string
-  totals: {
-    trips: number
-    tripsCalculated: number
-    tripsEstimated: number
-    tripsWithoutFactor: number
-    tripsWithoutDistance: number
-    tripsWithoutVehicle: number
-    kgCo2e: number
-    distanceKm: number
-    unallocatedKgCo2e: number
-  }
-  groups: {
-    key: string | null
-    label: string | null
-    trips: number
-    orders: number
-    kgCo2e: number
-    weightKg: number
-    kgCo2ePerTonne: number | null
-  }[]
-  /** El período tenía más viajes de los que lee un informe: acortar el rango. */
-  truncated: boolean
-}
+/** `truncated`: el período tenía más viajes de los que lee un informe; hay que acortar el rango. */
+export type EmissionReportView = Schemas['EmissionReportView']
 
-export interface EmissionQuery {
-  from: string
-  to: string
-  groupBy: EmissionGroupBy
-}
+export type EmissionQuery = Query<'/settlement/emissions'>
 
 export function fetchTripEmissions(companyId: string, tripId: string, signal?: AbortSignal): Promise<TripEmissionView> {
   return apiRequest<TripEmissionView>(`/settlement/emissions/trips/${tripId}`, { companyId, signal })

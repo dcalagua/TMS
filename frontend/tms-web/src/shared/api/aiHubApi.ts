@@ -1,5 +1,5 @@
 import { apiRequest } from './httpClient'
-import type { AiAvailability } from './intelligenceApi'
+import type { Schemas } from './schemas'
 
 //
 // Centro de IA y Valor generado (ADR-035, adenda «AI hub»). Nada de esto llama al modelo: el
@@ -10,160 +10,54 @@ import type { AiAvailability } from './intelligenceApi'
 
 const BASE = '/intelligence'
 
-export type CapabilityKind = 'LANGUAGE_MODEL' | 'STATISTICAL' | 'ALGORITHM'
+export type CapabilityKind = AiCapability['kind']
 
-export interface AiCapability {
-  code: string
-  kind: CapabilityKind
-  /** El código con que se mide en `tms.ai_usage`; null si no gasta tokens. */
-  feature: string | null
-  on: boolean
-  /** ENABLED, INSTALLATION_DISABLED, NOT_CONFIGURED, FEATURE_DISABLED (interruptor del operador), COMPANY_DISABLED,
-   * ALWAYS_ON, HISTORY, RULE, PROACTIVE_ON/OFF */
-  reason: string
-  link: string | null
-  /** Si quien mira tiene los permisos de la pantalla donde vive. */
-  accessible: boolean
-  lastUsedAt: string | null
-  callsThisMonth: number | null
-  okCallsThisMonth: number | null
-  tokensThisMonth: number | null
-  detail: Record<string, unknown>
-}
+/**
+ * The backend's `AiHubView.Capability` record. `feature` es el código con que se mide en
+ * `tms.ai_usage` (null si no gasta tokens); `accessible`, si quien mira tiene los permisos de la
+ * pantalla donde vive. `reason`: ENABLED, INSTALLATION_DISABLED, NOT_CONFIGURED, FEATURE_DISABLED
+ * (interruptor del operador), COMPANY_DISABLED, ALWAYS_ON, HISTORY, RULE, PROACTIVE_ON/OFF.
+ */
+export type AiCapability = Schemas['AiHubViewCapability']
 
-export interface AiFeatureUsage {
-  feature: string
-  calls: number
-  okCalls: number
-  tokens: number
-}
+export type AiFeatureUsage = Schemas['AiHubViewFeatureUsage']
 
-export interface AiHubUsage {
-  dailyTokenBudget: number
-  tokensUsedToday: number
-  tokensThisMonth: number
-  callsThisMonth: number
-  byFeatureToday: AiFeatureUsage[]
-  byFeatureThisMonth: AiFeatureUsage[]
-  costPerMillionTokens: number | null
-  costCurrency: string
-  estimatedCostToday: number | null
-  estimatedCostThisMonth: number | null
-}
+export type AiHubUsage = Schemas['AiHubViewUsage']
 
-export interface AiHubView {
-  generatedAt: string
-  availability: AiAvailability
-  installationEnabled: boolean
-  companyEnabled: boolean
-  model: string | null
-  capabilities: AiCapability[]
-  usage: AiHubUsage
-  proactive: { enabled: boolean; scheduled: boolean; intervalMinutes: number }
-  /** Los interruptores del operador por función (`tms.ai.features.<código>.enabled`): solo lectura aquí. */
-  featureSwitches?: AiFeatureSwitch[]
-}
+/** `featureSwitches`: los interruptores del operador por función (`tms.ai.features.<código>.enabled`), solo lectura aquí. */
+export type AiHubView = Schemas['AiHubView']
 
-/** Un interruptor por función de IA: configuración de la instalación, no de la empresa (ADR-035, adenda «Evals»). */
-export interface AiFeatureSwitch {
-  /** El código de medición (`tms.ai_usage.feature`). */
-  feature: string
-  enabled: boolean
-  /** La propiedad que lo cambia, p. ej. `tms.ai.features.order-intake.enabled`. */
-  property: string
-}
+/**
+ * Un interruptor por función de IA: configuración de la instalación, no de la empresa (ADR-035, adenda
+ * «Evals»). `feature` es el código de medición (`tms.ai_usage.feature`); `property`, la propiedad que lo
+ * cambia, p. ej. `tms.ai.features.order-intake.enabled`.
+ */
+export type AiFeatureSwitch = Schemas['AiHubViewFeatureSwitch']
 
-export type InsightSeverity = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW'
+export type InsightSeverity = AiInsight['severity']
 
-export interface AiInsight {
-  /** DELAY_RISK, INVOICE_DISCREPANCY, FLEET_DOCUMENT_EXPIRED, FLEET_DOCUMENT_EXPIRING,
-   * ADDRESS_MISSING_COORDINATES, ADDRESS_IMPRECISE, DRIVER_MESSAGE_UNREAD */
-  kind: string
-  severity: InsightSeverity
-  reference: string | null
-  metric: number | null
-  amount: number | null
-  currency: string | null
-  link: string | null
-  args: Record<string, string | number | boolean | null>
-}
+/**
+ * The backend's `AiInsightsService.Insight` record. `kind`: DELAY_RISK, INVOICE_DISCREPANCY,
+ * FLEET_DOCUMENT_EXPIRED, FLEET_DOCUMENT_EXPIRING, ADDRESS_MISSING_COORDINATES, ADDRESS_IMPRECISE,
+ * DRIVER_MESSAGE_UNREAD.
+ */
+export type AiInsight = Schemas['AiInsightsServiceInsight']
 
-export interface AiInsightsView {
-  date: string
-  generatedAt: string
-  insights: AiInsight[]
-  totals: Record<string, number>
-  recoverable: Record<string, number>
-  unavailable: string[]
-}
+export type AiInsightsView = Schemas['AiInsightsServiceInsightsView']
 
-export interface AiValueAssumptions {
-  costPerKm: number | null
-  currency: string
-  planningMinutesPerOptimizedTrip: number
-  minutesPerDocumentRead: number
-  minutesPerOrderIntake: number
-  hourlyLaborCost: number | null
-  fallbackEmissionFactorKgPerKm: number | null
-  aiCostPerMillionTokens: number | null
-  aiCostCurrency: string
-}
+export type AiValueAssumptions = Schemas['AiValueAssumptionsView']
 
-export interface AiHubSettings {
-  proactiveAlerts: boolean
-  assumptions: AiValueAssumptions
-}
+export type AiHubSettings = Schemas['AiHubSettingsView']
 
-export type ValueUnit = 'KM' | 'KG_CO2E' | 'HOURS' | 'COUNT' | 'MONEY' | 'RATING'
+export type ValueUnit = ValueMetric['unit']
 
-export interface ValueMetric {
-  code: string
-  available: boolean
-  unavailableReason: string | null
-  value: number | null
-  unit: ValueUnit
-  money: number | null
-  currency: string | null
-  assumption: boolean
-  inputs: Record<string, unknown>
-}
+export type ValueMetric = Schemas['AiValueViewsValueMetric']
 
-export interface ValueTrendPoint {
-  start: string
-  end: string
-  kmSaved: number
-  optimizationMoney: number | null
-  recoveredMoney: number | null
-  laborMoney: number | null
-  hoursSaved: number
-  co2Kg: number
-  satisfactionAverage: number | null
-  surveys: number
-}
+export type ValueTrendPoint = Schemas['AiValueViewsTrendPoint']
 
-export interface ValueReport {
-  from: string
-  to: string
-  currency: string
-  bucketing: 'WEEK' | 'MONTH'
-  generatedAt: string
-  assumptions: AiValueAssumptions
-  costPerKm: { value: number | null; currency: string; source: 'SETTING' | 'OWN_FLEET_PROFILES' | 'NONE'; profiles: number }
-  metrics: ValueMetric[]
-  totalMoney: number
-  totalHours: number
-  otherCurrencyRecovered: Record<string, number>
-  trend: ValueTrendPoint[]
-  omitted: { code: string; reason: string }[]
-}
+export type ValueReport = Schemas['AiValueViewsValueReportView']
 
-export interface ProactiveScanResult {
-  enabled: boolean
-  delayRisks: number
-  criticalFindings: number
-  raised: number
-  scannedAt: string
-}
+export type ProactiveScanResult = Schemas['ProactiveAiAlertServiceScanResult']
 
 export const aiHubKeys = {
   hub: (companyId: string) => ['intelligence', 'hub', companyId] as const,
@@ -186,7 +80,7 @@ export function fetchAiHubSettings(companyId: string, signal?: AbortSignal): Pro
 
 export function updateAiHubSettings(
   companyId: string,
-  settings: { proactiveAlerts?: boolean; assumptions?: Partial<AiValueAssumptions> },
+  settings: Schemas['AiHubSettingsRequest'],
 ): Promise<AiHubSettings> {
   return apiRequest<AiHubSettings>(`${BASE}/hub/settings`, { method: 'PUT', companyId, body: settings })
 }

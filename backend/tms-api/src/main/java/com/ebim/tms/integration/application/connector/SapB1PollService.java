@@ -160,7 +160,7 @@ public class SapB1PollService {
             return new ConnectionTestView(false, failed.getMessage(), null);
         }
         try {
-            int open = sapb1.count(session, SapB1DocumentMapper.entitySet(connector.sapb1Document())
+            int open = sapb1.count(session, connector.sapb1Document().entitySet()
                     + "/$count?$filter=DocumentStatus eq 'bost_Open'");
             return new ConnectionTestView(true, "Conexión correcta con SAP Business One (" + connector.sapb1CompanyDb()
                     + ").", open);
@@ -196,7 +196,7 @@ public class SapB1PollService {
     private ConnectorPollResult poll(OrderConnectorRuntime.Bound bound) {
         OrderConnector connector = bound.connector();
         CompanyScope scope = bound.scope();
-        String entitySet = SapB1DocumentMapper.entitySet(connector.sapb1Document());
+        String entitySet = connector.sapb1Document().entitySet();
         SapB1Gateway.Session session = sapb1.login(endpoint(connector), vault.open(connector.secretCiphertext()));
 
         int read = 0;

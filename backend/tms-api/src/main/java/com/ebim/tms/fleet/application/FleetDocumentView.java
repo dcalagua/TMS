@@ -1,6 +1,7 @@
 package com.ebim.tms.fleet.application;
 
 import com.ebim.tms.fleet.domain.FleetDocument;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import com.ebim.tms.shared.reference.ComplianceEnforcement;
 import com.ebim.tms.shared.reference.FleetDocumentStatus;
 import com.ebim.tms.shared.reference.FleetDocumentSubject;
@@ -9,6 +10,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A fleet document with its status on the company's today (migration V72).
@@ -20,21 +22,22 @@ import java.util.UUID;
  * @param mandatory    the company's rule for the type, resolved against the default
  * @param enforcement  what this type does when expired, resolved the same way
  */
+@DeclaredNullability
 public record FleetDocumentView(
         UUID id,
         FleetDocumentSubject subjectType,
         UUID subjectId,
-        String subjectCode,
-        String subjectName,
+        @Nullable String subjectCode,
+        @Nullable String subjectName,
         FleetDocumentType documentType,
-        String documentNumber,
-        String issuer,
-        LocalDate issuedOn,
-        LocalDate expiresOn,
-        String notes,
+        @Nullable String documentNumber,
+        @Nullable String issuer,
+        @Nullable LocalDate issuedOn,
+        @Nullable LocalDate expiresOn,
+        @Nullable String notes,
         boolean active,
         FleetDocumentStatus status,
-        Long daysToExpiry,
+        @Nullable Long daysToExpiry,
         boolean mandatory,
         ComplianceEnforcement enforcement,
         OffsetDateTime createdAt,

@@ -1,69 +1,47 @@
 import { apiRequest } from './httpClient'
+import type { Schemas } from './schemas'
 
 /**
- * Mirrors the backend's `TenderStatus`, in lifecycle order.
+ * The backend's `TenderStatus` enum, generated from its contract; the list is in lifecycle order.
  *
  * The value the API sends is always the **effective** one: a sent offer past its deadline arrives
  * as `EXPIRED` even before TMS has written the lapse down, so the UI never has to compare
  * `expiresAt` against the browser's clock to decide whether an offer is still live. See
  * `docs/domain/CARRIER_TENDERING_V1.md` §6.
  */
-export const TENDER_STATUSES = ['DRAFT', 'SENT', 'ACCEPTED', 'REJECTED', 'EXPIRED', 'CANCELLED'] as const
-export type TenderStatus = (typeof TENDER_STATUSES)[number]
+export type TenderStatus = TripTenderView['status']
 
-/** Mirrors the backend's `TenderResponseSource` - who answered, which is evidence and not decoration. */
-export const TENDER_RESPONSE_SOURCES = ['OPERATOR', 'INTEGRATION'] as const
-export type TenderResponseSource = (typeof TENDER_RESPONSE_SOURCES)[number]
+export const TENDER_STATUSES: TenderStatus[] = ['DRAFT', 'SENT', 'ACCEPTED', 'REJECTED', 'EXPIRED', 'CANCELLED']
+
+/** The backend's `TenderResponseSource` enum - who answered, which is evidence and not decoration. */
+export type TenderResponseSource = NonNullable<TripTenderView['responseSource']>
+
+export const TENDER_RESPONSE_SOURCES: TenderResponseSource[] = ['OPERATOR', 'INTEGRATION']
 
 /**
- * Mirrors the backend's `TripTenderView` record - one attempt to place a shipment with a carrier.
+ * The backend's `TripTenderView` record - one attempt to place a shipment with a carrier.
  *
  * `allowedTransitions` is the server's answer to "which buttons work", computed after the deadline
  * has been applied. The card renders from it rather than keeping a second copy of the lifecycle in
  * TypeScript, exactly as `TripView.allowedTransitions` is used.
  */
-export interface TripTenderView {
-  id: string
-  tripId: string
-  attempt: number
-  status: TenderStatus
-  carrierId: string
-  carrierName: string | null
-  offeredAmount: number | null
-  currency: string | null
-  notes: string | null
-  expiresAt: string | null
-  sentAt: string | null
-  respondedAt: string | null
-  responseSource: TenderResponseSource | null
-  respondedByClient: string | null
-  responseNotes: string | null
-  expiredAt: string | null
-  cancelledAt: string | null
-  cancelReason: string | null
-  allowedTransitions: TenderStatus[]
-  createdAt: string
-  updatedAt: string
-}
+export type TripTenderView = Schemas['TripTenderView']
 
-/** Mirrors the backend's `TenderRequest` - the terms of an offer. Every field is optional. */
-export interface TenderRequest {
-  offeredAmount?: number | null
-  currency?: string | null
-  notes?: string | null
-  /** ISO-8601 instant. Must still be in the future when the offer is sent, not when it is drafted. */
-  expiresAt?: string | null
-}
+/**
+ * The backend's `TenderRequest`, generated from its contract - the terms of an offer. Every field is optional.
+ *
+ * - `expiresAt`: ISO-8601 instant. Must still be in the future when the offer is sent, not when it is drafted.
+ */
+export type TenderRequest = Schemas['TenderRequest']
 
-/** Mirrors the backend's `TenderResponseRequest`. Required on a rejection, optional on an acceptance. */
-export interface TenderResponseRequest {
-  notes?: string | null
-}
+/**
+ * The backend's `TenderResponseRequest`, generated from its contract. Required on a rejection, optional on an
+ * acceptance.
+ */
+export type TenderResponseRequest = Schemas['TenderResponseRequest']
 
-/** Mirrors the backend's `TenderWithdrawRequest`. */
-export interface TenderWithdrawRequest {
-  reason: string
-}
+/** The backend's `TenderWithdrawRequest`, generated from its contract. */
+export type TenderWithdrawRequest = Schemas['TenderWithdrawRequest']
 
 /**
  * Every mutation answers with the shipment's whole tender history, newest attempt first - not the
@@ -151,61 +129,38 @@ export function withdrawTender(
 
 // --- the tender waterfall (migración V40) --------------------------------------------
 
-/** Mirrors `WaterfallStatus`. Solo `ACTIVE` está corriendo; las otras tres son cómo termina. */
-export const WATERFALL_STATUSES = ['ACTIVE', 'ACCEPTED', 'EXHAUSTED', 'CANCELLED'] as const
-export type WaterfallStatus = (typeof WATERFALL_STATUSES)[number]
+/** El enum `WaterfallStatus` del backend. Solo `ACTIVE` está corriendo; las otras tres son cómo termina. */
+export type WaterfallStatus = TenderWaterfallView['status']
 
-/** Mirrors `WaterfallCandidateStatus`. `SKIPPED` es el único sin oferta detrás. */
-export const WATERFALL_CANDIDATE_STATUSES = [
+export const WATERFALL_STATUSES: WaterfallStatus[] = ['ACTIVE', 'ACCEPTED', 'EXHAUSTED', 'CANCELLED']
+
+/** El enum `WaterfallCandidateStatus` del backend. `SKIPPED` es el único sin oferta detrás. */
+export type WaterfallCandidateStatus = WaterfallCandidateView['status']
+
+export const WATERFALL_CANDIDATE_STATUSES: WaterfallCandidateStatus[] = [
   'PENDING', 'OFFERED', 'ACCEPTED', 'REJECTED', 'EXPIRED', 'SKIPPED',
-] as const
-export type WaterfallCandidateStatus = (typeof WATERFALL_CANDIDATE_STATUSES)[number]
-
-/** Mirrors `TenderWaterfallView.CandidateView` - un transportista y su lugar en la lista. */
-export interface WaterfallCandidateView {
-  rank: number
-  carrierId: string
-  carrierCode: string | null
-  carrierName: string | null
-  status: WaterfallCandidateStatus
-  /**
-   * Con qué precio se ordenó, o `null` si no había tarifa aplicable. Null y cero no son lo mismo:
-   * "sin tarifa" no es "gratis", y por eso un transportista sin precio va al final y no al
-   * principio.
-   */
-  quotedAmount: number | null
-  quotedCurrency: string | null
-  rateCardId: string | null
-  tenderId: string | null
-  decidedAt: string | null
-}
+]
 
 /**
- * Mirrors the backend's `TenderWaterfallView` (migración V40).
+ * El `TenderWaterfallView.CandidateView` del backend: un transportista y su lugar en la lista.
+ *
+ * `quotedAmount`: con qué precio se ordenó, o `null` si no había tarifa aplicable. Null y cero no son lo mismo:
+ * "sin tarifa" no es "gratis", y por eso un transportista sin precio va al final y no al principio.
+ */
+export type WaterfallCandidateView = Schemas['TenderWaterfallViewCandidateView']
+
+/**
+ * The backend's `TenderWaterfallView` (migración V40).
  *
  * La lista de candidatos es el punto: "ofrecido a tres transportistas" es un número, mientras que
  * la lista en orden — con lo cotizado y lo que contestó cada uno — responde la pregunta que un
  * despachador hace de verdad: *quién ya dijo que no, y quién queda*.
+ *
+ * - `currentOfferLapsed`: la oferta que está fuera pasó su plazo. Se calcula al leer, no se guarda.
+ * - `autoAdvance` (ITEM 10): la instalación avanza sola las ofertas vencidas
+ *   (`tms.planning.tender-waterfall.auto-advance.enabled`).
  */
-export interface TenderWaterfallView {
-  id: string
-  tripId: string
-  status: WaterfallStatus
-  maxAttempts: number
-  responseMinutes: number
-  attemptsUsed: number
-  /** La oferta que está fuera pasó su plazo. Se calcula al leer, no se guarda. */
-  currentOfferLapsed: boolean
-  /**
-   * ITEM 10: la instalación avanza sola las ofertas vencidas (`tms.planning.tender-waterfall.auto-advance.enabled`).
-   * Opcional: un backend anterior no lo manda, y ausente se lee como "no".
-   */
-  autoAdvance?: boolean
-  outcomeNote: string | null
-  startedAt: string
-  completedAt: string | null
-  candidates: WaterfallCandidateView[]
-}
+export type TenderWaterfallView = Schemas['TenderWaterfallView']
 
 /** La cascada del viaje, o 404 si nunca se tendereó por cascada. */
 export function fetchTenderWaterfall(companyId: string, tripId: string): Promise<TenderWaterfallView> {

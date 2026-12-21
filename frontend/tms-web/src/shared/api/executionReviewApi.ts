@@ -1,4 +1,6 @@
 import { apiDownload, apiRequest, type DownloadedFile } from './httpClient'
+import type { PageResponse } from './pageResponse'
+import type { Query, Schemas } from './schemas'
 
 //
 // Retroalimentación de viajes (fase 1): lo que el GPS y los horarios dicen de cómo se ejecutó un viaje
@@ -7,119 +9,53 @@ import { apiDownload, apiRequest, type DownloadedFile } from './httpClient'
 // viaje ni de una parada (ADR-007). Lectura: `monitoring.transport:read`; recalcular: `planning.trip:execute`.
 //
 
-export const EXECUTION_FINDING_TYPES = [
-  'LONG_STOP',
-  'SLOW_MOVEMENT',
-  'CUSTOMER_WAIT',
-  'DEPOT_DELAY',
-  'OUT_OF_SEQUENCE',
-  'ARRIVAL_NOT_MARKED',
+/** El enum `ExecutionFindingType` del backend. */
+export type ExecutionFindingType = Schemas['ExecutionReviewViewsFinding']['type']
+
+export const EXECUTION_FINDING_TYPES: readonly ExecutionFindingType[] = [
+  'LONG_STOP', 'SLOW_MOVEMENT', 'CUSTOMER_WAIT', 'DEPOT_DELAY', 'OUT_OF_SEQUENCE', 'ARRIVAL_NOT_MARKED',
   'LOCATION_MISMATCH',
-] as const
+]
 
-export type ExecutionFindingType = (typeof EXECUTION_FINDING_TYPES)[number]
+export type ExecutionFindingSeverity = Schemas['ExecutionReviewViewsFinding']['severity']
 
-export type ExecutionFindingSeverity = 'INFO' | 'WARNING'
+export type GpsQuality = Schemas['ExecutionReviewViewsGps']['quality']
 
-export type GpsQuality = 'COMPLETE' | 'PARTIAL' | 'NONE'
+/** `id` es null mientras la revisión es provisional (calculada en el momento, no guardada). */
+export type ExecutionFinding = Schemas['ExecutionReviewViewsFinding']
 
-export interface ExecutionFinding {
-  /** `null` mientras la revisión es provisional (calculada en el momento, no guardada). */
-  id: string | null
-  type: ExecutionFindingType
-  severity: ExecutionFindingSeverity
-  stopId: string | null
-  stopSequence: number | null
-  locationId: string | null
-  locationName: string | null
-  startedAt: string
-  endedAt: string | null
-  durationMinutes: number | null
-  latitude: number | null
-  longitude: number | null
-  distanceM: number | null
-  expectedMinutes: number | null
-  actualMinutes: number | null
-  detail: Record<string, unknown>
+export type ExecutionReviewGps = Schemas['ExecutionReviewViewsGps']
+
+/** `provisional`: calculada ahora (viaje en ruta, o cerrado y aún no guardado por el proceso nocturno). */
+export type TripExecutionReview = Schemas['ExecutionReviewViewsTripReview']
+
+export type ExecutionFindingRow = Schemas['ExecutionReviewViewsFindingRow']
+
+export type ExecutionFindingPage = PageResponse<ExecutionFindingRow>
+
+/**
+ * Un transportista o un conductor, o el total. `countsByType` trae todos los tipos, con cero los que no hubo: el
+ * contrato publica un mapa de claves libres, así que aquí se cierran con el enum.
+ */
+export type ExecutionSummaryRow = Omit<Schemas['ExecutionReviewViewsSummaryRow'], 'countsByType'> & {
+  countsByType: Record<ExecutionFindingType, number>
 }
 
-export interface ExecutionReviewGps {
-  quality: GpsQuality
-  positionCount: number
-  coveragePct: number | null
-  largestGapMinutes: number | null
-}
-
-export interface TripExecutionReview {
-  tripId: string
-  shipmentNumber: string
-  tripStatus: string
-  /** Calculada ahora (viaje en ruta, o cerrado y aún no guardado por el proceso nocturno). */
-  provisional: boolean
-  analyzedAt: string | null
-  gps: ExecutionReviewGps
-  plannedKm: number | null
-  drivenKm: number | null
-  findings: ExecutionFinding[]
-}
-
-export interface ExecutionFindingRow extends ExecutionFinding {
-  tripId: string
-  shipmentNumber: string
-  carrierId: string | null
-  carrierName: string | null
-  driverId: string | null
-  driverName: string | null
-}
-
-export interface ExecutionFindingPage {
-  content: ExecutionFindingRow[]
-  page: number
-  size: number
-  totalElements: number
-}
-
-export interface ExecutionSummaryRow {
-  id: string | null
-  name: string | null
-  trips: number
-  reviewedTrips: number
-  tripsWithFindings: number
-  countsByType: Partial<Record<ExecutionFindingType, number>>
-  minutesLost: number
-}
-
-export interface ExecutionSummaryView {
+export type ExecutionSummaryView = Omit<Schemas['ExecutionReviewViewsSummary'], 'rows' | 'totals'> & {
   rows: ExecutionSummaryRow[]
   totals: ExecutionSummaryRow
 }
 
 export type ExecutionSummaryGroupBy = 'CARRIER' | 'DRIVER'
 
-export interface ExecutionLocationRow {
-  locationId: string
-  code: string | null
-  name: string | null
-  latitude: number | null
-  longitude: number | null
-  visits: number
-  measuredVisits: number
-  medianDistanceM: number | null
-  mismatchVisits: number
-  /** Con valor, la ubicación registrada parece estar mal: es la posición típica real de las llegadas. */
-  suggestedLatitude: number | null
-  suggestedLongitude: number | null
-  plannedServiceMinutes: number | null
-  averageServiceMinutes: number | null
-}
+/** Con `suggestedLatitude`, la ubicación registrada parece estar mal: es la posición típica real de las llegadas. */
+export type ExecutionLocationRow = Schemas['ExecutionReviewViewsLocationRow']
 
-export interface ExecutionFindingFilters {
-  dateFrom?: string
-  dateTo?: string
+export type ExecutionFindingFilters = Omit<
+  Query<'/planning/execution-review/findings'>, 'page' | 'size' | 'sort' | 'type'
+> & {
+  /** `''`: todos. */
   type?: ExecutionFindingType | ''
-  carrierId?: string
-  driverId?: string
-  locationId?: string
 }
 
 /** Quita los filtros vacíos: el servidor lee «sin valor» como «sin filtro». */

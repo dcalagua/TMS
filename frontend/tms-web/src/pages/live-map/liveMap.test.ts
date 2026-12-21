@@ -12,7 +12,8 @@ function vehicle(patch: Partial<LiveVehicle>): LiveVehicle {
     scheduleState: "ON_TIME",
     position: { latitude: -12.05, longitude: -77.04, recordedAt: "2026-12-01T15:00:00Z", source: "carrier-portal",
       speedKph: 30, headingDegrees: 90, ageSeconds: 10 },
-    nextStop: null, stopsDone: 1, stopsTotal: 3, openIncidents: 0,
+    nextStop: null, stopsDone: 1, stopsTotal: 3, openIncidents: 0, vehicleHasGps: false, stoppedSince: null,
+    stoppedMinutes: null,
     ...patch,
   };
 }

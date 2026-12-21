@@ -1,5 +1,6 @@
 import { apiRequest } from './httpClient'
 import type { PageResponse } from './pageResponse'
+import type { Query, Schemas } from './schemas'
 
 /**
  * Documentos de cumplimiento de flota (migración V72): los papeles de vehículos y conductores más
@@ -10,154 +11,55 @@ import type { PageResponse } from './pageResponse'
  * nunca bloquea.
  */
 
-/** Mirrors `FleetDocumentSubject`. */
-export type FleetDocumentSubject = 'VEHICLE' | 'DRIVER'
+/** The backend's `FleetDocumentSubject` enum, as `FleetDocumentView` publishes it. */
+export type FleetDocumentSubject = Schemas['FleetDocumentView']['subjectType']
 
-/** Mirrors `FleetDocumentType`. Cada tipo es de UN sujeto. */
-export type FleetDocumentType =
-  | 'REGISTRATION'
-  | 'TECHNICAL_INSPECTION'
-  | 'MANDATORY_INSURANCE'
-  | 'OPERATING_PERMIT'
-  | 'CARGO_INSURANCE'
-  | 'VEHICLE_OTHER'
-  | 'MEDICAL_CERTIFICATE'
-  | 'DEFENSIVE_DRIVING_COURSE'
-  | 'DRIVER_OTHER'
+/** The backend's `FleetDocumentType` enum. Cada tipo es de UN sujeto. */
+export type FleetDocumentType = Schemas['FleetDocumentView']['documentType']
 
 export const FLEET_DOCUMENT_TYPES: Record<FleetDocumentSubject, FleetDocumentType[]> = {
   VEHICLE: ['REGISTRATION', 'TECHNICAL_INSPECTION', 'MANDATORY_INSURANCE', 'OPERATING_PERMIT', 'CARGO_INSURANCE', 'VEHICLE_OTHER'],
   DRIVER: ['MEDICAL_CERTIFICATE', 'DEFENSIVE_DRIVING_COURSE', 'DRIVER_OTHER'],
 }
 
-/** Mirrors `FleetDocumentStatus`. */
-export type FleetDocumentStatus = 'VALID' | 'EXPIRING_SOON' | 'EXPIRED' | 'UNRECORDED'
+/** The backend's `FleetDocumentStatus` enum. */
+export type FleetDocumentStatus = Schemas['FleetDocumentView']['status']
 
 export const FLEET_DOCUMENT_STATUSES: FleetDocumentStatus[] = ['EXPIRED', 'EXPIRING_SOON', 'VALID', 'UNRECORDED']
 
-/** Mirrors `ComplianceEnforcement`: lo que hace un papel VENCIDO a una planificación. */
-export type ComplianceEnforcement = 'BLOCK' | 'WARN'
+/** The backend's `ComplianceEnforcement` enum: lo que hace un papel VENCIDO a una planificación. */
+export type ComplianceEnforcement = Schemas['FleetDocumentView']['enforcement']
 
-/** Mirrors `FleetDocumentView`. */
-export interface FleetDocumentView {
-  id: string
-  subjectType: FleetDocumentSubject
-  subjectId: string
-  /** Placa del vehículo o código del conductor. */
-  subjectCode: string | null
-  /** Código del vehículo o nombre del conductor. */
-  subjectName: string | null
-  documentType: FleetDocumentType
-  documentNumber: string | null
-  issuer: string | null
-  issuedOn: string | null
-  expiresOn: string | null
-  notes: string | null
-  active: boolean
-  status: FleetDocumentStatus
-  /** Días desde hoy al último día válido; negativo si ya venció, null si no tiene fecha. */
-  daysToExpiry: number | null
-  mandatory: boolean
-  enforcement: ComplianceEnforcement
-  createdAt: string
-  updatedAt: string
-  version: number
-}
+/**
+ * The backend's `FleetDocumentView` record, generated from its contract. `subjectCode` es la placa del vehículo o
+ * el código del conductor; `subjectName`, el código del vehículo o el nombre del conductor. `daysToExpiry`: días
+ * desde hoy al último día válido; negativo si ya venció, null si no tiene fecha.
+ */
+export type FleetDocumentView = Schemas['FleetDocumentView']
 
-export interface FleetDocumentRequest {
-  subjectType: FleetDocumentSubject
-  subjectId: string
-  documentType: FleetDocumentType
-  documentNumber?: string | null
-  issuer?: string | null
-  issuedOn?: string | null
-  expiresOn?: string | null
-  notes?: string | null
-}
+export type FleetDocumentRequest = Schemas['FleetDocumentRequest']
 
-/** Mirrors `ComplianceFinding`: algo que está mal con los papeles en un día. */
-export interface ComplianceFinding {
-  subject: FleetDocumentSubject
-  subjectId: string
-  subjectCode: string | null
-  documentType: FleetDocumentType
-  status: FleetDocumentStatus
-  expiresOn: string | null
-  documentId: string | null
-  documentNumber: string | null
-  onFile: boolean
-  /** Sólo un papel VENCIDO cuya política dice BLOCK bloquea. */
-  blocking: boolean
-}
+/**
+ * The backend's `ComplianceFinding` record, generated from its contract: algo que está mal con los papeles en un
+ * día. `blocking`: sólo un papel VENCIDO cuya política dice BLOCK bloquea.
+ */
+export type ComplianceFinding = Schemas['ComplianceFinding']
 
-export interface AgeingBucket {
-  bucket: 'EXPIRED_OVER_90' | 'EXPIRED_31_90' | 'EXPIRED_1_30' | 'DUE_0_7' | 'DUE_8_30' | 'DUE_31_90' | 'DUE_OVER_90' | 'NO_DATE'
-  count: number
-}
+export type AgeingBucket = Schemas['FleetComplianceViewsAgeingBucket']
 
-export interface FleetComplianceSummary {
-  today: string
-  alertDays: number
-  total: number
-  valid: number
-  expiringSoon: number
-  expired: number
-  unrecorded: number
-  missingMandatory: number
-  ageing: AgeingBucket[]
-}
+export type FleetComplianceSummary = Schemas['FleetComplianceViewsSummary']
 
-export interface MissingDocument {
-  subjectType: FleetDocumentSubject
-  subjectId: string
-  subjectCode: string | null
-  subjectName: string | null
-  documentType: FleetDocumentType
-  enforcement: ComplianceEnforcement
-}
+export type MissingDocument = Schemas['FleetComplianceViewsMissingDocument']
 
-export interface SubjectCompliance {
-  subjectType: FleetDocumentSubject
-  subjectId: string
-  today: string
-  alertDays: number
-  documents: FleetDocumentView[]
-  findings: ComplianceFinding[]
-}
+export type SubjectCompliance = Schemas['FleetComplianceViewsSubjectCompliance']
 
-export interface TypePolicy {
-  documentType: FleetDocumentType
-  subjectType: FleetDocumentSubject
-  mandatory: boolean
-  enforcement: ComplianceEnforcement
-  defaultMandatory: boolean
-  defaultEnforcement: ComplianceEnforcement
-  configured: boolean
-}
+export type TypePolicy = Schemas['FleetComplianceViewsTypePolicy']
 
-export interface FleetDocumentPolicy {
-  alertDays: number
-  types: TypePolicy[]
-}
+export type FleetDocumentPolicy = Schemas['FleetComplianceViewsPolicy']
 
-export interface FleetDocumentPolicyRequest {
-  alertDays: number
-  types: { documentType: FleetDocumentType; mandatory: boolean; enforcement: ComplianceEnforcement }[]
-}
+export type FleetDocumentPolicyRequest = Schemas['FleetComplianceViewsPolicyRequest']
 
-export interface FleetDocumentListParams {
-  companyId: string
-  page?: number
-  size?: number
-  sort?: string
-  subjectType?: FleetDocumentSubject
-  vehicleId?: string
-  driverId?: string
-  documentType?: FleetDocumentType
-  status?: FleetDocumentStatus
-  active?: boolean
-  signal?: AbortSignal
-}
+export type FleetDocumentListParams = Query<'/fleet/documents'> & { companyId: string; signal?: AbortSignal }
 
 export function fetchFleetDocuments(params: FleetDocumentListParams): Promise<PageResponse<FleetDocumentView>> {
   const { companyId, signal, ...query } = params

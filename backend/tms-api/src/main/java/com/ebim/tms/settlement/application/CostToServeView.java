@@ -1,8 +1,12 @@
 package com.ebim.tms.settlement.application;
 
+import com.ebim.tms.settlement.application.port.CostToServeQueriesPort.GroupBy;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
+import com.ebim.tms.shared.settings.CostAllocationBasis;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The cost-to-serve report (V68, ADR-026 section 7). Money is per currency, never summed across
@@ -11,11 +15,12 @@ import java.util.List;
  *
  * @param basis the company's basis today; each run keeps the basis it was computed with
  */
+@DeclaredNullability
 public record CostToServeView(
         LocalDate from,
         LocalDate to,
-        String groupBy,
-        String basis,
+        GroupBy groupBy,
+        CostAllocationBasis basis,
         boolean marginAvailable,
         String marginNote,
         List<Totals> totals,
@@ -31,9 +36,10 @@ public record CostToServeView(
      * @param costPerM3     null when they have no known volume
      * @param costPerOrder  null when no order received cost
      */
+    @DeclaredNullability
     public record Group(
-            String key,
-            String label,
+            @Nullable String key,
+            @Nullable String label,
             String currency,
             long trips,
             long orders,
@@ -41,9 +47,9 @@ public record CostToServeView(
             BigDecimal cost,
             BigDecimal weightKg,
             BigDecimal volumeM3,
-            BigDecimal costPerKg,
-            BigDecimal costPerM3,
-            BigDecimal costPerOrder) {
+            @Nullable BigDecimal costPerKg,
+            @Nullable BigDecimal costPerM3,
+            @Nullable BigDecimal costPerOrder) {
     }
 
     /**
@@ -52,6 +58,7 @@ public record CostToServeView(
      * @param tripsNotAllocated runs with a cost and no measurable order: the cost stayed on the trip
      * @param unallocatedOrders orders that received nothing because their base was unknown
      */
+    @DeclaredNullability
     public record Totals(
             String currency,
             long trips,
@@ -62,6 +69,6 @@ public record CostToServeView(
             long invoicedTrips,
             long actualTrips,
             long estimatedTrips,
-            BigDecimal costPerKg) {
+            @Nullable BigDecimal costPerKg) {
     }
 }

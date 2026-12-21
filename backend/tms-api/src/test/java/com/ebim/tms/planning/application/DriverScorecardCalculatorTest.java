@@ -8,6 +8,7 @@ import com.ebim.tms.planning.application.DriverScorecardCalculator.TripFacts;
 import com.ebim.tms.planning.application.DriverScorecardView.CarrierRollup;
 import com.ebim.tms.planning.application.DriverScorecardView.DriverRow;
 import com.ebim.tms.planning.application.DriverScorecardView.FailureReasonCount;
+import com.ebim.tms.planning.domain.TripExceptionType;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
@@ -39,7 +40,8 @@ class DriverScorecardCalculatorTest {
                 trip(ANA, 5, 5, 5, 5, 5, 4, 0, 0, 1, 4, 4, 4, 4, null, 0, List.of(5), "50.0", null),
                 // Beto: nothing measured but deliveries.
                 trip(BETO, 3, 0, 0, 0, 3, 1, 0, 2, 0, 1, 0, 0, 0, false, 0, List.of(), null, null));
-        Map<UUID, List<FailureReasonCount>> reasons = Map.of(BETO, List.of(new FailureReasonCount("CUSTOMER_ABSENT", 2)));
+        Map<UUID, List<FailureReasonCount>> reasons = Map.of(BETO,
+                List.of(new FailureReasonCount(TripExceptionType.CUSTOMER_CLOSED, 2)));
         List<CodFacts> cod = List.of(new CodFacts(ANA, "PEN", 9, new BigDecimal("1000.00"), new BigDecimal("990.00")));
 
         List<DriverRow> rows = DriverScorecardCalculator.drivers(trips, IDENTITIES, Map.of(CARRIER, "Transportes SA"),
@@ -75,7 +77,8 @@ class DriverScorecardCalculatorTest {
         assertThat(beto.surveyAverage()).isNull();
         assertThat(beto.deliverySuccessPercent()).isEqualByComparingTo("33.3");
         assertThat(beto.podCompletePercent()).isEqualByComparingTo("0.0");
-        assertThat(beto.failureReasons()).extracting(FailureReasonCount::reason).containsExactly("CUSTOMER_ABSENT");
+        assertThat(beto.failureReasons()).extracting(FailureReasonCount::reason)
+                .containsExactly(TripExceptionType.CUSTOMER_CLOSED);
         assertThat(beto.cod()).isEmpty();
         assertThat(beto.loadChecks()).isEqualTo(1);
         assertThat(beto.loadChecksWithDiscrepancy()).isZero();

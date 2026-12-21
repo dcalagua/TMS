@@ -163,13 +163,13 @@ public class SmartImportService {
         for (int index = 0; index < results.size(); index++) {
             SmartImportCommitReport.RowResult result = results.get(index);
             switch (result.outcome()) {
-                case SmartImportCommitReport.CREATED -> {
+                case CREATED -> {
                     created++;
                     if (target.isLocation() && !rows.get(index).values().containsKey("latitude")) {
                         withoutCoordinates++;
                     }
                 }
-                case SmartImportCommitReport.SKIPPED_DUPLICATE -> skipped++;
+                case SKIPPED_DUPLICATE -> skipped++;
                 default -> failed++;
             }
         }
@@ -261,8 +261,8 @@ public class SmartImportService {
                 continue;
             }
             switch (row.geocode().plan()) {
-                case "HAS_COORDINATES" -> withCoordinates++;
-                case "NO_ADDRESS" -> withoutAddress++;
+                case HAS_COORDINATES -> withCoordinates++;
+                case NO_ADDRESS -> withoutAddress++;
                 default -> toGeocode++;
             }
         }

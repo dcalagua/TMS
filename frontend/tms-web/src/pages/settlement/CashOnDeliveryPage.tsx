@@ -90,7 +90,7 @@ export function CashOnDeliveryPage() {
     try {
       const file = await downloadCodExport({
         companyId, from: applied.from, to: applied.to,
-        carrierId: carrierId === "" || carrierId === "OWN" ? null : carrierId, driverId: driverId || null,
+        carrierId: carrierId === "" || carrierId === "OWN" ? undefined : carrierId, driverId: driverId || undefined,
       });
       await saveCsvAsExcel(file, "cobranza.csv", t("Cobranza en ruta"));
     } catch (error) {
@@ -198,7 +198,7 @@ export function totalsOf(rows: CodTripRow[]): CodTotal[] {
   for (const row of rows) {
     const total = byCurrency.get(row.currency) ?? {
       currency: row.currency, trips: 0, due: 0, pending: 0, paid: 0, credit: 0, difference: 0, toHandIn: 0,
-      handedConfirmed: 0, handoversPending: 0, tripsWithoutHandover: 0, tripsWithDifference: 0,
+      handedConfirmed: 0, handoversPending: 0, tripsWithoutHandover: 0, tripsWithDifference: 0, flaggedCollections: 0,
     };
     total.trips += 1;
     total.due = addMoney(total.due, row.due);
@@ -211,6 +211,7 @@ export function totalsOf(rows: CodTripRow[]): CodTotal[] {
     if (row.handover?.status === "PENDING") total.handoversPending += 1;
     if (!row.handover && row.toHandIn > 0) total.tripsWithoutHandover += 1;
     if (row.difference !== 0) total.tripsWithDifference += 1;
+    total.flaggedCollections += row.flaggedCollections;
     byCurrency.set(row.currency, total);
   }
   return [...byCurrency.values()].sort((a, b) => a.currency.localeCompare(b.currency));

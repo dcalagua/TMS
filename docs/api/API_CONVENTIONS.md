@@ -2,7 +2,9 @@
 
 The contract every TMS endpoint follows. It is owned by the backend and published as OpenAPI at
 `/v3/api-docs` (Swagger UI at `/swagger-ui.html`); this document explains the decisions behind
-it, which the generated description cannot.
+it, which the generated description cannot. The document is versioned at `openapi/tms-api.json`
+and the frontend's types are generated from it, with a CI check for drift (ADR-049,
+`docs/frontend/API_TYPES.md`).
 
 ## 1. Shape
 
@@ -99,6 +101,12 @@ Every error, from a filter or a controller, is one `application/problem+json` do
   that request.
 
 ### 4.1 Catalogue
+
+The codes every module can answer with. The complete list - these and each module's own - is
+`ProblemType`, and the contract publishes it as the `code` enum of the `ApiProblem` schema, the
+`default` response of every operation (`ProblemResponsesCustomizer`, ADR-049). The frontend's
+`ProblemCode` is generated from it, and `shared/api/problemMessages.ts` does not compile until a
+new code has its message.
 
 | `code` | Status | Meaning |
 |---|---|---|

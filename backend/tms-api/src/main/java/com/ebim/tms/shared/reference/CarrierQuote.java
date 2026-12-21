@@ -19,9 +19,12 @@ import java.util.UUID;
  *                    product invents no FX rate (V30)
  * @param rateCardId  the agreement the figure came from
  * @param rateCardCode its code, so a screen can name it without a second lookup
- * @param estimated   true when any component of the price could not be calculated, so the total is
- *                    lower than the real charge will be. Surfaced rather than hidden: ranking
- *                    carriers on partial prices is legitimate, quoting one as final is not
+ * @param estimated   true when a charge of the card could not be calculated for want of a datum - the
+ *                    distance, the weight, the load's metres - so the real charge may be higher.
+ *                    Surfaced rather than hidden: ranking carriers on partial prices is legitimate,
+ *                    quoting one as final is not. Detention does not count: it is measured on the
+ *                    road, no estimate has it, and a mark that every such card carried would say
+ *                    nothing
  */
 public record CarrierQuote(
         UUID carrierId,

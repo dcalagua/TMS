@@ -86,6 +86,7 @@ export const KPI_REPORT_FIXTURE: KpiReportView = {
   },
   "cost": [],
   "settlement": null,
+  "finance": null,
   "daily": [
     {
       "date": "2026-08-01",

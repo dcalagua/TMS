@@ -26,14 +26,17 @@ import org.springframework.stereotype.Component;
 @Component
 public class TripStartPolicy {
 
-    /** The company requires the warehouse/ERP's dispatch confirmation (ADR-013 {@code EXTERNAL_REQUIRED}). */
-    public static final String EXTERNAL_CONFIRMATION_REQUIRED = "EXTERNAL_CONFIRMATION_REQUIRED";
-    /** {@code company_settings.driver_can_start_trip} is off. */
-    public static final String DRIVER_START_DISABLED = "DRIVER_START_DISABLED";
-    public static final String NO_VEHICLE = "NO_VEHICLE";
-    public static final String NO_DRIVER = "NO_DRIVER";
-    /** The company's load check is {@code REQUIRED} and the driver has not confirmed the load yet. */
-    public static final String LOAD_CHECK_REQUIRED = "LOAD_CHECK_REQUIRED";
+    /** Why a driver may not start the trip, in the order the reasons are listed. */
+    public enum Blocker {
+        /** The company requires the warehouse/ERP's dispatch confirmation (ADR-013 {@code EXTERNAL_REQUIRED}). */
+        EXTERNAL_CONFIRMATION_REQUIRED,
+        /** {@code company_settings.driver_can_start_trip} is off. */
+        DRIVER_START_DISABLED,
+        NO_VEHICLE,
+        NO_DRIVER,
+        /** The company's load check is {@code REQUIRED} and the driver has not confirmed the load yet. */
+        LOAD_CHECK_REQUIRED
+    }
 
     private final CompanySettingsPort companySettings;
     private final DriverAppSettingsPort driverApp;
@@ -47,35 +50,36 @@ public class TripStartPolicy {
     }
 
     /** What the company says, and what stands in the way of this trip. */
-    public record Assessment(DispatchConfirmationMode dispatchMode, LoadCheckMode loadCheckMode, List<String> blockers) {
+    public record Assessment(DispatchConfirmationMode dispatchMode, LoadCheckMode loadCheckMode,
+            List<Blocker> blockers) {
 
         public boolean allowed() {
             return blockers.isEmpty();
         }
 
         public PortalTripDetailView.TripStart toView() {
-            return new PortalTripDetailView.TripStart(allowed(), blockers, dispatchMode.name(), loadCheckMode.name());
+            return new PortalTripDetailView.TripStart(allowed(), blockers, dispatchMode, loadCheckMode);
         }
     }
 
     public Assessment assess(CompanyScope scope, UUID tripId, UUID vehicleId, UUID driverId) {
         DispatchConfirmationMode mode = companySettings.settingsOf(scope.companyId()).dispatchConfirmationMode();
         LoadCheckMode loadCheck = driverApp.loadCheckMode(scope.companyId());
-        List<String> blockers = new ArrayList<>();
+        List<Blocker> blockers = new ArrayList<>();
         if (!mode.manualMayDispatch()) {
-            blockers.add(EXTERNAL_CONFIRMATION_REQUIRED);
+            blockers.add(Blocker.EXTERNAL_CONFIRMATION_REQUIRED);
         }
         if (!driverApp.driverCanStartTrip(scope.companyId())) {
-            blockers.add(DRIVER_START_DISABLED);
+            blockers.add(Blocker.DRIVER_START_DISABLED);
         }
         if (vehicleId == null) {
-            blockers.add(NO_VEHICLE);
+            blockers.add(Blocker.NO_VEHICLE);
         }
         if (driverId == null) {
-            blockers.add(NO_DRIVER);
+            blockers.add(Blocker.NO_DRIVER);
         }
         if (loadCheck == LoadCheckMode.REQUIRED && loadChecks.forTrip(scope.companyId(), tripId).isEmpty()) {
-            blockers.add(LOAD_CHECK_REQUIRED);
+            blockers.add(Blocker.LOAD_CHECK_REQUIRED);
         }
         return new Assessment(mode, loadCheck, List.copyOf(blockers));
     }

@@ -1,4 +1,5 @@
 import { apiRequest } from "./httpClient";
+import type { Schemas } from "./schemas";
 
 /**
  * «Proveedores GPS» (V85, adenda de ADR-007): las cuentas de telemetría de la empresa — Geotab, Wialon o
@@ -6,81 +7,33 @@ import { apiRequest } from "./httpClient";
  * solo viajan hacia el servidor: ninguna respuesta las trae de vuelta.
  */
 
-export type GpsProvider = "GEOTAB" | "WIALON" | "GENERIC_WEBHOOK";
-export type GpsPollStatus = "OK" | "FAILED" | "AUTH_FAILED" | "RATE_LIMITED" | "SKIPPED_SUSPENDED" | "CIRCUIT_OPEN";
+/** El enum `GpsProvider` del backend. */
+export type GpsProvider = Schemas["GpsConnectionView"]["provider"];
+/** El enum `GpsPollStatus` del backend: cómo terminó la última lectura. */
+export type GpsPollStatus = NonNullable<Schemas["GpsConnectionView"]["lastPollStatus"]>;
 
-export interface GpsConnection {
-  id: string;
-  provider: GpsProvider;
-  displayName: string;
-  enabled: boolean;
-  sourceSlug: string;
-  endpointUrl: string | null;
-  accountLabel: string | null;
-  accessConfigured: boolean;
-  credentialHint: string | null;
-  accessUpdatedAt: string | null;
-  fieldMapping: Record<string, string> | null;
-  pollIntervalSeconds: number;
-  polled: boolean;
-  pollingEnabled: boolean;
-  webhookPath: string | null;
-  lastPollAt: string | null;
-  lastPollStatus: GpsPollStatus | null;
-  lastPollError: string | null;
-  lastPollPositions: number | null;
-  consecutiveFailures: number;
-  circuitOpenUntil: string | null;
-  nextPollAt: string | null;
-  lastReceivedAt: string | null;
-  mappedDevices: number;
-  version: number;
-  createdAt: string;
-  updatedAt: string;
-}
+/** El `GpsConnectionView` del backend, generado desde su contrato. */
+export type GpsConnection = Schemas["GpsConnectionView"];
 
-export interface GpsConnectionRequest {
-  provider?: GpsProvider;
-  displayName: string;
-  enabled?: boolean;
-  sourceSlug?: string | null;
-  endpointUrl?: string | null;
-  accountLabel?: string | null;
-  pollIntervalSeconds?: number;
-  fieldMapping?: Record<string, string> | null;
-  /** Solo de ida. Geotab: database, userName, password. Wialon: token. Vacío = conservar lo guardado. */
-  credentials?: Record<string, string>;
-}
+/**
+ * El `GpsConnectionRequest` del backend, generado desde su contrato. `provider` llega como texto y lo valida él;
+ * aquí se acota a los proveedores que publica.
+ *
+ * - `credentials`: Solo de ida. Geotab: database, userName, password. Wialon: token. Vacío = conservar lo guardado.
+ */
+export type GpsConnectionRequest = Omit<Schemas["GpsConnectionRequest"], "provider"> & {
+  provider?: GpsProvider | null;
+};
 
-export interface GpsConnectionSecret {
-  connection: GpsConnection;
-  /** Solo para el webhook genérico, solo al crearlo o rotarlo. Nunca vuelve a mostrarse. */
-  webhookSecret: string | null;
-  notice: string | null;
-}
+/** `webhookSecret`: solo para el webhook genérico, solo al crearlo o rotarlo. Nunca vuelve a mostrarse. */
+export type GpsConnectionSecret = Schemas["GpsConnectionSecretView"];
 
-export interface GpsDevice {
-  externalDeviceId: string;
-  name: string | null;
-  licensePlate: string | null;
-  vehicleId: string | null;
-  suggestedVehicleId: string | null;
-  seenByProvider: boolean;
-}
+export type GpsDevice = Schemas["GpsDevicesViewDevice"];
 
-export interface GpsVehicleOption {
-  id: string;
-  code: string;
-  licensePlate: string;
-}
+export type GpsVehicleOption = Schemas["GpsDevicesViewVehicleOption"];
 
-export interface GpsDevices {
-  ok: boolean;
-  errorKind: "AUTH" | "RATE_LIMITED" | "UNAVAILABLE" | null;
-  error: string | null;
-  devices: GpsDevice[];
-  vehicles: GpsVehicleOption[];
-}
+/** El `GpsDevicesView` del backend. Con `ok` false, `errorKind` y `error` dicen por qué no se pudo preguntar. */
+export type GpsDevices = Schemas["GpsDevicesView"];
 
 const BASE = "/gps-connections";
 
@@ -118,6 +71,6 @@ export function saveGpsDevices(
   devices: { externalDeviceId: string; externalDeviceName: string | null; vehicleId: string | null }[],
 ): Promise<GpsDevices> {
   return apiRequest<GpsDevices>(`${BASE}/${encodeURIComponent(id)}/devices`, {
-    method: "PUT", companyId, body: { devices },
+    method: "PUT", companyId, body: { devices } satisfies Schemas["GpsDeviceMappingRequest"],
   });
 }

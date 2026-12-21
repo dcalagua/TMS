@@ -1,6 +1,7 @@
 package com.ebim.tms.tracking.infrastructure;
 
 import com.ebim.tms.tracking.application.port.GpsPollClaimsPort;
+import com.ebim.tms.tracking.domain.GpsPollStatus;
 import com.ebim.tms.tracking.domain.GpsProvider;
 import java.sql.Timestamp;
 import java.time.Duration;
@@ -69,7 +70,7 @@ public class GpsPollClaims implements GpsPollClaimsPort {
      */
     @Override
     @SuppressWarnings("java:S107")
-    public void complete(Claim claim, OffsetDateTime at, String status, String error, Integer positions,
+    public void complete(Claim claim, OffsetDateTime at, GpsPollStatus status, String error, Integer positions,
             Verdict verdict, int failuresToOpen, OffsetDateTime circuitUntil, OffsetDateTime nextPollAt,
             OffsetDateTime cursor) {
         boolean failure = verdict == Verdict.FAILURE;
@@ -89,7 +90,7 @@ public class GpsPollClaims implements GpsPollClaimsPort {
                        poll_lease_until = NULL
                  WHERE id = ? AND company_id = ?
                 """,
-                ts(at), status, abbreviate(error), positions,
+                ts(at), status.name(), abbreviate(error), positions,
                 failure, success,
                 failure, failuresToOpen, ts(circuitUntil), success,
                 ts(nextPollAt), ts(cursor),

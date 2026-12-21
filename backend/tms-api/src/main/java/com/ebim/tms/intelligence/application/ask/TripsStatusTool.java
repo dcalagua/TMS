@@ -240,7 +240,8 @@ public class TripsStatusTool implements AskTool {
                     : vehicle.nextStop().windowEnd().toString());
             OffsetDateTime eta = vehicle.nextStop().etaAt();
             view.put("nextStopEta", eta == null ? null : eta.toString());
-            view.put("etaBasis", vehicle.nextStop().etaBasis());
+            view.put("etaBasis", vehicle.nextStop().etaBasis() == null ? null
+                    : vehicle.nextStop().etaBasis().name());
             view.put("minutesLate", vehicle.nextStop().minutesLate());
         }
         return view;

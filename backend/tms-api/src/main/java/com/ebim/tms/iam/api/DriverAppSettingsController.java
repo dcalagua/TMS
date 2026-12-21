@@ -1,5 +1,6 @@
 package com.ebim.tms.iam.api;
 
+import com.ebim.tms.iam.application.DriverAppSettingsService.DriverAppSettingsRequest;
 import com.ebim.tms.iam.application.DriverAppSettingsService;
 import com.ebim.tms.iam.application.DriverAppSettingsService.DriverAppSettingsView;
 import com.ebim.tms.shared.security.CompanyScope;
@@ -41,7 +42,7 @@ public class DriverAppSettingsController {
             + " whether they may reorder their pending stops (FREE, APPROVAL, DISABLED)")
     @Parameter(name = "X-Company-Id", in = ParameterIn.HEADER, required = true,
             description = "Id of a company the caller is a member of")
-    public DriverAppSettingsView update(CompanyScope scope, @RequestBody DriverAppSettingsView request) {
+    public DriverAppSettingsView update(CompanyScope scope, @RequestBody DriverAppSettingsRequest request) {
         return service.update(scope, request);
     }
 }

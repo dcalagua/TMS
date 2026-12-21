@@ -57,15 +57,7 @@ import tools.jackson.databind.JsonNode;
  */
 public final class SapB1DocumentMapper {
 
-    public static final String DOCUMENT_ORDERS = "ORDERS";
-    public static final String DOCUMENT_DELIVERY_NOTES = "DELIVERY_NOTES";
-
     private SapB1DocumentMapper() {
-    }
-
-    /** The Service Layer entity set of a configured document kind, which is also the event topic. */
-    public static String entitySet(String document) {
-        return DOCUMENT_DELIVERY_NOTES.equals(document) ? "DeliveryNotes" : "Orders";
     }
 
     public static ConnectorOrder map(JsonNode envelope, ZoneId zone) {

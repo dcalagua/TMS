@@ -43,7 +43,7 @@ public class CostToServeReportService {
                         per(row.cost(), row.weightKg()), per(row.cost(), row.volumeM3()),
                         row.orders() == 0 ? null : per(row.cost(), BigDecimal.valueOf(row.orders()))))
                 .toList();
-        return new CostToServeView(from, to, by.name(), allocationService.basisOf(scope.companyId()).name(),
+        return new CostToServeView(from, to, by, allocationService.basisOf(scope.companyId()),
                 false, CostToServeView.NO_MARGIN_NOTE, totals, groups);
     }
 
@@ -69,11 +69,11 @@ public class CostToServeReportService {
                 "cost", "weight_kg", "volume_m3", "cost_per_kg", "cost_per_m3", "cost_per_order", "basis");
         List<List<String>> rows = new ArrayList<>();
         for (CostToServeView.Group group : report.groups()) {
-            rows.add(List.of(report.groupBy(), text(group.key()), text(group.label()), group.currency(),
+            rows.add(List.of(report.groupBy().name(), text(group.key()), text(group.label()), group.currency(),
                     String.valueOf(group.trips()), String.valueOf(group.orders()),
                     String.valueOf(group.unallocatedOrders()), text(group.cost()), text(group.weightKg()),
                     text(group.volumeM3()), text(group.costPerKg()), text(group.costPerM3()),
-                    text(group.costPerOrder()), report.basis()));
+                    text(group.costPerOrder()), report.basis().name()));
         }
         return DelimitedTextWriter.write(header, rows);
     }

@@ -1,7 +1,9 @@
 package com.ebim.tms.shared.reference;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.time.LocalDate;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One thing wrong with a vehicle's or a driver's papers on a given day (migration V72).
@@ -18,15 +20,16 @@ import java.util.UUID;
  *                     unrecorded status is "on file without an expiry date"
  * @param blocking     true only for an expired document whose policy blocks
  */
+@DeclaredNullability
 public record ComplianceFinding(
         FleetDocumentSubject subject,
         UUID subjectId,
         String subjectCode,
         FleetDocumentType documentType,
         FleetDocumentStatus status,
-        LocalDate expiresOn,
-        UUID documentId,
-        String documentNumber,
+        @Nullable LocalDate expiresOn,
+        @Nullable UUID documentId,
+        @Nullable String documentNumber,
         boolean onFile,
         boolean blocking) {
 

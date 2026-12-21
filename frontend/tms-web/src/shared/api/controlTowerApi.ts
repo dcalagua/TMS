@@ -1,6 +1,6 @@
 import { apiRequest } from './httpClient'
 import type { PageResponse } from './pageResponse'
-import type { StopExecutionStatus, TripExceptionType, TripStatus, TripView } from './planningApi'
+import type { Query, Schemas } from './schemas'
 
 //
 // The control tower (`docs/domain/CONTROL_TOWER_V1.md`): one operating day of transport, read-only.
@@ -11,18 +11,12 @@ import type { StopExecutionStatus, TripExceptionType, TripStatus, TripView } fro
 // none of it. A screen importing both from one file would make that easy to forget.
 //
 
-/** Mirrors the backend's `DepartureTimeliness` enum - the server's verdict on one departure.
+/** The backend's `DepartureTimeliness` enum - the server's verdict on one departure, generated from its contract.
  *
  * Never derived in the browser from `plannedDepartureAt` and `actualDepartureAt`. Two screens
  * deriving "late" would eventually disagree about what it means, and the rule (with the reasoning
  * for having no grace period) lives in `DepartureDelay` on the backend. */
-export type DepartureTimeliness =
-  | 'NOT_APPLICABLE'
-  | 'NOT_SCHEDULED'
-  | 'SCHEDULED'
-  | 'OVERDUE'
-  | 'ON_TIME'
-  | 'LATE'
+export type DepartureTimeliness = ControlTowerTripView['departureTimeliness']
 
 export const DEPARTURE_TIMELINESS: DepartureTimeliness[] = [
   'NOT_APPLICABLE',
@@ -37,155 +31,92 @@ export const DEPARTURE_TIMELINESS: DepartureTimeliness[] = [
  * list rather than a helper so the badge tone and the "needs attention" test read the same set. */
 export const DELAYED_TIMELINESS: DepartureTimeliness[] = ['LATE', 'OVERDUE']
 
-/** Mirrors the backend's `ControlTowerSummaryView` record - the KPI strip, counted server-side.
+/**
+ * The backend's `ControlTowerSummaryView` record - the KPI strip, counted server-side.
  *
  * Scoped by company and day only. The origin/carrier/status filters narrow the table below and
  * deliberately not these numbers: the strip is the day's whole picture, so filtering to one carrier
- * can never make another carrier's open exception vanish from the count. */
-export interface ControlTowerSummaryView {
-  tripsDraft: number
-  /** Confirmed or loaded and waiting - committed, and still here. */
-  tripsScheduled: number
-  tripsInTransit: number
-  tripsCompleted: number
-  tripsCancelled: number
-  /** Left after the plan said they would, by any margin - there is no grace period in V1. */
-  tripsDepartedLate: number
-  /** Were due to leave and have not. The only counter that changes on its own as the clock moves,
-   * which is why the response also carries `generatedAt`. */
-  tripsOverdue: number
-  openExceptions: number
-  /** Stops on trips that are out and still unresolved - the work left in the field. */
-  outstandingStops: number
-  /** Of `outstandingStops`, the ones whose service window has already closed. A subset, never a
-   * separate population. */
-  stopsPastWindow: number
-  /** `null`, and not `0`, when the caller does not hold `orders.order:read`: zero would be a claim
-   * about a backlog the response was not allowed to look at. */
-  ordersUnplanned: number | null
-  /**
-   * Cuántos envíos de hoy **no pueden salir** en su estado actual (JOB 12).
-   *
-   * El total detrás de `ControlTowerView.blockers`, que viene recortado como todos los paneles.
-   * Cero se muestra como cero: "no hay nada atascado" es un dato que un despachador quiere leer, no
-   * deducir de una lista vacía.
-   */
-  blockedShipments: number
-  /**
-   * Cuántos avisos lleva el día (JOB 23).
-   *
-   * **Se cuenta aparte de `blockedShipments` y jamás se suma con él.** Responden preguntas
-   * distintas — "¿hay algo atascado?" y "¿hay algo que convenga saber?" — y un total único haría
-   * que tres diferencias de céntimos se leyeran como tres camiones que no pueden salir.
-   */
-  openAdvisories: number
-}
+ * can never make another carrier's open exception vanish from the count.
+ *
+ * - `tripsScheduled`: confirmed or loaded and waiting - committed, and still here.
+ * - `tripsDepartedLate`: left after the plan said they would, by any margin - there is no grace period in V1.
+ * - `tripsOverdue`: were due to leave and have not. The only counter that changes on its own as the clock moves,
+ *   which is why the response also carries `generatedAt`.
+ * - `outstandingStops`: stops on trips that are out and still unresolved - the work left in the field.
+ *   `stopsPastWindow`: of those, the ones whose service window has already closed. A subset, never a separate
+ *   population.
+ * - `ordersUnplanned`: `null`, and not `0`, when the caller does not hold `orders.order:read` - zero would be a claim
+ *   about a backlog the response was not allowed to look at.
+ * - `blockedShipments` (JOB 12): cuántos envíos de hoy **no pueden salir** en su estado actual. El total detrás de
+ *   `ControlTowerView.blockers`, que viene recortado como todos los paneles. Cero se muestra como cero: "no hay nada
+ *   atascado" es un dato que un despachador quiere leer, no deducir de una lista vacía.
+ * - `openAdvisories` (JOB 23): cuántos avisos lleva el día. **Se cuenta aparte de `blockedShipments` y jamás se suma
+ *   con él.** Responden preguntas distintas — "¿hay algo atascado?" y "¿hay algo que convenga saber?" — y un total
+ *   único haría que tres diferencias de céntimos se leyeran como tres camiones que no pueden salir.
+ */
+export type ControlTowerSummaryView = Schemas['ControlTowerSummaryView']
 
 /**
- * Mirrors `ControlTowerBlockerView` (JOB 12): un envío que hoy no sale si nadie hace algo.
+ * El `ControlTowerBlockerView` del backend (JOB 12): un envío que hoy no sale si nadie hace algo.
  *
  * Es el único panel que informa de lo que está **a punto** de pasar en vez de lo que ya pasó. Cada
  * motivo es un rechazo que ya existe en el servicio, en el agregado y en la base de datos - aquí no
  * se inventa ninguna regla, sólo se dice antes de que el camión llegue a la puerta.
+ *
+ * `reason`: `AWAITING_CARRIER_VEHICLE` es un envío aceptado por un transportista que no es dueño del vehículo
+ * asignado (V42), y lo resuelve un planificador asignando un vehículo de ese transportista; `VEHICLE_UNAVAILABLE` y
+ * `DRIVER_UNAVAILABLE`, que el recurso no puede trabajar a la hora de salida planificada (V42). `detail` es el
+ * detalle concreto, para leer: nunca se hace un switch sobre él.
  */
-export interface ControlTowerBlockerView {
-  tripId: string
-  tripNumber: number | null
-  shipmentNumber: string
-  /**
-   * - `AWAITING_CARRIER_VEHICLE` — aceptado por un transportista que no es dueño del vehículo
-   *   asignado (V42). Lo resuelve un planificador asignando un vehículo de ese transportista.
-   * - `VEHICLE_UNAVAILABLE` / `DRIVER_UNAVAILABLE` — el recurso no puede trabajar a la hora de
-   *   salida planificada (V42).
-   */
-  reason: 'AWAITING_CARRIER_VEHICLE' | 'VEHICLE_UNAVAILABLE' | 'DRIVER_UNAVAILABLE'
-  /** El detalle concreto, para leer. Nunca se hace un switch sobre él. */
-  detail: string
-}
+export type ControlTowerBlockerView = Schemas['ControlTowerBlockerView']
 
-/** Mirrors the backend's `ControlTowerWorkloadView` record. */
-export interface ControlTowerWorkloadView {
-  trip: TripView
-  /** The *worst* of the three capacity dimensions, decided server-side - the one that says whether
-   * the truck is full. `null` means "we do not know how full this is"; rendering it as 0% would
-   * read as an empty truck. */
-  percentUsed: number | null
-}
+/** The backend's `ControlTowerWorkloadView` record. `percentUsed` is the *worst* of the three capacity dimensions,
+ * decided server-side - the one that says whether the truck is full. `null` means "we do not know how full this is";
+ * rendering it as 0% would read as an empty truck. */
+export type ControlTowerWorkloadView = Schemas['ControlTowerWorkloadView']
 
-/** Mirrors the backend's `ControlTowerExceptionView` record - trip-level on purpose, see the
- * backend record: the panel says which shipment to open, and the workspace resolves the stop. */
-export interface ControlTowerExceptionView {
-  id: string
-  tripId: string
-  shipmentNumber: string | null
-  tripStatus: TripStatus | null
-  tripStopId: string | null
-  exceptionType: TripExceptionType
-  /** When the problem happened - operator-supplied, not when it was typed. */
-  reportedAt: string
-  notes: string | null
-}
+/** The backend's `ControlTowerExceptionView` record - trip-level on purpose, see the
+ * backend record: the panel says which shipment to open, and the workspace resolves the stop.
+ * `reportedAt` is when the problem happened - operator-supplied, not when it was typed. */
+export type ControlTowerExceptionView = Schemas['ControlTowerExceptionView']
 
-/** Mirrors the backend's `ControlTowerStopView` record. */
-export interface ControlTowerStopView {
-  stopId: string
-  tripId: string
-  shipmentNumber: string | null
-  sequence: number
-  destinationId: string
-  destinationCode: string | null
-  destinationName: string | null
-  executionStatus: StopExecutionStatus
-  serviceWindowStart: string | null
-  serviceWindowEnd: string | null
-  /** The window end resolved to a real instant in the company's zone - the stop itself stores a
-   * local time with no date, and the backend owns which day and zone that belongs to. */
-  windowEndsAt: string | null
-  /** How far past the window the stop is, or `null` when it is still inside one or has none. */
-  minutesPastWindow: number | null
-  actualArrivalAt: string | null
-  vehicleLicensePlate: string | null
-}
+/**
+ * The backend's `ControlTowerStopView` record.
+ *
+ * - `windowEndsAt`: the window end resolved to a real instant in the company's zone - the stop itself stores a local
+ *   time with no date, and the backend owns which day and zone that belongs to.
+ * - `minutesPastWindow`: how far past the window the stop is, or `null` when it is still inside one or has none.
+ */
+export type ControlTowerStopView = Schemas['ControlTowerStopView']
 
-/** Mirrors the backend's `ControlTowerView` record - the overview response.
+/**
+ * The backend's `ControlTowerView` record - the overview response.
  *
  * The three lists are capped server-side and their totals live in `summary`, so a panel reads as
- * "the worst twenty of forty-seven" rather than as the whole set. */
-export interface ControlTowerView {
-  date: string
-  /** The instant the server judged the clock-dependent facts against - which trips are overdue,
-   * which stops have run past their window. Sent so a tab left open can say its verdict is old
-   * instead of looking current. */
-  generatedAt: string
-  summary: ControlTowerSummaryView
-  workload: ControlTowerWorkloadView[]
-  openExceptions: ControlTowerExceptionView[]
-  outstandingStops: ControlTowerStopView[]
-  /** Lo que impedirá salir a un camión hoy, antes de que se lo impida. */
-  blockers: ControlTowerBlockerView[]
-  /**
-   * Lo que conviene saber y **no detiene nada** (JOB 23).
-   *
-   * Una segunda lista a propósito, no más filas en `blockers`. Un bloqueador es un estado que hace
-   * que `dispatch` se niegue; un aviso es algo que un supervisor debería saber y sobre lo que puede
-   * razonablemente no hacer nada hoy. En cuanto un panel ha dado la voz de alarma por una
-   * diferencia de redondeo, el camión que de verdad no puede salir es una fila entre cuarenta.
-   */
-  advisories: ControlTowerAdvisoryView[]
-}
+ * "the worst twenty of forty-seven" rather than as the whole set.
+ *
+ * - `generatedAt`: the instant the server judged the clock-dependent facts against - which trips are overdue, which
+ *   stops have run past their window. Sent so a tab left open can say its verdict is old instead of looking current.
+ * - `blockers`: lo que impedirá salir a un camión hoy, antes de que se lo impida.
+ * - `advisories` (JOB 23): lo que conviene saber y **no detiene nada**. Una segunda lista a propósito, no más filas en
+ *   `blockers`. Un bloqueador es un estado que hace que `dispatch` se niegue; un aviso es algo que un supervisor
+ *   debería saber y sobre lo que puede razonablemente no hacer nada hoy. En cuanto un panel ha dado la voz de alarma
+ *   por una diferencia de redondeo, el camión que de verdad no puede salir es una fila entre cuarenta.
+ */
+export type ControlTowerView = Schemas['ControlTowerView']
 
-/** Mirrors `ControlTowerAdvisoryView.AdvisoryType`. */
-export type AdvisoryType =
-  | 'SETTLEMENT_DISCREPANCY_OPEN'
-  | 'STOP_ETA_MISSES_WINDOW'
-  /** ADR-013 (V53): the current warehouse dispatch document disagrees with the plan, or was not applied. */
-  | 'DISPATCH_MISMATCH'
-  /** ADR-013 (V53): EXTERNAL_REQUIRED, past the planned departure, and no warehouse dispatch yet. */
-  | 'AWAITING_WAREHOUSE_DISPATCH'
-  /** ADR-013 (V53): a warehouse dispatch document names a shipment this company does not have. */
-  | 'EXTERNAL_DISPATCH_UNMATCHED'
-  /** ADR-014: a held order sits on a committed shipment. */
-  | 'ORDER_HOLD_ON_COMMITTED_TRIP'
+/**
+ * El enum `ControlTowerAdvisoryView.AdvisoryType` del backend.
+ *
+ * - `DISPATCH_MISMATCH` (ADR-013, V53): the current warehouse dispatch document disagrees with the plan, or was not
+ *   applied.
+ * - `AWAITING_WAREHOUSE_DISPATCH` (ADR-013, V53): EXTERNAL_REQUIRED, past the planned departure, and no warehouse
+ *   dispatch yet.
+ * - `EXTERNAL_DISPATCH_UNMATCHED` (ADR-013, V53): a warehouse dispatch document names a shipment this company does not
+ *   have.
+ * - `ORDER_HOLD_ON_COMMITTED_TRIP` (ADR-014): a held order sits on a committed shipment.
+ */
+export type AdvisoryType = Schemas['ControlTowerAdvisoryView']['type']
 
 /** Every type this version knows, so a test can prove each one has a label. */
 export const ADVISORY_TYPES: AdvisoryType[] = [
@@ -194,68 +125,50 @@ export const ADVISORY_TYPES: AdvisoryType[] = [
 ]
 
 /**
- * Mirrors `ControlTowerAdvisoryView` (JOB 23).
+ * El `ControlTowerAdvisoryView` del backend (JOB 23).
  *
  * **La torre no es dueña de nada de esto.** Una discrepancia de liquidación se resuelve en la
  * pantalla de liquidaciones; esta fila enlaza con ella y no ofrece cerrarla. Dos registros de una
  * misma disputa se separarían la primera vez que alguien resolviera el que no era.
+ *
+ * - `type`: un string además de los conocidos. El catálogo crece en el servidor y un tipo nuevo tiene que pintarse
+ *   igualmente, con una etiqueta genérica, en lugar de romper el panel.
+ * - `tripId`: null en `EXTERNAL_DISPATCH_UNMATCHED`, donde el documento nombra un envío que la empresa no tiene.
+ * - `sourceId`: el id del registro en su propio módulo, para enlazar allí. Null en `AWAITING_WAREHOUSE_DISPATCH`, que
+ *   no tiene más registro que el propio envío.
+ * - `amount`: **null cuando los dos lados no se pudieron comparar** — nunca un cero que se leería como "la factura
+ *   coincide", que es justo lo contrario (V46).
  */
-export interface ControlTowerAdvisoryView {
-  /** Un string además de los conocidos: el catálogo crece en el servidor y un tipo nuevo tiene que
-   * pintarse igualmente, con una etiqueta genérica, en lugar de romper el panel. */
+export type ControlTowerAdvisoryView = Omit<Schemas['ControlTowerAdvisoryView'], 'type'> & {
   type: AdvisoryType | (string & {})
-  /** Null en `EXTERNAL_DISPATCH_UNMATCHED`: el documento nombra un envío que la empresa no tiene. */
-  tripId: string | null
-  shipmentNumber: string | null
-  /** El id del registro en su propio módulo, para enlazar allí. Null en
-   * `AWAITING_WAREHOUSE_DISPATCH`, que no tiene más registro que el propio envío. */
-  sourceId: string | null
-  /** **Null cuando los dos lados no se pudieron comparar** — nunca un cero que se leería como
-   * "la factura coincide", que es justo lo contrario (V46). */
-  amount: number | null
-  currency: string | null
-  detail: string
 }
 
-/** Mirrors the backend's `ControlTowerTripView` record - one row of the operational table.
+/**
+ * The backend's `ControlTowerTripView` record - one row of the operational table.
  *
  * Composed of `TripView` rather than repeating it: a control tower row is a trip seen through one
- * lens, and the lens is the five monitoring fields beside it. */
-export interface ControlTowerTripView {
-  trip: TripView
-  departureTimeliness: DepartureTimeliness
-  /** How late, in minutes, or `null` when the trip is not late. Always sent so a screen can tell
-   * three minutes from ninety-five instead of painting both red. */
-  departureDelayMinutes: number | null
-  stopsTotal: number
-  /** Completed, skipped or failed. A skipped stop counts as resolved - somebody dealt with it. */
-  stopsResolved: number
-  stopsPastWindow: number
-  nextStopSequence: number | null
-  nextStopDueAt: string | null
-  openExceptions: number
-}
+ * lens, and the lens is the five monitoring fields beside it.
+ *
+ * - `departureDelayMinutes`: how late, in minutes, or `null` when the trip is not late. Always sent so a screen can
+ *   tell three minutes from ninety-five instead of painting both red.
+ * - `stopsResolved`: completed, skipped or failed. A skipped stop counts as resolved - somebody dealt with it.
+ */
+export type ControlTowerTripView = Schemas['ControlTowerTripView']
 
-export interface ControlTowerParams {
-  companyId: string
-  /** Omitted means today *in the company's time zone*, decided by the server - never by the
-   * browser, whose idea of today can be a day out. */
-  date?: string
-  originId?: string
-  carrierId?: string
-  signal?: AbortSignal
-}
+/**
+ * - `date`: Omitted means today *in the company's time zone*, decided by the server - never by the browser, whose
+ *   idea of today can be a day out.
+ */
+export type ControlTowerParams = Query<'/monitoring/control-tower'> & { companyId: string; signal?: AbortSignal }
 
 export function fetchControlTower(params: ControlTowerParams): Promise<ControlTowerView> {
   const { companyId, signal, ...query } = params
   return apiRequest<ControlTowerView>('/monitoring/control-tower', { companyId, signal, query })
 }
 
-export interface ControlTowerBoardParams extends ControlTowerParams {
-  page?: number
-  size?: number
-  sort?: string
-  status?: TripStatus
+export type ControlTowerBoardParams = Query<'/monitoring/control-tower/trips'> & {
+  companyId: string
+  signal?: AbortSignal
 }
 
 export function fetchControlTowerTrips(

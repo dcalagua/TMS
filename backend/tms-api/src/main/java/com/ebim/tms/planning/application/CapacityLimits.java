@@ -94,18 +94,18 @@ public record CapacityLimits(BigDecimal maxWeightKg, BigDecimal maxVolumeM3, Big
     }
 
     /**
-     * The dimension of {@code load} closest to its limit (ADR-022 section 7): {@code WEIGHT},
-     * {@code VOLUME}, {@code FLOOR}, {@code HEIGHT} or {@code PALLETS}, or null when no dimension has
-     * a percentage (unlimited, or a zero limit). Ties resolve in that order, so the answer is stable.
+     * The dimension of {@code load} closest to its limit (ADR-022 section 7), or null when no dimension
+     * has a percentage (unlimited, or a zero limit). Ties resolve in the order of the enum, so the answer
+     * is stable.
      */
-    public String bindingDimension(CapacityLoad load) {
-        String binding = null;
+    public BindingDimension bindingDimension(CapacityLoad load) {
+        BindingDimension binding = null;
         BigDecimal highest = null;
-        String[] names = {"WEIGHT", "VOLUME", "FLOOR", "HEIGHT", "PALLETS"};
+        BindingDimension[] dimensions = BindingDimension.values();
         BigDecimal[][] pairs = {
             {load.weightKg(), maxWeightKg}, {load.volumeM3(), maxVolumeM3}, {load.floorAreaM2(), maxFloorAreaM2},
             {load.maxStackHeightM(), maxStackHeightM}, {load.pallets(), maxPallets}};
-        for (int i = 0; i < names.length; i++) {
+        for (int i = 0; i < dimensions.length; i++) {
             BigDecimal limit = pairs[i][1];
             if (limit == null || limit.signum() <= 0) {
                 continue;
@@ -113,7 +113,7 @@ public record CapacityLimits(BigDecimal maxWeightKg, BigDecimal maxVolumeM3, Big
             BigDecimal ratio = pairs[i][0].divide(limit, 6, RoundingMode.HALF_UP);
             if (highest == null || ratio.compareTo(highest) > 0) {
                 highest = ratio;
-                binding = names[i];
+                binding = dimensions[i];
             }
         }
         return binding;

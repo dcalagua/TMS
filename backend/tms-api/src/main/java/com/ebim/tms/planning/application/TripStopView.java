@@ -2,11 +2,13 @@ package com.ebim.tms.planning.application;
 
 import com.ebim.tms.planning.domain.EtaSource;
 import com.ebim.tms.planning.domain.StopExecutionStatus;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.Set;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One stop of a trip as the API reports it: its position, the destination resolved for display
@@ -36,25 +38,26 @@ import java.util.UUID;
  *                  ends of it are known. Derived rather than stored - the two instants are the
  *                  facts, and this is one reading of them.
  */
+@DeclaredNullability
 public record TripStopView(
         UUID id,
         int sequence,
         UUID destinationId,
-        String destinationCode,
-        String destinationName,
-        BigDecimal latitude,
-        BigDecimal longitude,
-        String address,
-        LocalTime serviceWindowStart,
-        LocalTime serviceWindowEnd,
+        @Nullable String destinationCode,
+        @Nullable String destinationName,
+        @Nullable BigDecimal latitude,
+        @Nullable BigDecimal longitude,
+        @Nullable String address,
+        @Nullable LocalTime serviceWindowStart,
+        @Nullable LocalTime serviceWindowEnd,
         long orderCount,
         StopExecutionStatus executionStatus,
         Set<StopExecutionStatus> allowedExecutionTransitions,
-        OffsetDateTime actualArrivalAt,
-        OffsetDateTime serviceStartedAt,
-        OffsetDateTime actualDepartureAt,
-        String executionNotes,
-        Long dwellMinutes,
+        @Nullable OffsetDateTime actualArrivalAt,
+        @Nullable OffsetDateTime serviceStartedAt,
+        @Nullable OffsetDateTime actualDepartureAt,
+        @Nullable String executionNotes,
+        @Nullable Long dwellMinutes,
         int openExceptionCount,
         /**
          * When the vehicle is expected here (migration V43). Null means <b>no estimate</b> - a leg
@@ -62,22 +65,22 @@ public record TripStopView(
          * board must render the gap rather than fill it: a plausible arrival time that is wrong
          * looks exactly like a right one.
          */
-        OffsetDateTime etaArrivalAt,
-        OffsetDateTime etaDepartureAt,
+        @Nullable OffsetDateTime etaArrivalAt,
+        @Nullable OffsetDateTime etaDepartureAt,
         /**
          * What the weakest leg feeding this stop was measured over. {@code FALLBACK} means at least
          * one leg was a straight line - the estimate is still useful and is not the same claim as a
          * measured road, and the screen says which.
          */
-        EtaSource etaSource,
-        OffsetDateTime etaCalculatedAt,
+        @Nullable EtaSource etaSource,
+        @Nullable OffsetDateTime etaCalculatedAt,
         /** The schedule has the vehicle arriving after this stop's window closes. */
         boolean etaMissesWindow,
         /**
          * Who receives at the destination, their phone and what the driver must know on arrival
          * (migration V75), read live from the location like the address. Null when not set.
          */
-        String contactName,
-        String contactPhone,
-        String deliveryInstructions) {
+        @Nullable String contactName,
+        @Nullable String contactPhone,
+        @Nullable String deliveryInstructions) {
 }

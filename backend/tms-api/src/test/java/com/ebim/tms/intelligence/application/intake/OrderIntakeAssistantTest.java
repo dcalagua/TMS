@@ -14,6 +14,7 @@ import com.ebim.tms.intelligence.application.AiAssistant;
 import com.ebim.tms.intelligence.application.AiBudgetExhaustedException;
 import com.ebim.tms.intelligence.application.intake.OrderDraftView.Issue;
 import com.ebim.tms.intelligence.domain.AiAvailability;
+import com.ebim.tms.intelligence.domain.AiConfidence;
 import com.ebim.tms.intelligence.domain.AiContent;
 import com.ebim.tms.intelligence.domain.AiFeatures;
 import com.ebim.tms.intelligence.domain.AiNarrationStatus;
@@ -117,7 +118,8 @@ class OrderIntakeAssistantTest {
             assertThat(line.quantity()).isEqualByComparingTo("120");
             assertThat(line.uom()).isEqualTo("CJ");
         });
-        assertThat(first.confidence()).containsEntry("destination", "HIGH").containsEntry("serviceDate", "MEDIUM");
+        assertThat(first.confidence()).containsEntry("destination", AiConfidence.HIGH)
+                .containsEntry("serviceDate", AiConfidence.MEDIUM);
 
         OrderDraftView second = view.drafts().get(1);
         assertThat(second.ready()).isFalse();
@@ -190,7 +192,7 @@ class OrderIntakeAssistantTest {
         assertThat(draft.declaredWeightKg()).isEqualByComparingTo(new BigDecimal("1200.5"));
         assertThat(draft.issues()).extracting(Issue::code).containsExactlyInAnyOrder("DESTINATION_UNKNOWN",
                 "SERVICE_DATE_PAST", "PRIORITY_INVALID", "WINDOW_INVERTED");
-        assertThat(draft.confidence()).containsEntry("destination", "LOW");
+        assertThat(draft.confidence()).containsEntry("destination", AiConfidence.LOW);
     }
 
     @Test

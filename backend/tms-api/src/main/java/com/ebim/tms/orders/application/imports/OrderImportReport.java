@@ -2,10 +2,12 @@ package com.ebim.tms.orders.application.imports;
 
 import com.ebim.tms.orders.domain.OrderPriority;
 import com.ebim.tms.orders.domain.TotalsSource;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * What an import - dry run or applied - did or would do. One shape for both, so the preview an
@@ -34,11 +36,12 @@ import java.util.UUID;
  * @param issueCount     total issues found, which may exceed {@code issues.size()}
  * @param issuesTruncated true when {@link OrderImportLimits#MAX_REPORTED_ISSUES} cut the list
  */
+@DeclaredNullability
 public record OrderImportReport(
         boolean dryRun,
         boolean applied,
-        UUID batchId,
-        String fileName,
+        @Nullable UUID batchId,
+        @Nullable String fileName,
         OrderImportFormat format,
         String externalSource,
         int rowCount,
@@ -75,16 +78,17 @@ public record OrderImportReport(
      * including which of the two sources produced them, rather than a re-derivation the frontend
      * would have to keep in step.
      */
+    @DeclaredNullability
     public record OrderPreview(
             String externalReference,
             Outcome outcome,
             int firstRowNumber,
-            String originCode,
-            String originName,
-            String destinationCode,
-            String destinationName,
-            String customerName,
-            LocalDate serviceDate,
+            @Nullable String originCode,
+            @Nullable String originName,
+            @Nullable String destinationCode,
+            @Nullable String destinationName,
+            @Nullable String customerName,
+            @Nullable LocalDate serviceDate,
             OrderPriority priority,
             int lineCount,
             BigDecimal totalWeightKg,
@@ -92,7 +96,7 @@ public record OrderImportReport(
             BigDecimal totalPallets,
             TotalsSource totalsSource,
             /** Set only once the order exists, i.e. on an applied import. */
-            String orderNumber) {
+            @Nullable String orderNumber) {
     }
 
     /**
@@ -101,6 +105,7 @@ public record OrderImportReport(
      * @param rowNumber the row as the operator sees it in their spreadsheet, header included
      * @param column    the offending column's header, or {@code null} for a whole-row problem
      */
-    public record Issue(int rowNumber, String column, String externalReference, String message) {
+    @DeclaredNullability
+    public record Issue(int rowNumber, @Nullable String column, @Nullable String externalReference, String message) {
     }
 }

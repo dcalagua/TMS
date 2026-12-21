@@ -4,9 +4,12 @@ import com.ebim.tms.settlement.domain.CarrierInvoice;
 import com.ebim.tms.settlement.domain.FreightMatch;
 import com.ebim.tms.settlement.domain.InvoiceStatus;
 import com.ebim.tms.settlement.domain.MatchStatus;
+import com.ebim.tms.settlement.domain.tax.DocumentKind;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One row of the freight audit list (migration V46).
@@ -26,27 +29,28 @@ import java.util.UUID;
  *                         the E2E suite found the list showing 666.60 expected, 786.59 invoiced and a
  *                         difference of 0
  */
+@DeclaredNullability
 public record CarrierInvoiceSummaryView(
         UUID id,
         UUID carrierId,
-        String carrierName,
+        @Nullable String carrierName,
         String invoiceNumber,
         LocalDate invoiceDate,
         String currency,
         BigDecimal totalAmount,
         InvoiceStatus status,
-        MatchStatus matchStatus,
-        BigDecimal expectedAmount,
-        BigDecimal differenceAmount,
+        @Nullable MatchStatus matchStatus,
+        @Nullable BigDecimal expectedAmount,
+        @Nullable BigDecimal differenceAmount,
         int openDiscrepancyCount,
         /** V66 (ADR-027): INVOICE, CREDIT_NOTE or DEBIT_NOTE - so a list can offer the invoices a note may correct. */
-        String documentKind,
+        DocumentKind documentKind,
         /** The country's code for the kind (PE 01/07/08, EC 01/04/05); null where the regime has none. */
-        String fiscalDocumentCode,
+        @Nullable String fiscalDocumentCode,
         /** V67: due date (frozen at approval) and what was paid, for the queue's payment columns. */
-        LocalDate dueDate,
+        @Nullable LocalDate dueDate,
         BigDecimal paidAmount,
-        BigDecimal invoicedAmount) {
+        @Nullable BigDecimal invoicedAmount) {
 
     public static CarrierInvoiceSummaryView of(CarrierInvoice invoice, FreightMatch match, String carrierName) {
         return new CarrierInvoiceSummaryView(invoice.id(), invoice.carrierId(), carrierName,
@@ -55,7 +59,7 @@ public record CarrierInvoiceSummaryView(
                 match == null ? null : match.status(),
                 match == null ? null : match.expectedAmount(),
                 match == null ? null : match.differenceAmount(),
-                0, invoice.documentKind().name(), invoice.fiscalDocumentCode(), invoice.dueDate(),
+                0, invoice.documentKind(), invoice.fiscalDocumentCode(), invoice.dueDate(),
                 invoice.paidAmount(),
                 match == null ? null : match.invoicedAmount());
     }

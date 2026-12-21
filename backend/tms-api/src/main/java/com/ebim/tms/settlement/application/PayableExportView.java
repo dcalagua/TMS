@@ -1,6 +1,7 @@
 package com.ebim.tms.settlement.application;
 
 import com.ebim.tms.settlement.domain.PayableExport;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
@@ -12,6 +13,7 @@ import java.util.UUID;
  *                        reference, and the screen says "already exported" rather than pretending
  *                        it just happened
  */
+@DeclaredNullability
 public record PayableExportView(
         UUID id,
         String exportReference,

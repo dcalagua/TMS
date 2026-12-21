@@ -1,9 +1,11 @@
 package com.ebim.tms.intelligence.application.ask;
 
 import com.ebim.tms.intelligence.domain.AiNarrationStatus;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The answer to one «Pregúntale al TMS» question (ADR-035 addendum).
@@ -16,12 +18,13 @@ import java.util.Map;
  * @param aiStatus why there is or is not an answer
  * @param aiModel the model that answered, when one did
  */
+@DeclaredNullability
 public record AskView(
-        String answer,
+        @Nullable String answer,
         List<ToolUse> toolsUsed,
         List<Link> links,
         AiNarrationStatus aiStatus,
-        String aiModel,
+        @Nullable String aiModel,
         OffsetDateTime generatedAt) {
 
     public AskView {
@@ -34,10 +37,12 @@ public record AskView(
      * @param rowCount rows the tool returned; 0 on error
      * @param error the reason a call was refused or failed, or {@code null}
      */
-    public record ToolUse(String name, Map<String, Object> params, int rowCount, String error) {
+    @DeclaredNullability
+    public record ToolUse(String name, Map<String, Object> params, int rowCount, @Nullable String error) {
     }
 
     /** A screen of the app that shows the data behind the answer. {@code path} is an in-app route. */
+    @DeclaredNullability
     public record Link(String label, String path) {
     }
 }

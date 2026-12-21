@@ -1,5 +1,6 @@
 package com.ebim.tms.shared.reference;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import com.ebim.tms.shared.security.CompanyScope;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -9,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The documents that travel with orders (ADR-015, ADR-028): recorded from the ERP and read per order
@@ -49,17 +51,21 @@ public interface LogisticsDocumentPort {
      *     remision, '09'/'31' SUNAT GRE), as sent
      * @param authorizationNumber SRI clave de acceso (49 digits) or SUNAT reference, as sent
      */
-    record Fiscal(String fiscalCountry, String fiscalDocumentCode, String authorizationNumber,
-            LocalDate transportStartDate, LocalDate transportEndDate, String carrierTaxId, String carrierName,
-            String vehiclePlate, String originAddress, String transferReason) {
+    @DeclaredNullability
+    record Fiscal(@Nullable String fiscalCountry, @Nullable String fiscalDocumentCode,
+            @Nullable String authorizationNumber, @Nullable LocalDate transportStartDate,
+            @Nullable LocalDate transportEndDate, @Nullable String carrierTaxId, @Nullable String carrierName,
+            @Nullable String vehiclePlate, @Nullable String originAddress, @Nullable String transferReason) {
 
         public static final Fiscal NONE = new Fiscal(null, null, null, null, null, null, null, null, null, null);
     }
 
     /** A destinatario of a guide (ADR-028): who receives, where, why, under which sales document. */
-    record Recipient(String taxId, String name, String destinationAddress, String transferReason,
-            String destinationEstablishmentCode, String route, String relatedDocumentCode,
-            String relatedDocumentNumber, String relatedDocumentAuthorizationNumber, LocalDate relatedDocumentDate,
+    @DeclaredNullability
+    record Recipient(@Nullable String taxId, @Nullable String name, @Nullable String destinationAddress,
+            @Nullable String transferReason, @Nullable String destinationEstablishmentCode, @Nullable String route,
+            @Nullable String relatedDocumentCode, @Nullable String relatedDocumentNumber,
+            @Nullable String relatedDocumentAuthorizationNumber, @Nullable LocalDate relatedDocumentDate,
             List<Item> items) {
 
         public Recipient {
@@ -68,7 +74,9 @@ public interface LogisticsDocumentPort {
     }
 
     /** A line of a guide, as received. Display-only: never reconciled against the order lines. */
-    record Item(String code, String additionalCode, String description, BigDecimal quantity, String unit) {
+    @DeclaredNullability
+    record Item(@Nullable String code, @Nullable String additionalCode, String description,
+            @Nullable BigDecimal quantity, @Nullable String unit) {
     }
 
     /**
@@ -78,12 +86,16 @@ public interface LogisticsDocumentPort {
     record Intake(UUID id, String outcome, List<OrderExternalKey> linkedOrders, List<OrderExternalKey> unknownOrders) {
     }
 
-    record Document(UUID id, String sourceSystem, String documentType, String documentNumber, LocalDate issueDate,
-            String recipientName, BigDecimal amount, String currency, String externalStatus, OffsetDateTime receivedAt,
-            String issuerTaxId, String recipientTaxId, Fiscal fiscal, List<Recipient> recipients) {
+    @DeclaredNullability
+    record Document(UUID id, String sourceSystem, LogisticsDocumentType documentType, String documentNumber,
+            @Nullable LocalDate issueDate, @Nullable String recipientName, @Nullable BigDecimal amount,
+            @Nullable String currency, @Nullable String externalStatus, OffsetDateTime receivedAt,
+            @Nullable String issuerTaxId, @Nullable String recipientTaxId, Fiscal fiscal, List<Recipient> recipients) {
     }
 
     /** What the carrier portal shows of a document's fiscal identity (ADR-028). */
-    record FiscalIdentity(String fiscalCountry, String fiscalDocumentCode, String authorizationNumber) {
+    @DeclaredNullability
+    record FiscalIdentity(@Nullable String fiscalCountry, @Nullable String fiscalDocumentCode,
+            @Nullable String authorizationNumber) {
     }
 }

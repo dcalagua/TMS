@@ -10,6 +10,7 @@ import com.ebim.tms.notification.domain.RecipientRule;
 import com.ebim.tms.notification.domain.SkipReason;
 import com.ebim.tms.notification.domain.WhatsAppTemplatePack;
 import com.ebim.tms.shared.notification.CustomerNoticeType;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -20,6 +21,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /** The office API's shapes for customer notifications (V80, ADR-032). */
 public final class CustomerNotificationViews {
@@ -31,20 +33,24 @@ public final class CustomerNotificationViews {
      * «Avisos al cliente»: the providers, the placeholder catalogue and the seven policies. The email provider
      * (V86) is told apart from the phone one: MailHub or LOG.
      */
+    @DeclaredNullability
     public record SettingsView(String provider, boolean providerReady, boolean dispatchEnabled,
             List<Placeholder> placeholders, List<PolicyView> policies, String emailProvider,
             boolean emailProviderReady) {
     }
 
+    @DeclaredNullability
     public record Placeholder(String key, String sample) {
     }
 
     /**
      * One event's policy. {@code configured=false} is an event with no row: off, with the built-in text.
      */
+    @DeclaredNullability
     public record PolicyView(CustomerNoticeType eventType, boolean configured, boolean enabled, MessageChannel channel,
-            RecipientRule recipientRule, String templateBody, String defaultTemplateBody, String templateKey,
-            boolean includeTrackingLink, Integer etaThresholdMinutes, Long version, OffsetDateTime updatedAt,
+            RecipientRule recipientRule, String templateBody, String defaultTemplateBody, @Nullable String templateKey,
+            boolean includeTrackingLink, @Nullable Integer etaThresholdMinutes, @Nullable Long version,
+            @Nullable OffsetDateTime updatedAt,
             List<MessageChannel> channels, String suggestedTemplateKey, String emailTemplateKey) {
 
         static PolicyView of(CustomerNotificationPolicy policy) {
@@ -99,11 +105,14 @@ public final class CustomerNotificationViews {
     }
 
     /** One message, as «Avisos enviados» and the order timeline show it. Never the full phone, never a token. */
-    public record NotificationView(UUID id, UUID orderId, String orderNumber, UUID tripId, String shipmentNumber,
-            UUID stopId, CustomerNoticeType eventType, MessageChannel channel, String recipientMasked,
-            CustomerNotificationStatus status, SkipReason skipReason, String body, String provider,
-            String providerMessageId, int attempts, String lastError, OffsetDateTime occurredAt,
-            OffsetDateTime createdAt, OffsetDateTime sentAt, OffsetDateTime nextAttemptAt, boolean hasTrackingLink) {
+    @DeclaredNullability
+    public record NotificationView(UUID id, UUID orderId, @Nullable String orderNumber, @Nullable UUID tripId,
+            @Nullable String shipmentNumber, @Nullable UUID stopId, CustomerNoticeType eventType,
+            MessageChannel channel, @Nullable String recipientMasked, CustomerNotificationStatus status,
+            @Nullable SkipReason skipReason, @Nullable String body, @Nullable String provider,
+            @Nullable String providerMessageId, int attempts, @Nullable String lastError, OffsetDateTime occurredAt,
+            OffsetDateTime createdAt, @Nullable OffsetDateTime sentAt, @Nullable OffsetDateTime nextAttemptAt,
+            boolean hasTrackingLink) {
 
         static NotificationView of(CustomerNotification row, String orderNumber) {
             return new NotificationView(row.id(), row.orderId(), orderNumber, row.tripId(), null, row.stopId(),
@@ -120,6 +129,7 @@ public final class CustomerNotificationViews {
             LocalDate from, LocalDate to) {
     }
 
+    @DeclaredNullability
     public record SummaryView(long queued, long sent, long failed, long skipped) {
     }
 
@@ -127,8 +137,10 @@ public final class CustomerNotificationViews {
      * The order's notice contact, with the destination's as the fallback the rule would use. The two emails
      * are V86's.
      */
-    public record ContactView(UUID orderId, String phone, boolean optedOut, Long version, String destinationContactName,
-            String destinationContactPhone, String contactEmail, String destinationContactEmail) {
+    @DeclaredNullability
+    public record ContactView(UUID orderId, @Nullable String phone, boolean optedOut, @Nullable Long version,
+            @Nullable String destinationContactName, @Nullable String destinationContactPhone,
+            @Nullable String contactEmail, @Nullable String destinationContactEmail) {
     }
 
     public record ContactRequest(@Size(max = 40) String phone, Boolean optedOut, Long version,

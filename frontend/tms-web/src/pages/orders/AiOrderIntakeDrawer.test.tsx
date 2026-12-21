@@ -22,7 +22,11 @@ import { draftProblems, parseQuantity, toEditable, toOrderRequest } from "./aiIn
 const COMPANY = "company-1";
 
 function match(partial: Partial<MasterMatch>): MasterMatch {
-  return { status: "UNKNOWN", query: "", matchedBy: null, id: null, code: null, name: null, score: 0, candidates: [], ...partial };
+  const status = partial.status ?? "UNKNOWN";
+  return {
+    status, query: "", matchedBy: null, id: null, code: null, name: null, score: 0, candidates: [], ...partial,
+    resolved: status === "RESOLVED",
+  };
 }
 
 const ORIGIN = match({ status: "RESOLVED", matchedBy: "ONLY_ONE", id: "o-1", code: "CD-LIMA", name: "CD Lima", score: 1 });

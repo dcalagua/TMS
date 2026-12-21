@@ -1,12 +1,14 @@
 package com.ebim.tms.planning.application;
 
 import com.ebim.tms.planning.domain.TripStatus;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import com.ebim.tms.shared.reference.DriverLicenseStatus;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.Set;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The board-row view of a trip - and the shipment header
@@ -57,33 +59,34 @@ import java.util.UUID;
  *                            of the lifecycle in TypeScript. Never authorization: the server
  *                            re-checks every transition it is asked to make
  */
+@DeclaredNullability
 public record TripView(
         UUID id,
         UUID companyId,
         UUID planningRunId,
-        String planNumber,
+        @Nullable String planNumber,
         LocalDate planningDate,
         int tripNumber,
         String shipmentNumber,
         TripStatus status,
-        UUID originId,
-        String originCode,
-        String originName,
-        BigDecimal originLatitude,
-        BigDecimal originLongitude,
-        UUID vehicleId,
-        String vehicleCode,
-        String vehicleLicensePlate,
-        String vehicleTypeCode,
-        UUID carrierId,
-        String carrierName,
+        @Nullable UUID originId,
+        @Nullable String originCode,
+        @Nullable String originName,
+        @Nullable BigDecimal originLatitude,
+        @Nullable BigDecimal originLongitude,
+        @Nullable UUID vehicleId,
+        @Nullable String vehicleCode,
+        @Nullable String vehicleLicensePlate,
+        @Nullable String vehicleTypeCode,
+        @Nullable UUID carrierId,
+        @Nullable String carrierName,
         /**
          * The carrier that accepted a tender for this shipment, when that is not the owner of the
          * vehicle on it (migration V42). Null on almost every shipment, and null does not mean
          * unknown - it means nothing contradicts {@code carrierId}.
          */
-        UUID acceptedCarrierId,
-        String acceptedCarrierName,
+        @Nullable UUID acceptedCarrierId,
+        @Nullable String acceptedCarrierName,
         /**
          * True when {@code acceptedCarrierId} and {@code carrierId} disagree: the shipment is
          * agreed with a carrier and has somebody else's truck on it. An ordinary planning state
@@ -91,22 +94,22 @@ public record TripView(
          * carrier is assigned.
          */
         boolean awaitsCarrierVehicle,
-        UUID driverId,
-        String driverCode,
-        String driverName,
-        String driverPhone,
-        String driverLicenseNumber,
-        LocalDate driverLicenseExpiresOn,
-        DriverLicenseStatus driverLicenseStatus,
-        UUID routeId,
-        String routeCode,
-        String routeName,
-        OffsetDateTime plannedDepartureAt,
-        OffsetDateTime readyAt,
-        OffsetDateTime actualDepartureAt,
-        OffsetDateTime actualCompletionAt,
-        OffsetDateTime cancelledAt,
-        String cancelReason,
+        @Nullable UUID driverId,
+        @Nullable String driverCode,
+        @Nullable String driverName,
+        @Nullable String driverPhone,
+        @Nullable String driverLicenseNumber,
+        @Nullable LocalDate driverLicenseExpiresOn,
+        @Nullable DriverLicenseStatus driverLicenseStatus,
+        @Nullable UUID routeId,
+        @Nullable String routeCode,
+        @Nullable String routeName,
+        @Nullable OffsetDateTime plannedDepartureAt,
+        @Nullable OffsetDateTime readyAt,
+        @Nullable OffsetDateTime actualDepartureAt,
+        @Nullable OffsetDateTime actualCompletionAt,
+        @Nullable OffsetDateTime cancelledAt,
+        @Nullable String cancelReason,
         Set<TripStatus> allowedTransitions,
         TripCapacityView capacity,
         int stopCount,

@@ -13,6 +13,7 @@ import com.ebim.tms.intelligence.domain.delayrisk.RiskBand;
 import com.ebim.tms.shared.notification.NotificationPublisher;
 import com.ebim.tms.shared.notification.NotificationRequest;
 import com.ebim.tms.shared.notification.NotificationType;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.security.Permission;
 import java.time.Clock;
@@ -94,6 +95,7 @@ public class ProactiveAiAlertService {
      * @param criticalFindings trips with a CRITICAL copilot finding found
      * @param raised alerts offered to the bell (the publisher drops the ones already there today)
      */
+    @DeclaredNullability
     public record ScanResult(boolean enabled, int delayRisks, int criticalFindings, int raised,
             OffsetDateTime scannedAt) {
     }

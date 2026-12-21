@@ -1,5 +1,6 @@
 import { apiDownload, apiRequest, type DownloadedFile } from './httpClient'
 import type { PageResponse } from './pageResponse'
+import type { Query, Schemas } from './schemas'
 
 //
 // Entrega de documentos (ADR-018 §4 y §6): qué pasó con cada factura, guía o GRE que viajó en un
@@ -7,20 +8,13 @@ import type { PageResponse } from './pageResponse'
 // transportistas reporta por `portalApi`. Nada de esto mueve un pedido, una parada o un viaje.
 //
 
-/** Mirrors the backend's `DocumentDeliveryStatus`. No partial state: partial is a property of the goods. */
-export type DocumentDeliveryStatus = 'PENDING' | 'DELIVERED' | 'REJECTED' | 'NOT_DELIVERED'
+/** The backend's `DocumentDeliveryStatus` enum. No partial state: partial is a property of the goods. */
+export type DocumentDeliveryStatus = DocumentDeliveryRow['status']
 
 export const DOCUMENT_DELIVERY_STATUSES: DocumentDeliveryStatus[] = ['PENDING', 'DELIVERED', 'REJECTED', 'NOT_DELIVERED']
 
 /** Why a document was `REJECTED` or `NOT_DELIVERED`. `OTHER` requires a remark. */
-export type DocumentDeliveryReason =
-  | 'CUSTOMER_ABSENT'
-  | 'CUSTOMER_REFUSED'
-  | 'CUSTOMER_CLOSED'
-  | 'ADDRESS_NOT_FOUND'
-  | 'DOCUMENT_ERROR'
-  | 'GOODS_REJECTED'
-  | 'OTHER'
+export type DocumentDeliveryReason = NonNullable<DocumentDeliveryRow['reasonCode']>
 
 export const DOCUMENT_DELIVERY_REASONS: DocumentDeliveryReason[] = [
   'CUSTOMER_ABSENT', 'CUSTOMER_REFUSED', 'CUSTOMER_CLOSED', 'ADDRESS_NOT_FOUND', 'DOCUMENT_ERROR',
@@ -28,103 +22,32 @@ export const DOCUMENT_DELIVERY_REASONS: DocumentDeliveryReason[] = [
 ]
 
 /** Where the document's state disagrees with the delivery result of its order on the trip (ADR-009). Flagged, never resolved. */
-export type DocumentInconsistency = 'DOCUMENT_DELIVERED_GOODS_FAILED' | 'GOODS_DELIVERED_DOCUMENT_NOT'
+export type DocumentInconsistency = NonNullable<DocumentDeliveryRow['inconsistency']>
 
-export type DocumentEvidenceType = 'PHOTO' | 'SIGNATURE'
+export type DocumentEvidenceType = DocumentEvidence['evidenceType']
 
-export interface DocumentDeliveryRow {
-  id: string
-  tripId: string
-  shipmentNumber: string
-  tripStatus: string
-  dispatchedAt: string | null
-  carrierId: string | null
-  carrierName: string | null
-  vehicleLicensePlate: string | null
-  driverName: string | null
-  documentId: string
-  documentType: string
-  documentNumber: string
-  orderNumbers: string[]
-  customerName: string | null
-  status: DocumentDeliveryStatus
-  reasonCode: DocumentDeliveryReason | null
-  remark: string | null
-  /** The carrier's time: when it happened at the customer, not when it reached TMS. */
-  reportedAt: string | null
-  recordedAt: string | null
-  recordedByName: string | null
-  /** When the office confirmed the signed copy came back. `null` = not yet. */
-  returnedAt: string | null
-  returnedByName: string | null
-  evidenceCount: number
-  inconsistency: DocumentInconsistency | null
-}
+/**
+ * The backend's `DocumentDeliveryRowView` record, generated from its contract. `reportedAt` is the carrier's time: when
+ * it happened at the customer, not when it reached TMS (`recordedAt`). `returnedAt` is when the office confirmed the
+ * signed copy came back; null = not yet.
+ */
+export type DocumentDeliveryRow = Schemas['DocumentDeliveryRowView']
 
-export interface CarrierDocumentTotals {
-  carrierId: string | null
-  carrierName: string | null
-  total: number
-  pending: number
-  delivered: number
-  rejected: number
-  notDelivered: number
-  awaitingReturn: number
-}
+export type CarrierDocumentTotals = Schemas['CarrierDocumentTotalsView']
 
-export interface DocumentDeliverySummary {
-  total: number
-  pending: number
-  delivered: number
-  rejected: number
-  notDelivered: number
-  returned: number
-  /** Reported (not `PENDING`) and not yet returned. */
-  awaitingReturn: number
-  inconsistent: number
-  byCarrier: CarrierDocumentTotals[]
-}
+/** The monitor's totals. `awaitingReturn` is reported (not `PENDING`) and not yet returned. */
+export type DocumentDeliverySummary = Schemas['DocumentDeliverySummaryView']
 
-export interface DocumentDeliveryEvent {
-  id: string
-  eventType: 'REPORTED' | 'RETURNED'
-  status: DocumentDeliveryStatus | null
-  reasonCode: DocumentDeliveryReason | null
-  remark: string | null
-  reportedAt: string | null
-  actorName: string | null
-  recordedAt: string
-}
+export type DocumentDeliveryEvent = Schemas['DocumentDeliveryEventView']
 
-export interface DocumentEvidence {
-  id: string
-  evidenceType: DocumentEvidenceType
-  contentType: string
-  sizeBytes: number
-  originalFilename: string | null
-  uploadedAt: string
-  uploadedByName: string | null
-}
+export type DocumentEvidence = Schemas['DocumentEvidenceView']
 
-export interface DocumentDeliveryDetail {
-  delivery: DocumentDeliveryRow
-  events: DocumentDeliveryEvent[]
-  evidence: DocumentEvidence[]
-}
+export type DocumentDeliveryDetail = Schemas['DocumentDeliveryDetailView']
 
-export interface DocumentDeliveryListParams {
-  companyId: string
-  /** `yyyy-mm-dd`, on the dispatch date. */
-  dateFrom?: string
-  dateTo?: string
-  carrierId?: string
-  status?: DocumentDeliveryStatus
-  returned?: boolean
-  q?: string
-  page?: number
-  size?: number
-  signal?: AbortSignal
-}
+/**
+ * - `dateFrom`: `yyyy-mm-dd`, on the dispatch date.
+ */
+export type DocumentDeliveryListParams = Query<'/document-deliveries'> & { companyId: string; signal?: AbortSignal }
 
 /** A return can be confirmed once the document was reported and only once. Mirrors the server rule. */
 export function canConfirmReturn(row: Pick<DocumentDeliveryRow, 'status' | 'returnedAt'>): boolean {
@@ -155,7 +78,7 @@ export function confirmDocumentReturn(companyId: string, id: string, remark?: st
   return apiRequest<DocumentDeliveryDetail>(`/document-deliveries/${id}/return`, {
     method: 'POST',
     companyId,
-    body: remark ? { remark } : {},
+    body: (remark ? { remark } : {}) satisfies Schemas['DocumentReturnRequest'],
   })
 }
 

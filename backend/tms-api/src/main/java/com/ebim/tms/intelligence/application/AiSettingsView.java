@@ -1,6 +1,8 @@
 package com.ebim.tms.intelligence.application;
 
 import com.ebim.tms.intelligence.domain.AiAvailability;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Where AI assistance stands for the selected company.
@@ -12,11 +14,12 @@ import com.ebim.tms.intelligence.domain.AiAvailability;
  * @param dailyTokenBudget per company and UTC day; 0 = no ceiling
  * @param tokensUsedToday spent since 00:00 UTC, as the provider reported it
  */
+@DeclaredNullability
 public record AiSettingsView(
         AiAvailability availability,
         boolean installationEnabled,
         boolean companyEnabled,
-        String model,
+        @Nullable String model,
         long dailyTokenBudget,
         long tokensUsedToday) {
 }

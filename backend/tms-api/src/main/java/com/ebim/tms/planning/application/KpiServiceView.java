@@ -1,6 +1,8 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
+import org.jspecify.annotations.Nullable;
 
 /**
  * What happened at the customer's door: whether the vehicle got there inside the promised window,
@@ -36,6 +38,7 @@ import java.math.BigDecimal;
  *                              installation that has not started recording proof of delivery, and
  *                              must not read as a 0% success rate
  */
+@DeclaredNullability
 public record KpiServiceView(
         long stops,
         long stopsCompleted,
@@ -43,10 +46,10 @@ public record KpiServiceView(
         long stopsFailed,
         long serviceWindowsMeasured,
         long serviceWindowsMissed,
-        BigDecimal onTimeServicePercent,
+        @Nullable BigDecimal onTimeServicePercent,
         long deliveriesRecorded,
         long deliveriesDelivered,
         long deliveriesShort,
         long deliveriesNotAttempted,
-        BigDecimal deliverySuccessPercent) {
+        @Nullable BigDecimal deliverySuccessPercent) {
 }

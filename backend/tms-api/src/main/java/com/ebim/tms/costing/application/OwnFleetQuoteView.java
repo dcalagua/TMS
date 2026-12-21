@@ -2,11 +2,15 @@ package com.ebim.tms.costing.application;
 
 import com.ebim.tms.costing.domain.OwnFleetComponent;
 import com.ebim.tms.costing.domain.OwnFleetCostReason;
+import com.ebim.tms.costing.domain.OwnFleetLineStatus;
 import com.ebim.tms.costing.domain.OwnFleetQuantitySource;
+import com.ebim.tms.costing.domain.OwnFleetUnit;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import com.ebim.tms.shared.reference.TransportCostNature;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * What a trip is modelled to cost us, as the API returns it (V48, JOB 22).
@@ -21,17 +25,18 @@ import java.util.UUID;
  *                        for a decision - a plan must not look cheap for missing its own costs
  * @param unavailableReason why there is no total, or null when there is one
  */
+@DeclaredNullability
 public record OwnFleetQuoteView(
         UUID tripId,
         TransportCostNature nature,
-        String currency,
-        BigDecimal comparableTotal,
-        BigDecimal partialSubtotal,
+        @Nullable String currency,
+        @Nullable BigDecimal comparableTotal,
+        @Nullable BigDecimal partialSubtotal,
         boolean complete,
-        UUID profileId,
-        String profileScope,
+        @Nullable UUID profileId,
+        @Nullable ProfileScope profileScope,
         List<OwnFleetCostReason> blockingReasons,
-        OwnFleetQuoteUnavailable unavailableReason,
+        @Nullable OwnFleetQuoteUnavailable unavailableReason,
         List<Line> lines) {
 
     public OwnFleetQuoteView {
@@ -39,15 +44,19 @@ public record OwnFleetQuoteView(
         lines = lines == null ? List.of() : List.copyOf(lines);
     }
 
+    /** Whether the rates are the truck's own, or its type's. */
+    public enum ProfileScope { VEHICLE, VEHICLE_TYPE }
+
     /** One row of the breakdown, carrying quantity, rate, amount and provenance as the brief requires. */
+    @DeclaredNullability
     public record Line(
             OwnFleetComponent component,
-            String status,
+            OwnFleetLineStatus status,
             BigDecimal rate,
-            BigDecimal quantity,
-            String unit,
-            OwnFleetQuantitySource quantitySource,
+            @Nullable BigDecimal quantity,
+            @Nullable OwnFleetUnit unit,
+            @Nullable OwnFleetQuantitySource quantitySource,
             BigDecimal amount,
-            OwnFleetCostReason reason) {
+            @Nullable OwnFleetCostReason reason) {
     }
 }

@@ -1,4 +1,5 @@
 import { apiDownload, apiUpload, type DownloadedFile } from "./httpClient";
+import type { Schemas } from "./schemas";
 
 /**
  * Cliente genérico de todos los endpoints de importación masiva de maestros (Ubicaciones,
@@ -10,45 +11,25 @@ import { apiDownload, apiUpload, type DownloadedFile } from "./httpClient";
  * cambia entre entidades, p. ej. `/masterdata/locations/import` o `/fleet/carriers/import`.
  */
 
-/** Refleja el enum `ImportFormat` del backend. */
-export type ImportFormat = "XLSX" | "CSV";
+/** El enum `ImportFormat` del backend, tal como lo publica su contrato. */
+export type ImportFormat = Schemas["ImportReportLocationImportPreview"]["format"];
 
-/** Refleja `ImportOutcome` — qué decidió la importación sobre una fila. */
-export type ImportOutcome = "CREATE" | "SKIPPED_DUPLICATE" | "REJECTED";
+/** `ImportOutcome` del backend: qué decidió la importación sobre una fila. */
+export type ImportOutcome = Schemas["LocationImportPreview"]["outcome"];
 
-/** Refleja `ImportIssue` — un motivo por el que una fila no se puede aceptar. */
-export interface ImportIssue {
-  rowNumber: number;
-  column: string | null;
-  identifier: string | null;
-  message: string;
-}
+/** `ImportIssue` del backend, generado desde su contrato: un motivo por el que una fila no se puede aceptar. */
+export type ImportIssue = Schemas["ImportIssue"];
 
 /**
- * Refleja el `ImportReport<T>` del backend. Una sola forma para la previsualización y para el
- * resultado aplicado, de modo que la tabla que aprueba un operador y la confirmación que
- * recibe sean el mismo render — `applied` es lo único que cambia. `items` es genérico por
- * entidad (p. ej. `LocationImportPreview[]`).
+ * El `ImportReport<T>` del backend. El contrato publica una copia por entidad con el mismo sobre; aquí se toma
+ * una y se deja `items` genérico (p. ej. `LocationImportPreview[]`). Una sola forma para la previsualización y
+ * para el resultado aplicado, de modo que la tabla que aprueba un operador y la confirmación que recibe sean el
+ * mismo render — `applied` es lo único que cambia.
  *
  * Un fichero con problemas vuelve como HTTP 200 con `applied: false` y sin haber escrito nada,
  * así que hay que ramificar por `applied` y no por que la petición haya ido bien.
  */
-export interface ImportReport<T> {
-  dryRun: boolean;
-  applied: boolean;
-  batchId: string | null;
-  fileName: string | null;
-  format: ImportFormat;
-  rowCount: number;
-  itemCount: number;
-  createdCount: number;
-  skippedCount: number;
-  rejectedCount: number;
-  issueCount: number;
-  issuesTruncated: boolean;
-  items: T[];
-  issues: ImportIssue[];
-}
+export type ImportReport<T> = Omit<Schemas["ImportReportLocationImportPreview"], "items"> & { items: T[] };
 
 export function downloadImportTemplate(
   basePath: string,

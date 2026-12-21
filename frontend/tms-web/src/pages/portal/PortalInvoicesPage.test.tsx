@@ -31,10 +31,10 @@ const IN_REVIEW: PortalInvoiceSummary = {
 };
 const ON_HOLD: PortalInvoiceSummary = { ...PAID, id: "inv-3", invoiceNumber: "F001-102", status: "ON_HOLD", paidAmount: 0, openBalance: 1180 };
 const DETAIL: PortalInvoiceDetail = {
-  ...PAID, vatLabel: "IGV", netAmount: 1300, payableAmount: 1180, rejectionReason: null,
+  ...PAID, vatLabel: "IGV", netAmount: 1300, payableAmount: 1180, withholdingTotalAmount: 52, rejectionReason: null,
   withholdings: [{
     kind: "PE_DETRACTION", label: "Detracción (SPOT)", code: "027", base: "TOTAL", baseAmount: 1300, rate: 4,
-    amount: 52, certificateNumber: "CD-123", certificateDate: "2026-10-14",
+    computedAmount: 52, amount: 52, overrideReason: null, certificateNumber: "CD-123", certificateDate: "2026-10-14",
   }],
   lines: [{ lineNumber: 1, description: "Flete Lima - Ica", lineAmount: 1300, chargeCode: "FREIGHT" }],
   payments: [{

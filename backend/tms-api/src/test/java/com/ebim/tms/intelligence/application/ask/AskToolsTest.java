@@ -38,6 +38,8 @@ import com.ebim.tms.settlement.application.CarrierInvoiceSummaryView;
 import com.ebim.tms.settlement.application.CostToServeReportService;
 import com.ebim.tms.settlement.application.CostToServeView;
 import com.ebim.tms.settlement.application.SettlementService;
+import com.ebim.tms.settlement.application.port.CostToServeQueriesPort.GroupBy;
+import com.ebim.tms.settlement.domain.tax.DocumentKind;
 import com.ebim.tms.shared.api.PageQuery;
 import com.ebim.tms.shared.api.PageResponse;
 import com.ebim.tms.shared.reference.FleetDocumentStatus;
@@ -45,6 +47,7 @@ import com.ebim.tms.shared.reference.FleetDocumentSubject;
 import com.ebim.tms.shared.reference.FleetDocumentType;
 import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.security.Permission;
+import com.ebim.tms.shared.settings.CostAllocationBasis;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.EnumSet;
@@ -245,8 +248,9 @@ class AskToolsTest {
         void costToServe() {
             CostToServeReportService service = mock(CostToServeReportService.class);
             when(service.report(eq(SCOPE), any(LocalDate.class), any(LocalDate.class), anyString()))
-                    .thenReturn(new CostToServeView(TODAY.minusDays(29), TODAY, "CUSTOMER", "WEIGHT", false, "",
-                            List.of(), List.of(group("Supermercados Lima", "900.00"), group("Farmacia Norte", "100.00"))));
+                    .thenReturn(new CostToServeView(TODAY.minusDays(29), TODAY, GroupBy.CUSTOMER,
+                            CostAllocationBasis.WEIGHT, false, "", List.of(),
+                            List.of(group("Supermercados Lima", "900.00"), group("Farmacia Norte", "100.00"))));
 
             AskToolOutput output = new CostToServeTool(service).execute(SCOPE, Map.of("search", "supermercados"));
 
@@ -267,7 +271,7 @@ class AskToolsTest {
             SettlementService service = mock(SettlementService.class);
             CarrierInvoiceSummaryView invoice = new CarrierInvoiceSummaryView(UUID.randomUUID(), UUID.randomUUID(),
                     "Transportes Sur", "F001-9", TODAY, "PEN", new BigDecimal("1800"), null, null,
-                    new BigDecimal("1450"), new BigDecimal("350"), 1, "INVOICE", null, null, null,
+                    new BigDecimal("1450"), new BigDecimal("350"), 1, DocumentKind.INVOICE, null, null, null,
                     new BigDecimal("1525.42"));
             when(service.list(eq(SCOPE), isNull(), eq(InvoiceDiscrepanciesTool.OPEN), any()))
                     .thenReturn(new PageResponse<>(List.of(invoice), 0, 10, 1));

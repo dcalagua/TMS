@@ -1,6 +1,8 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
+import org.jspecify.annotations.Nullable;
 
 /**
  * How full the range's vehicles actually ran, in the three dimensions the capacity model measures
@@ -32,15 +34,16 @@ import java.math.BigDecimal;
  * @param palletCapacity     as {@code weightCapacityKg}
  * @param palletsPercent     as {@code weightPercent}
  */
+@DeclaredNullability
 public record KpiUtilizationView(
         long trips,
         BigDecimal weightUsedKg,
         BigDecimal weightCapacityKg,
-        BigDecimal weightPercent,
+        @Nullable BigDecimal weightPercent,
         BigDecimal volumeUsedM3,
         BigDecimal volumeCapacityM3,
-        BigDecimal volumePercent,
+        @Nullable BigDecimal volumePercent,
         BigDecimal palletsUsed,
         BigDecimal palletCapacity,
-        BigDecimal palletsPercent) {
+        @Nullable BigDecimal palletsPercent) {
 }

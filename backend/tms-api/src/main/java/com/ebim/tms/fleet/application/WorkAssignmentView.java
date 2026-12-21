@@ -2,11 +2,13 @@ package com.ebim.tms.fleet.application;
 
 import com.ebim.tms.fleet.domain.WorkAssignment;
 import com.ebim.tms.fleet.domain.WorkSequenceValidator;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import com.ebim.tms.shared.reference.ResourceRejectionReason;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A day's work, with every conflict named (migration V47).
@@ -21,15 +23,16 @@ import java.util.UUID;
  *                 it are still dispatched one at a time, and every guard that refuses one today
  *                 goes on refusing it
  */
+@DeclaredNullability
 public record WorkAssignmentView(
         UUID id,
         LocalDate operationalDate,
         UUID vehicleId,
-        String vehicleCode,
-        UUID driverId,
-        String driverName,
+        @Nullable String vehicleCode,
+        @Nullable UUID driverId,
+        @Nullable String driverName,
         WorkAssignment.Status status,
-        String notes,
+        @Nullable String notes,
         long version,
         boolean feasible,
         List<TripView> trips,
@@ -40,13 +43,14 @@ public record WorkAssignmentView(
      *                          when routing could not measure it - which the screen shows as unknown
      *                          rather than as nothing
      */
+    @DeclaredNullability
     public record TripView(
             UUID tripId,
-            String shipmentNumber,
+            @Nullable String shipmentNumber,
             int sequence,
-            OffsetDateTime plannedStart,
-            OffsetDateTime plannedEnd,
-            Integer repositionMinutes) {
+            @Nullable OffsetDateTime plannedStart,
+            @Nullable OffsetDateTime plannedEnd,
+            @Nullable Integer repositionMinutes) {
     }
 
     /**
@@ -54,7 +58,8 @@ public record WorkAssignmentView(
      * @param blocking false for a warning (V72): an unrecorded compliance paper, or an expired one
      *                 whose policy only warns. A warning never stops a day from being confirmed
      */
-    public record ConflictView(int sequence, UUID tripId, ResourceRejectionReason reason, String detail,
+    @DeclaredNullability
+    public record ConflictView(int sequence, @Nullable UUID tripId, ResourceRejectionReason reason, String detail,
             boolean blocking) {
 
         static ConflictView of(WorkSequenceValidator.Rejection rejection) {

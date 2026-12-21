@@ -1,7 +1,9 @@
 package com.ebim.tms.intelligence.application.intake;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * How one reference the text made to a master (an origin, a destination, a material) was resolved
@@ -16,13 +18,14 @@ import java.util.UUID;
  * @param score 0..1 - 1 for an exact code; the similarity otherwise
  * @param candidates for AMBIGUOUS, the best few to pick from, best first; empty otherwise
  */
+@DeclaredNullability
 public record MasterMatch(
         Status status,
         String query,
-        MatchedBy matchedBy,
-        UUID id,
-        String code,
-        String name,
+        @Nullable MatchedBy matchedBy,
+        @Nullable UUID id,
+        @Nullable String code,
+        @Nullable String name,
         double score,
         List<Candidate> candidates) {
 
@@ -39,7 +42,8 @@ public record MasterMatch(
     }
 
     /** One master the person may pick. {@code id} is null for a material (they are keyed by code). */
-    public record Candidate(UUID id, String code, String name, double score) {
+    @DeclaredNullability
+    public record Candidate(@Nullable UUID id, String code, @Nullable String name, double score) {
     }
 
     public MasterMatch {

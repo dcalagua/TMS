@@ -15,6 +15,7 @@ import com.ebim.tms.shared.audit.AuditAction;
 import com.ebim.tms.shared.audit.AuditActorProvider;
 import com.ebim.tms.shared.audit.AuditAggregateType;
 import com.ebim.tms.shared.audit.AuditRecorder;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import com.ebim.tms.shared.reference.BusinessEventPublisher;
 import com.ebim.tms.shared.reference.CashCollectionLookupPort;
 import com.ebim.tms.shared.reference.DestinationLookupPort;
@@ -37,6 +38,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
+import org.jspecify.annotations.Nullable;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -129,21 +131,26 @@ public class OrderRedeliveryService {
     }
 
     /** What «Reeditar» would create, for the drawer: the number, the pending lines and the cash balance. */
+    @DeclaredNullability
     public record RedeliveryPreview(UUID orderId, String orderNumber, OrderStatus status, String nextOrderNumber,
-            int attempt, boolean allowed, String refusal, LinesSource linesSource, List<PendingLine> lines,
-            CashBalance cashOnDelivery, UUID originId, String originCode, String originName) {
+            int attempt, boolean allowed, @Nullable String refusal, LinesSource linesSource, List<PendingLine> lines,
+            @Nullable CashBalance cashOnDelivery, UUID originId, @Nullable String originCode,
+            @Nullable String originName) {
     }
 
     /** One line of the original: ordered, delivered over every attempt, still owed. */
+    @DeclaredNullability
     public record PendingLine(UUID lineId, int lineNumber, String materialCode, String materialDescription,
             String uom, BigDecimal ordered, BigDecimal delivered, BigDecimal pending) {
     }
 
     /** The original's terms, what was covered on every trip, and what the redelivery would ask for. */
+    @DeclaredNullability
     public record CashBalance(String currency, BigDecimal terms, BigDecimal covered, BigDecimal balance) {
     }
 
     /** The company's mode, for the screens that choose between «Reabrir» and «Reeditar». */
+    @DeclaredNullability
     public record RedeliveryModeView(RedeliveryMode redeliveryMode) {
     }
 

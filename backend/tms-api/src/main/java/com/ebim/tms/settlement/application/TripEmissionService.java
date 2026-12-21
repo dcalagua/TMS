@@ -163,7 +163,7 @@ public class TripEmissionService {
                 .map(GroupAccumulator::toGroup)
                 .sorted((a, b) -> b.kgCo2e().compareTo(a.kgCo2e()))
                 .toList();
-        return new EmissionReportView(from, to, by.name(), basis.name(),
+        return new EmissionReportView(from, to, by, basis,
                 new EmissionReportView.Totals(sources.size(), calculated, estimated, noFactor, noDistance, noVehicle,
                         total, distance.setScale(2, RoundingMode.HALF_UP), unallocated),
                 rows, truncated);
@@ -175,9 +175,9 @@ public class TripEmissionService {
                 "kg_co2e_per_tonne", "basis");
         List<List<String>> rows = new ArrayList<>();
         for (EmissionReportView.Group group : report.groups()) {
-            rows.add(List.of(report.groupBy(), text(group.key()), text(group.label()), String.valueOf(group.trips()),
-                    String.valueOf(group.orders()), text(group.kgCo2e()), text(group.weightKg()),
-                    text(group.kgCo2ePerTonne()), report.basis()));
+            rows.add(List.of(report.groupBy().name(), text(group.key()), text(group.label()),
+                    String.valueOf(group.trips()), String.valueOf(group.orders()), text(group.kgCo2e()),
+                    text(group.weightKg()), text(group.kgCo2ePerTonne()), report.basis().name()));
         }
         return DelimitedTextWriter.write(header, rows);
     }
@@ -228,7 +228,7 @@ public class TripEmissionService {
                 source.estimated(), source.unmeasurableLegs(), source.provider(), source.vehiclePlate(),
                 source.vehicleTypeId(), factor == null ? null : factor.vehicleTypeCode(),
                 factor == null ? null : factor.vehicleTypeName(), factor == null ? null : factor.fuelType(),
-                factor == null ? null : factor.kgCo2ePerKm(), basis.name(), weight,
+                factor == null ? null : factor.kgCo2ePerKm(), basis, weight,
                 EmissionCalculator.gramsPerTonneKm(result.kgCo2e(), source.distanceKm(), weight),
                 unallocatedCount, reason, List.copyOf(rows));
     }

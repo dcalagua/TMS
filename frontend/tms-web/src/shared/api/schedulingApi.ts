@@ -1,6 +1,7 @@
 import { ApiError, apiRequest } from './httpClient'
 import type { PageResponse } from './pageResponse'
-import type { OrderAttempts, OrderDetailView, OrderPriority, OrderStatus } from './ordersApi'
+import type { OrderDetailView } from './ordersApi'
+import type { Query, Schemas } from './schemas'
 
 /**
  * Programación y liberación (ADR-014). Todo lo que devuelve este módulo se **deriva al leer** en el
@@ -8,127 +9,44 @@ import type { OrderAttempts, OrderDetailView, OrderPriority, OrderStatus } from 
  * pedido. Liberar sigue siendo la transición `NOT_READY -> READY_FOR_PLANNING`.
  */
 
-/** Mirrors `orders.domain.Eligibility`. No es un estado del pedido. */
-export type Eligibility = 'ELIGIBLE' | 'WARNING' | 'BLOCKED'
+/** El enum `Eligibility` del backend, generado desde su contrato. No es un estado del pedido. */
+export type Eligibility = SchedulingRow['eligibility']
 
 export const ELIGIBILITIES: Eligibility[] = ['ELIGIBLE', 'WARNING', 'BLOCKED']
 
-/** Mirrors `orders.domain.SchedulingReasonCode`. */
-export type SchedulingReasonCode =
-  | 'MISSING_ORIGIN'
-  | 'MISSING_DESTINATION'
-  | 'MISSING_CAPACITY'
-  | 'ROUTE_NOT_FOUND'
-  | 'ROUTE_AMBIGUOUS'
-  | 'ACTIVE_BLOCKING_HOLD'
-  | 'CUTOFF_MISSED'
-  | 'FREQUENCY_OVERRIDE'
-  | 'ROUTE_NOT_CONFIGURED'
+/** El enum `SchedulingReasonCode` del backend. */
+export type SchedulingReasonCode = SchedulingReason['code']
 
 export const SCHEDULING_REASON_CODES: SchedulingReasonCode[] = [
   'MISSING_ORIGIN', 'MISSING_DESTINATION', 'MISSING_CAPACITY', 'ROUTE_NOT_FOUND', 'ROUTE_AMBIGUOUS',
   'ACTIVE_BLOCKING_HOLD', 'CUTOFF_MISSED', 'FREQUENCY_OVERRIDE', 'ROUTE_NOT_CONFIGURED',
 ]
 
-/** Mirrors `RouteResolution.Status`. */
-export type RouteResolutionStatus = 'RESOLVED' | 'NOT_FOUND' | 'AMBIGUOUS' | 'NOT_CONFIGURED'
+/** El enum `RouteResolution.Status` del backend. */
+export type RouteResolutionStatus = SchedulingRow['routeResolution']
 
-/** Mirrors `orders.domain.SchedulingReason`. `detail` es prosa del backend, para el panel de detalle. */
-export interface SchedulingReason {
-  code: SchedulingReasonCode
-  severity: Exclude<Eligibility, 'ELIGIBLE'>
-  requiresOverride: boolean
-  detail: string
-}
+/** El `SchedulingReason` del backend. `detail` es prosa del backend, para el panel de detalle. */
+export type SchedulingReason = Schemas['SchedulingReason']
 
-/** Mirrors `SchedulingRowView`: el pedido y su elegibilidad derivada. */
-export interface SchedulingRow {
-  orderId: string
-  orderNumber: string
-  externalReference: string | null
-  customerName: string | null
-  customerReference: string | null
-  originId: string
-  originCode: string | null
-  originName: string | null
-  destinationId: string
-  destinationCode: string | null
-  destinationName: string | null
-  scheduledDispatchDate: string
-  priority: OrderPriority
-  status: OrderStatus
-  totalWeightKg: number
-  totalVolumeM3: number
-  totalPallets: number
-  version: number
-  eligibility: Eligibility
-  requiresOverride: boolean
-  reasons: SchedulingReason[]
-  releaseDeadline: string | null
-  releaseDeadlineEndOfDay: boolean
-  routeResolution: RouteResolutionStatus
-  routeCode: string | null
-  routeName: string | null
-  routeCandidates: string[]
-  locationFrequencyCode: string | null
-  routeFrequencyCode: string | null
-  activeHolds: number
-  activeBlockingHolds: number
-  /** Reprogramaciones y reediciones; opcional para tolerar un backend anterior. */
-  attempts?: OrderAttempts | null
-}
+/** El `SchedulingRowView` del backend: el pedido y su elegibilidad derivada. */
+export type SchedulingRow = Schemas['SchedulingRowView']
 
-export interface SchedulingCounts {
-  total: number
-  eligible: number
-  warning: number
-  blocked: number
-  withHolds: number
-  released: number
-}
+export type SchedulingCounts = Schemas['SchedulingSummaryViewCounts']
 
-export interface SchedulingGroup {
-  originId: string
-  originCode: string | null
-  originName: string | null
-  /** Null: pedidos que no resuelven a una única ruta. */
-  routeCode: string | null
-  routeName: string | null
-  scheduledDispatchDate: string
-  counts: SchedulingCounts
-}
+/** Un origen, una ruta y un día. `routeCode` null: pedidos que no resuelven a una única ruta. */
+export type SchedulingGroup = Schemas['SchedulingSummaryViewGroup']
 
-export interface SchedulingSummary {
-  totals: SchedulingCounts
-  groups: SchedulingGroup[]
-}
+export type SchedulingSummary = Schemas['SchedulingSummaryView']
 
 /** El seudocódigo de ruta para "sin ruta resuelta" (`SchedulingFilter.NO_ROUTE`). */
 export const NO_ROUTE = 'NONE'
 
-export interface SchedulingFilterParams {
-  originId?: string
-  routeCode?: string
-  serviceDateFrom?: string
-  serviceDateTo?: string
-  customer?: string
-  priority?: OrderPriority
-  eligibility?: Eligibility
-  hasHold?: boolean
-  status?: OrderStatus
-  frequency?: string
-  orderNumber?: string
-  /** Solo pedidos reprogramados al menos una vez. */
-  rescheduled?: boolean
-}
+/**
+ * - `rescheduled`: Solo pedidos reprogramados al menos una vez.
+ */
+export type SchedulingFilterParams = Query<'/orders/scheduling/summary'>
 
-export interface SchedulingListParams extends SchedulingFilterParams {
-  companyId: string
-  page?: number
-  size?: number
-  sort?: string
-  signal?: AbortSignal
-}
+export type SchedulingListParams = Query<'/orders/scheduling'> & { companyId: string; signal?: AbortSignal }
 
 export function fetchSchedulingBoard(params: SchedulingListParams): Promise<PageResponse<SchedulingRow>> {
   const { companyId, signal, ...query } = params
@@ -152,75 +70,39 @@ export function fetchOrderScheduling(companyId: string, orderId: string, signal?
  */
 export function releaseOrder(companyId: string, orderId: string, overrideReason?: string): Promise<OrderDetailView> {
   return apiRequest<OrderDetailView>(`/orders/${orderId}/mark-ready`, {
-    method: 'POST', companyId, body: overrideReason ? { overrideReason } : undefined,
+    method: 'POST', companyId,
+    body: (overrideReason ? { overrideReason } : undefined) satisfies Schemas['ReleaseRequest'] | undefined,
   })
 }
 
-/** Mirrors `BulkReleaseResult.Item`. */
-export interface BulkReleaseItem {
-  index: number
-  orderId: string
-  orderNumber: string | null
-  released: boolean
-  status: OrderStatus | null
-  eligibility: Eligibility | null
-  overrideRequired: boolean
-  reasons: SchedulingReason[]
-  message: string | null
-}
+/** El `BulkReleaseResult.Item` del backend. */
+export type BulkReleaseItem = Schemas['BulkReleaseResultItem']
 
-/** Mirrors `BulkReleaseResult`. HTTP 200 si todos se liberaron, 207 si alguno no. */
-export interface BulkReleaseResult {
-  submitted: number
-  released: number
-  refused: number
-  results: BulkReleaseItem[]
-}
+/** El `BulkReleaseResult` del backend. HTTP 200 si todos se liberaron, 207 si alguno no. */
+export type BulkReleaseResult = Schemas['BulkReleaseResult']
 
 export function bulkReleaseOrders(
   companyId: string, orderIds: string[], overrideReason?: string,
 ): Promise<BulkReleaseResult> {
   return apiRequest<BulkReleaseResult>('/orders/release', {
-    method: 'POST', companyId, body: { orderIds, overrideReason: overrideReason || undefined },
+    method: 'POST', companyId,
+    body: { orderIds, overrideReason: overrideReason || undefined } satisfies Schemas['BulkReleaseRequest'],
   })
 }
 
 // --- retenciones (V54) ---------------------------------------------------------------------
 
-/** Mirrors `orders.domain.HoldType`. */
-export type HoldType =
-  | 'COMMERCIAL' | 'INVENTORY' | 'ADDRESS' | 'CUSTOMER' | 'TRANSPORT' | 'INTEGRATION' | 'MANUAL' | 'OTHER'
+/** El enum `HoldType` del backend. */
+export type HoldType = OrderHold['holdType']
 
 export const HOLD_TYPES: HoldType[] = [
   'COMMERCIAL', 'INVENTORY', 'ADDRESS', 'CUSTOMER', 'TRANSPORT', 'INTEGRATION', 'MANUAL', 'OTHER',
 ]
 
-/** Mirrors `OrderHoldView`. */
-export interface OrderHold {
-  id: string
-  orderId: string
-  holdType: HoldType
-  reasonCode: string | null
-  reason: string
-  source: 'OPERATOR' | 'INTEGRATION'
-  blocking: boolean
-  active: boolean
-  createdBy: string | null
-  createdByClient: string | null
-  createdAt: string
-  releasedAt: string | null
-  releasedBy: string | null
-  releasedByClient: string | null
-  releaseReason: string | null
-  version: number
-}
+/** El `OrderHoldView` del backend. */
+export type OrderHold = Schemas['OrderHoldView']
 
-export interface PlaceHoldRequest {
-  holdType: HoldType
-  reasonCode?: string | null
-  reason: string
-  blocking?: boolean
-}
+export type PlaceHoldRequest = Schemas['PlaceHoldRequest']
 
 export function fetchOrderHolds(companyId: string, orderId: string, signal?: AbortSignal): Promise<OrderHold[]> {
   return apiRequest<OrderHold[]>(`/orders/${orderId}/holds`, { companyId, signal })
@@ -234,7 +116,7 @@ export function releaseOrderHold(
   companyId: string, orderId: string, holdId: string, releaseReason: string, version?: number,
 ): Promise<OrderHold> {
   return apiRequest<OrderHold>(`/orders/${orderId}/holds/${holdId}/release`, {
-    method: 'POST', companyId, body: { releaseReason, version },
+    method: 'POST', companyId, body: { releaseReason, version } satisfies Schemas['ReleaseHoldRequest'],
   })
 }
 

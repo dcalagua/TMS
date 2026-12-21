@@ -115,6 +115,7 @@ class ProposalPricerTest {
             assertThat(pricing.currency()).isEqualTo("PEN");
             assertThat(pricing.reason()).isNull();
             assertThat(pricing.pricedTrips()).isEqualTo(2);
+            assertThat(pricing.incompleteTrips()).isZero();
         }
 
         /**
@@ -208,10 +209,104 @@ class ProposalPricerTest {
             assertThat(pricing.totalCost()).isNull();
             assertThat(pricing.currency()).isNull();
             assertThat(pricing.reason()).isEqualTo(UnpricedReason.NO_AGREEMENT_FOR_SOME_TRIP);
-            // The count is still reported: "1 of 2 have an agreement" is what tells a planner what
-            // to fix, and it is not a price.
+            // The count is still reported: "1 of 2 can be costed" is what tells a planner how much
+            // is left to fix, and it is not a price.
             assertThat(pricing.pricedTrips()).isEqualTo(1);
             assertThat(pricing.totalTrips()).isEqualTo(2);
+        }
+
+        /**
+         * The count used to stop at the first trip without a price, so a plan missing one agreement
+         * out of ten said "0 of 10" or "9 of 10" depending on where that trip fell.
+         */
+        @Test
+        @DisplayName("the count looks at every trip, wherever the first gap falls")
+        void countsPastTheFirstGap() {
+            UUID carrier = UUID.randomUUID();
+            UUID otherCarrier = UUID.randomUUID();
+            UUID unpriced = UUID.randomUUID();
+            UUID priced = UUID.randomUUID();
+            UUID ownFleet = UUID.randomUUID();
+            UUID orderA = UUID.randomUUID();
+            UUID orderB = UUID.randomUUID();
+            UUID orderC = UUID.randomUUID();
+            when(quotationPort.quoteWithKnownDistance(any(), any(), eq(otherCarrier), any()))
+                    .thenReturn(Optional.empty());
+            when(quotationPort.quoteWithKnownDistance(any(), any(), eq(carrier), any()))
+                    .thenReturn(Optional.of(quote(carrier, "840.00", "PEN")));
+            when(ownFleetCostingPort.costProposedTrip(eq(COMPANY), eq(ownFleet), eq(DATE), any(), any()))
+                    .thenReturn(Optional.of(new com.ebim.tms.shared.reference.TransportCostQuote(
+                            com.ebim.tms.shared.reference.TransportCostNature.OWN_FLEET_INTERNAL_COST,
+                            new BigDecimal("316.60"), "PEN", "Own fleet")));
+
+            ProposalPricing pricing = pricer.price(COMPANY,
+                    input(matrixOver(ORIGIN, DEST_A, ORIGIN, DEST_B),
+                            List.of(vehicle(unpriced, otherCarrier), vehicle(priced, carrier),
+                                    vehicle(ownFleet, null)),
+                            List.of(order(orderA, DEST_A, 1000), order(orderB, DEST_B, 1000),
+                                    order(orderC, DEST_A, 1000))),
+                    List.of(new ProposedTrip(unpriced, null, List.of(orderA), List.of(DEST_A)),
+                            new ProposedTrip(priced, null, List.of(orderB), List.of(DEST_B)),
+                            new ProposedTrip(ownFleet, null, List.of(orderC), List.of(DEST_A))));
+
+            assertThat(pricing.totalCost()).isNull();
+            assertThat(pricing.currency()).isNull();
+            assertThat(pricing.reason()).isEqualTo(UnpricedReason.NO_AGREEMENT_FOR_SOME_TRIP);
+            assertThat(pricing.pricedTrips()).isEqualTo(2);
+            assertThat(pricing.totalTrips()).isEqualTo(3);
+            assertThat(pricing.ownFleetCostedTrips()).isEqualTo(1);
+        }
+
+        /**
+         * A price that leaves out the kilometres nobody could measure is still a price, so the plan
+         * keeps its total - and says how many trips it may fall short on, instead of letting the
+         * figure pass for a complete one.
+         */
+        @Test
+        @DisplayName("a total that leaves out a charge says on how many trips")
+        void countsTheIncompletePrices() {
+            UUID carrier = UUID.randomUUID();
+            UUID otherCarrier = UUID.randomUUID();
+            UUID complete = UUID.randomUUID();
+            UUID incomplete = UUID.randomUUID();
+            UUID orderA = UUID.randomUUID();
+            UUID orderB = UUID.randomUUID();
+            when(quotationPort.quoteWithKnownDistance(any(), any(), eq(carrier), any()))
+                    .thenReturn(Optional.of(quote(carrier, "840.00", "PEN")));
+            when(quotationPort.quoteWithKnownDistance(any(), any(), eq(otherCarrier), any()))
+                    .thenReturn(Optional.of(new CarrierQuote(otherCarrier, new BigDecimal("120.00"), "PEN",
+                            UUID.randomUUID(), "RC-2", true)));
+
+            ProposalPricing pricing = pricer.price(COMPANY,
+                    input(matrixOver(ORIGIN, DEST_A),
+                            List.of(vehicle(complete, carrier), vehicle(incomplete, otherCarrier)),
+                            List.of(order(orderA, DEST_A, 1000), order(orderB, DEST_B, 1000))),
+                    List.of(new ProposedTrip(complete, null, List.of(orderA), List.of(DEST_A)),
+                            new ProposedTrip(incomplete, null, List.of(orderB), List.of(DEST_B))));
+
+            assertThat(pricing.totalCost()).isEqualByComparingTo("960.00");
+            assertThat(pricing.reason()).isNull();
+            assertThat(pricing.pricedTrips()).isEqualTo(2);
+            assertThat(pricing.incompleteTrips()).isEqualTo(1);
+        }
+
+        @Test
+        @DisplayName("with several gaps the reason is the first one met")
+        void reportsTheFirstReason() {
+            UUID ownFleet = UUID.randomUUID();
+            UUID unpriced = UUID.randomUUID();
+            UUID orderA = UUID.randomUUID();
+            UUID orderB = UUID.randomUUID();
+
+            ProposalPricing pricing = pricer.price(COMPANY,
+                    input(matrixOver(ORIGIN, DEST_A, ORIGIN, DEST_B),
+                            List.of(vehicle(ownFleet, null), vehicle(unpriced, UUID.randomUUID())),
+                            List.of(order(orderA, DEST_A, 1000), order(orderB, DEST_B, 1000))),
+                    List.of(new ProposedTrip(ownFleet, null, List.of(orderA), List.of(DEST_A)),
+                            new ProposedTrip(unpriced, null, List.of(orderB), List.of(DEST_B))));
+
+            assertThat(pricing.reason()).isEqualTo(UnpricedReason.OWN_FLEET_NOT_COSTABLE);
+            assertThat(pricing.pricedTrips()).isZero();
         }
 
         /** No FX rate is invented here, exactly as {@code CarrierQuote} refuses to invent one. */
@@ -238,6 +333,8 @@ class ProposalPricerTest {
 
             assertThat(pricing.totalCost()).isNull();
             assertThat(pricing.reason()).isEqualTo(UnpricedReason.MIXED_CURRENCIES);
+            // Both have a price; what they do not have is a sum.
+            assertThat(pricing.pricedTrips()).isEqualTo(2);
         }
 
         /**

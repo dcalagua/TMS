@@ -1,5 +1,6 @@
 import { apiRequest } from './httpClient'
 import type { PageResponse } from './pageResponse'
+import type { Query, Schemas } from './schemas'
 
 /**
  * The Integration Hub's two halves.
@@ -16,96 +17,41 @@ import type { PageResponse } from './pageResponse'
 // Inbound: integration credentials
 // ---------------------------------------------------------------------------
 
-/** Mirrors the backend's `IntegrationClientView` (migrations V18, V31). */
-export interface IntegrationClientView {
-  id: string
-  /** The public half of the credential. Not a secret; safe to show and to copy. */
-  clientId: string
-  name: string
-  description: string | null
-  /** `IntegrationScope` codes, e.g. `integration.order:write`. */
-  scopes: string[]
-  /** Set only on a credential holding `integration.tender:respond`. */
-  carrierId: string | null
-  active: boolean
-  /** Best effort, written outside the request transaction. Answers "is this still in use". */
-  lastUsedAt: string | null
-  secretRotatedAt: string | null
-  /** Non-null while a superseded secret is still accepted after a rotation. */
-  rotationGraceEndsAt: string | null
-  revokedAt: string | null
-  createdAt: string
-  updatedAt: string
-}
-
-/** Mirrors the backend's `IntegrationClientSecretView`: the only response that carries a secret. */
-export interface IntegrationClientSecretView {
-  client: IntegrationClientView
-  clientId: string
-  secret: string
-  /** Ready to paste: `clientId.secret`, which is what the partner configures. */
-  bearerToken: string
-  previousSecretValidUntil: string | null
-  notice: string
-}
+/**
+ * The backend's `IntegrationClientView` record (migrations V18, V31), generated from its contract. `clientId` is
+ * the public half of the credential: not a secret, safe to show and to copy. `scopes` are `IntegrationScope`
+ * codes; `carrierId` is set only on a credential holding `integration.tender:respond`. `lastUsedAt` is best
+ * effort, written outside the request transaction. `rotationGraceEndsAt` is non-null while a superseded secret is
+ * still accepted after a rotation.
+ */
+export type IntegrationClientView = Schemas['IntegrationClientView']
 
 /**
- * Mirrors the backend's `IntegrationScopeView`: one entry of `GET /integration-clients/scopes`, the
+ * The backend's `IntegrationClientSecretView` record: the only response that carries a secret. `bearerToken` is
+ * ready to paste: `clientId.secret`, which is what the partner configures.
+ */
+export type IntegrationClientSecretView = Schemas['IntegrationClientSecretView']
+
+/**
+ * The backend's `IntegrationScopeView` record: one entry of `GET /integration-clients/scopes`, the
  * catalogue the credentials form is drawn from. Served by the backend so a scope added by a
  * migration reaches the form without a frontend release (D4: the hand-written list offered 5 of 12).
+ * `group` is `ERP` | `WAREHOUSE` | `CARRIER` | `FINANCE` and stays a string on purpose: an unknown group is shown
+ * under its own name. `requiresCarrier`: a credential holding it must name a carrier.
  */
-export interface IntegrationScopeView {
-  /** The authority string, e.g. `integration.dispatch:write`. */
-  code: string
-  /** `ERP` | `WAREHOUSE` | `CARRIER` | `FINANCE`; an unknown group is shown under its own name. */
-  group: string
-  /** Whether a credential holding it must name a carrier (only `integration.tender:respond` today). */
-  requiresCarrier: boolean
-}
+export type IntegrationScopeView = Schemas['IntegrationScopeView']
 
 export function fetchIntegrationScopes(companyId: string, signal?: AbortSignal): Promise<IntegrationScopeView[]> {
   return apiRequest<IntegrationScopeView[]>('/integration-clients/scopes', { companyId, signal })
 }
 
-export interface IntegrationClientRequest {
-  name: string
-  description?: string | null
-  scopes: string[]
-  carrierId?: string | null
-}
+export type IntegrationClientRequest = Schemas['IntegrationClientRequest']
 
-/** Mirrors the backend's `IntegrationRequestView`: one row of the inbound inbox. */
-export interface IntegrationRequestView {
-  id: string
-  integrationClientId: string
-  operation: string
-  idempotencyKey: string | null
-  externalSystem: string | null
-  externalReference: string | null
-  status: 'SUCCEEDED' | 'PARTIAL' | 'REJECTED' | 'FAILED'
-  httpStatus: number
-  itemCount: number
-  succeededCount: number
-  failedCount: number
-  resourceId: string | null
-  errorSummary: string | null
-  correlationId: string | null
-  receivedAt: string
-  completedAt: string
-  durationMs: number
-}
+/** The backend's `IntegrationRequestView` record, generated from its contract: one row of the inbound inbox. */
+export type IntegrationRequestView = Schemas['IntegrationRequestView']
 
-/**
- * A type alias and not an `interface`, deliberately. `apiRequest` takes its query as a
- * `Record<string, …>`, and TypeScript gives an object type alias an implicit index signature but
- * never gives one to an interface - so declaring this as an interface makes every call that
- * passes it as a query a compile error, which is what it was doing.
- */
-export type PageParams = {
-  page?: number
-  size?: number
-  sort?: string
-}
+/** A list's page, as the contract publishes it for the integration clients and the webhook subscriptions. */
+export type PageParams = Pick<Query<'/integration-clients'>, 'page' | 'size' | 'sort'>
 
 export function fetchIntegrationClients(
   companyId: string,
@@ -164,7 +110,7 @@ export function revokeIntegrationClient(companyId: string, id: string): Promise<
 
 export function fetchIntegrationRequests(
   companyId: string,
-  params: PageParams & { clientId?: string } = {},
+  params: Query<'/integration-clients/requests'> = {},
   signal?: AbortSignal,
 ): Promise<PageResponse<IntegrationRequestView>> {
   return apiRequest<PageResponse<IntegrationRequestView>>('/integration-clients/requests', {
@@ -178,84 +124,37 @@ export function fetchIntegrationRequests(
 // Outbound: webhook subscriptions
 // ---------------------------------------------------------------------------
 
-/** Mirrors the backend's `WebhookSubscriptionView` (migration V35). */
-export interface WebhookSubscriptionView {
-  id: string
-  name: string
-  description: string | null
-  targetUrl: string
-  /** `WebhookEventType` names, the same vocabulary as the polling change feed. */
-  eventTypes: string[]
-  active: boolean
-  /** Non-null only when TMS itself switched the endpoint off after repeated failures. */
-  suspendedReason: string | null
-  /** The last four characters of the signing secret - enough to recognise, not enough to sign. */
-  secretHint: string
-  secretRotatedAt: string | null
-  /** The current streak, not a lifetime count. Zero the moment anything is delivered. */
-  consecutiveFailures: number
-  lastSuccessAt: string | null
-  lastFailureAt: string | null
-  createdAt: string
-  updatedAt: string
-}
+/**
+ * The backend's `WebhookSubscriptionView` record (migration V35), generated from its contract. `eventTypes` are
+ * `WebhookEventType` names, the same vocabulary as the polling change feed. `suspendedReason` is non-null only
+ * when TMS itself switched the endpoint off after repeated failures. `secretHint`: the last four characters of the
+ * signing secret - enough to recognise, not enough to sign. `consecutiveFailures` is the current streak, zero the
+ * moment anything is delivered.
+ */
+export type WebhookSubscriptionView = Schemas['WebhookSubscriptionView']
 
-/** Mirrors the backend's `WebhookSubscriptionSecretView`. Shown once and never recoverable. */
-export interface WebhookSubscriptionSecretView {
-  subscription: WebhookSubscriptionView
-  secret: string
-  signatureHeader: string
-  signedPayloadFormat: string
-  notice: string
-}
+/** The backend's `WebhookSubscriptionSecretView` record. Shown once and never recoverable. */
+export type WebhookSubscriptionSecretView = Schemas['WebhookSubscriptionSecretView']
 
-export interface WebhookSubscriptionRequest {
-  name: string
-  description?: string | null
-  targetUrl: string
-  eventTypes: string[]
-}
+export type WebhookSubscriptionRequest = Schemas['WebhookSubscriptionRequest']
 
-export type WebhookDeliveryStatus = 'PENDING' | 'PROCESSED' | 'FAILED'
+export type WebhookDeliveryStatus = Schemas['WebhookDeliveryView']['status']
 
-/** Mirrors the backend's `WebhookDeliveryView`. */
-export interface WebhookDeliveryView {
-  id: string
-  subscriptionId: string
-  subscriptionName: string
-  /** The value the receiver deduplicates on. Stable across every attempt and redelivery. */
-  eventId: string
-  eventType: string
-  occurredAt: string
-  status: WebhookDeliveryStatus
-  attemptCount: number
-  /** Meaningful only while the status is PENDING. */
-  nextAttemptAt: string
-  lastAttemptAt: string | null
-  completedAt: string | null
-  lastStatusCode: number | null
-  lastError: string | null
-  createdAt: string
-}
+/**
+ * The backend's `WebhookDeliveryView` record, generated from its contract. `eventId` is the value the receiver
+ * deduplicates on, stable across every attempt and redelivery. `nextAttemptAt` is meaningful only while the status
+ * is PENDING.
+ */
+export type WebhookDeliveryView = Schemas['WebhookDeliveryView']
 
-export interface WebhookDeliveryAttemptView {
-  id: string
-  attemptNumber: number
-  attemptedAt: string
-  durationMs: number
-  /** Null when the call never produced a response: a timeout, a refused connection, bad DNS. */
-  statusCode: number | null
-  outcome: 'DELIVERED' | 'RETRYABLE_FAILURE' | 'PERMANENT_FAILURE'
-  error: string | null
-}
+/** `statusCode` is null when the call never produced a response: a timeout, a refused connection, bad DNS. */
+export type WebhookDeliveryAttemptView = Schemas['WebhookDeliveryDetailViewAttempt']
 
-/** Mirrors the backend's `WebhookDeliveryDetailView`: the screen a dispute is settled from. */
-export interface WebhookDeliveryDetailView {
-  delivery: WebhookDeliveryView
-  /** The body as every attempt sent it, byte for byte. */
-  payload: string
-  attempts: WebhookDeliveryAttemptView[]
-}
+/**
+ * The backend's `WebhookDeliveryDetailView` record: the screen a dispute is settled from. `payload` is the body as
+ * every attempt sent it, byte for byte.
+ */
+export type WebhookDeliveryDetailView = Schemas['WebhookDeliveryDetailView']
 
 export function fetchWebhookEventTypes(companyId: string, signal?: AbortSignal): Promise<string[]> {
   return apiRequest<string[]>('/webhooks/event-types', { companyId, signal })
@@ -303,38 +202,19 @@ export function setWebhookSubscriptionActive(
 }
 
 /**
- * Mirrors `IntegrationHealthView` (JOB 13): si las integraciones funcionan **ahora mismo**.
- *
- * Todo esto ya se podía averiguar paginando dos listas, que es justo el problema: quien abre la
+ * El `IntegrationHealthView` del backend (JOB 13), generado desde su contrato: si las integraciones funcionan
+ * **ahora mismo**. Todo esto ya se podía averiguar paginando dos listas, que es justo el problema: quien abre la
  * pantalla después de una mala noche debería obtener una respuesta, no una búsqueda.
  *
- * Dos cifras pesan más que el resto, y las dos van de que la cola no avanza. Mil entregas
- * pendientes que se están enviando es sano; tres que esperan desde el martes no lo es, y un
- * contador solo no distingue una cosa de la otra — por eso `oldestPendingAt` va al lado.
+ * - `oldestPendingAt`: cuándo se creó la más vieja que sigue esperando. **La edad es la señal**: mil entregas
+ *   pendientes que se están enviando es sano; tres que esperan desde el martes no lo es.
+ * - `deliveriesFailed`: agotaron sus reintentos; no se enviarán salvo que alguien las reintente.
+ * - `inactiveSubscriptionsWithBacklog`: suscripciones apagadas que **siguen acumulando** entregas detrás. El modo
+ *   de fallo que parece silencio: desactivar no descarta nada ni produce ningún error.
+ * - `requestsRejected`: rechazadas por su contenido, el problema es del socio. `requestsFailed`: TMS no pudo
+ *   procesarlas, **el problema es nuestro**. Las dos cubren desde `requestsSince`.
  */
-export interface IntegrationHealthView {
-  deliveriesPending: number
-  /** Cuándo se creó la más vieja que sigue esperando, o null si no espera ninguna. **La edad es la señal.** */
-  oldestPendingAt: string | null
-  /** Agotaron sus reintentos: no se enviarán salvo que alguien las reintente. Es una cola de trabajo, no una estadística. */
-  deliveriesFailed: number
-  deliveriesProcessed: number
-  /**
-   * Suscripciones apagadas que **siguen acumulando** entregas detrás.
-   *
-   * El modo de fallo que parece silencio: desactivar no descarta nada, así que un socio apagado
-   * "una hora" durante una incidencia y nunca vuelto a encender no produce ningún error.
-   */
-  inactiveSubscriptionsWithBacklog: number
-  /** El inicio de la ventana que cubren las cifras de entrada. */
-  requestsSince: string
-  requestsSucceeded: number
-  requestsPartial: number
-  /** Rechazadas por su contenido: el problema es del socio. */
-  requestsRejected: number
-  /** TMS no pudo procesarlas: **el problema es nuestro**, y es la cifra que hay que mirar. */
-  requestsFailed: number
-}
+export type IntegrationHealthView = Schemas['IntegrationHealthView']
 
 export function fetchIntegrationHealth(
   companyId: string, signal?: AbortSignal,
@@ -344,7 +224,7 @@ export function fetchIntegrationHealth(
 
 export function fetchWebhookDeliveries(
   companyId: string,
-  params: PageParams & { subscriptionId?: string; status?: WebhookDeliveryStatus } = {},
+  params: Query<'/webhooks/deliveries'> = {},
   signal?: AbortSignal,
 ): Promise<PageResponse<WebhookDeliveryView>> {
   return apiRequest<PageResponse<WebhookDeliveryView>>('/webhooks/deliveries', {

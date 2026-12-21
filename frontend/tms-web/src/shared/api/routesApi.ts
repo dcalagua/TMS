@@ -1,101 +1,34 @@
 import { apiRequest } from './httpClient'
 import type { PageResponse } from './pageResponse'
+import type { Query, Schemas } from './schemas'
 
-/** Mirrors the backend's `RouteView` record - the list-row shape (a stop count, not the stops
- * themselves; see `RouteView.java`'s class comment for why list and detail differ). */
-export interface RouteView {
-  id: string
-  code: string
-  name: string
-  originId: string
-  originCode: string | null
-  originName: string | null
-  zoneId: string | null
-  zoneCode: string | null
-  zoneName: string | null
-  frequencyId: string | null
-  frequencyCode: string | null
-  frequencyName: string | null
-  referenceDistanceKm: number | null
-  referenceDurationMinutes: number | null
-  stopCount: number
-  active: boolean
-  createdAt: string
-  updatedAt: string
-}
+/** The backend's `RouteView` record, generated from its contract - the list-row shape (a stop count, not the
+ * stops themselves; see `RouteView.java`'s class comment for why list and detail differ). */
+export type RouteView = Schemas['RouteView']
 
-/** Mirrors the backend's `RouteDetailView.RouteStopView` record.
+/** The backend's `RouteDetailView.RouteStopView` record, generated from its contract.
  *
  * Service time arrives three ways because the editor shows all three: what this stop overrides
  * (`serviceTimeOverrideMinutes`, null when it overrides nothing), what it would inherit
  * (`destinationServiceTimeMinutes`, used as the field's placeholder), and what actually applies
  * (`effectiveServiceTimeMinutes`). Never recompute the third here - the backend owns that rule. */
-export interface RouteStopView {
-  destinationId: string
-  destinationCode: string | null
-  destinationName: string | null
-  sequence: number
-  serviceTimeOverrideMinutes: number | null
-  destinationServiceTimeMinutes: number | null
-  effectiveServiceTimeMinutes: number | null
-}
+export type RouteStopView = Schemas['RouteDetailViewRouteStopView']
 
-/** Mirrors the backend's `RouteDetailView` record - returned by get/create/update/activate/deactivate. */
-export interface RouteDetailView {
-  id: string
-  code: string
-  name: string
-  originId: string
-  originCode: string | null
-  originName: string | null
-  zoneId: string | null
-  zoneCode: string | null
-  zoneName: string | null
-  frequencyId: string | null
-  frequencyCode: string | null
-  frequencyName: string | null
-  referenceDistanceKm: number | null
-  referenceDurationMinutes: number | null
-  stops: RouteStopView[]
-  active: boolean
-  createdAt: string
-  updatedAt: string
-}
+/** The backend's `RouteDetailView` record, generated from its contract - returned by
+ * get/create/update/activate/deactivate. */
+export type RouteDetailView = Schemas['RouteDetailView']
 
-/** Mirrors the backend's `RouteRequest.RouteStopRequest` record. Omit
+/** The backend's `RouteRequest.RouteStopRequest` record, generated from its contract. Omit
  * `serviceTimeOverrideMinutes` to inherit the destination location's service time; `0` is a real
  * override (a drop-and-go stop), not a synonym for omitting it. */
-export interface RouteStopRequest {
-  destinationId: string
-  serviceTimeOverrideMinutes?: number | null
-}
+export type RouteStopRequest = Schemas['RouteRequestRouteStopRequest']
 
-/** Mirrors the backend's `RouteRequest` record - shared shape for create and update.
+/** The backend's `RouteRequest` record, generated from its contract - shared shape for create and update.
  * `stops` order IS the stop sequence; the server assigns 1..N from array order. The whole list is
  * sent every time, not a delta, so a stop re-sent without an override loses the one it had. */
-export interface RouteRequest {
-  code: string
-  name: string
-  originId: string
-  zoneId?: string | null
-  frequencyId?: string | null
-  referenceDistanceKm?: number | null
-  referenceDurationMinutes?: number | null
-  stops: RouteStopRequest[]
-}
+export type RouteRequest = Schemas['RouteRequest']
 
-export interface RouteListParams {
-  companyId: string
-  page?: number
-  size?: number
-  sort?: string
-  code?: string
-  name?: string
-  originId?: string
-  zoneId?: string
-  active?: boolean
-  signal?: AbortSignal
-}
+export type RouteListParams = Query<'/masterdata/routes'> & { companyId: string; signal?: AbortSignal }
 
 export function fetchRoutes(params: RouteListParams): Promise<PageResponse<RouteView>> {
   const { companyId, signal, ...query } = params
@@ -114,30 +47,21 @@ export function updateRoute(companyId: string, id: string, request: RouteRequest
   return apiRequest<RouteDetailView>(`/masterdata/routes/${id}`, { method: 'PUT', companyId, body: request })
 }
 
-/** Mirrors `RouteStopOptimizationRequest`: el origen y las paradas tal como están ahora en el formulario. */
-export interface RouteStopOptimizationRequest {
-  originId: string
-  destinationIds: string[]
-}
+/**
+ * The backend's `RouteStopOptimizationRequest`, generated from its contract: el origen y las paradas tal como están
+ * ahora en el formulario.
+ */
+export type RouteStopOptimizationRequest = Schemas['RouteStopOptimizationRequest']
 
 /**
- * Mirrors `RouteStopOptimizationView` (ADR-030): el orden que propone el asistente de IA, medido
- * contra el actual con la misma matriz de distancias. Es una propuesta: no se guardó nada.
+ * The backend's `RouteStopOptimizationView` record (ADR-030), generated from its contract: el orden que propone
+ * el asistente de IA, medido contra el actual con la misma matriz de distancias. Es una propuesta: no se guardó
+ * nada. `destinationIds` trae todas las paradas pedidas, una vez cada una, en el orden propuesto; las distancias
+ * van del origen a la última parada (el regreso no cuenta); `estimated` dice si alguna es una estimación por
+ * coordenadas (sin proveedor de rutas, siempre); `rationale` es la explicación del modelo, en español, con las
+ * paradas por su número en el orden actual.
  */
-export interface RouteStopOptimizationView {
-  /** Todas las paradas pedidas, una vez cada una, en el orden propuesto. */
-  destinationIds: string[]
-  /** Del origen a la última parada en el orden actual; el regreso no cuenta. */
-  currentDistanceKm: number
-  proposedDistanceKm: number
-  /** Si la propuesta es estrictamente más corta que el orden actual. */
-  improved: boolean
-  /** Si alguna distancia es una estimación por coordenadas (sin proveedor de rutas, siempre). */
-  estimated: boolean
-  /** La explicación del modelo, en español, con las paradas por su número en el orden actual. */
-  rationale: string
-  model: string
-}
+export type RouteStopOptimizationView = Schemas['RouteStopOptimizationView']
 
 /**
  * Las paradas sin coordenadas (y el origen) se rechazan con `missing-coordinates`; sin API key o con la

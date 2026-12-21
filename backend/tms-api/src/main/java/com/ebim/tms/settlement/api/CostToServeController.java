@@ -71,8 +71,8 @@ public class CostToServeController {
             @RequestParam(defaultValue = "CUSTOMER") GroupBy groupBy,
             @RequestParam(defaultValue = "CSV") String format) {
         CostToServeView report = reportService.report(scope, from, to, groupBy);
-        String name = "cost-to-serve-" + scope.companyCode() + "-" + report.groupBy().toLowerCase() + "-" + from
-                + "-" + to;
+        String name = "cost-to-serve-" + scope.companyCode() + "-" + report.groupBy().name().toLowerCase()
+                + "-" + from + "-" + to;
         if ("JSON".equalsIgnoreCase(format)) {
             return ResponseEntity.ok()
                     .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()

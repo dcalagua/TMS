@@ -1,11 +1,16 @@
 package com.ebim.tms.intelligence.application.hub;
 
+import static com.ebim.tms.intelligence.application.hub.AiHubView.CapabilityKind.ALGORITHM;
+import static com.ebim.tms.intelligence.application.hub.AiHubView.CapabilityKind.LANGUAGE_MODEL;
+import static com.ebim.tms.intelligence.application.hub.AiHubView.CapabilityKind.STATISTICAL;
+
 import com.ebim.tms.intelligence.application.AiFeatureSwitches;
 import com.ebim.tms.intelligence.application.AiSettingsService;
 import com.ebim.tms.intelligence.application.AiSettingsView;
 import com.ebim.tms.intelligence.application.delayrisk.DelayRiskPredictor;
 import com.ebim.tms.intelligence.application.delayrisk.DelayRiskProperties;
 import com.ebim.tms.intelligence.application.hub.AiHubView.Capability;
+import com.ebim.tms.intelligence.application.hub.AiHubView.CapabilityKind;
 import com.ebim.tms.intelligence.application.hub.AiHubView.FeatureUsage;
 import com.ebim.tms.intelligence.application.port.AiHubSettingsStore;
 import com.ebim.tms.intelligence.application.port.AiUsageStatistics;
@@ -49,7 +54,8 @@ public class AiHubService {
     private static final BigDecimal MILLION = BigDecimal.valueOf(1_000_000);
 
     /** One capability as the catalogue knows it; status and usage are filled per company. */
-    private record Definition(String code, String kind, String feature, String link, Predicate<CompanyScope> access) {
+    private record Definition(String code, CapabilityKind kind, String feature, String link,
+            Predicate<CompanyScope> access) {
     }
 
     private static Predicate<CompanyScope> all(Permission... permissions) {
@@ -76,10 +82,6 @@ public class AiHubService {
             return anyOf.length == 0;
         };
     }
-
-    static final String LANGUAGE_MODEL = "LANGUAGE_MODEL";
-    static final String STATISTICAL = "STATISTICAL";
-    static final String ALGORITHM = "ALGORITHM";
 
     /** The hub's catalogue, in the order it shows them: what reads, explains, predicts and proposes. */
     private static final List<Definition> CATALOGUE = List.of(
@@ -173,7 +175,7 @@ public class AiHubService {
             LocalDate monthStart, LocalDate today) {
         boolean accessible = definition.access().test(scope);
         Map<String, Object> detail = new LinkedHashMap<>();
-        if (LANGUAGE_MODEL.equals(definition.kind())) {
+        if (definition.kind() == CapabilityKind.LANGUAGE_MODEL) {
             AiUsageStatistics.FeatureUsage month = monthByFeature.get(definition.feature());
             AiAvailability effective = effective(ai.availability(), definition.feature());
             boolean on = effective == AiAvailability.ENABLED;

@@ -84,7 +84,7 @@ class FleetSimulationServiceTest {
         // S/ 300 per trip, whatever it is - enough to see deltas and the recommendation's tie-break.
         when(pricer.price(eq(COMPANY), any(), any())).thenAnswer(call -> {
             List<ProposedTrip> trips = call.getArgument(2);
-            return ProposalPricing.of(BigDecimal.valueOf(300L * trips.size()), "PEN", trips.size(), trips.size());
+            return ProposalPricing.of(BigDecimal.valueOf(300L * trips.size()), "PEN", trips.size(), trips.size(), 0);
         });
         when(emissions.factorsOf(any(), eq(COMPANY))).thenAnswer(call -> {
             Set<UUID> types = call.getArgument(0);
@@ -200,13 +200,15 @@ class FleetSimulationServiceTest {
             PlanningInput input = call.getArgument(1);
             assertThat(trips).allSatisfy(trip -> assertThat(realIds).contains(trip.vehicleId()));
             assertThat(input.vehicles()).allSatisfy(vehicle -> assertThat(realIds).contains(vehicle.id()));
-            return ProposalPricing.of(BigDecimal.TEN, "PEN", trips.size(), 0);
+            return ProposalPricing.of(BigDecimal.TEN, "PEN", trips.size(), 0, 1);
         });
 
         FleetSimulationView view = service.simulate(SCOPE, RUN, new FleetSimulationRequest(List.of(fleetOf(7))));
 
         assertThat(byId(view, "S1").virtualVehicles()).isEqualTo(3);
         assertThat(byId(view, "S1").estimatedCost()).isNotNull();
+        // One trip priced short of a charge: the scenario says so beside its cost.
+        assertThat(byId(view, "S1").costIncompleteTrips()).isEqualTo(1);
     }
 
     @Test
@@ -235,7 +237,7 @@ class FleetSimulationServiceTest {
 
         ScenarioResult nowhere = byId(view, "S2");
         assertThat(nowhere.status()).isEqualTo(Status.INVALID);
-        assertThat(nowhere.invalidReason()).isEqualTo("DEPOT_NOT_FOUND");
+        assertThat(nowhere.invalidReason()).isEqualTo(FleetSimulationView.InvalidReason.DEPOT_NOT_FOUND);
         assertThat(nowhere.recommended()).isFalse();
     }
 
@@ -245,7 +247,8 @@ class FleetSimulationServiceTest {
         FleetSimulationView view = service.simulate(SCOPE, RUN, new FleetSimulationRequest(List.of(
                 new Scenario(Kind.FLEET_SIZE, 3, SyntheticPlanningDay.id("no-such-type"), null, null, null, null))));
         assertThat(byId(view, "S1").status()).isEqualTo(Status.INVALID);
-        assertThat(byId(view, "S1").invalidReason()).isEqualTo("UNKNOWN_VEHICLE_TYPE");
+        assertThat(byId(view, "S1").invalidReason())
+                .isEqualTo(FleetSimulationView.InvalidReason.UNKNOWN_VEHICLE_TYPE);
 
         List<Scenario> nine = new ArrayList<>();
         for (int size = 1; size <= 9; size++) {

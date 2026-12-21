@@ -1,8 +1,10 @@
 package com.ebim.tms.planning.application;
 
 import com.ebim.tms.planning.domain.EvidenceType;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.time.OffsetDateTime;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One proof-of-delivery artefact, as a screen sees it (migration V28).
@@ -22,13 +24,14 @@ import java.util.UUID;
  * @param capturedAt when the photo was taken or the signature captured, when that differs from the
  *     upload; null when it does not
  */
+@DeclaredNullability
 public record DeliveryEvidenceView(
         UUID id,
         EvidenceType evidenceType,
         String contentType,
         long sizeBytes,
         String checksumSha256,
-        String originalFilename,
-        OffsetDateTime capturedAt,
+        @Nullable String originalFilename,
+        @Nullable OffsetDateTime capturedAt,
         OffsetDateTime uploadedAt) {
 }

@@ -34,6 +34,7 @@ const BASE: PublicTrackingView = {
   timeZone: "America/Lima",
   expiresAt: "2026-11-21T14:00:00Z",
   generatedAt: "2026-10-22T14:30:00Z",
+  survey: { available: false, submitted: false, rating: null },
 };
 
 const DELIVERED: PublicTrackingView = {

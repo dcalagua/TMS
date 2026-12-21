@@ -1,11 +1,13 @@
 package com.ebim.tms.planning.application;
 
 import com.ebim.tms.planning.domain.StopExecutionStatus;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A stop of a portal trip with the documents delivered there. A final entry with a null
@@ -23,11 +25,13 @@ import java.util.UUID;
  * <p>Since V98 (ADR-046) it carries the collection tasks to collect there - debts without a delivery -
  * when the company switched them on; an empty list otherwise.
  */
-public record PortalStopView(UUID stopId, Integer sequence, String destinationName, String address,
-        String contactName, String contactPhone, String deliveryInstructions,
-        BigDecimal latitude, BigDecimal longitude, List<PortalDocumentView> documents,
-        StopExecutionStatus executionStatus, Set<StopExecutionStatus> allowedExecutionTransitions,
-        OffsetDateTime actualArrivalAt, OffsetDateTime serviceStartedAt, OffsetDateTime actualDepartureAt,
+@DeclaredNullability
+public record PortalStopView(@Nullable UUID stopId, @Nullable Integer sequence, @Nullable String destinationName,
+        @Nullable String address, @Nullable String contactName, @Nullable String contactPhone,
+        @Nullable String deliveryInstructions, @Nullable BigDecimal latitude, @Nullable BigDecimal longitude,
+        List<PortalDocumentView> documents, @Nullable StopExecutionStatus executionStatus,
+        @Nullable Set<StopExecutionStatus> allowedExecutionTransitions, @Nullable OffsetDateTime actualArrivalAt,
+        @Nullable OffsetDateTime serviceStartedAt, @Nullable OffsetDateTime actualDepartureAt,
         List<PortalStopOrderView> orders, List<PortalStopOrderView.PortalCollectionTaskView> collectionTasks) {
 
     /** A stop without collection tasks (V98: the company switch off, or none assigned here). */

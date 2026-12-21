@@ -1,93 +1,46 @@
 import { apiRequest } from './httpClient'
+import type { Schemas } from './schemas'
 
-/** Mirrors the backend's `ResourceType`. Los cuatro se comportan igual; existen para leerse. */
-export const RESOURCE_TYPES = ['DOCK', 'DOOR', 'BAY', 'YARD'] as const
-export type ResourceType = (typeof RESOURCE_TYPES)[number]
+/** The backend's `ResourceType` enum. Los cuatro se comportan igual; existen para leerse. */
+export type ResourceType = LocationResourceView['resourceType']
+export const RESOURCE_TYPES: readonly ResourceType[] = ['DOCK', 'DOOR', 'BAY', 'YARD']
 
-/** Mirrors `AppointmentPurpose`. */
-export const APPOINTMENT_PURPOSES = ['PICKUP', 'DELIVERY'] as const
-export type AppointmentPurpose = (typeof APPOINTMENT_PURPOSES)[number]
+/** The backend's `AppointmentPurpose` enum. */
+export type AppointmentPurpose = AppointmentView['purpose']
+export const APPOINTMENT_PURPOSES: readonly AppointmentPurpose[] = ['PICKUP', 'DELIVERY']
 
-/** Mirrors `AppointmentStatus`, en orden de vida. */
-export const APPOINTMENT_STATUSES = [
+/** The backend's `AppointmentStatus` enum, en orden de vida. */
+export type AppointmentStatus = AppointmentView['status']
+export const APPOINTMENT_STATUSES: readonly AppointmentStatus[] = [
   'REQUESTED', 'CONFIRMED', 'RESCHEDULED', 'ARRIVED', 'COMPLETED', 'CANCELLED', 'NO_SHOW',
-] as const
-export type AppointmentStatus = (typeof APPOINTMENT_STATUSES)[number]
+]
 
-/** Mirrors `LocationResourceView.DayHoursView`. Horas **locales del sitio**, nunca del servidor. */
-export interface DayHoursView {
-  day: 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY'
-  opensAt: string
-  closesAt: string
-}
+/** The backend's `LocationResourceView.DayHoursView` record. Horas **locales del sitio**, nunca del servidor. */
+export type DayHoursView = Schemas['LocationResourceViewDayHoursView']
 
 /**
- * Mirrors `LocationResourceView` (migración V41).
+ * The backend's `LocationResourceView` record (migración V41), generated from its contract.
+ * `defaultSlotMinutes` es cuánto dura una reserva aquí cuando nadie dice otra cosa.
  *
  * `openingHours` vacío significa que la puerta no tiene calendario, y las reglas de reserva lo leen
  * como **abierta**: una empresa que no configuró horarios no ha dicho que la puerta esté cerrada.
  */
-export interface LocationResourceView {
-  id: string
-  locationId: string
-  code: string
-  name: string
-  resourceType: ResourceType
-  /** Cuánto dura una reserva aquí cuando nadie dice otra cosa. */
-  defaultSlotMinutes: number
-  active: boolean
-  openingHours: DayHoursView[]
-  createdAt: string
-  updatedAt: string
-}
+export type LocationResourceView = Schemas['LocationResourceView']
 
 /**
- * Mirrors the backend's `AppointmentView` (migración V41).
+ * The backend's `AppointmentView` record (migración V41), generated from its contract.
+ * `allowedTransitions` es lo que puede pasarle después: la pantalla dibuja solo los botones que
+ * funcionan. `rescheduledFromStart` es dónde estaba antes de que alguien la moviera, o null.
  *
  * `windowStart`/`windowEnd` son instantes absolutos. La zona del sitio es cómo se *muestran*, no
  * cómo se guardan: un momento que dos partes acordaron no tiene zona horaria.
  */
-export interface AppointmentView {
-  id: string
-  resourceId: string
-  resourceCode: string | null
-  resourceName: string | null
-  resourceType: ResourceType | null
-  locationId: string
-  locationCode: string | null
-  locationName: string | null
-  tripId: string | null
-  tripStopId: string | null
-  purpose: AppointmentPurpose
-  status: AppointmentStatus
-  /** Lo que puede pasarle después: la pantalla dibuja solo los botones que funcionan. */
-  allowedTransitions: AppointmentStatus[]
-  windowStart: string
-  windowEnd: string
-  durationMinutes: number
-  reference: string | null
-  notes: string | null
-  arrivedAt: string | null
-  completedAt: string | null
-  cancelledAt: string | null
-  cancelReason: string | null
-  /** Dónde estaba antes de que alguien la moviera, o null si nunca se movió. */
-  rescheduledFromStart: string | null
-  createdAt: string
-  updatedAt: string
-}
+export type AppointmentView = Schemas['AppointmentView']
 
-export interface AppointmentRequest {
-  resourceId: string
-  purpose: AppointmentPurpose
-  windowStart: string
-  /** Omitirlo usa el `defaultSlotMinutes` de la puerta. */
-  windowEnd?: string | null
-  tripId?: string | null
-  tripStopId?: string | null
-  reference?: string | null
-  notes?: string | null
-}
+/**
+ * - `windowEnd`: Omitirlo usa el `defaultSlotMinutes` de la puerta.
+ */
+export type AppointmentRequest = Schemas['AppointmentRequest']
 
 /** El tablero de muelles: todo lo reservado en un sitio entre dos instantes. */
 export function fetchAppointments(
@@ -149,13 +102,7 @@ export function fetchLocationResources(
   })
 }
 
-export interface LocationResourceRequest {
-  locationId: string
-  code: string
-  name: string
-  resourceType: ResourceType
-  defaultSlotMinutes: number
-}
+export type LocationResourceRequest = Schemas['LocationResourceRequest']
 
 export function createLocationResource(
   companyId: string, request: LocationResourceRequest,
@@ -183,11 +130,7 @@ export function activateLocationResource(companyId: string, id: string): Promise
 }
 
 /** Un día de la semana en el horario de una puerta: horas **locales del sitio**, `HH:mm`. */
-export interface DayHoursRequest {
-  day: DayHoursView['day']
-  opensAt: string
-  closesAt: string
-}
+export type DayHoursRequest = Schemas['ResourceCalendarRequestDayHours']
 
 /**
  * Reemplaza la semana entera de una puerta. Una lista vacía deja la puerta **sin horario**, y sin
@@ -197,18 +140,12 @@ export function replaceResourceCalendar(
   companyId: string, id: string, days: DayHoursRequest[],
 ): Promise<LocationResourceView> {
   return apiRequest<LocationResourceView>(`/appointments/resources/${id}/calendar`, {
-    method: 'PUT', companyId, body: { days },
+    method: 'PUT', companyId, body: { days } satisfies Schemas['ResourceCalendarRequest'],
   })
 }
 
-/** Mirrors `ResourceBlockView`: un cierre puntual, en instantes absolutos. */
-export interface ResourceBlockView {
-  id: string
-  resourceId: string
-  startsAt: string
-  endsAt: string
-  reason: string
-}
+/** The backend's `ResourceBlockView` record: un cierre puntual, en instantes absolutos. */
+export type ResourceBlockView = Schemas['ResourceBlockView']
 
 /** Los cierres de una puerta que todavía no terminaron, del más próximo al más lejano. */
 export function fetchResourceBlocks(

@@ -2,12 +2,16 @@ package com.ebim.tms.planning.application;
 
 import com.ebim.tms.planning.application.SequenceOptimizationView.Place;
 import com.ebim.tms.planning.application.SequenceOptimizationView.Plan;
+import com.ebim.tms.planning.application.SequenceOptimizationView.Provenance;
+import com.ebim.tms.planning.domain.TripStatus;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * «Insertar como urgente» (ADR-037): today's trips an order could join, cheapest first.
@@ -19,30 +23,53 @@ import java.util.UUID;
  * @param tripsMeasured     how many of them were measured in detail - the closest
  *                          {@code tms.planning.dynamic.max-candidate-trips}
  */
+@DeclaredNullability
 public record InsertionOptionsView(
         UUID orderId,
         String orderNumber,
-        String customerName,
+        @Nullable String customerName,
         String priority,
         LocalDate serviceDate,
-        Place destination,
-        LocalTime windowStart,
-        LocalTime windowEnd,
+        @Nullable Place destination,
+        @Nullable LocalTime windowStart,
+        @Nullable LocalTime windowEnd,
         BigDecimal weightKg,
         BigDecimal volumeM3,
         BigDecimal pallets,
         boolean eligible,
-        String notEligibleReason,
+        @Nullable NotEligibleReason notEligibleReason,
         int tripsConsidered,
         int tripsMeasured,
         List<Option> options) {
+
+    /** Why the order itself cannot be inserted into any of today's trips. */
+    public enum NotEligibleReason {
+        NOT_RELEASED,
+        NOT_TODAY,
+        ALREADY_PLANNED
+    }
+
+    /** Why one trip cannot take the order. */
+    public enum BlockedReason {
+        /** Loaded and ready for dispatch: the warehouse contract cannot reopen a closed load. */
+        TRUCK_LOADED,
+        /** On the road without the order's goods. */
+        GOODS_NOT_ON_BOARD,
+        /** Completed or cancelled. */
+        TRIP_CLOSED,
+        /** A draft whose planning run is no longer a draft. */
+        RUN_CLOSED,
+        /** The vehicle has already been at the order's destination. */
+        DESTINATION_ALREADY_SERVED,
+        UNIT_TOO_TALL,
+        CAPACITY
+    }
 
     /**
      * One trip and what taking the order would cost it.
      *
      * @param feasible               the trip can take the order now; when false, {@code blockedReason}
-     *                               is {@code CAPACITY}, {@code UNIT_TOO_TALL}, {@code TRUCK_LOADED},
-     *                               {@code DESTINATION_ALREADY_SERVED} or {@code RUN_CLOSED}
+     *                               says why not
      * @param requiresGoodsOnBoard   the trip is on the road: it can take the order only if the office
      *                               confirms the goods are already on the vehicle
      * @param position               1-based place of the order's stop in the trip's sequence
@@ -57,32 +84,33 @@ public record InsertionOptionsView(
      * @param truckDistanceKm        straight-line kilometres from where the vehicle is now to the
      *                               order's destination
      */
+    @DeclaredNullability
     public record Option(
             int rank,
             UUID tripId,
             String shipmentNumber,
-            String tripStatus,
+            TripStatus tripStatus,
             long tripVersion,
-            String vehiclePlate,
-            String carrierName,
+            @Nullable String vehiclePlate,
+            @Nullable String carrierName,
             boolean onRoad,
             boolean feasible,
-            String blockedReason,
+            @Nullable BlockedReason blockedReason,
             boolean requiresGoodsOnBoard,
             int position,
-            String insertAfter,
+            @Nullable String insertAfter,
             boolean joinsExistingStop,
-            BigDecimal addedKm,
-            Long addedMinutes,
-            OffsetDateTime newEtaArrivalAt,
+            @Nullable BigDecimal addedKm,
+            @Nullable Long addedMinutes,
+            @Nullable OffsetDateTime newEtaArrivalAt,
             boolean newStopMissesWindow,
             int windowsAtRiskBefore,
             int windowsAtRiskAfter,
-            String capacityBinding,
-            BigDecimal capacityUsedPercentAfter,
-            BigDecimal truckDistanceKm,
+            @Nullable BindingDimension capacityBinding,
+            @Nullable BigDecimal capacityUsedPercentAfter,
+            @Nullable BigDecimal truckDistanceKm,
             EnRouteOptimizationView.Start truck,
-            String provenance,
+            Provenance provenance,
             Plan before,
             Plan after) {
     }

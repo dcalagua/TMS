@@ -1,17 +1,17 @@
 package com.ebim.tms.intelligence.application.drivin;
 
+import com.ebim.tms.intelligence.application.smartimport.DrivinRoutesPreset.Field;
+import com.ebim.tms.planning.application.RouteComparisonResult.CapacitySource;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * «Comparador Drivin vs EBIM»: the competitor's routes and EBIM's plan for the same stops, side by
  * side, on one ruler. Nothing of it is stored.
- *
- * @param distanceMode  {@code ROAD} when every leg was measured by the routing provider/cache,
- *                      {@code ESTIMATED} when any leg is the local straight-line estimate
- * @param depotSource   {@code REQUEST}, {@code FILE} or {@code CENTROID}
- * @param capacitySource {@code FILE}, {@code LARGEST_ROUTE_LOAD} or {@code NONE}
  */
+@DeclaredNullability
 public record DrivinComparisonView(
         String fileName,
         int rowsRead,
@@ -22,38 +22,60 @@ public record DrivinComparisonView(
         int geocodedStops,
         BigDecimal depotLatitude,
         BigDecimal depotLongitude,
-        String depotSource,
-        String distanceMode,
-        String capacitySource,
+        DepotSource depotSource,
+        DistanceMode distanceMode,
+        CapacitySource capacitySource,
         String engine,
         long optimisationMillis,
-        BigDecimal costPerKm,
+        @Nullable BigDecimal costPerKm,
         BigDecimal co2KgPerKm,
         SideView drivin,
         SideView ebim,
         Savings savings) {
 
-    public record MappingLine(String field, String column) {
+    /** Where the depot both plans start from came from. */
+    public enum DepotSource {
+        REQUEST,
+        FILE,
+        /** Neither gave one: the centre of the stops. */
+        CENTROID
     }
 
-    public record ExcludedStop(int rowNumber, String routeId, String customer, String address) {
+    public enum DistanceMode {
+        /** Every leg was measured by the routing provider or its cache. */
+        ROAD,
+        /** Some leg is the local straight-line estimate. */
+        ESTIMATED
     }
 
+    @DeclaredNullability
+    public record MappingLine(Field field, String column) {
+    }
+
+    @DeclaredNullability
+    public record ExcludedStop(int rowNumber, String routeId, String customer, @Nullable String address) {
+    }
+
+    @DeclaredNullability
     public record SideView(int vehiclesUsed, int stops, int unplannedStops, BigDecimal km, BigDecimal hours,
-            long minutes, int lateStops, BigDecimal utilisationPercent, BigDecimal cost, BigDecimal co2Kg,
-            BigDecimal reportedKm, List<RouteView> routes) {
+            long minutes, int lateStops, @Nullable BigDecimal utilisationPercent, @Nullable BigDecimal cost,
+            BigDecimal co2Kg, @Nullable BigDecimal reportedKm, List<RouteView> routes) {
     }
 
     /**
      * @param path depot first, then the stops, as [latitude, longitude]
      */
-    public record RouteView(String routeId, String vehicle, int stops, BigDecimal km, long minutes, int lateStops,
-            BigDecimal loadKg, BigDecimal utilisationPercent, BigDecimal reportedKm, BigDecimal cost,
-            List<String> stopNames, List<BigDecimal[]> path) {
+    @DeclaredNullability
+    public record RouteView(String routeId, @Nullable String vehicle, int stops, BigDecimal km, long minutes,
+            int lateStops, @Nullable BigDecimal loadKg, @Nullable BigDecimal utilisationPercent,
+            @Nullable BigDecimal reportedKm, @Nullable BigDecimal cost, List<String> stopNames,
+            List<BigDecimal[]> path) {
     }
 
     /** EBIM against Drivin: positive percentages and counts are savings. */
+    @DeclaredNullability
     public record Savings(BigDecimal kmPercent, BigDecimal km, BigDecimal hoursPercent, BigDecimal hours,
-            int vehicles, int lateStops, BigDecimal cost, BigDecimal costPercent, BigDecimal co2Kg) {
+            int vehicles, int lateStops, @Nullable BigDecimal cost, @Nullable BigDecimal costPercent,
+            BigDecimal co2Kg) {
     }
 }

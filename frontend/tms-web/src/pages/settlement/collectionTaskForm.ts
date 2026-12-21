@@ -49,7 +49,7 @@ export function initialTaskForm(task: CollectionTask | null): CollectionTaskForm
     documentNumber: task.documentNumber,
     currency: task.currency,
     amount: toDecimalInput(task.amount),
-    acceptedMethods: task.acceptedMethods,
+    acceptedMethods: task.acceptedMethods.filter((method) => method !== "CREDIT"),
     dueDate: task.dueDate ?? "",
     collectFrom: task.collectFrom ?? "",
     notes: task.notes ?? "",

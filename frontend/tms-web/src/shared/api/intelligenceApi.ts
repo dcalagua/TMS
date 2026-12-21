@@ -1,5 +1,6 @@
 import { apiRequest, apiUpload } from './httpClient'
-import type { GeocodePreview, GeocodePreviewRequest } from './geocodingApi'
+import type { GeocodePreviewRequest } from './geocodingApi'
+import type { Query, Schemas } from './schemas'
 
 //
 // Asistencia IA (ADR-035). Toda respuesta trae primero lo determinista (hallazgos, cifras, una
@@ -11,90 +12,40 @@ const BASE = '/intelligence'
 
 /** Por qué la IA está o no disponible para la empresa, en el orden en que se comprueba. */
 /** `FEATURE_DISABLED`: el operador apagó esa función para toda la instalación (`tms.ai.features.<código>.enabled`). */
-export type AiAvailability = 'INSTALLATION_DISABLED' | 'NOT_CONFIGURED' | 'FEATURE_DISABLED' | 'COMPANY_DISABLED' | 'ENABLED'
+export type AiAvailability = AiSettingsView['availability']
 
 /** Si el texto vino del modelo y, si no, por qué. Solo `GENERATED` trae prosa. */
-export type AiNarrationStatus =
-  | 'GENERATED'
-  | 'INSTALLATION_DISABLED'
-  | 'NOT_CONFIGURED'
-  | 'FEATURE_DISABLED'
-  | 'COMPANY_DISABLED'
-  | 'BUDGET_EXHAUSTED'
-  | 'REFUSED'
-  | 'TRUNCATED'
-  | 'FAILED'
-  | 'NOTHING_TO_NARRATE'
+export type AiNarrationStatus = BriefingView['aiStatus']
 
-export interface AiSettingsView {
-  availability: AiAvailability
-  installationEnabled: boolean
-  companyEnabled: boolean
-  model: string | null
-  dailyTokenBudget: number
-  tokensUsedToday: number
-}
+export type AiSettingsView = Schemas['AiSettingsView']
 
 export function fetchAiSettings(companyId: string, signal?: AbortSignal): Promise<AiSettingsView> {
   return apiRequest<AiSettingsView>(`${BASE}/settings`, { companyId, signal })
 }
 
 export function updateAiSettings(companyId: string, aiEnabled: boolean): Promise<AiSettingsView> {
-  return apiRequest<AiSettingsView>(`${BASE}/settings`, { method: 'PUT', companyId, body: { aiEnabled } })
+  return apiRequest<AiSettingsView>(`${BASE}/settings`, {
+    method: 'PUT', companyId, body: { aiEnabled } satisfies Schemas['AiSettingsRequest'],
+  })
 }
 
 // --- IA-1: copiloto de la torre de control ---------------------------------------------------
 
-export type FindingSeverity = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW'
+export type FindingSeverity = BriefingFindingView['severity']
 
-export type FindingCode =
-  | 'STOPS_PAST_WINDOW'
-  | 'DELAY_RISK'
-  | 'TRIPS_OVERDUE'
-  | 'TRIPS_DEPARTED_LATE'
-  | 'OPEN_EXCEPTIONS'
-  | 'DISPATCH_BLOCKED'
-  | 'AWAITING_DISPATCH_CONFIRMATION'
-  | 'ORDER_HOLD_ON_COMMITTED_TRIP'
-  | 'SETTLEMENT_DISCREPANCIES'
-  | 'FLEET_DOCUMENTS_EXPIRED'
-  | 'FLEET_DOCUMENTS_EXPIRING'
-  | 'UNPLANNED_ORDERS'
-  | 'DRAFT_TRIPS'
+export type FindingCode = BriefingFindingView['code']
 
-export interface FindingItem {
-  /** Número de envío, código de destino o del documento. Nunca un nombre de persona. */
-  reference: string | null
-  kind: string | null
-  /** Minutos fuera de ventana, o días para el vencimiento (negativo = vencido). */
-  metric: number | null
-  amount: number | null
-  currency: string | null
-  link: string | null
-  /** ADR-036: en un riesgo de retraso predicho, los motivos (para el modelo, sin nombres). */
-  factors?: string[]
-}
+/**
+ * The backend's `FindingItem` record. `reference` es el número de envío, código de destino o del
+ * documento, nunca un nombre de persona; `metric`, minutos fuera de ventana o días para el vencimiento
+ * (negativo = vencido); `factors` (ADR-036), en un riesgo de retraso predicho, los motivos (sin nombres).
+ */
+export type FindingItem = Schemas['FindingItem']
 
-export interface BriefingFindingView {
-  code: FindingCode | string
-  severity: FindingSeverity
-  count: number
-  link: string | null
-  items: FindingItem[]
-  /** Prosa del modelo; `null` sin IA. */
-  whyItMatters: string | null
-  whatToDo: string | null
-}
+/** `whyItMatters` y `whatToDo` son prosa del modelo; `null` sin IA. */
+export type BriefingFindingView = Schemas['BriefingViewFindingView']
 
-export interface BriefingView {
-  date: string
-  generatedAt: string
-  findings: BriefingFindingView[]
-  aiStatus: AiNarrationStatus
-  aiModel: string | null
-  aiCached: boolean
-  summary: string | null
-}
+export type BriefingView = Schemas['BriefingView']
 
 export function fetchControlTowerBriefing(
   companyId: string, date?: string, signal?: AbortSignal,
@@ -104,61 +55,29 @@ export function fetchControlTowerBriefing(
 
 // --- IA-3: explicar una diferencia de factura --------------------------------------------------
 
-export type DiscrepancyRecommendation = 'APPROVE' | 'REJECT' | 'REQUEST_CREDIT_NOTE' | 'INVESTIGATE'
+export type DiscrepancyRecommendation = DiscrepancyExplanationView['baselineRecommendation']
 
-export interface DiscrepancyExplanationView {
-  discrepancyId: string
-  invoiceId: string
-  type: string
-  expectedAmount: number | null
-  invoicedAmount: number | null
-  differenceAmount: number | null
-  currency: string | null
-  baselineRecommendation: DiscrepancyRecommendation
-  baselineReason: string
-  aiStatus: AiNarrationStatus
-  aiModel: string | null
-  aiCached: boolean
-  summary: string | null
-  likelyCauses: string[]
-  recommendation: DiscrepancyRecommendation | null
-  confidence: 'LOW' | 'MEDIUM' | 'HIGH' | null
-  generatedAt: string
-}
+export type DiscrepancyExplanationView = Schemas['DiscrepancyExplanationView']
 
 // --- «Pregúntale al TMS»: preguntas con herramientas de solo lectura (ADR-035, adenda) ----------
 
-/** Un turno anterior de la conversación. La conversación vive solo en el cliente. */
-export interface AskTurn {
-  role: 'user' | 'assistant'
-  content: string
-}
+/**
+ * Un turno anterior de la conversación. La conversación vive solo en el cliente. `role` es un patrón en el contrato.
+ */
+export type AskTurn = Omit<Schemas['AskRequestTurn'], 'role'> & { role: 'user' | 'assistant' }
 
-export interface AskToolUse {
-  /** Nombre técnico de la herramienta (`trips_status`, `carrier_scorecard`...). */
-  name: string
-  /** Los argumentos que pasó el modelo, ya acotados por el servidor. Nunca la empresa. */
-  params: Record<string, unknown>
-  rowCount: number
-  /** Por qué se rechazó o falló la lectura; `null` si fue bien. */
-  error: string | null
-}
+/**
+ * `name` es el nombre técnico de la herramienta (`trips_status`, `carrier_scorecard`...); `params`, los
+ * argumentos que pasó el modelo, ya acotados por el servidor (nunca la empresa); `error`, por qué se
+ * rechazó o falló la lectura, `null` si fue bien.
+ */
+export type AskToolUse = Schemas['AskViewToolUse']
 
 /** Una pantalla que muestra los datos de la respuesta. La decide el servidor, no el modelo. */
-export interface AskLink {
-  label: string
-  path: string
-}
+export type AskLink = Schemas['AskViewLink']
 
-export interface AskView {
-  /** Markdown en español redactado por el modelo; `null` salvo con `aiStatus` GENERATED. */
-  answer: string | null
-  toolsUsed: AskToolUse[]
-  links: AskLink[]
-  aiStatus: AiNarrationStatus
-  aiModel: string | null
-  generatedAt: string
-}
+/** `answer`: Markdown en español redactado por el modelo; `null` salvo con `aiStatus` GENERATED. */
+export type AskView = Schemas['AskView']
 
 /** Máximo de mensajes de historial que acepta el servidor (seis intercambios). */
 export const ASK_MAX_HISTORY = 12
@@ -166,7 +85,8 @@ export const ASK_MAX_HISTORY = 12
 /** POST porque gasta tokens. Solo lee; 429 si se agotó el cupo diario de IA de la empresa. */
 export function askTms(companyId: string, question: string, history: AskTurn[]): Promise<AskView> {
   return apiRequest<AskView>(`${BASE}/ask`, {
-    method: 'POST', companyId, body: { question, history: history.slice(-ASK_MAX_HISTORY) },
+    method: 'POST', companyId,
+    body: { question, history: history.slice(-ASK_MAX_HISTORY) } satisfies Schemas['AskRequest'],
   })
 }
 
@@ -180,66 +100,36 @@ export function explainDiscrepancy(companyId: string, discrepancyId: string): Pr
 
 // --- IA-2: lector de documentos con visión -----------------------------------------------------
 
-export type ReadableDocumentType = 'INVOICE' | 'REMISSION_GUIDE' | 'SIGNED_CARGO'
+export type ReadableDocumentType = DocumentExtractionView['documentType']
 
-export type CrossCheckStatus = 'MATCH' | 'MISMATCH' | 'INVALID' | 'NOT_FOUND' | 'INFO'
+export type CrossCheckStatus = CrossCheck['status']
 
-/** Mirrors `CrossCheck`: decidido por reglas en Java, nunca por el modelo. */
-export interface CrossCheck {
-  code: string
-  status: CrossCheckStatus
-  /** El campo leído al que se refiere (`vehiclePlate`, `lines[2]`...). */
-  field: string | null
-  documentValue: string | null
-  tmsValue: string | null
-  /** El registro de TMS que encontró (transportista, viaje, documento), si alguno. */
-  referenceId: string | null
-}
+/**
+ * The backend's `CrossCheck` record: decidido por reglas en Java, nunca por el modelo. `field` es el
+ * campo leído al que se refiere (`vehiclePlate`, `lines[2]`...); `referenceId`, el registro de TMS que
+ * encontró (transportista, viaje, documento), si alguno.
+ */
+export type CrossCheck = Schemas['CrossCheck']
 
-export interface ExtractedFieldView {
-  value: string
-  /** 0..1, la seguridad del modelo. */
-  confidence: number
-}
+/** `confidence`: 0..1, la seguridad del modelo. */
+export type ExtractedFieldView = Schemas['DocumentExtractionViewFieldView']
 
-export interface ExtractedLineView {
-  description: string | null
-  shipmentReference: string | null
-  tripId: string | null
-  shipmentNumber: string | null
-  quantity: number | null
-  unitAmount: number | null
-  lineAmount: number | null
-}
+export type ExtractedLineView = Schemas['DocumentExtractionViewLineView']
 
-export interface ExtractionWarning {
-  code: 'LOW_CONFIDENCE' | 'UNREADABLE_VALUE' | 'NOT_EXPECTED_DOCUMENT' | (string & {})
-  field: string | null
-}
+export type ExtractionWarning = Schemas['DocumentExtractionViewWarning']
 
-/** Mirrors `DocumentExtractionView`. Una propuesta: el endpoint no guarda nada. */
-export interface DocumentExtractionView {
-  documentType: ReadableDocumentType
-  aiStatus: AiNarrationStatus
-  aiModel: string | null
-  aiCached: boolean
-  fields: Record<string, ExtractedFieldView>
-  lines: ExtractedLineView[]
-  warnings: ExtractionWarning[]
-  crossChecks: CrossCheck[]
-  /** Observaciones del modelo para quien revisa (texto de IA). */
-  notes: string[]
-  suggestedCarrierId: string | null
-  suggestedCarrierName: string | null
-  generatedAt: string
-}
+/**
+ * The backend's `DocumentExtractionView` record. Una propuesta: el endpoint no guarda nada. `notes` son
+ * observaciones del modelo para quien revisa (texto de IA).
+ */
+export type DocumentExtractionView = Schemas['DocumentExtractionView']
 
-export interface DocumentExtractionContext {
-  tripId?: string | null
-  orderId?: string | null
-  documentDeliveryId?: string | null
-  carrierId?: string | null
-}
+/**
+ * The ids that tie a read document to its trip, order, delivery or carrier, each sent as a part of the same name: the
+ * text parts of `POST /intelligence/documents/extract` but `documentType`, as the contract publishes them (springdoc
+ * lists a multipart operation's text parts as its query parameters).
+ */
+export type DocumentExtractionContext = Omit<Query<'/intelligence/documents/extract', 'post'>, 'documentType'>
 
 /** POST multipart; 429 si se agotó el cupo, 413 sobre 10 MB, 404 si el contexto no es de la empresa. */
 export function extractDocument(
@@ -257,37 +147,16 @@ export function extractDocument(
 
 // --- IA-5: normalización de direcciones --------------------------------------------------------
 
-/** Mirrors `AddressNormalizationView`. Las partes son `null` salvo con `aiStatus` GENERATED. */
-export interface AddressNormalizationView {
-  aiStatus: AiNarrationStatus
-  aiModel: string | null
-  aiCached: boolean
-  original: string
-  street: string | null
-  number: string | null
-  district: string | null
-  city: string | null
-  region: string | null
-  country: string | null
-  reference: string | null
-  normalizedLine: string | null
-  confidence: number | null
-}
+/** The backend's `AddressNormalizationView` record. Las partes son `null` salvo con `aiStatus` GENERATED. */
+export type AddressNormalizationView = Schemas['AddressNormalizationView']
 
-export type GeocodeVerdictOutcome = 'GEOCODED' | 'AMBIGUOUS' | 'FAILED'
+export type GeocodeVerdictOutcome = AiGeocodePreview['outcome']
 
-/** Mirrors `AiGeocodePreviewView`. */
-export interface AiGeocodePreview {
-  locationId: string | null
-  normalization: AddressNormalizationView
-  preview: GeocodePreview
-  /** La dirección tal cual salía ambigua o sin resultado y la normalizada dio algo mejor. */
-  usedNormalized: boolean
-  rawStatus: GeocodePreview['status']
-  rawOutcome: GeocodeVerdictOutcome
-  outcome: GeocodeVerdictOutcome
-  reason: string
-}
+/**
+ * The backend's `AiGeocodePreviewView` record. `usedNormalized`: la dirección tal cual salía ambigua o
+ * sin resultado y la normalizada dio algo mejor.
+ */
+export type AiGeocodePreview = Schemas['AiGeocodePreviewView']
 
 export function normalizeAddress(companyId: string, request: GeocodePreviewRequest): Promise<AddressNormalizationView> {
   return apiRequest<AddressNormalizationView>(`${BASE}/addresses/normalize`, { method: 'POST', companyId, body: request })
@@ -306,82 +175,28 @@ export function aiLocationGeocodePreview(companyId: string, locationId: string):
 
 // --- IA-4: pedidos desde texto libre -----------------------------------------------------------
 
-export type OrderIntakeSource = 'EMAIL' | 'WHATSAPP' | 'SPREADSHEET' | 'TEXT'
-export type MasterMatchStatus = 'RESOLVED' | 'AMBIGUOUS' | 'UNKNOWN'
-export type AiConfidence = 'HIGH' | 'MEDIUM' | 'LOW'
+export type OrderIntakeSource = OrderIntakeView['source']
+export type MasterMatchStatus = MasterMatch['status']
+export type AiConfidence = OrderDraftLine['confidence']
 
-export interface MasterCandidate {
-  /** `null` para un material: se identifican por código. */
-  id: string | null
-  code: string
-  name: string
-  score: number
-}
+/** `id` es `null` para un material (se identifican por código), y `name` si no tiene descripción. */
+export type MasterCandidate = Schemas['MasterMatchCandidate']
 
-/** Cómo resolvió Java (no el modelo) una referencia del texto contra los maestros de la empresa. */
-export interface MasterMatch {
-  status: MasterMatchStatus
-  /** Lo que decía el texto. */
-  query: string
-  matchedBy: 'CODE' | 'NAME' | 'ONLY_ONE' | null
-  id: string | null
-  code: string | null
-  name: string | null
-  score: number
-  candidates: MasterCandidate[]
-}
+/** Cómo resolvió Java (no el modelo) una referencia del texto contra los maestros. `query` es lo que decía el texto. */
+export type MasterMatch = Schemas['MasterMatch']
 
-export interface DraftIssue {
-  field: string
-  severity: 'ERROR' | 'WARNING'
-  code: string
-  detail: string | null
-}
+export type DraftIssue = Schemas['OrderDraftViewIssue']
 
-export interface OrderDraftLine {
-  lineNumber: number
-  material: MasterMatch
-  materialCode: string | null
-  materialDescription: string | null
-  quantity: number | null
-  uom: string | null
-  confidence: AiConfidence
-}
+export type OrderDraftLine = Schemas['OrderDraftViewLine']
 
-export interface OrderDraft {
-  index: number
-  origin: MasterMatch
-  destination: MasterMatch
-  customerName: string | null
-  customerReference: string | null
-  serviceDate: string | null
-  priority: 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT'
-  windowStart: string | null
-  windowEnd: string | null
-  declaredWeightKg: number | null
-  declaredPallets: number | null
-  lines: OrderDraftLine[]
-  /** origin, destination, customer, serviceDate, window, lines -> HIGH | MEDIUM | LOW */
-  confidence: Record<string, AiConfidence>
-  issues: DraftIssue[]
-  sourceExcerpt: string | null
-  ready: boolean
-}
+/** `confidence`: origin, destination, customer, serviceDate, window, lines -> HIGH | MEDIUM | LOW. */
+export type OrderDraft = Schemas['OrderDraftView']
 
-export interface OrderIntakeView {
-  aiStatus: AiNarrationStatus
-  aiModel: string | null
-  aiCached: boolean
-  source: OrderIntakeSource
-  drafts: OrderDraft[]
-  warnings: string[]
-  readyCount: number
-  generatedAt: string
-}
+export type OrderIntakeView = Schemas['OrderIntakeView']
 
 /** Lee borradores de pedido de un texto pegado. No crea nada; 429 si se agotó el cupo del día. */
 export function readOrdersFromText(
-  companyId: string, request: { text: string; source: OrderIntakeSource; fileName?: string | null },
+  companyId: string, request: Schemas['OrderIntakeRequest'],
 ): Promise<OrderIntakeView> {
   return apiRequest<OrderIntakeView>(`${BASE}/orders/intake`, { method: 'POST', companyId, body: request })
 }
@@ -398,25 +213,15 @@ export function readOrdersFromFile(
 
 // --- IA-6: asistente del conductor (portal) ----------------------------------------------------
 
-export type ProblemContext = 'INCIDENT' | 'STOP_FAILURE' | 'DELIVERY'
+export type ProblemContext = ProblemClassificationView['context']
 
-export interface ProblemClassificationView {
-  aiStatus: AiNarrationStatus
-  aiModel: string | null
-  context: ProblemContext
-  /** Un valor de `allowed`: tipo de incidencia o resultado de entrega. `null` sin sugerencia. */
-  category: string | null
-  description: string | null
-  urgency: AiConfidence | null
-  confidence: AiConfidence | null
-  allowed: string[]
-  generatedAt: string
-}
+/** `category` es un valor de `allowed` (tipo de incidencia o resultado de entrega); `null` sin sugerencia. */
+export type ProblemClassificationView = Schemas['ProblemClassificationView']
 
 /** Sugiere categoría, descripción y urgencia. No registra nada: el conductor confirma y envía. */
 export function classifyPortalProblem(
   companyId: string, tripId: string,
-  request: { context: ProblemContext; text: string; stopId?: string | null },
+  request: Schemas['ProblemClassificationRequest'],
   signal?: AbortSignal,
 ): Promise<ProblemClassificationView> {
   return apiRequest<ProblemClassificationView>(

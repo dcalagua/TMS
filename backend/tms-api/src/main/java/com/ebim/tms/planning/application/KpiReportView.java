@@ -1,8 +1,10 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The KPI report: one company, one span of operating days, every figure counted server-side
@@ -37,6 +39,7 @@ import java.util.List;
  * @param daily       one row per day in the range, empty days included. The chart, the detail
  *                    table, and what the CSV export writes
  */
+@DeclaredNullability
 public record KpiReportView(
         LocalDate from,
         LocalDate to,
@@ -46,10 +49,10 @@ public record KpiReportView(
         KpiServiceView service,
         KpiExceptionsView exceptions,
         KpiUtilizationView utilization,
-        KpiOrdersView orders,
-        KpiTenderView tenders,
-        List<KpiCostView> cost,
-        KpiSettlementView settlement,
-        KpiFinanceView finance,
+        @Nullable KpiOrdersView orders,
+        @Nullable KpiTenderView tenders,
+        @Nullable List<KpiCostView> cost,
+        @Nullable KpiSettlementView settlement,
+        @Nullable KpiFinanceView finance,
         List<KpiDailyRow> daily) {
 }

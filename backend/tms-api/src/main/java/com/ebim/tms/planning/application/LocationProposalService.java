@@ -12,6 +12,7 @@ import com.ebim.tms.shared.api.IdempotencyConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
 import com.ebim.tms.shared.audit.AuditActorProvider;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import com.ebim.tms.shared.reference.LocationCoordinatesPort;
 import com.ebim.tms.shared.security.CompanyScope;
 import java.math.BigDecimal;
@@ -20,6 +21,7 @@ import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,12 +40,15 @@ public class LocationProposalService {
     static final int MAX_NOTE = 500;
     static final int MAX_LIST = 200;
 
+    @DeclaredNullability
     public record LocationProposalView(UUID id, UUID locationId, String locationCode, String locationName,
-            String locationAddress, BigDecimal currentLatitude, BigDecimal currentLongitude, UUID tripId,
-            String shipmentNumber, UUID tripStopId, Integer stopSequence, String proposedByName, BigDecimal latitude,
-            BigDecimal longitude, BigDecimal accuracyM, BigDecimal previousLatitude, BigDecimal previousLongitude,
-            Integer distanceFromCurrentM, String note, OffsetDateTime capturedAt, LocationProposalStatus status,
-            String reviewedByName, OffsetDateTime reviewedAt, String reviewNote, OffsetDateTime createdAt) {
+            @Nullable String locationAddress, @Nullable BigDecimal currentLatitude,
+            @Nullable BigDecimal currentLongitude, UUID tripId, String shipmentNumber, UUID tripStopId,
+            @Nullable Integer stopSequence, @Nullable String proposedByName, BigDecimal latitude,
+            BigDecimal longitude, @Nullable BigDecimal accuracyM, @Nullable BigDecimal previousLatitude,
+            @Nullable BigDecimal previousLongitude, @Nullable Integer distanceFromCurrentM, @Nullable String note,
+            OffsetDateTime capturedAt, LocationProposalStatus status, @Nullable String reviewedByName,
+            @Nullable OffsetDateTime reviewedAt, @Nullable String reviewNote, OffsetDateTime createdAt) {
     }
 
     /** What the driver sends from a stop. */

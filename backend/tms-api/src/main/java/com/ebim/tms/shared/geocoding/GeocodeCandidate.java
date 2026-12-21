@@ -1,5 +1,6 @@
 package com.ebim.tms.shared.geocoding;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
@@ -14,6 +15,7 @@ import java.math.RoundingMode;
  *                   one answer, not between providers
  * @param provider   a stable name of what produced it, for provenance
  */
+@DeclaredNullability
 public record GeocodeCandidate(
         BigDecimal latitude,
         BigDecimal longitude,

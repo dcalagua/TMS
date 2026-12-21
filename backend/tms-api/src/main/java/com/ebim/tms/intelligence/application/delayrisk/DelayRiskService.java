@@ -250,7 +250,7 @@ public class DelayRiskService {
             Map<UUID, LiveEta> result = new HashMap<>();
             for (LiveFleetView.Vehicle vehicle : liveFleet.fleet(scope).vehicles()) {
                 LiveFleetView.NextStop next = vehicle.nextStop();
-                if (next != null && next.etaAt() != null && "LIVE_POSITION".equals(next.etaBasis())) {
+                if (next != null && next.etaAt() != null && next.etaBasis() == LiveFleetView.EtaBasis.LIVE_POSITION) {
                     result.put(vehicle.tripId(), new LiveEta(next.stopId(), next.etaAt()));
                 }
             }

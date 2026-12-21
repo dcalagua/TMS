@@ -126,6 +126,17 @@ jobs:
             exit 1
           fi
 
+      # F-02: the frontend's types are generated from the contract, and OpenApiContractIntegrationTest has
+      # just written it. A record that changed without `npm run api:spec` stops here - otherwise the
+      # frontend would typecheck green against yesterday's types. Needs Node only, no npm ci.
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: frontend/tms-web/.nvmrc
+
+      - name: OpenAPI contract matches openapi/tms-api.json
+        working-directory: frontend/tms-web
+        run: npm run api:spec:check
+
       - name: Publish test reports
         if: always()
         uses: actions/upload-artifact@v5
@@ -134,6 +145,7 @@ jobs:
           path: |
             backend/tms-api/target/surefire-reports/**
             backend/tms-api/target/failsafe-reports/**
+            backend/tms-api/target/openapi/**
           if-no-files-found: ignore
           retention-days: 14
 
@@ -156,6 +168,10 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      # F-02: src/shared/api/api.gen.ts is what openapi/tms-api.json gives, never a hand edit.
+      - name: Generated API types match the contract
+        run: npm run api:check
 
       - name: Typecheck
         run: npm run typecheck

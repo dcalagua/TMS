@@ -1,5 +1,7 @@
 package com.ebim.tms.orders.domain;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
+
 /**
  * One reason behind an order's {@link Eligibility}.
  *
@@ -7,6 +9,7 @@ package com.ebim.tms.orders.domain;
  * @param requiresOverride whether releasing over it needs a person's reason, from the code
  * @param detail           the sentence a planner reads
  */
+@DeclaredNullability
 public record SchedulingReason(SchedulingReasonCode code, Eligibility severity, boolean requiresOverride,
         String detail) {
 

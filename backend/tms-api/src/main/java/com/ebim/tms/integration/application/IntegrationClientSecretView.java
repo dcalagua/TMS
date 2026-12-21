@@ -1,6 +1,8 @@
 package com.ebim.tms.integration.application;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.time.OffsetDateTime;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The one and only response that ever contains a secret: what {@code create} and {@code rotate}
@@ -17,12 +19,13 @@ import java.time.OffsetDateTime;
  * @param previousSecretValidUntil on a rotation, when the superseded secret stops being accepted;
  *     {@code null} on creation, and on a rotation that revoked the old secret immediately
  */
+@DeclaredNullability
 public record IntegrationClientSecretView(
         IntegrationClientView client,
         String clientId,
         String secret,
         String bearerToken,
-        OffsetDateTime previousSecretValidUntil,
+        @Nullable OffsetDateTime previousSecretValidUntil,
         String notice) {
 
     static final String NOTICE =

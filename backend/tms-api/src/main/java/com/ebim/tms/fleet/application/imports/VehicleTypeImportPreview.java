@@ -2,25 +2,28 @@ package com.ebim.tms.fleet.application.imports;
 
 import com.ebim.tms.fleet.domain.VehicleBodyType;
 import com.ebim.tms.shared.imports.ImportOutcome;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
+import org.jspecify.annotations.Nullable;
 
 /** One vehicle type's row in an import report, as the operator reviews it. */
+@DeclaredNullability
 public record VehicleTypeImportPreview(
-        String code,
+        @Nullable String code,
         ImportOutcome outcome,
         int rowNumber,
-        String name,
-        BigDecimal maxWeightKg,
-        BigDecimal maxVolumeM3,
+        @Nullable String name,
+        @Nullable BigDecimal maxWeightKg,
+        @Nullable BigDecimal maxVolumeM3,
         int maxPallets,
-        BigDecimal lengthM,
-        BigDecimal widthM,
-        BigDecimal heightM,
-        VehicleBodyType bodyType,
+        @Nullable BigDecimal lengthM,
+        @Nullable BigDecimal widthM,
+        @Nullable BigDecimal heightM,
+        @Nullable VehicleBodyType bodyType,
         boolean temperatureControlled,
-        BigDecimal minTemperatureCelsius,
-        BigDecimal maxTemperatureCelsius,
-        Integer axles) {
+        @Nullable BigDecimal minTemperatureCelsius,
+        @Nullable BigDecimal maxTemperatureCelsius,
+        @Nullable Integer axles) {
 
     static VehicleTypeImportPreview from(VehicleTypeImportCandidate candidate) {
         return new VehicleTypeImportPreview(candidate.code(), candidate.outcome(), candidate.rowNumber(),

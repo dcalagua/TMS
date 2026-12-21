@@ -43,5 +43,9 @@ mvnw   text eol=lf
 # Generated lock files: keep them tracked, keep diffs collapsed in reviews.
 package-lock.json linguist-generated=true -diff
 
+# Generated from openapi/tms-api.json by `npm run api:types` (ADR-049): tracked, checked in CI, collapsed in
+# reviews. The contract itself stays expanded - its sorted diff is what a reviewer reads.
+frontend/tms-web/src/shared/api/api.gen.ts linguist-generated=true
+
 # Golden files compared byte for byte (RFC 4180 CRLF records): never normalised.
 backend/tms-api/src/test/resources/settlement/*.csv -text

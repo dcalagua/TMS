@@ -31,7 +31,7 @@ import { axe } from "../../a11y/axe";
 
 const DETAIL: PortalTripDetail = {
   trip: {
-    tripId: TRIP, shipmentNumber: "SH-0042", status: "DISPATCHED", planningDate: "2026-10-12",
+    tripId: TRIP, shipmentNumber: "SH-0042", status: "IN_TRANSIT", planningDate: "2026-10-12",
     dispatchedAt: "2026-10-12T12:00:00Z", originName: "CD Lurín", vehicleLicensePlate: "ABC-123", driverName: "Juan",
     stopCount: 2, documentCount: 3, pendingCount: 3, deliveredCount: 0, rejectedCount: 0, notDeliveredCount: 0,
     returnedCount: 0,

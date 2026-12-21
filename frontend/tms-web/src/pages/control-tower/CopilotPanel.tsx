@@ -111,18 +111,12 @@ function FindingRow({ finding }: { finding: BriefingFindingView }) {
         {shown.length > 0 && (
           <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75, mt: 0.75 }}>
             {shown.map((item, index) => (
-              item.link ? (
-                <Box
-                  key={`${item.reference}-${index}`} component={Link} to={item.link}
-                  sx={{ typography: "caption", color: "primary.main", textDecoration: "none", "&:hover": { textDecoration: "underline" } }}
-                >
-                  {itemLabel(finding.code, item)}
-                </Box>
-              ) : (
-                <Typography key={`${item.reference}-${index}`} variant="caption" color="text.secondary">
-                  {itemLabel(finding.code, item)}
-                </Typography>
-              )
+              <Box
+                key={`${item.reference}-${index}`} component={Link} to={item.link}
+                sx={{ typography: "caption", color: "primary.main", textDecoration: "none", "&:hover": { textDecoration: "underline" } }}
+              >
+                {itemLabel(finding.code, item)}
+              </Box>
             ))}
             {more > 0 && (
               <Typography variant="caption" color="text.secondary">
@@ -132,14 +126,12 @@ function FindingRow({ finding }: { finding: BriefingFindingView }) {
           </Box>
         )}
       </Box>
-      {finding.link && (
-        <Button
-          component={Link} to={finding.link} size="small" variant="outlined" endIcon={<ChevronRightRounded />}
-          sx={{ justifySelf: { xs: "start", md: "end" } }}
-        >
-          {t("Ir")}
-        </Button>
-      )}
+      <Button
+        component={Link} to={finding.link} size="small" variant="outlined" endIcon={<ChevronRightRounded />}
+        sx={{ justifySelf: { xs: "start", md: "end" } }}
+      >
+        {t("Ir")}
+      </Button>
     </Box>
   );
 }

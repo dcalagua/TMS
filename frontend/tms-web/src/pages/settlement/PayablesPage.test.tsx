@@ -49,15 +49,16 @@ const UPCOMING: DuePayableRow = {
   ...OVERDUE, invoiceId: "inv-2", invoiceNumber: "F001-101", status: "PARTIALLY_PAID", dueDate: "2026-10-25",
   daysToDue: 7, openBalance: 500, paidAmount: 680,
 };
+const NOTHING_OPEN = { NOT_DUE: 0, DAYS_1_30: 0, DAYS_31_60: 0, DAYS_61_90: 0, DAYS_OVER_90: 0, NO_DUE_DATE: 0 };
 const AGING: PayableAgingView = {
   asOf: "2026-10-18",
   buckets: ["NOT_DUE", "DAYS_1_30", "DAYS_31_60", "DAYS_61_90", "DAYS_OVER_90", "NO_DUE_DATE"],
   totals: [
-    { currency: "PEN", amounts: { NOT_DUE: 500, DAYS_1_30: 1180 }, total: 1680, count: 2 },
-    { currency: "USD", amounts: { DAYS_OVER_90: 300 }, total: 300, count: 1 },
+    { currency: "PEN", amounts: { ...NOTHING_OPEN, NOT_DUE: 500, DAYS_1_30: 1180 }, total: 1680, count: 2 },
+    { currency: "USD", amounts: { ...NOTHING_OPEN, DAYS_OVER_90: 300 }, total: 300, count: 1 },
   ],
   carriers: [
-    { carrierId: "car-1", carrierName: "Transportes Andinos SAC", currency: "PEN", amounts: { NOT_DUE: 500, DAYS_1_30: 1180 }, total: 1680, count: 2 },
+    { carrierId: "car-1", carrierName: "Transportes Andinos SAC", currency: "PEN", amounts: { ...NOTHING_OPEN, NOT_DUE: 500, DAYS_1_30: 1180 }, total: 1680, count: 2 },
   ],
 };
 const PAYABLE: PayableView = {

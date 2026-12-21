@@ -1,8 +1,10 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * What a proposal costs a day, in the terms a planner judges one by (JOB 05).
@@ -44,6 +46,7 @@ import java.util.List;
  *                           none, and how many of the trips priced. Never null; {@code NOT_ASKED}
  *                           when nothing was priced at all
  */
+@DeclaredNullability
 public record PlanningKpis(
         int trips,
         int vehicles,
@@ -52,16 +55,16 @@ public record PlanningKpis(
         int lateOrders,
         BigDecimal totalDistanceKm,
         long totalDurationMinutes,
-        BigDecimal weightUtilizationPercent,
-        BigDecimal volumeUtilizationPercent,
-        BigDecimal palletUtilizationPercent,
+        @Nullable BigDecimal weightUtilizationPercent,
+        @Nullable BigDecimal volumeUtilizationPercent,
+        @Nullable BigDecimal palletUtilizationPercent,
         boolean distanceEstimated,
-        BigDecimal totalCost,
+        @Nullable BigDecimal totalCost,
         ProposalPricing pricing,
         /** Floor used against {@code L x W x fill} (V62), averaged like the others; null when unknown. */
-        BigDecimal floorUtilizationPercent,
+        @Nullable BigDecimal floorUtilizationPercent,
         /** Tallest stack against the vehicle's height (V62), averaged like the others; null when unknown. */
-        BigDecimal heightUtilizationPercent) {
+        @Nullable BigDecimal heightUtilizationPercent) {
 
     /**
      * Keeps {@code pricing} non-null for every caller, so no screen has to guard it.

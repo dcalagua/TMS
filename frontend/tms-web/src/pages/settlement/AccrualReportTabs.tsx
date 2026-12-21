@@ -107,9 +107,9 @@ export function UnaccruedTripsTab({ companyId }: { companyId: string }) {
           created: result.created, adjusted: result.adjusted, unaccrued: result.unaccrued,
         }),
       );
-      if ((result.failed ?? 0) > 0) {
+      if (result.failed > 0) {
         notifyError(t("Algunos viajes no se pudieron provisionar"),
-          t("{{failed}} viajes fallaron y se reintentarán en el próximo barrido.", { failed: result.failed ?? 0 }));
+          t("{{failed}} viajes fallaron y se reintentarán en el próximo barrido.", { failed: result.failed }));
       }
       await unaccruedQuery.refetch();
     } catch (error) {

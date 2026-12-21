@@ -2,11 +2,13 @@ package com.ebim.tms.rates.application;
 
 import com.ebim.tms.rates.domain.RateCard;
 import com.ebim.tms.rates.domain.RateCardScope;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import com.ebim.tms.shared.reference.MasterReference;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * API-facing view of a {@link RateCard}, kept separate from the JPA entity (review chain rule).
@@ -18,42 +20,43 @@ import java.util.UUID;
  *     a {@code CARRIER}-scoped card. Flattened into one pair rather than exposed as two optional
  *     objects, because every screen renders it as one column: "what does this card apply to".
  */
+@DeclaredNullability
 public record RateCardView(
         UUID id,
         String code,
         String name,
         UUID carrierId,
-        String carrierCode,
-        String carrierName,
+        @Nullable String carrierCode,
+        @Nullable String carrierName,
         RateCardScope scope,
-        UUID scopeTargetId,
-        String scopeTargetCode,
-        String scopeTargetName,
-        UUID vehicleTypeId,
-        String vehicleTypeCode,
-        String vehicleTypeName,
+        @Nullable UUID scopeTargetId,
+        @Nullable String scopeTargetCode,
+        @Nullable String scopeTargetName,
+        @Nullable UUID vehicleTypeId,
+        @Nullable String vehicleTypeCode,
+        @Nullable String vehicleTypeName,
         String currency,
         LocalDate validFrom,
-        LocalDate validTo,
-        BigDecimal baseAmount,
-        BigDecimal amountPerKm,
-        BigDecimal amountPerKg,
-        BigDecimal amountPerM3,
-        BigDecimal amountPerPallet,
-        BigDecimal minimumAmount,
+        @Nullable LocalDate validTo,
+        @Nullable BigDecimal baseAmount,
+        @Nullable BigDecimal amountPerKm,
+        @Nullable BigDecimal amountPerKg,
+        @Nullable BigDecimal amountPerM3,
+        @Nullable BigDecimal amountPerPallet,
+        @Nullable BigDecimal minimumAmount,
         // The V39 charges, and the lane's far end.
-        UUID destinationId,
-        String destinationCode,
-        String destinationName,
-        BigDecimal amountPerStop,
-        BigDecimal fuelSurchargePercent,
-        BigDecimal amountPerWaitingHour,
-        BigDecimal tollAmount,
-        BigDecimal accessorialAmount,
-        String accessorialLabel,
-        BigDecimal maximumAmount,
+        @Nullable UUID destinationId,
+        @Nullable String destinationCode,
+        @Nullable String destinationName,
+        @Nullable BigDecimal amountPerStop,
+        @Nullable BigDecimal fuelSurchargePercent,
+        @Nullable BigDecimal amountPerWaitingHour,
+        @Nullable BigDecimal tollAmount,
+        @Nullable BigDecimal accessorialAmount,
+        @Nullable String accessorialLabel,
+        @Nullable BigDecimal maximumAmount,
         /** Per loading metre of deck (V63). */
-        BigDecimal amountPerLoadingMeter,
+        @Nullable BigDecimal amountPerLoadingMeter,
         boolean active,
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt) {

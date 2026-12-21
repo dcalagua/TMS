@@ -16,7 +16,7 @@ function scenario(over: Partial<FleetScenarioResult>): FleetScenarioResult {
     vehiclesAtDepot: null, fleetSize: 10, virtualVehicles: 0, vehiclesUsed: 10, trips: 10, plannedOrders: 200,
     unplannedOrders: 0, lateOrders: 0, totalDistanceKm: 900, totalDurationMinutes: 4800,
     weightUtilizationPercent: 70, volumeUtilizationPercent: 40, estimatedCost: 9000, currency: "PEN",
-    costUnavailable: null, mixesPriceAndCost: false, co2Kg: 450, co2CoveredTrips: 10, costDeltaVsBaseline: 0,
+    costUnavailable: null, mixesPriceAndCost: false, costIncompleteTrips: 0, co2Kg: 450, co2CoveredTrips: 10, costDeltaVsBaseline: 0,
     distanceDeltaKmVsBaseline: 0, vehiclesUsedDeltaVsBaseline: 0, recommended: false, solveMillis: 900,
     ...over,
   };
@@ -93,5 +93,18 @@ describe("la tabla de escenarios", () => {
     expect(within(within(table).getByText("12 camiones").closest("tr") as HTMLElement).getByText("+2 simulados"))
       .toBeInTheDocument();
     expect(within(table).getAllByText("El depósito no tiene coordenadas").length).toBeGreaterThan(0);
+  });
+
+  it("marca el escenario cuyo costo deja fuera algún cargo, y lo explica arriba", () => {
+    const { rerender } = render(<FleetSimulationResults view={VIEW} sentence={headline(VIEW)} best={VIEW.scenarios[2]} />);
+    expect(screen.queryByText("Costo incompleto")).not.toBeInTheDocument();
+    expect(screen.queryByText(/puede quedarse corto/)).not.toBeInTheDocument();
+
+    const scenarios = VIEW.scenarios.map((s) => (s.id === "S1" ? { ...s, costIncompleteTrips: 3 } : s));
+    rerender(<FleetSimulationResults view={{ ...VIEW, scenarios }} sentence={headline(VIEW)} best={scenarios[2]} />);
+    expect(screen.getByText(/puede quedarse corto/)).toBeInTheDocument();
+    const row = screen.getByText("8 camiones").closest("tr") as HTMLElement;
+    expect(within(row).getByText("Costo incompleto")).toBeInTheDocument();
+    expect(screen.getAllByText("Costo incompleto")).toHaveLength(1);
   });
 });

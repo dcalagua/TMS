@@ -89,7 +89,7 @@ class LoadGeometryCapacityTest {
 
         assertThat(view.floor().percentUsed()).isEqualByComparingTo("90.0");
         assertThat(view.height().percentUsed()).isEqualByComparingTo("50.0");
-        assertThat(view.bindingDimension()).isEqualTo("FLOOR");
+        assertThat(view.bindingDimension()).isEqualTo(BindingDimension.FLOOR);
         assertThat(CapacityLimits.unlimited().bindingDimension(load("1", "1"))).isNull();
     }
 

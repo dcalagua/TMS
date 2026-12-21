@@ -51,6 +51,11 @@ public class LocationFrequencyStoreAdapter implements LocationFrequencyStorePort
     }
 
     @Override
+    public LocationFrequency saveAndFlush(LocationFrequency entity) {
+        return assignments.saveAndFlush(entity);
+    }
+
+    @Override
     public void delete(LocationFrequency entity) {
         assignments.delete(entity);
     }

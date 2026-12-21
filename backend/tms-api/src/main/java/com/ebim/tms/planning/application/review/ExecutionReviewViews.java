@@ -1,10 +1,16 @@
 package com.ebim.tms.planning.application.review;
 
+import com.ebim.tms.planning.application.review.ExecutionReviewAnalyzer.GpsQuality;
+import com.ebim.tms.planning.domain.ExecutionFindingSeverity;
+import com.ebim.tms.planning.domain.ExecutionFindingType;
+import com.ebim.tms.planning.domain.TripStatus;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /** What the execution review answers (ADR-047). Field names are the API contract. */
 public final class ExecutionReviewViews {
@@ -18,26 +24,36 @@ public final class ExecutionReviewViews {
      * @param provisional computed for this answer and not stored: the trip is still on the road, or it
      *     completed and the background review has not stored it yet
      */
-    public record TripReview(UUID tripId, String shipmentNumber, String tripStatus, boolean provisional,
-            OffsetDateTime analyzedAt, Gps gps, BigDecimal plannedKm, BigDecimal drivenKm, List<Finding> findings) {
+    @DeclaredNullability
+    public record TripReview(UUID tripId, String shipmentNumber, TripStatus tripStatus, boolean provisional,
+            OffsetDateTime analyzedAt, Gps gps, @Nullable BigDecimal plannedKm, @Nullable BigDecimal drivenKm,
+            List<Finding> findings) {
     }
 
     /** How well the positions cover the trip: {@code COMPLETE} (>= 70 %), {@code PARTIAL}, {@code NONE}. */
-    public record Gps(String quality, int positionCount, BigDecimal coveragePct, Integer largestGapMinutes) {
+    @DeclaredNullability
+    public record Gps(GpsQuality quality, int positionCount, @Nullable BigDecimal coveragePct,
+            @Nullable Integer largestGapMinutes) {
     }
 
-    public record Finding(UUID id, String type, String severity, UUID stopId, Integer stopSequence, UUID locationId,
-            String locationName, OffsetDateTime startedAt, OffsetDateTime endedAt, BigDecimal durationMinutes,
-            BigDecimal latitude, BigDecimal longitude, Integer distanceM, BigDecimal expectedMinutes,
-            BigDecimal actualMinutes, Map<String, Object> detail) {
+    @DeclaredNullability
+    public record Finding(@Nullable UUID id, ExecutionFindingType type, ExecutionFindingSeverity severity,
+            @Nullable UUID stopId, @Nullable Integer stopSequence, @Nullable UUID locationId,
+            @Nullable String locationName, OffsetDateTime startedAt, @Nullable OffsetDateTime endedAt,
+            @Nullable BigDecimal durationMinutes, @Nullable BigDecimal latitude, @Nullable BigDecimal longitude,
+            @Nullable Integer distanceM, @Nullable BigDecimal expectedMinutes, @Nullable BigDecimal actualMinutes,
+            Map<String, Object> detail) {
     }
 
     /** A finding in the company-wide list, with its trip and who ran it. */
-    public record FindingRow(UUID id, String type, String severity, UUID stopId, Integer stopSequence, UUID locationId,
-            String locationName, OffsetDateTime startedAt, OffsetDateTime endedAt, BigDecimal durationMinutes,
-            BigDecimal latitude, BigDecimal longitude, Integer distanceM, BigDecimal expectedMinutes,
-            BigDecimal actualMinutes, Map<String, Object> detail, UUID tripId, String shipmentNumber, UUID carrierId,
-            String carrierName, UUID driverId, String driverName) {
+    @DeclaredNullability
+    public record FindingRow(UUID id, ExecutionFindingType type, ExecutionFindingSeverity severity,
+            @Nullable UUID stopId, @Nullable Integer stopSequence, @Nullable UUID locationId,
+            @Nullable String locationName, OffsetDateTime startedAt, @Nullable OffsetDateTime endedAt,
+            @Nullable BigDecimal durationMinutes, @Nullable BigDecimal latitude, @Nullable BigDecimal longitude,
+            @Nullable Integer distanceM, @Nullable BigDecimal expectedMinutes, @Nullable BigDecimal actualMinutes,
+            Map<String, Object> detail, UUID tripId, String shipmentNumber, @Nullable UUID carrierId,
+            @Nullable String carrierName, @Nullable UUID driverId, @Nullable String driverName) {
     }
 
     /**
@@ -46,10 +62,12 @@ public final class ExecutionReviewViews {
      * @param minutesLost unplanned stops, slow movement, late departures and the part of each customer wait
      *     beyond the planned service time
      */
-    public record SummaryRow(UUID id, String name, long trips, long reviewedTrips, long tripsWithFindings,
-            Map<String, Long> countsByType, BigDecimal minutesLost) {
+    @DeclaredNullability
+    public record SummaryRow(@Nullable UUID id, @Nullable String name, long trips, long reviewedTrips,
+            long tripsWithFindings, Map<ExecutionFindingType, Long> countsByType, BigDecimal minutesLost) {
     }
 
+    @DeclaredNullability
     public record Summary(List<SummaryRow> rows, SummaryRow totals) {
     }
 
@@ -60,8 +78,11 @@ public final class ExecutionReviewViews {
      * @param suggestedLatitude where «Llegué» is typically pressed, when the stored location looks wrong
      *     (at least two measured visits and a median beyond the mismatch threshold); null otherwise
      */
-    public record LocationRow(UUID locationId, String code, String name, BigDecimal latitude, BigDecimal longitude,
-            int visits, int measuredVisits, Integer medianDistanceM, int mismatchVisits, BigDecimal suggestedLatitude,
-            BigDecimal suggestedLongitude, Integer plannedServiceMinutes, BigDecimal averageServiceMinutes) {
+    @DeclaredNullability
+    public record LocationRow(UUID locationId, @Nullable String code, @Nullable String name,
+            @Nullable BigDecimal latitude, @Nullable BigDecimal longitude, int visits, int measuredVisits,
+            @Nullable Integer medianDistanceM, int mismatchVisits, @Nullable BigDecimal suggestedLatitude,
+            @Nullable BigDecimal suggestedLongitude, @Nullable Integer plannedServiceMinutes,
+            @Nullable BigDecimal averageServiceMinutes) {
     }
 }

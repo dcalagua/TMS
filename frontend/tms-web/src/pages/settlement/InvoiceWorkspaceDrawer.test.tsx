@@ -20,16 +20,19 @@ const INVOICE: CarrierInvoiceView = {
       id: "l-1", lineNumber: 1, tripId: "t-1", shipmentNumber: "SH-1", chargeCode: "FREIGHT",
       description: "Flete Lima - Ica", quantity: null, unitAmount: null, lineAmount: 1000,
       expectedAmount: 950, expectedBasis: "ESTIMATED", actualAmount: null, differenceAmount: 50,
+      penaltyReason: null, penaltyReferenceType: null, penaltyReferenceId: null,
     },
     {
       id: "l-2", lineNumber: 2, tripId: "t-1", shipmentNumber: "SH-1", chargeCode: "TOLL",
       description: "Peajes", quantity: null, unitAmount: null, lineAmount: 250,
       expectedAmount: 250, expectedBasis: "ESTIMATED", actualAmount: null, differenceAmount: 0,
+      penaltyReason: null, penaltyReferenceType: null, penaltyReferenceId: null,
     },
     {
       id: "l-3", lineNumber: 3, tripId: "t-1", shipmentNumber: "SH-1", chargeCode: "PENALTY",
       description: "Penalidad por demora", quantity: null, unitAmount: null, lineAmount: 80,
       expectedAmount: null, expectedBasis: null, actualAmount: null, differenceAmount: null,
+      penaltyReason: null, penaltyReferenceType: null, penaltyReferenceId: null,
     },
   ],
   match: {
@@ -44,6 +47,13 @@ const INVOICE: CarrierInvoiceView = {
   }],
   approvals: [],
   export: null,
+  fiscal: {
+    fiscalCountry: "PE", regime: "PE", vatLabel: "IGV", documentKind: "INVOICE", fiscalDocumentCode: "01",
+    effectiveSign: 1, documentNumber: "F001-77", issuerTaxId: null, subtotalAmount: null, taxRate: null,
+    taxAmount: null, referencedInvoiceId: null, referencedInvoiceNumber: null, netAmount: 1330, notes: [],
+    withholdings: [], withholdingTotalAmount: 0, electronicValidation: "EXTERNAL_DEPENDENCY",
+  },
+  dueDate: null, paidAmount: 0, onHoldReason: null, scheduledPaymentDate: null,
 };
 
 function json(body: unknown): Response {

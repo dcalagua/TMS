@@ -24,6 +24,15 @@ function document(overrides: Partial<LogisticsDocumentView> = {}): LogisticsDocu
     currency: null,
     externalStatus: "ACEPTADA",
     receivedAt: "2026-09-27T10:00:00Z",
+    issuerTaxId: null,
+    recipientTaxId: null,
+    // What the server sends for a document received without fiscal data: the block, with nothing in it.
+    fiscal: {
+      fiscalCountry: null, fiscalDocumentCode: null, authorizationNumber: null, transportStartDate: null,
+      transportEndDate: null, carrierTaxId: null, carrierName: null, vehiclePlate: null, originAddress: null,
+      transferReason: null,
+    },
+    recipients: [],
     ...overrides,
   };
 }
@@ -71,7 +80,9 @@ describe("la tabla de documentos logísticos", () => {
   });
 
   it("añade el pedido en la vista por viaje y tolera un tipo desconocido", () => {
-    render(<LogisticsDocumentsTable showOrder documents={[{ ...document({ documentType: "CREDIT_NOTE" }), orderLabel: "TO-00000011" }]} />);
+    // Un tipo que un backend más nuevo pudiera mandar.
+    const unknownType = "CREDIT_NOTE" as string as LogisticsDocumentView["documentType"];
+    render(<LogisticsDocumentsTable showOrder documents={[{ ...document({ documentType: unknownType }), orderLabel: "TO-00000011" }]} />);
 
     expect(screen.getByText("TO-00000011")).toBeInTheDocument();
     expect(screen.getByText("CREDIT_NOTE")).toBeInTheDocument();

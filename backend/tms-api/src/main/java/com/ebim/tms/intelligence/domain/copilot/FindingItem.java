@@ -1,7 +1,9 @@
 package com.ebim.tms.intelligence.domain.copilot;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One thing a finding points at - a stop, a trip, an invoice difference, a document. Data, not
@@ -17,12 +19,13 @@ import java.util.List;
  * @param factors why, for a predicted delay risk (ADR-036): the top contributing features in plain
  *     English for the narrating model, without names; empty for every other finding
  */
+@DeclaredNullability
 public record FindingItem(
-        String reference,
-        String kind,
-        Long metric,
-        BigDecimal amount,
-        String currency,
+        @Nullable String reference,
+        @Nullable String kind,
+        @Nullable Long metric,
+        @Nullable BigDecimal amount,
+        @Nullable String currency,
         String link,
         List<String> factors) {
 

@@ -4,9 +4,11 @@ import com.ebim.tms.fleet.domain.Carrier;
 import com.ebim.tms.fleet.domain.Vehicle;
 import com.ebim.tms.fleet.domain.VehicleAvailabilityStatus;
 import com.ebim.tms.fleet.domain.VehicleType;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * API-facing view of a {@link Vehicle}, kept separate from the JPA entity (review chain rule).
@@ -15,24 +17,25 @@ import java.util.UUID;
  * (via {@link EffectiveCapacityResolver}), so the frontend list/detail never has to re-implement
  * the override-first resolution rule itself.
  */
+@DeclaredNullability
 public record VehicleView(
         UUID id,
         String code,
         String licensePlate,
-        UUID carrierId,
-        String carrierCode,
-        String carrierBusinessName,
+        @Nullable UUID carrierId,
+        @Nullable String carrierCode,
+        @Nullable String carrierBusinessName,
         UUID vehicleTypeId,
-        String vehicleTypeCode,
-        String vehicleTypeName,
-        BigDecimal maxWeightOverrideKg,
-        BigDecimal maxVolumeOverrideM3,
-        Integer maxPalletsOverride,
+        @Nullable String vehicleTypeCode,
+        @Nullable String vehicleTypeName,
+        @Nullable BigDecimal maxWeightOverrideKg,
+        @Nullable BigDecimal maxVolumeOverrideM3,
+        @Nullable Integer maxPalletsOverride,
         BigDecimal effectiveMaxWeightKg,
         BigDecimal effectiveMaxVolumeM3,
         int effectiveMaxPallets,
         VehicleAvailabilityStatus availabilityStatus,
-        String externalReference,
+        @Nullable String externalReference,
         boolean active,
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt) {

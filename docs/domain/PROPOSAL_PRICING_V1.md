@@ -47,8 +47,10 @@ A sum that quietly omitted the three trips nobody has an agreement for would mak
 look cheaper. Since comparing engines on cost is the entire purpose of the figure, a partial total
 is not a smaller version of the answer - it is the wrong answer, pointed the wrong way.
 
-`pricedTrips` is still reported, because "7 of 10 have an agreement" is the sentence that tells a
-planner what to fix. It is a count, not a price.
+`pricedTrips` is still reported, because "7 of 10 can be costed" is the sentence that tells a
+planner how much is left to fix. It is a count, not a price: the trips with a price of their own - a
+carrier's or our own cost, in whatever currency. Every trip is looked at, so it does not depend on
+where in the plan the first gap falls. The reason reported is the first one met.
 
 ### 2. No currency conversion
 
@@ -66,6 +68,13 @@ not.
 `TravelMatrix.knows` was added for exactly this. A run with any unknown leg is quoted with a **null**
 distance, so the per-kilometre component reports itself `NOT_CALCULABLE` rather than being multiplied
 by a zero nobody meant - the "do not invent the distance" rule V30 states and V39 kept.
+
+The trip still has a price, and that price may fall short. So the total stands and
+`incompleteTrips` counts the trips whose price leaves out a charge for want of a datum - the
+distance, the weight, the volume, the pallets, the loading metres - and the screen warns beside the
+figure. Detention does not count: no proposal can know it, and a warning every card with a waiting
+charge raised would be one nobody reads. The fleet simulator carries the same count per scenario
+(`costIncompleteTrips`).
 
 ### 4. Own fleet is not free
 

@@ -2,18 +2,21 @@ package com.ebim.tms.masterdata.application;
 
 import com.ebim.tms.masterdata.domain.Frequency;
 import com.ebim.tms.masterdata.domain.LocationFrequency;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /** API-facing view of a {@link LocationFrequency}, kept separate from the JPA entity. */
+@DeclaredNullability
 public record LocationFrequencyView(
         UUID id,
         UUID frequencyId,
-        String frequencyCode,
-        String frequencyName,
-        LocalDate effectiveFrom,
-        LocalDate effectiveTo,
+        @Nullable String frequencyCode,
+        @Nullable String frequencyName,
+        @Nullable LocalDate effectiveFrom,
+        @Nullable LocalDate effectiveTo,
         boolean active,
         OffsetDateTime createdAt) {
 

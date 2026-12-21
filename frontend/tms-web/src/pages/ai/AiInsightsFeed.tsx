@@ -120,14 +120,12 @@ function InsightRow({ insight, dense }: { insight: AiInsight; dense: boolean }) 
         </Box>
         <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>{insightText(insight)}</Typography>
         <Box sx={{ display: "flex", gap: 0.75, mt: 0.75, flexWrap: "wrap" }}>
-          {insight.link && (
-            <Button
-              size="small" variant="outlined" component={RouterLink} to={insight.link}
-              endIcon={<ChevronRightRounded />} sx={{ textTransform: "none", py: 0.1 }}
-            >
-              {t("Ver")}
-            </Button>
-          )}
+          <Button
+            size="small" variant="outlined" component={RouterLink} to={insight.link}
+            endIcon={<ChevronRightRounded />} sx={{ textTransform: "none", py: 0.1 }}
+          >
+            {t("Ver")}
+          </Button>
           <Button
             size="small" startIcon={<AutoAwesomeRounded sx={{ fontSize: 16 }} />}
             onClick={() => askAi(insightQuestion(insight))}

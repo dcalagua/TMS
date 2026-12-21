@@ -11,6 +11,7 @@ import com.ebim.tms.shared.audit.AuditAction;
 import com.ebim.tms.shared.audit.AuditActorProvider;
 import com.ebim.tms.shared.audit.AuditAggregateType;
 import com.ebim.tms.shared.audit.AuditRecorder;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import com.ebim.tms.shared.reference.CashCollectionLookupPort;
 import com.ebim.tms.shared.reference.CashPaymentMethod;
 import com.ebim.tms.shared.security.CompanyScope;
@@ -26,6 +27,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -76,8 +78,9 @@ public class CashOnDeliveryService {
     }
 
     /** The terms as the screens read them. */
+    @DeclaredNullability
     public record CashOnDeliveryView(UUID orderId, String currency, BigDecimal amount,
-            List<CashPaymentMethod> acceptedMethods, String source, String notes, long version,
+            List<CashPaymentMethod> acceptedMethods, Source source, @Nullable String notes, long version,
             OffsetDateTime updatedAt) {
     }
 
@@ -221,7 +224,7 @@ public class CashOnDeliveryService {
     }
 
     static CashOnDeliveryView toView(OrderCashOnDeliveryStorePort.Row row) {
-        return new CashOnDeliveryView(row.orderId(), row.currency(), row.amount(), row.acceptedMethods(), row.source(),
-                row.notes(), row.version(), row.updatedAt());
+        return new CashOnDeliveryView(row.orderId(), row.currency(), row.amount(), row.acceptedMethods(),
+                Source.valueOf(row.source()), row.notes(), row.version(), row.updatedAt());
     }
 }

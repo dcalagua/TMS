@@ -1,7 +1,9 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Something worth knowing about a shipment that <b>does not stop it</b> (JOB 23, Control Tower V3).
@@ -31,13 +33,14 @@ import java.util.UUID;
  *                  for "the two sides could not be compared" (V46's rule, carried through)
  * @param detail    the sentence, composed by whoever owns the fact rather than assembled here
  */
+@DeclaredNullability
 public record ControlTowerAdvisoryView(
         AdvisoryType type,
-        UUID tripId,
-        String shipmentNumber,
-        UUID sourceId,
-        BigDecimal amount,
-        String currency,
+        @Nullable UUID tripId,
+        @Nullable String shipmentNumber,
+        @Nullable UUID sourceId,
+        @Nullable BigDecimal amount,
+        @Nullable String currency,
         String detail) {
 
     /**

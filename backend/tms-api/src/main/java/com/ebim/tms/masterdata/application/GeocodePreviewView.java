@@ -2,6 +2,7 @@ package com.ebim.tms.masterdata.application;
 
 import com.ebim.tms.shared.geocoding.GeocodeCandidate;
 import com.ebim.tms.shared.geocoding.GeocodeResult;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.util.List;
 
 /**
@@ -14,6 +15,7 @@ import java.util.List;
  * @param status    {@code FOUND}, {@code NOT_FOUND} or {@code UNAVAILABLE}
  * @param query     the line that was searched, so the person sees what was asked
  */
+@DeclaredNullability
 public record GeocodePreviewView(
         String provider,
         boolean available,

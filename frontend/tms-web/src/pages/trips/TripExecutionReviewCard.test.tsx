@@ -21,7 +21,8 @@ import { TripExecutionReviewCard } from "./TripExecutionReviewCard";
 
 function review(overrides: Partial<TripExecutionReview> = {}): TripExecutionReview {
   return {
-    tripId: "t-1", shipmentNumber: "SH-00000501", tripStatus: "IN_TRANSIT", provisional: true, analyzedAt: null,
+    tripId: "t-1", shipmentNumber: "SH-00000501", tripStatus: "IN_TRANSIT", provisional: true,
+    analyzedAt: "2026-12-01T15:00:00Z",
     gps: { quality: "PARTIAL", positionCount: 140, coveragePct: 62, largestGapMinutes: 48 },
     plannedKm: 80, drivenKm: 91,
     findings: [

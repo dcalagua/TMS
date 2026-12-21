@@ -40,6 +40,7 @@ const BLOCKED: Record<InsertionBlockedReason, string> = {
   CAPACITY: "No cabe",
   UNIT_TOO_TALL: "Bulto más alto que el vehículo",
   TRUCK_LOADED: "Ya cargado: listo para salir",
+  GOODS_NOT_ON_BOARD: "En ruta sin la mercancía",
   DESTINATION_ALREADY_SERVED: "Ya pasó por ese destino",
   RUN_CLOSED: "Plan cerrado",
   TRIP_CLOSED: "Viaje cerrado",

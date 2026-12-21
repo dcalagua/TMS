@@ -63,6 +63,7 @@ import { EN_CASH_ON_DELIVERY } from "./i18n.cashOnDelivery";
 import { EN_INCIDENT_PLAYBOOK } from "./i18n.incidentPlaybook";
 import { EN_RESCHEDULE } from "./i18n.reschedule";
 import { EN_COD_TASKS } from "./i18n.codTasks";
+import { EN_AUDIT } from "./i18n.audit";
 
 const EN_CHROME: Record<string, string> = {
   "Citas de muelle": "Dock appointments",
@@ -746,6 +747,8 @@ const EN_DATA: Record<string, string> = {
   "Este cambio entra en conflicto con otra actualización. Recarga e inténtalo de nuevo.": "This change conflicts with another update. Reload and try again.",
   "Este campo es obligatorio": "This field is required",
   "Este campo es obligatorio.": "This field is required.",
+  "Este coste puede quedarse corto: en {{n}} de {{total}} viajes la tarifa cobra algo que no se pudo calcular porque falta un dato. Revisa que las paradas tengan coordenadas, los pedidos su peso, volumen y pallets, y las unidades sus medidas.":
+    "This cost may fall short: on {{n}} of {{total}} trips the rate charges for something that could not be calculated because a datum is missing. Check that the stops have coordinates, the orders their weight, volume and pallets, and the trucks their dimensions.",
   "Este destino aún no tiene latitud y longitud, así que no puede ubicarse en el mapa.": "This destination has no latitude and longitude yet, so it cannot be placed on the map.",
   "Este envío no tiene estimación, así que hay que indicar la moneda.": "This shipment has no estimate, so the currency has to be stated.",
   "Este envío todavía no tiene costo estimado.": "This shipment has not been priced yet.",
@@ -1357,6 +1360,10 @@ const EN_DATA: Record<string, string> = {
   "Sin confirmar": "Unconfirmed",
   "Sin coordenadas": "No coordinates",
   "Sin corridas": "No planning runs found",
+  "Sin coste total: solo {{priced}} de {{total}} viajes se pueden costear, y falta la tarifa de algún transportista. Un total parcial haría parecer más barato al peor plan.":
+    "No total cost: only {{priced}} of {{total}} trips can be costed, and some carrier has no applicable rate. A partial total would make the worst plan look cheaper.",
+  "Sin coste total: un viaje con flota propia no se puede costear. Revisa en «Costo de flota propia» que la unidad o su tipo tenga un perfil vigente en la fecha del plan; si lo tiene, falta la distancia o el tiempo de algún tramo.":
+    "No total cost: a trip on an own-fleet truck cannot be costed. Check in «Own fleet cost» that the truck or its type has a profile in force on the plan's date; if it does, the distance or the time of a leg is missing.",
   "Sin costos en el rango": "No costs in the range",
   "Sin datos": "Nothing measured",
   "Sin definir": "Not set",
@@ -2446,4 +2453,4 @@ const EN_DOCUMENT_DELIVERY: Record<string, string> = {
 };
 
 /** El diccionario inglés completo. Se descarga solo cuando el idioma elegido es inglés (`i18n.ts`). */
-export const EN: Record<string, string> = { ...EN_EXECUTION_REVIEW, ...EN_COD_TASKS, ...EN_RESCHEDULE, ...EN_UI_REVIEW, ...EN_ROBUSTNESS, ...EN_AI_HUB, ...EN_CHROME, ...EN_DATA, ...EN_APP, ...EN_SCHEDULING, ...EN_DOCUMENT_DELIVERY, ...EN_SHIPMENT_TRACKING, ...EN_PORTAL_OFFLINE, ...EN_TENANT_LIFECYCLE, ...EN_MATERIAL_PROFILES, ...EN_LOAD_GEOMETRY, ...EN_LOGISTICS_DOCUMENTS, ...EN_TAX_REGIMES, ...EN_DOCKS, ...EN_ROUTE_SHEET, ...EN_QUICK_WINS, ...EN_CARRIER_SCORECARD, ...EN_PORTAL_EXECUTION, ...EN_TRACKING_LINKS, ...EN_CLAIMS, ...EN_FLEET_COMPLIANCE, ...EN_DELIVERY_FOLLOW_UP, ...EN_GEO, ...EN_ROUTE_OPTIMIZATION, ...EN_LIVE_MAP, ...EN_AI_ASSISTANTS, ...EN_INTEGRATION_DOCS, ...EN_CUSTOMER_NOTIFICATIONS, ...EN_AI, ...EN_DRIVER_APP, ...EN_AI_ASK, ...EN_AI_INTAKE, ...EN_AI_DOCUMENTS, ...EN_DELAY_RISK, ...EN_DYNAMIC_PLANNING, ...EN_PUSH_VIDEO, ...EN_GPS_PROVIDERS, ...EN_GPS_VENDORS, ...EN_CONNECTORS, ...EN_CUSTOMER_CHANNELS, ...EN_SMART_IMPORT, ...EN_FLEET_SIM, ...EN_DRIVIN_COMPARATOR, ...EN_WHATSAPP_CHANNEL, ...EN_COMPANY_SETTINGS, ...EN_UI_V2, ...EN_CASH_ON_DELIVERY, ...EN_NUMBERING, ...EN_INCIDENT_PLAYBOOK, ...EN_LOCATION_SHARING, ...EN_INTEGRATION_MONITOR, ...EN_DRIVER_IDENTITY };
+export const EN: Record<string, string> = { ...EN_AUDIT, ...EN_EXECUTION_REVIEW, ...EN_COD_TASKS, ...EN_RESCHEDULE, ...EN_UI_REVIEW, ...EN_ROBUSTNESS, ...EN_AI_HUB, ...EN_CHROME, ...EN_DATA, ...EN_APP, ...EN_SCHEDULING, ...EN_DOCUMENT_DELIVERY, ...EN_SHIPMENT_TRACKING, ...EN_PORTAL_OFFLINE, ...EN_TENANT_LIFECYCLE, ...EN_MATERIAL_PROFILES, ...EN_LOAD_GEOMETRY, ...EN_LOGISTICS_DOCUMENTS, ...EN_TAX_REGIMES, ...EN_DOCKS, ...EN_ROUTE_SHEET, ...EN_QUICK_WINS, ...EN_CARRIER_SCORECARD, ...EN_PORTAL_EXECUTION, ...EN_TRACKING_LINKS, ...EN_CLAIMS, ...EN_FLEET_COMPLIANCE, ...EN_DELIVERY_FOLLOW_UP, ...EN_GEO, ...EN_ROUTE_OPTIMIZATION, ...EN_LIVE_MAP, ...EN_AI_ASSISTANTS, ...EN_INTEGRATION_DOCS, ...EN_CUSTOMER_NOTIFICATIONS, ...EN_AI, ...EN_DRIVER_APP, ...EN_AI_ASK, ...EN_AI_INTAKE, ...EN_AI_DOCUMENTS, ...EN_DELAY_RISK, ...EN_DYNAMIC_PLANNING, ...EN_PUSH_VIDEO, ...EN_GPS_PROVIDERS, ...EN_GPS_VENDORS, ...EN_CONNECTORS, ...EN_CUSTOMER_CHANNELS, ...EN_SMART_IMPORT, ...EN_FLEET_SIM, ...EN_DRIVIN_COMPARATOR, ...EN_WHATSAPP_CHANNEL, ...EN_COMPANY_SETTINGS, ...EN_UI_V2, ...EN_CASH_ON_DELIVERY, ...EN_NUMBERING, ...EN_INCIDENT_PLAYBOOK, ...EN_LOCATION_SHARING, ...EN_INTEGRATION_MONITOR, ...EN_DRIVER_IDENTITY };

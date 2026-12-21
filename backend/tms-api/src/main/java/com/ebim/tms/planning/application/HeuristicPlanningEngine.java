@@ -228,7 +228,7 @@ public class HeuristicPlanningEngine implements PlanningEngine {
 
     /** Stops are the distinct destinations of the trip's orders, in the order the orders were loaded. */
     private static ProposedTrip toTrip(UUID vehicleId, UUID routeId, List<PlannableOrder> orders, Corridors corridors,
-            String bindingDimension) {
+            BindingDimension bindingDimension) {
         Set<UUID> stops = new LinkedHashSet<>();
         orders.forEach(order -> stops.add(order.destinationId()));
         List<UUID> stopOrder = new ArrayList<>(stops);

@@ -5,7 +5,8 @@ import {
 import { CheckRounded, EmailOutlined, RestartAltRounded, WhatsApp, SmsRounded } from "@mui/icons-material";
 import {
   CUSTOMER_NOTIFICATION_CHANNELS, CUSTOMER_NOTIFICATION_RECIPIENT_RULES,
-  type CustomerNotificationPolicy, type CustomerNotificationPolicyRequest, type TemplatePlaceholder,
+  type CustomerNotificationChannel, type CustomerNotificationPolicy, type CustomerNotificationPolicyRequest,
+  type TemplatePlaceholder,
 } from "../../shared/api/customerNotificationsApi";
 import { FormDrawer } from "../../shared/ui/components";
 import { t } from "../../lib/i18n";
@@ -25,7 +26,14 @@ interface Props {
   onSave: (request: CustomerNotificationPolicyRequest) => void;
 }
 
-function toDraft(policy: CustomerNotificationPolicy): CustomerNotificationPolicyRequest {
+/** Lo que edita el formulario: la petición con todos sus campos presentes, como el servidor los devolvió. */
+type PolicyDraft = Required<CustomerNotificationPolicyRequest> & {
+  channel: CustomerNotificationChannel;
+  channels: CustomerNotificationChannel[];
+  includeTrackingLink: boolean;
+};
+
+function toDraft(policy: CustomerNotificationPolicy): PolicyDraft {
   return {
     enabled: policy.enabled,
     channel: policyChannels(policy)[0],
@@ -47,7 +55,7 @@ function toDraft(policy: CustomerNotificationPolicy): CustomerNotificationPolicy
 export function CustomerNotificationPolicyDrawer({
   open, policy, placeholders, readOnly, saving, error, onClose, onSave,
 }: Props) {
-  const [draft, setDraft] = useState<CustomerNotificationPolicyRequest | null>(policy ? toDraft(policy) : null);
+  const [draft, setDraft] = useState<PolicyDraft | null>(policy ? toDraft(policy) : null);
   const textRef = useRef<HTMLTextAreaElement | null>(null);
 
   const unknown = useMemo(
@@ -76,7 +84,7 @@ export function CustomerNotificationPolicyDrawer({
     && draft.templateKey === packKey && policy.eventType !== "DRIVER_ARRIVED";
   const invalid = unknown.length > 0 || tooLong || blank || badThreshold || packButtonWithoutLink;
 
-  function update(patch: Partial<CustomerNotificationPolicyRequest>) {
+  function update(patch: Partial<PolicyDraft>) {
     setDraft((current) => (current ? { ...current, ...patch } : current));
   }
 

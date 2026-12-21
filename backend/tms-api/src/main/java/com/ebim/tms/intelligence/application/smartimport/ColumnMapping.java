@@ -1,7 +1,9 @@
 package com.ebim.tms.intelligence.application.smartimport;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One line of a mapping: where a target field's value comes from.
@@ -17,14 +19,15 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
  * @param reason     a short note from the proposer (Spanish, for the person); never instructions
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
+@DeclaredNullability
 public record ColumnMapping(
         String field,
-        String column,
+        @Nullable String column,
         ImportTransform transform,
-        String constant,
-        MappingConfidence confidence,
+        @Nullable String constant,
+        @Nullable MappingConfidence confidence,
         MappingSource source,
-        String reason) {
+        @Nullable String reason) {
 
     public ColumnMapping {
         transform = transform == null ? ImportTransform.NONE : transform;

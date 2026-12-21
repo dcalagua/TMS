@@ -57,7 +57,7 @@ public record PlanningProposal(String engine, List<ProposedTrip> trips, List<Unp
              * The dimension closest to its limit on this trip ({@code WEIGHT|VOLUME|FLOOR|HEIGHT|PALLETS},
              * ADR-022 section 7), or null when the vehicle declares no limit with a percentage.
              */
-            String bindingDimension) {
+            BindingDimension bindingDimension) {
 
         public ProposedTrip {
             orderIds = List.copyOf(orderIds);

@@ -1,11 +1,15 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.domain.DeliveryResult;
+import com.ebim.tms.planning.domain.TripStatus;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import com.ebim.tms.shared.reference.CashPaymentMethod;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * What the «Cobranza en ruta» screen reads (V93, ADR-041 section 4). Amounts are per currency and never
@@ -16,7 +20,28 @@ public final class CodViews {
     private CodViews() {
     }
 
+    /** What a row of the ledger is ({@code ck_cod_collection_kind}, V93): a payment, or its signed correction. */
+    public enum CollectionKind {
+        COLLECTION,
+        ADJUSTMENT
+    }
+
+    /** Who recorded it ({@code ck_cod_collection_source}, V93). */
+    public enum CollectionSource {
+        CARRIER_PORTAL,
+        OFFICE
+    }
+
+    /** Where a hand-over is ({@code ck_cod_handover_status}, V93). */
+    public enum HandoverStatus {
+        /** Counted, waiting for somebody else to confirm it. */
+        PENDING,
+        CONFIRMED,
+        REJECTED
+    }
+
     /** The report over a range of operating days. */
+    @DeclaredNullability
     public record ReportView(LocalDate from, LocalDate to, List<TripRowView> trips, List<TotalView> totals) {
     }
 
@@ -34,14 +59,17 @@ public final class CodViews {
      * @param uncounted cash and cheques in no live count yet - after a confirmed count, what a supplementary
      *     hand-over must cover (V98, E11)
      */
-    public record TripRowView(UUID tripId, String shipmentNumber, LocalDate planningDate, String tripStatus,
-            UUID driverId, String driverName, UUID carrierId, String carrierName, String currency,
-            long ordersWithTerms, long ordersDue, BigDecimal due, BigDecimal pending, MethodsView collected,
-            BigDecimal paid, BigDecimal credit, BigDecimal covered, BigDecimal difference, BigDecimal toHandIn,
-            HandoverSummaryView handover, long tasks, long flaggedCollections, BigDecimal uncounted) {
+    @DeclaredNullability
+    public record TripRowView(UUID tripId, String shipmentNumber, LocalDate planningDate, TripStatus tripStatus,
+            @Nullable UUID driverId, @Nullable String driverName, @Nullable UUID carrierId,
+            @Nullable String carrierName, String currency, long ordersWithTerms, long ordersDue, BigDecimal due,
+            BigDecimal pending, MethodsView collected, BigDecimal paid, BigDecimal credit, BigDecimal covered,
+            BigDecimal difference, BigDecimal toHandIn, @Nullable HandoverSummaryView handover, long tasks,
+            long flaggedCollections, BigDecimal uncounted) {
     }
 
     /** Net collected per method. */
+    @DeclaredNullability
     public record MethodsView(BigDecimal cash, BigDecimal transfer, BigDecimal yapePlin, BigDecimal check,
             BigDecimal credit) {
     }
@@ -50,19 +78,22 @@ public final class CodViews {
      * The live hand-over of a trip and currency, when there is one: the pending count if any, else the latest
      * confirmed one; {@code handedAmount} and {@code difference} sum every live count (V98).
      */
-    public record HandoverSummaryView(UUID id, String status, BigDecimal handedAmount, BigDecimal difference) {
+    @DeclaredNullability
+    public record HandoverSummaryView(UUID id, HandoverStatus status, BigDecimal handedAmount, BigDecimal difference) {
     }
 
     /** One currency over the whole range. */
+    @DeclaredNullability
     public record TotalView(String currency, long trips, BigDecimal due, BigDecimal pending, BigDecimal paid,
             BigDecimal credit, BigDecimal difference, BigDecimal toHandIn, BigDecimal handedConfirmed,
             long handoversPending, long tripsWithoutHandover, long tripsWithDifference, long flaggedCollections) {
     }
 
     /** One trip in detail: every order with terms or collections, and the hand-over per currency. */
-    public record TripDetailView(UUID tripId, String shipmentNumber, LocalDate planningDate, String tripStatus,
-            UUID driverId, String driverName, UUID carrierId, String carrierName, List<OrderView> orders,
-            List<HandInView> handIn, List<TaskLineView> tasks) {
+    @DeclaredNullability
+    public record TripDetailView(UUID tripId, String shipmentNumber, LocalDate planningDate, TripStatus tripStatus,
+            @Nullable UUID driverId, @Nullable String driverName, @Nullable UUID carrierId,
+            @Nullable String carrierName, List<OrderView> orders, List<HandInView> handIn, List<TaskLineView> tasks) {
     }
 
     /**
@@ -72,10 +103,13 @@ public final class CodViews {
      * @param dueOnTrip what this trip owes for the order, the order counted once across its trips (V98, E14)
      * @param flaggedCollections payments here whose delivery is no longer handed over (V98, E15)
      */
-    public record OrderView(UUID orderId, String orderNumber, String customerName, String destinationName,
-            UUID stopId, Integer stopSequence, String deliveryResult, String currency, BigDecimal expected,
-            List<CashPaymentMethod> acceptedMethods, BigDecimal paid, BigDecimal credit, BigDecimal difference,
-            List<CollectionView> collections, BigDecimal dueOnTrip, long flaggedCollections) {
+    @DeclaredNullability
+    public record OrderView(UUID orderId, @Nullable String orderNumber, @Nullable String customerName,
+            @Nullable String destinationName, @Nullable UUID stopId, @Nullable Integer stopSequence,
+            @Nullable DeliveryResult deliveryResult, String currency, @Nullable BigDecimal expected,
+            List<CashPaymentMethod> acceptedMethods, BigDecimal paid, BigDecimal credit,
+            @Nullable BigDecimal difference, List<CollectionView> collections, @Nullable BigDecimal dueOnTrip,
+            long flaggedCollections) {
     }
 
     /**
@@ -85,20 +119,25 @@ public final class CodViews {
      *     FAILED one the company allows collecting on): review it (V98, E15)
      * @param collectionTaskId set for a collection task's payment (V98)
      */
-    public record CollectionView(UUID id, String kind, CashPaymentMethod method, String currency, BigDecimal amount,
-            String reference, String notes, String reason, OffsetDateTime collectedAt, String source,
-            boolean hasVoucher, boolean flagged, UUID collectionTaskId) {
+    @DeclaredNullability
+    public record CollectionView(UUID id, CollectionKind kind, CashPaymentMethod method, String currency,
+            BigDecimal amount, @Nullable String reference, @Nullable String notes, @Nullable String reason,
+            OffsetDateTime collectedAt, CollectionSource source, boolean hasVoucher, boolean flagged,
+            @Nullable UUID collectionTaskId) {
     }
 
     /**
      * A collection task on the trip, or collected on it (V98, ADR-046).
      *
      * @param assignedHere the task is (still) assigned to this trip
-     * @param status OPEN, PARTIAL, COLLECTED or CANCELLED
+     * @param status derived, see {@link CollectionTaskViews#statusOf}
      */
-    public record TaskLineView(UUID taskId, String customerName, String documentType, String documentNumber,
-            String destinationName, UUID stopId, Integer stopSequence, String currency, BigDecimal amount,
-            BigDecimal collectedHere, BigDecimal collectedElsewhere, BigDecimal remaining, String status,
+    @DeclaredNullability
+    public record TaskLineView(UUID taskId, String customerName,
+            CollectionTaskViews.DocumentType documentType, String documentNumber,
+            @Nullable String destinationName, @Nullable UUID stopId, @Nullable Integer stopSequence, String currency,
+            BigDecimal amount, BigDecimal collectedHere, BigDecimal collectedElsewhere, BigDecimal remaining,
+            CollectionTaskViews.TaskStatus status,
             boolean assignedHere, List<CollectionView> collections) {
     }
 
@@ -110,17 +149,19 @@ public final class CodViews {
      * @param counted the expected figure of every live count
      * @param uncounted {@code expectedNow - counted}, never below zero: what a supplementary hand-over covers
      */
-    public record HandInView(String currency, BigDecimal expectedNow, HandoverView live, List<HandoverView> history,
-            BigDecimal counted, BigDecimal uncounted, List<HandoverView> confirmed) {
+    @DeclaredNullability
+    public record HandInView(String currency, BigDecimal expectedNow, @Nullable HandoverView live,
+            List<HandoverView> history, BigDecimal counted, BigDecimal uncounted, List<HandoverView> confirmed) {
     }
 
     /**
      * A hand-over. {@code recordedByMe} lets the screen say "somebody else must confirm" before the server
      * refuses it; the server refuses it anyway.
      */
+    @DeclaredNullability
     public record HandoverView(UUID id, String currency, BigDecimal expectedAmount, BigDecimal handedAmount,
-            BigDecimal difference, String status, String notes, OffsetDateTime recordedAt, boolean recordedByMe,
-            OffsetDateTime confirmedAt, OffsetDateTime rejectedAt, String rejectionReason, long version,
-            int supplementNumber) {
+            BigDecimal difference, HandoverStatus status, @Nullable String notes, OffsetDateTime recordedAt,
+            boolean recordedByMe, @Nullable OffsetDateTime confirmedAt, @Nullable OffsetDateTime rejectedAt,
+            @Nullable String rejectionReason, long version, int supplementNumber) {
     }
 }

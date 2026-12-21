@@ -1,5 +1,6 @@
 package com.ebim.tms.tracking.application.port;
 
+import com.ebim.tms.tracking.domain.GpsPollStatus;
 import com.ebim.tms.tracking.domain.GpsProvider;
 import java.time.Duration;
 import java.time.OffsetDateTime;
@@ -28,6 +29,7 @@ public interface GpsPollClaimsPort {
      * schedule (a rate-limited account waits longer); null keeps it. {@code cursor} null keeps it.
      */
     @SuppressWarnings("java:S107")
-    void complete(Claim claim, OffsetDateTime at, String status, String error, Integer positions, Verdict verdict,
-            int failuresToOpen, OffsetDateTime circuitUntil, OffsetDateTime nextPollAt, OffsetDateTime cursor);
+    void complete(Claim claim, OffsetDateTime at, GpsPollStatus status, String error, Integer positions,
+            Verdict verdict, int failuresToOpen, OffsetDateTime circuitUntil, OffsetDateTime nextPollAt,
+            OffsetDateTime cursor);
 }

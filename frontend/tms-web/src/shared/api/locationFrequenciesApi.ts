@@ -1,39 +1,20 @@
 import { apiRequest } from './httpClient'
+import type { Schemas } from './schemas'
 
-/** Mirrors the backend's `LocationFrequencyView` record. */
-export interface LocationFrequencyView {
-  id: string
-  frequencyId: string
-  frequencyCode: string | null
-  frequencyName: string | null
-  effectiveFrom: string | null
-  effectiveTo: string | null
-  active: boolean
-  createdAt: string
-}
+/** The backend's `LocationFrequencyView` record, generated from its contract. */
+export type LocationFrequencyView = Schemas['LocationFrequencyView']
 
-/** Mirrors the backend's `LocationFrequencyRequest` record. */
-export interface LocationFrequencyRequest {
-  frequencyId: string
-  effectiveFrom?: string | null
-  effectiveTo?: string | null
-}
+/** The backend's `LocationFrequencyRequest` record, generated from its contract. */
+export type LocationFrequencyRequest = Schemas['LocationFrequencyRequest']
 
-/** Mirrors the backend's `LocationFrequencyDateRangeRequest` record - `frequencyId` cannot be changed once created. */
-export interface LocationFrequencyDateRangeRequest {
-  effectiveFrom?: string | null
-  effectiveTo?: string | null
-}
+/**
+ * The backend's `LocationFrequencyDateRangeRequest` record, generated from its contract - `frequencyId` cannot be
+ * changed once created.
+ */
+export type LocationFrequencyDateRangeRequest = Schemas['LocationFrequencyDateRangeRequest']
 
-/** Mirrors the backend's `EligibilityView` record. */
-export interface EligibilityView {
-  date: string
-  eligible: boolean
-  reason: string
-  frequencyId: string | null
-  cutoffTime: string | null
-  leadTimeDays: number | null
-}
+/** The backend's `EligibilityView` record, generated from its contract. */
+export type EligibilityView = Schemas['EligibilityView']
 
 export function fetchLocationFrequencies(companyId: string, locationId: string): Promise<LocationFrequencyView[]> {
   return apiRequest<LocationFrequencyView[]>(`/masterdata/locations/${locationId}/frequencies`, { companyId })

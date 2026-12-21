@@ -6,6 +6,7 @@ import com.ebim.tms.shared.audit.AuditAction;
 import com.ebim.tms.shared.audit.AuditActorProvider;
 import com.ebim.tms.shared.audit.AuditAggregateType;
 import com.ebim.tms.shared.audit.AuditRecorder;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.settings.RedeliveryMode;
 import java.util.Map;
@@ -17,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class OrderRedeliverySettingsService {
 
     /** What the settings screen reads and writes. */
+    @DeclaredNullability
     public record OrderRedeliverySettingsView(RedeliveryMode redeliveryMode) {
     }
 

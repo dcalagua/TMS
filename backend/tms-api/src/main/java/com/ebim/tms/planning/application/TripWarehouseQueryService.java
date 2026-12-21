@@ -53,13 +53,15 @@ public class TripWarehouseQueryService {
                         .collect(Collectors.groupingBy(ExternalDispatchOrder::externalDispatchId));
 
         return new TripWarehouseView(trip.id(), trip.shipmentNumber(),
-                companySettings.settingsOf(scope.companyId()).dispatchConfirmationMode().name(),
-                trip.dispatchSource() == null ? null : trip.dispatchSource().name(), trip.actualDepartureAt(),
-                derivedVerification(documents).name(),
-                documents.stream().map(document -> toView(document, ordersByDocument.getOrDefault(document.id(), List.of())))
+                companySettings.settingsOf(scope.companyId()).dispatchConfirmationMode(),
+                trip.dispatchSource(), trip.actualDepartureAt(),
+                derivedVerification(documents),
+                documents.stream().map(document -> toView(document, ordersByDocument.getOrDefault(document.id(),
+                List.of())))
                         .toList(),
                 milestones.findByCompanyIdAndTripIdOrderByOccurredAtAsc(scope.companyId(), trip.id()).stream()
-                        .map(milestone -> new TripWarehouseView.Milestone(milestone.milestoneType(), milestone.eventId(),
+                        .map(milestone -> new TripWarehouseView.Milestone(
+                                TripWarehouseView.MilestoneType.valueOf(milestone.milestoneType()), milestone.eventId(),
                                 milestone.loadReference(), milestone.warehouseCode(), milestone.occurredAt(),
                                 milestone.receivedAt()))
                         .toList());
@@ -90,8 +92,8 @@ public class TripWarehouseQueryService {
 
     private TripWarehouseView.Document toView(ExternalDispatch document, List<ExternalDispatchOrder> orders) {
         return new TripWarehouseView.Document(document.id(), document.sourceSystem(), document.dispatchReference(),
-                document.revision(), document.isCurrent(), document.outcome().name(),
-                document.verificationStatus().name(), document.loadReference(), document.warehouseCode(),
+                document.revision(), document.isCurrent(), document.outcome(),
+                document.verificationStatus(), document.loadReference(), document.warehouseCode(),
                 document.actualDispatchAt(), document.carrierCode(), document.carrierName(),
                 document.vehicleLicensePlate(), document.vehicleTrailerPlate(), document.driverName(), document.driverDocumentNumber(),
                 document.sealNumber(), document.transportDocumentNumber(), document.totalHandlingUnits(),
@@ -99,7 +101,7 @@ public class TripWarehouseQueryService {
                 externalDispatchService.fromJson(document.discrepancies()),
                 orders.stream().map(order -> new TripWarehouseView.Order(order.orderId(), order.externalSource(),
                         order.externalReference(), order.warehouseOrderNumber(), order.status(), order.handlingUnits(),
-                        order.weightKg(), order.volumeM3(), order.matchResult().name(), order.stacks(),
+                        order.weightKg(), order.volumeM3(), order.matchResult(), order.stacks(),
                         order.effectiveVolumeM3(), order.loadingMeters(), order.geometryReason())).toList());
     }
 }

@@ -54,6 +54,7 @@ const ON_ROAD: PortalRoute = {
 
 const PREVIEW: StopSequencePreview = {
   tripId: TRIP, tripVersion: 7, mode: "FREE", requiresApproval: false, changed: true, provenance: "ESTIMATE",
+  start: { source: "LAST_STOP", label: "Cliente Lejos", latitude: -12.2, longitude: -77, at: "2026-12-02T15:00:00Z" },
   before: { stopIds: ["s-2", "s-3"], distanceKm: 26.6, drivingMinutes: 50, totalMinutes: 80, windowViolations: 0,
     unscheduledStops: 0, stops: [] },
   after: { stopIds: ["s-3", "s-2"], distanceKm: 29.3, drivingMinutes: 55, totalMinutes: 85, windowViolations: 1,

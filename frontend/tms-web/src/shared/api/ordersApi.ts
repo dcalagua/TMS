@@ -1,19 +1,10 @@
 import { apiDownload, apiRequest, apiUpload, type DownloadedFile } from './httpClient'
-import type { StackMode } from './materialProfilesApi'
 import type { PageResponse } from './pageResponse'
-import type { RouteResolutionStatus } from './schedulingApi'
+import type { Query, Schemas } from './schemas'
 
-/** Mirrors the backend's `OrderStatus` enum (`orders/domain/OrderStatus.java`). See
- * `docs/domain/ORDER_LIFECYCLE_V2.md` for the full lifecycle, planning and execution. */
-export type OrderStatus =
-  | 'NOT_READY'
-  | 'READY_FOR_PLANNING'
-  | 'PLANNED'
-  | 'IN_EXECUTION'
-  | 'DELIVERED'
-  | 'PARTIALLY_DELIVERED'
-  | 'DELIVERY_FAILED'
-  | 'CANCELLED'
+/** The backend's `OrderStatus` enum, generated from its contract. See `docs/domain/ORDER_LIFECYCLE_V2.md`
+ * for the full lifecycle, planning and execution. */
+export type OrderStatus = Schemas['OrderView']['status']
 
 /** In lifecycle order, which is the order a filter should offer them in. */
 export const ORDER_STATUSES: OrderStatus[] = [
@@ -39,110 +30,40 @@ export const REOPENABLE_ORDER_STATUSES: OrderStatus[] = ['PARTIALLY_DELIVERED', 
  * `OrderStatus`'s closed-out states are the lifecycle consequence of. Derived by the backend from
  * the delivery rows (migration V28) rather than stored - see `OrderFulfillmentStatus` there.
  */
-export type OrderFulfillmentStatus =
-  | 'PENDING'
-  | 'DELIVERED'
-  | 'PARTIALLY_DELIVERED'
-  | 'REJECTED'
-  | 'FAILED'
-  | 'NOT_ATTEMPTED'
+export type OrderFulfillmentStatus = Schemas['OrderView']['fulfillmentStatus']
 
 /** In the order a filter should offer them: nothing yet, then best to worst outcome. */
 export const ORDER_FULFILLMENT_STATUSES: OrderFulfillmentStatus[] = [
   'PENDING', 'DELIVERED', 'PARTIALLY_DELIVERED', 'REJECTED', 'FAILED', 'NOT_ATTEMPTED',
 ]
 
-/** Mirrors the backend's `TotalsSource` enum (`orders/domain/TotalsSource.java`).
+/** The backend's `TotalsSource` enum.
  *
  * `CALCULATED` means the effective totals were summed from the lines; `DECLARED` means the order
  * has no lines and the figures are the ones its sender asserted. See
  * `docs/domain/ORDER_TOTALS_V1.md` - and note that the browser never sends the effective totals
  * under either strategy, only `declared*`. */
-export type TotalsSource = 'CALCULATED' | 'DECLARED'
+export type TotalsSource = Schemas['OrderView']['totalsSource']
 
-/** Mirrors the backend's `OrderPriority` enum (`orders/domain/OrderPriority.java`). */
-export type OrderPriority = 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT'
+/** The backend's `OrderPriority` enum. */
+export type OrderPriority = Schemas['OrderView']['priority']
 
 export const ORDER_PRIORITIES: OrderPriority[] = ['LOW', 'NORMAL', 'HIGH', 'URGENT']
 
-/** Mirrors the backend's `OrderView` record - the list-row shape (a line count, not the lines). */
-export interface OrderView {
-  id: string
-  orderNumber: string
-  externalSource: string | null
-  externalReference: string | null
-  originId: string
-  originCode: string | null
-  originName: string | null
-  destinationId: string
-  destinationCode: string | null
-  destinationName: string | null
-  customerName: string | null
-  customerReference: string | null
-  serviceDate: string
-  priority: OrderPriority
-  requestedWindowStart: string | null
-  requestedWindowEnd: string | null
-  status: OrderStatus
-  fulfillmentStatus: OrderFulfillmentStatus
-  cancelReason: string | null
-  totalWeightKg: number
-  totalVolumeM3: number
-  totalPallets: number
-  declaredWeightKg: number | null
-  declaredVolumeM3: number | null
-  declaredPallets: number | null
-  totalsSource: TotalsSource
-  lineCount: number
-  version: number
-  createdAt: string
-  updatedAt: string
-  /**
-   * SPLIT_ORDER_EXECUTION.md L2: lo comprometido en viajes y lo que falta planificar. Opcionales
-   * para tolerar un backend anterior.
-   */
-  allocatedWeightKg?: number | null
-  allocatedVolumeM3?: number | null
-  allocatedPallets?: number | null
-  pendingWeightKg?: number | null
-  pendingVolumeM3?: number | null
-  pendingPallets?: number | null
-  /**
-   * Geometría de carga (V62, ADR-022 §4) para la columna «Ocupa» de la lista: la misma cifra que
-   * el detalle, leída de la cabecera del pedido. Opcional para tolerar un backend anterior.
-   */
-  geometry?: OrderGeometrySummary | null
-  /**
-   * Columnas «Ruta» y «Zona»: la ruta maestra que resulta del origen y el destino del pedido
-   * (ADR-014 §6), la misma que enseña Programación y Liberación, no la del viaje en que se planificó.
-   * La ruta solo viene con `RESOLVED`; con `AMBIGUOUS` (varias rutas paran en ese destino) no se
-   * elige ninguna. La zona es la de la ruta resuelta. Opcionales para tolerar un backend anterior.
-   */
-  routeResolution?: RouteResolutionStatus | null
-  routeId?: string | null
-  routeCode?: string | null
-  routeName?: string | null
-  zoneCode?: string | null
-  zoneName?: string | null
-  /** V94 (ADR-042): the order document type; null when the order named none. */
-  orderTypeId?: string | null
-  /**
-   * Reprogramaciones y reediciones del pedido (`OrderAttempts`). El backend lo manda siempre; es
-   * opcional aquí para tolerar un backend anterior y fixtures viejos - léase con `?.`.
-   */
-  attempts?: OrderAttempts | null
-}
+/**
+ * The backend's `OrderView` record, generated from its contract - the list-row shape (a line count, not the lines).
+ *
+ * - `allocated*` / `pending*` (SPLIT_ORDER_EXECUTION.md L2): lo comprometido en viajes y lo que falta planificar.
+ * - `geometry`: la geometría de carga (V62, ADR-022 §4) para la columna «Ocupa», la misma cifra que el detalle.
+ * - `routeResolution`, `route*`, `zone*`: la ruta maestra que resulta del origen y el destino del pedido
+ *   (ADR-014 §6), la misma que enseña Programación y Liberación, no la del viaje en que se planificó. La ruta solo
+ *   viene con `RESOLVED`; con `AMBIGUOUS` (varias rutas paran en ese destino) no se elige ninguna.
+ * - `orderTypeId` (V94, ADR-042): null when the order named no document type.
+ */
+export type OrderView = Schemas['OrderView']
 
-/** Mirrors the backend's `RescheduleReasonCode`. `OTHER` exige una nota. */
-export type RescheduleReasonCode =
-  | 'CUSTOMER_REQUEST'
-  | 'CUSTOMER_ABSENT'
-  | 'NO_STOCK'
-  | 'ADDRESS_ISSUE'
-  | 'NO_CAPACITY'
-  | 'CREDIT_HOLD'
-  | 'WEATHER_OR_ROAD'
-  | 'OTHER'
+/** The backend's `RescheduleReason` enum. `OTHER` exige una nota. */
+export type RescheduleReasonCode = RescheduleSummary['reasonCode']
 
 export const RESCHEDULE_REASON_CODES: RescheduleReasonCode[] = [
   'CUSTOMER_REQUEST', 'CUSTOMER_ABSENT', 'NO_STOCK', 'ADDRESS_ISSUE', 'NO_CAPACITY', 'CREDIT_HOLD',
@@ -150,166 +71,67 @@ export const RESCHEDULE_REASON_CODES: RescheduleReasonCode[] = [
 ]
 
 /** Otro pedido de la cadena de reediciones. */
-export interface OrderLink {
-  id: string
-  orderNumber: string
-  status: OrderStatus
-}
+export type OrderLink = Schemas['OrderAttemptsOrderLink']
 
 /** La última reprogramación del pedido. */
-export interface RescheduleSummary {
-  fromServiceDate: string
-  toServiceDate: string
-  reasonCode: RescheduleReasonCode
-  createdAt: string
-}
+export type RescheduleSummary = Schemas['OrderAttemptsRescheduleSummary']
 
 /**
- * Mirrors `OrderAttempts`: cuántas veces se movió la fecha del pedido y su lugar en la cadena de
+ * The backend's `OrderAttempts`: cuántas veces se movió la fecha del pedido y su lugar en la cadena de
  * reediciones. «Reprogramado» no es un estado del pedido: es este contador, derivado.
+ *
+ * `redeliveryOf`: este pedido ES la reedición de ese otro, y `redeliveryAttempt` es la n de `-R<n>`.
+ * `redeliveredBy`: la reedición no anulada que se creó a partir de este pedido.
  */
-export interface OrderAttempts {
-  /** 0 si nunca se reprogramó. */
-  rescheduleCount: number
-  lastReschedule: RescheduleSummary | null
-  /** Este pedido ES la reedición de ese otro. */
-  redeliveryOf: OrderLink | null
-  rootOrderId: string | null
-  /** La n de `-R<n>`. */
-  redeliveryAttempt: number | null
-  /** La reedición no anulada que se creó a partir de este pedido. */
-  redeliveredBy: OrderLink | null
-}
+export type OrderAttempts = Schemas['OrderAttempts']
 
-/** Mirrors `GeometryStatus` (`shared/geometry/GeometryStatus.java`). Null: la línea no trae bloque físico. */
-export type GeometryStatus = 'MEASURED' | 'UNMEASURED' | 'DOES_NOT_FIT'
+/** The backend's `GeometryStatus` enum. Null en una línea: no trae bloque físico. */
+export type GeometryStatus = NonNullable<OrderLineView['geometryStatus']>
 
-/** Mirrors the backend's `OrderView.OrderGeometrySummary` record (lista de pedidos). */
-export interface OrderGeometrySummary {
-  /** Lo que cuenta la capacidad: efectivo donde una línea se midió, declarado en el resto. */
-  planningVolumeM3: number | null
-  floorAreaM2: number | null
-  maxStackHeightM: number | null
-  maxUnitHeightM: number | null
-  /** Suma de las pilas de las líneas medidas; null si ninguna se midió. */
-  stacks: number | null
-  unmeasuredLines: number
-  referenceHeightM: number | null
-}
+/**
+ * The backend's `OrderView.OrderGeometrySummary` record (lista de pedidos). `planningVolumeM3` es lo que cuenta la
+ * capacidad: efectivo donde una línea se midió, declarado en el resto. `stacks` suma las pilas de las líneas
+ * medidas; null si ninguna se midió.
+ */
+export type OrderGeometrySummary = Schemas['OrderViewOrderGeometrySummary']
 
-/** Mirrors the backend's `OrderDetailView.OrderGeometryView` record. */
-export interface OrderGeometryView {
-  planningVolumeM3: number | null
-  floorAreaM2: number | null
-  maxStackHeightM: number | null
-  maxUnitHeightM: number | null
-  stacks: number
-  unmeasuredLines: number
-  referenceHeightM: number | null
-  allocatedFloorAreaM2: number | null
-  pendingFloorAreaM2: number | null
-}
+/** The backend's `OrderDetailView.OrderGeometryView` record. */
+export type OrderGeometryView = Schemas['OrderDetailViewOrderGeometryView']
 
-/** Mirrors the backend's `OrderDetailView.OrderLineView` record. */
-export interface OrderLineView {
-  id: string
-  lineNumber: number
-  materialCode: string
-  materialDescription: string
-  quantity: number
-  uom: string
-  unitWeightKg: number | null
-  unitVolumeM3: number | null
-  lineWeightKg: number | null
-  lineVolumeM3: number | null
-  palletQuantity: number | null
-  // Bloque físico (V59) y geometría calculada (V62). Opcionales: un backend anterior no los manda.
-  lengthM?: number | null
-  widthM?: number | null
-  heightM?: number | null
-  stackMode?: StackMode | null
-  stackMaxQuantity?: number | null
-  nestIncrementM?: number | null
-  maxTopLoadKg?: number | null
-  orientationLocked?: boolean | null
-  /** `PROFILE` (copiado del perfil de material) u `ORDER_LINE` (lo mandó el ERP en la línea). */
-  physicalSource?: 'PROFILE' | 'ORDER_LINE' | null
-  materialProfileVersion?: number | null
-  geometryStatus?: GeometryStatus | null
-  /** El motivo, como código del backend (`MISSING_LENGTH`, `ITEM_TALLER_THAN_VEHICLE`...). */
-  geometryReason?: string | null
-  stacks?: number | null
-  stackHeightM?: number | null
-  effectiveVolumeM3?: number | null
-  floorAreaM2?: number | null
-}
+/**
+ * The backend's `OrderDetailView.OrderLineView` record: la línea, su bloque físico (V59) y la geometría calculada
+ * (V62). `physicalSource`: `PROFILE` (copiado del perfil de material) u `ORDER_LINE` (lo mandó el ERP en la línea).
+ * `geometryReason`: el motivo, como código del backend (`MISSING_LENGTH`, `ITEM_TALLER_THAN_VEHICLE`...).
+ */
+export type OrderLineView = Schemas['OrderDetailViewOrderLineView']
 
-/** Mirrors the backend's `OrderDetailView` record - returned by get/create/update/mark-ready/cancel. */
-export interface OrderDetailView extends Omit<OrderView, 'lineCount' | 'geometry'> {
-  lines: OrderLineView[]
-  geometry?: OrderGeometryView | null
-}
+/** The backend's `OrderDetailView` record - returned by get/create/update/mark-ready/cancel. */
+export type OrderDetailView = Schemas['OrderDetailView']
 
-/** Mirrors the backend's `OrderRequest.OrderLineRequest` record. */
-export interface OrderLineRequest {
-  materialCode: string
-  materialDescription: string
-  quantity: number
-  uom: string
-  unitWeightKg?: number | null
-  unitVolumeM3?: number | null
-  palletQuantity?: number | null
-}
+/** The backend's `OrderRequest.OrderLineRequest` record, generated from its contract. */
+export type OrderLineRequest = Schemas['OrderRequestOrderLineRequest']
 
-/** Mirrors the backend's `OrderRequest` record - shared shape for create and update.
- * `version` is ignored by create and required by update (`OrderService.requireCurrentVersion`). */
-export interface OrderRequest {
-  /** V94 (ADR-042): the order type code; its prefix formats the order number. */
-  orderType?: string | null
-  externalSource?: string | null
-  externalReference?: string | null
-  originId: string
-  destinationId: string
-  customerName?: string | null
-  customerReference?: string | null
-  serviceDate: string
-  priority: OrderPriority
-  requestedWindowStart?: string | null
-  requestedWindowEnd?: string | null
-  /** What the operator asserts the order weighs/occupies, independent of the lines. Where the
-   * lines also state a measure the two must agree within 1% or the backend answers 400. */
-  declaredWeightKg?: number | null
-  declaredVolumeM3?: number | null
-  declaredPallets?: number | null
-  version?: number | null
-  lines: OrderLineRequest[]
-}
+/** The backend's `OrderRequest` record, generated from its contract - shared shape for create and update.
+ * `version` is ignored by create and required by update (`OrderService.requireCurrentVersion`).
+ *
+ * - `orderType`: V94 (ADR-042): the order type code; its prefix formats the order number.
+ * - `declaredWeightKg`: What the operator asserts the order weighs/occupies, independent of the lines. Where the
+ *   lines also state a measure the two must agree within 1% or the backend answers 400.
+ */
+export type OrderRequest = Schemas['OrderRequest']
 
-export interface OrderListParams {
-  companyId: string
-  page?: number
-  size?: number
-  sort?: string
-  orderNumber?: string
-  originId?: string
-  destinationId?: string
-  serviceDateFrom?: string
-  serviceDateTo?: string
-  status?: OrderStatus
-  priority?: OrderPriority
-  signal?: AbortSignal
-}
+export type OrderListParams = Query<'/orders'> & { companyId: string; signal?: AbortSignal }
 
 export function fetchOrders(params: OrderListParams): Promise<PageResponse<OrderView>> {
   const { companyId, signal, ...query } = params
   return apiRequest<PageResponse<OrderView>>('/orders', { companyId, signal, query })
 }
 
-/** Pedidos por estado bajo los filtros de la lista, con el estado ignorado (E2, `GET /orders/status-counts`). */
-export interface OrderStatusCounts {
-  counts: Record<OrderStatus, number>
-  total: number
-}
+/**
+ * Pedidos por estado bajo los filtros de la lista, con el estado ignorado (E2, `GET /orders/status-counts`). El
+ * servidor manda los ocho estados; OpenAPI publica un mapa con claves libres, así que se cierran aquí con el enum.
+ */
+export type OrderStatusCounts = Omit<Schemas['OrderStatusCountsView'], 'counts'> & { counts: Record<OrderStatus, number> }
 
 /**
  * Los ocho contadores de las pestañas de estado en una sola petición y una sola lectura agrupada:
@@ -360,66 +182,27 @@ export function reopenOrderForPlanning(
 
 // --- bulk import -----------------------------------------------------------------------
 
-/** Mirrors the backend's `OrderImportFormat` enum. */
-export type OrderImportFormat = 'XLSX' | 'CSV'
+/** The backend's `OrderImportFormat` enum. */
+export type OrderImportFormat = Schemas['OrderImportReport']['format']
 
-/** Mirrors `OrderImportReport.Outcome` - what the import decided about one order. */
-export type OrderImportOutcome = 'CREATE' | 'SKIPPED_DUPLICATE' | 'REJECTED'
+/** The backend's `OrderImportReport.Outcome` - what the import decided about one order. */
+export type OrderImportOutcome = OrderImportPreview['outcome']
 
-/** Mirrors `OrderImportReport.OrderPreview`. */
-export interface OrderImportPreview {
-  externalReference: string
-  outcome: OrderImportOutcome
-  firstRowNumber: number
-  originCode: string | null
-  originName: string | null
-  destinationCode: string | null
-  destinationName: string | null
-  customerName: string | null
-  serviceDate: string | null
-  priority: OrderPriority
-  lineCount: number
-  totalWeightKg: number | null
-  totalVolumeM3: number | null
-  totalPallets: number | null
-  totalsSource: TotalsSource
-  /** Present only on an applied import. */
-  orderNumber: string | null
-}
+/** The backend's `OrderImportReport.OrderPreview`. `orderNumber` is present only on an applied import. */
+export type OrderImportPreview = Schemas['OrderImportReportOrderPreview']
 
-/** Mirrors `OrderImportReport.Issue` - one reason a row cannot be accepted. */
-export interface OrderImportIssue {
-  rowNumber: number
-  column: string | null
-  externalReference: string | null
-  message: string
-}
+/** The backend's `OrderImportReport.Issue` - one reason a row cannot be accepted. */
+export type OrderImportIssue = Schemas['OrderImportReportIssue']
 
 /**
- * Mirrors the backend's `OrderImportReport`. One shape for the preview and for the applied
+ * The backend's `OrderImportReport`. One shape for the preview and for the applied
  * result, so the table an operator approves and the confirmation they get are the same
  * rendering - `applied` is the only thing that differs.
  *
  * A file with issues comes back as HTTP 200 with `applied: false` and nothing written, so a
  * caller must branch on `applied` rather than on the request having succeeded.
  */
-export interface OrderImportReport {
-  dryRun: boolean
-  applied: boolean
-  batchId: string | null
-  fileName: string | null
-  format: OrderImportFormat
-  externalSource: string
-  rowCount: number
-  orderCount: number
-  createdCount: number
-  skippedCount: number
-  rejectedCount: number
-  issueCount: number
-  issuesTruncated: boolean
-  orders: OrderImportPreview[]
-  issues: OrderImportIssue[]
-}
+export type OrderImportReport = Schemas['OrderImportReport']
 
 export function downloadOrderImportTemplate(
   companyId: string,

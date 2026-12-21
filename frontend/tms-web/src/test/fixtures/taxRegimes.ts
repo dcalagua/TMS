@@ -101,8 +101,13 @@ export const GENERIC_REGIME: TaxRegimeView = {
     { kind: "CREDIT_NOTE", code: null, label: "Nota de crédito" },
     { kind: "DEBIT_NOTE", code: null, label: "Nota de débito" },
   ],
-  documentNumber: { pattern: null, placeholder: null, hint: null },
-  taxId: { label: "Identificación fiscal", rule: "FREE_TEXT", length: null, pattern: null, hint: null },
+  documentNumber: {
+    pattern: null, placeholder: null, hint: "El número fiscal tal como figura en el documento (hasta 60 caracteres)",
+  },
+  taxId: {
+    label: "Identificación fiscal", rule: "FREE_TEXT", length: null, pattern: null,
+    hint: "Letras, dígitos y guiones, hasta 20 caracteres",
+  },
   electronicValidation: "EXTERNAL_DEPENDENCY",
   withholdings: [],
   stored: NOTHING_STORED,

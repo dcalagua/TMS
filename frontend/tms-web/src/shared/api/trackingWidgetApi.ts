@@ -1,6 +1,6 @@
 import { appEnv } from "../config/env";
 import { ApiError, apiRequest, type ProblemDetails } from "./httpClient";
-import type { PublicTrackingView } from "./trackingLinksApi";
+import type { Schemas } from "./schemas";
 
 /**
  * El widget de seguimiento para la web del cliente (V86, addendum 2 de ADR-029).
@@ -10,23 +10,13 @@ import type { PublicTrackingView } from "./trackingLinksApi";
  * pública (va en el HTML de la tienda); lo que protege un pedido son los cuatro dígitos del teléfono.
  */
 
-export interface TrackingWidgetView {
-  /** `false`: nunca se guardó, todavía no tiene clave. */
-  configured: boolean;
-  enabled: boolean;
-  widgetKey: string | null;
-  allowedOrigins: string[];
-  themeColor: string;
-  version: number | null;
-  updatedAt: string | null;
-}
+/**
+ * El `TrackingWidgetView` del backend, generado desde su contrato. `configured` false: nunca se guardó, todavía
+ * no tiene clave.
+ */
+export type TrackingWidgetView = Schemas["TrackingWidgetServiceTrackingWidgetView"];
 
-export interface TrackingWidgetRequest {
-  enabled: boolean;
-  allowedOrigins: string[];
-  themeColor: string;
-  version: number | null;
-}
+export type TrackingWidgetRequest = Schemas["TrackingWidgetServiceTrackingWidgetRequest"];
 
 export function fetchTrackingWidget(companyId: string, signal?: AbortSignal): Promise<TrackingWidgetView> {
   return apiRequest<TrackingWidgetView>("/tracking-widget", { companyId, signal });
@@ -61,19 +51,14 @@ export function normalizeOrigin(raw: string): string | null {
 
 // ── Lo público ─────────────────────────────────────────────────────────────────────────────────────
 
-export interface WidgetLookupRequest {
-  orderNumber: string;
-  /** Los cuatro últimos dígitos del teléfono de quien recibe. */
-  verification: string;
-  /** El origen de la página que contiene el widget, si está dentro de un iframe. */
-  embedOrigin?: string | null;
-}
+/**
+ * - `verification`: Los cuatro últimos dígitos del teléfono de quien recibe.
+ * - `embedOrigin`: El origen de la página que contiene el widget, si está dentro de un iframe.
+ */
+export type WidgetLookupRequest = Schemas["PublicWidgetLookupRequest"];
 
-export interface WidgetLookupResult {
-  trackingToken: string;
-  trackingPath: string;
-  tracking: PublicTrackingView;
-}
+/** El `PublicWidgetLookupView` del backend. */
+export type WidgetLookupResult = Schemas["PublicWidgetLookupView"];
 
 /**
  * Busca un pedido desde el widget. `fetch` directo, sin sesión, sin cookies y sin Referer, como la lectura

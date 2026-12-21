@@ -50,7 +50,7 @@ public class PortalInvoiceService {
                 .map(invoice -> {
                     PayableBalance balance = owed(scope, invoice);
                     return new PortalInvoiceViews.Summary(invoice.id(), invoice.invoiceNumber(),
-                            invoice.documentKind().name(), invoice.fiscalDocumentCode(), invoice.invoiceDate(),
+                            invoice.documentKind(), invoice.fiscalDocumentCode(), invoice.invoiceDate(),
                             invoice.currency(), invoice.totalAmount(),
                             PortalInvoiceViews.PortalInvoiceStatus.of(invoice.status()), invoice.dueDate(),
                             invoice.paidAmount(), balance == null ? null : balance.openBalance(),
@@ -75,7 +75,7 @@ public class PortalInvoiceService {
                         .orElse(null);
         String vatLabel = invoice.fiscalCountry() == null ? null
                 : com.ebim.tms.settlement.domain.tax.TaxRegimes.forCountry(invoice.fiscalCountry()).vatLabel();
-        return new PortalInvoiceViews.Detail(invoice.id(), invoice.invoiceNumber(), invoice.documentKind().name(),
+        return new PortalInvoiceViews.Detail(invoice.id(), invoice.invoiceNumber(), invoice.documentKind(),
                 invoice.fiscalDocumentCode(), vatLabel, invoice.invoiceDate(), invoice.currency(),
                 invoice.totalAmount(), PortalInvoiceViews.PortalInvoiceStatus.of(invoice.status()), invoice.dueDate(),
                 invoice.paidAmount(), balance == null ? null : balance.openBalance(),
@@ -84,7 +84,7 @@ public class PortalInvoiceService {
                 balance == null ? null : balance.payableAmount(), rejectionReason,
                 invoice.lines().stream()
                         .map(line -> new PortalInvoiceViews.Line(line.lineNumber(), line.description(),
-                                line.lineAmount(), line.chargeCode().name()))
+                                line.lineAmount(), line.chargeCode()))
                         .toList(),
                 paymentStore.findByCompanyIdAndCarrierInvoiceIdOrderByPaidOnAscCreatedAtAsc(scope.companyId(),
                                 invoice.id()).stream()

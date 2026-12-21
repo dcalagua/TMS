@@ -4,9 +4,11 @@ import com.ebim.tms.planning.application.KpiExportFile;
 import com.ebim.tms.planning.application.port.ExecutionReviewStorePort;
 import com.ebim.tms.planning.application.port.PlanningRunStorePort;
 import com.ebim.tms.planning.application.port.TripStorePort;
+import com.ebim.tms.planning.application.review.ExecutionReviewAnalyzer.GpsQuality;
 import com.ebim.tms.planning.application.review.ExecutionReviewAnalyzer.Place;
 import com.ebim.tms.planning.application.review.ExecutionReviewAnalyzer.StopFacts;
 import com.ebim.tms.planning.application.review.ExecutionReviewAnalyzer.TripFacts;
+import com.ebim.tms.planning.domain.ExecutionFindingType;
 import com.ebim.tms.planning.domain.PlanningRun;
 import com.ebim.tms.planning.domain.Trip;
 import com.ebim.tms.planning.domain.TripStop;
@@ -35,16 +37,18 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.TreeMap;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
@@ -69,10 +73,6 @@ public class ExecutionReviewService {
     static final int EXPORT_LIMIT = 20_000;
     private static final TypeReference<Map<String, Object>> DETAIL = new TypeReference<>() {
     };
-    private static final List<String> TYPES = List.of(ExecutionReviewAnalyzer.LONG_STOP,
-            ExecutionReviewAnalyzer.SLOW_MOVEMENT, ExecutionReviewAnalyzer.CUSTOMER_WAIT,
-            ExecutionReviewAnalyzer.DEPOT_DELAY, ExecutionReviewAnalyzer.OUT_OF_SEQUENCE,
-            ExecutionReviewAnalyzer.ARRIVAL_NOT_MARKED, ExecutionReviewAnalyzer.LOCATION_MISMATCH);
 
     private final TripStorePort trips;
     private final PlanningRunStorePort planningRuns;
@@ -124,7 +124,7 @@ public class ExecutionReviewService {
             return storedView(scope, trip, stored.get());
         }
         Computed computed = compute(scope, trip);
-        return new ExecutionReviewViews.TripReview(trip.id(), trip.shipmentNumber(), trip.status().name(), true,
+        return new ExecutionReviewViews.TripReview(trip.id(), trip.shipmentNumber(), trip.status(), true,
                 OffsetDateTime.now(clock), gps(computed.result().coverage()), computed.plannedKm(), computed.drivenKm(),
                 computed.result().findings().stream().map(finding -> view(null, finding)).toList());
     }
@@ -206,9 +206,10 @@ public class ExecutionReviewService {
         Map<UUID, String> names = placeNames(scope, findings.stream()
                 .map(ExecutionReviewStorePort.FindingRow::locationId).filter(Objects::nonNull)
                 .collect(Collectors.toSet()));
-        return new ExecutionReviewViews.TripReview(trip.id(), trip.shipmentNumber(), trip.status().name(), false,
-                row.analyzedAt(), new ExecutionReviewViews.Gps(row.gpsQuality(), row.positionCount(), row.coveragePct(),
-                        row.largestGapMinutes()), row.plannedKm(), row.drivenKm(),
+        return new ExecutionReviewViews.TripReview(trip.id(), trip.shipmentNumber(), trip.status(), false,
+                row.analyzedAt(), new ExecutionReviewViews.Gps(GpsQuality.valueOf(row.gpsQuality()),
+                        row.positionCount(), row.coveragePct(), row.largestGapMinutes()), row.plannedKm(),
+                        row.drivenKm(),
                 findings.stream().map(finding -> new ExecutionReviewViews.Finding(finding.id(), finding.type(),
                         finding.severity(), finding.tripStopId(), finding.stopSequence(), finding.locationId(),
                         names.get(finding.locationId()), finding.startedAt(), finding.endedAt(),
@@ -224,7 +225,7 @@ public class ExecutionReviewService {
     }
 
     private static ExecutionReviewViews.Gps gps(ExecutionReviewAnalyzer.Coverage coverage) {
-        return new ExecutionReviewViews.Gps(coverage.quality().name(), coverage.positionCount(), coverage.coveragePct(),
+        return new ExecutionReviewViews.Gps(coverage.quality(), coverage.positionCount(), coverage.coveragePct(),
                 coverage.largestGapMinutes());
     }
 
@@ -274,7 +275,7 @@ public class ExecutionReviewService {
         for (ExecutionReviewViews.FindingRow row : rows) {
             csv.append(cell(row.shipmentNumber())).append(';').append(cell(row.carrierName())).append(';')
                     .append(cell(row.driverName())).append(';').append(cell(label(row.type()))).append(';')
-                    .append(cell(row.severity())).append(';')
+                    .append(cell(row.severity().name())).append(';')
                     .append(row.stopSequence() == null ? "" : row.stopSequence()).append(';')
                     .append(cell(row.locationName())).append(';')
                     .append(time(row.startedAt(), zone)).append(';').append(time(row.endedAt(), zone)).append(';')
@@ -308,10 +309,10 @@ public class ExecutionReviewService {
         long trips = 0;
         long reviewed = 0;
         long withFindings = 0;
-        Map<String, Long> allCounts = emptyCounts();
+        Map<ExecutionFindingType, Long> allCounts = emptyCounts();
         BigDecimal allMinutes = BigDecimal.ZERO;
         for (ExecutionReviewStorePort.TripTotals totals : tripTotals.values()) {
-            Map<String, Long> counts = emptyCounts();
+            Map<ExecutionFindingType, Long> counts = emptyCounts();
             BigDecimal minutes = BigDecimal.ZERO;
             for (ExecutionReviewStorePort.TypeTotals type : typeTotals.getOrDefault(
                     totals.keyId() == null ? NONE : totals.keyId(), List.of())) {
@@ -393,12 +394,20 @@ public class ExecutionReviewService {
     private ExecutionReviewStorePort.Filter filter(CompanyScope scope, LocalDate dateFrom, LocalDate dateTo,
             String type, UUID carrierId, UUID driverId, UUID locationId) {
         Period period = period(scope, dateFrom, dateTo);
-        String normalized = type == null || type.isBlank() ? null : type.trim().toUpperCase(java.util.Locale.ROOT);
-        if (normalized != null && !TYPES.contains(normalized)) {
-            throw new InvalidRequestException("type must be one of " + TYPES + ".");
+        return new ExecutionReviewStorePort.Filter(scope.companyId(), period.from(), period.before(),
+                findingType(type), carrierId, driverId, locationId);
+    }
+
+    private static ExecutionFindingType findingType(String requested) {
+        if (requested == null || requested.isBlank()) {
+            return null;
         }
-        return new ExecutionReviewStorePort.Filter(scope.companyId(), period.from(), period.before(), normalized,
-                carrierId, driverId, locationId);
+        try {
+            return ExecutionFindingType.valueOf(requested.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException unknown) {
+            throw new InvalidRequestException("type must be one of "
+                    + Arrays.toString(ExecutionFindingType.values()) + ".");
+        }
     }
 
     private List<ExecutionReviewViews.FindingRow> rows(CompanyScope scope,
@@ -449,9 +458,11 @@ public class ExecutionReviewService {
         return names;
     }
 
-    private static Map<String, Long> emptyCounts() {
-        Map<String, Long> counts = new TreeMap<>();
-        TYPES.forEach(type -> counts.put(type, 0L));
+    private static Map<ExecutionFindingType, Long> emptyCounts() {
+        Map<ExecutionFindingType, Long> counts = new EnumMap<>(ExecutionFindingType.class);
+        for (ExecutionFindingType type : ExecutionFindingType.values()) {
+            counts.put(type, 0L);
+        }
         return counts;
     }
 
@@ -491,16 +502,15 @@ public class ExecutionReviewService {
         return coordinate == null ? null : BigDecimal.valueOf(coordinate).setScale(6, RoundingMode.HALF_UP);
     }
 
-    static String label(String type) {
+    static String label(ExecutionFindingType type) {
         return switch (type) {
-            case ExecutionReviewAnalyzer.LONG_STOP -> "Detención prolongada";
-            case ExecutionReviewAnalyzer.SLOW_MOVEMENT -> "Tránsito lento (congestión probable)";
-            case ExecutionReviewAnalyzer.CUSTOMER_WAIT -> "Espera en el cliente";
-            case ExecutionReviewAnalyzer.DEPOT_DELAY -> "Salida tardía del almacén";
-            case ExecutionReviewAnalyzer.OUT_OF_SEQUENCE -> "Parada fuera de orden";
-            case ExecutionReviewAnalyzer.ARRIVAL_NOT_MARKED -> "Llegada no marcada";
-            case ExecutionReviewAnalyzer.LOCATION_MISMATCH -> "Ubicación del cliente a verificar";
-            default -> type;
+            case LONG_STOP -> "Detención prolongada";
+            case SLOW_MOVEMENT -> "Tránsito lento (congestión probable)";
+            case CUSTOMER_WAIT -> "Espera en el cliente";
+            case DEPOT_DELAY -> "Salida tardía del almacén";
+            case OUT_OF_SEQUENCE -> "Parada fuera de orden";
+            case ARRIVAL_NOT_MARKED -> "Llegada no marcada";
+            case LOCATION_MISMATCH -> "Ubicación del cliente a verificar";
         };
     }
 

@@ -119,20 +119,20 @@ class SmartImportServiceTest {
         assertThat(analysis.rowCount()).isEqualTo(4);
         Map<Integer, PreviewRow> rows = byRow(analysis);
         PreviewRow first = rows.get(2);
-        assertThat(first.status()).isEqualTo(PreviewRow.VALID);
+        assertThat(first.status()).isEqualTo(RowStatus.VALID);
         assertThat(first.values()).containsEntry("code", "VN-001").containsEntry("district", "Comas")
                 .containsEntry("windowStart", "08:00").containsEntry("windowEnd", "12:00")
                 .containsEntry("type", "CUSTOMER").containsEntry("roles", "DESTINATION")
                 .containsEntry("latitude", "-11.9367");
-        assertThat(first.geocode().plan()).isEqualTo("HAS_COORDINATES");
-        assertThat(rows.get(3).geocode().plan()).isEqualTo("WILL_GEOCODE");
+        assertThat(first.geocode().plan()).isEqualTo(PreviewRow.Geocode.Plan.HAS_COORDINATES);
+        assertThat(rows.get(3).geocode().plan()).isEqualTo(PreviewRow.Geocode.Plan.WILL_GEOCODE);
         assertThat(rows.get(3).geocode().query()).contains("Jr. Los Andes 245", "Independencia");
         PreviewRow broken = rows.get(4);
-        assertThat(broken.status()).isEqualTo(PreviewRow.ERROR);
+        assertThat(broken.status()).isEqualTo(RowStatus.ERROR);
         assertThat(broken.issues()).extracting(RowIssue::code)
                 .contains("INVALID_RANGE", "INVALID_NUMBER", "INVALID_EMAIL");
-        assertThat(rows.get(5).status()).isEqualTo(PreviewRow.ERROR);
-        assertThat(rows.get(5).duplicate().kind()).isEqualTo("IN_FILE");
+        assertThat(rows.get(5).status()).isEqualTo(RowStatus.ERROR);
+        assertThat(rows.get(5).duplicate().kind()).isEqualTo(PreviewRow.Duplicate.Kind.IN_FILE);
         assertThat(analysis.summary().valid() + analysis.summary().warnings()).isEqualTo(2);
         assertThat(analysis.geocoding().toGeocode()).isEqualTo(3);
         verify(assistant, never()).complete(any(), any());
@@ -232,10 +232,10 @@ class SmartImportServiceTest {
 
         Map<Integer, PreviewRow> rows = byRow(analyze(false));
 
-        assertThat(rows.get(2).status()).isEqualTo(PreviewRow.DUPLICATE);
+        assertThat(rows.get(2).status()).isEqualTo(RowStatus.DUPLICATE);
         assertThat(rows.get(2).duplicate().existingCode()).isEqualTo("VN-001");
-        assertThat(rows.get(3).status()).isEqualTo(PreviewRow.WARNING);
-        assertThat(rows.get(3).duplicate().kind()).isEqualTo("NAME_ADDRESS");
+        assertThat(rows.get(3).status()).isEqualTo(RowStatus.WARNING);
+        assertThat(rows.get(3).duplicate().kind()).isEqualTo(PreviewRow.Duplicate.Kind.NAME_ADDRESS);
         assertThat(rows.get(3).duplicate().existingCode()).isEqualTo("CLI-77");
     }
 

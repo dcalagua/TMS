@@ -547,7 +547,7 @@ function ShiftBriefingCard(props: {
             <ButtonBase
               key={finding.code}
               component={RouterLink}
-              to={finding.link ?? "/control-tower"}
+              to={finding.link}
               sx={(th) => ({
                 display: "inline-flex", alignItems: "center", gap: 1, px: 1.25, py: 0.75, borderRadius: 999,
                 bgcolor: th.palette.background.paper, border: "1px solid", borderColor: "divider",
@@ -740,7 +740,7 @@ function AttentionCard(props: {
             const first = finding.items[0];
             return (
               <Box component="li" key={finding.code}>
-                <Box component={RouterLink} to={finding.link ?? "/control-tower"} sx={rowSx}>
+                <Box component={RouterLink} to={finding.link} sx={rowSx}>
                   <IconBox size={30} tone={iconTone}><PriorityHighRounded /></IconBox>
                   <Box sx={{ flex: 1, minWidth: 0 }}>
                     <Typography noWrap sx={{ fontSize: T.bodyStrong, fontWeight: 700 }}>{findingTitle(finding.code)}</Typography>

@@ -3,8 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { Box, Card, CircularProgress, IconButton, Skeleton, TextField, Typography } from "@mui/material";
 import { ArrowBackRounded, PointOfSaleRounded, RefreshRounded } from "@mui/icons-material";
 import {
-  fetchPortalCashSummary, type PortalCashItem, type PortalCashMethods, type PortalCashTotal, type PortalCashTrip,
-  type PortalCashTripCurrency,
+  fetchPortalCashSummary, type PortalCashHandoverStatus, type PortalCashItem, type PortalCashMethods, type PortalCashTotal,
+  type PortalCashTrip, type PortalCashTripCurrency,
 } from "../../shared/api/portalApi";
 import { useCompany } from "../../shared/company/CompanyContext";
 import { EmptyState, ErrorState, StatusChip } from "../../shared/ui/components";
@@ -33,7 +33,7 @@ const METHODS: { key: keyof PortalCashMethods; code: string }[] = [
   { key: "credit", code: "CREDIT" },
 ];
 
-const HANDOVER_TONE: Record<string, "overdue" | "inProgress" | "done"> = {
+const HANDOVER_TONE: Record<PortalCashHandoverStatus, "overdue" | "inProgress" | "done"> = {
   NOT_COUNTED: "overdue",
   PENDING: "inProgress",
   CONFIRMED: "done",
@@ -183,7 +183,7 @@ function TripCard({ trip, showDriver }: { trip: PortalCashTrip; showDriver: bool
           {trip.stops.map((stop) => (
             <Box component="li" key={stop.stopId} sx={{ borderLeft: "3px solid", borderColor: "divider", pl: 1.25 }}>
               <Typography sx={{ fontWeight: 700, fontSize: 15 }}>
-                {[stop.sequence !== null ? t("Parada {{n}}", { n: stop.sequence }) : null, stop.destinationName].filter(Boolean).join(" · ")}
+                {[t("Parada {{n}}", { n: stop.sequence }), stop.destinationName].filter(Boolean).join(" · ")}
               </Typography>
               <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0, display: "grid", gap: 0.5 }}>
                 {stop.items.map((item) => <CashItem key={`${item.kind}-${item.id}`} item={item} />)}
@@ -198,23 +198,22 @@ function TripCard({ trip, showDriver }: { trip: PortalCashTrip; showDriver: bool
 
 function TripCurrency({ currency }: { currency: PortalCashTripCurrency }) {
   const money = (value: number) => formatMoney(value, currency.currency);
-  const handover = currency.handover;
-  const status = handover?.status ?? "NOT_COUNTED";
+  const { handover } = currency;
   return (
     <Box sx={{ bgcolor: "action.hover", borderRadius: `${R.md}px`, px: 1.5, py: 1 }}>
       <Row label={t("Cobrado ({{currency}})", { currency: currency.currency })} strong>{money(currency.paid)}</Row>
       <Row label={t("Por rendir")}>{money(currency.toHandIn)}</Row>
       {currency.toHandIn > 0 && (
         <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap", py: 0.5 }}>
-          <StatusChip label={enumLabel("portalCashHandoverStatus", status)} tone={HANDOVER_TONE[status] ?? "neutral"} />
-          {handover && status !== "NOT_COUNTED" && (
+          <StatusChip label={enumLabel("portalCashHandoverStatus", handover.status)} tone={HANDOVER_TONE[handover.status]} />
+          {handover.status !== "NOT_COUNTED" && (
             <Typography color="text.secondary" sx={{ fontSize: 14, fontVariantNumeric: "tabular-nums" }}>
               {t("Contado {{handed}} de {{expected}}", { handed: money(handover.handedAmount), expected: money(handover.expectedAmount) })}
             </Typography>
           )}
         </Box>
       )}
-      {handover && handover.outstanding > 0 && (
+      {handover.outstanding > 0 && (
         <Row label={t("Falta rendir")} tone="warning.main">{money(handover.outstanding)}</Row>
       )}
       {currency.stillToCollect > 0 && <Row label={t("Aún por cobrar")} tone="warning.main">{money(currency.stillToCollect)}</Row>}

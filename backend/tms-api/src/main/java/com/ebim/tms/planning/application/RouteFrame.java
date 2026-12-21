@@ -1,6 +1,7 @@
 package com.ebim.tms.planning.application;
 
 import com.ebim.tms.planning.application.SequenceOptimizationView.Plan;
+import com.ebim.tms.planning.application.SequenceOptimizationView.Provenance;
 import com.ebim.tms.planning.application.SequenceOptimizationView.Stop;
 import com.ebim.tms.planning.domain.EtaSource;
 import com.ebim.tms.planning.domain.StopSchedule;
@@ -108,11 +109,11 @@ final class RouteFrame {
     }
 
     /** {@code ROAD} when every leg used came from a router, {@code ESTIMATE} when any was geodesic. */
-    String provenance() {
+    Provenance provenance() {
         if (anyEstimated) {
-            return "ESTIMATE";
+            return Provenance.ESTIMATE;
         }
-        return anyMeasured ? "ROAD" : "NONE";
+        return anyMeasured ? Provenance.ROAD : Provenance.NONE;
     }
 
     /** The legs and the engine's schedule of {@code order}, before any of it is turned into a view. */

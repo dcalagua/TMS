@@ -4,12 +4,15 @@ import com.ebim.tms.settlement.domain.ClaimAction;
 import com.ebim.tms.settlement.domain.ClaimResolution;
 import com.ebim.tms.settlement.domain.ClaimStatus;
 import com.ebim.tms.settlement.domain.ClaimType;
+import com.ebim.tms.settlement.domain.InvoiceStatus;
 import com.ebim.tms.settlement.domain.RecoveryMethod;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /** What the freight claim endpoints answer (V71). Amounts are per currency: TMS converts nothing. */
 public final class FreightClaimViews {
@@ -18,25 +21,26 @@ public final class FreightClaimViews {
     }
 
     /** One row of the claims list. {@code ageDays} counts to today while active, to the close once filed. */
+    @DeclaredNullability
     public record ClaimSummary(
             UUID id,
             String claimNumber,
             ClaimType claimType,
             ClaimStatus status,
-            ClaimResolution resolution,
+            @Nullable ClaimResolution resolution,
             UUID carrierId,
-            String carrierName,
+            @Nullable String carrierName,
             UUID tripId,
-            String shipmentNumber,
-            UUID orderId,
-            String orderNumber,
+            @Nullable String shipmentNumber,
+            @Nullable UUID orderId,
+            @Nullable String orderNumber,
             LocalDate incidentDate,
             OffsetDateTime openedAt,
             long ageDays,
             BigDecimal claimedAmount,
-            BigDecimal acceptedAmount,
+            @Nullable BigDecimal acceptedAmount,
             String currency,
-            RecoveryMethod recoveryMethod) {
+            @Nullable RecoveryMethod recoveryMethod) {
     }
 
     /**
@@ -47,24 +51,25 @@ public final class FreightClaimViews {
      * @param penalties        the live penalty lines that recover it, on documents not rejected
      * @param allowedActions   what the state allows; the permission and the four eyes are re-checked
      */
+    @DeclaredNullability
     public record ClaimDetail(
             ClaimSummary summary,
             String description,
-            UUID orderDeliveryId,
-            UUID tripExceptionId,
+            @Nullable UUID orderDeliveryId,
+            @Nullable UUID tripExceptionId,
             UUID openedBy,
             boolean openedByMe,
-            UUID submittedBy,
-            OffsetDateTime submittedAt,
-            String decisionReason,
-            UUID decidedBy,
-            OffsetDateTime decidedAt,
-            UUID closedBy,
-            OffsetDateTime closedAt,
-            String closeNotes,
-            UUID settlementInvoiceId,
-            String settlementInvoiceNumber,
-            String cancellationReason,
+            @Nullable UUID submittedBy,
+            @Nullable OffsetDateTime submittedAt,
+            @Nullable String decisionReason,
+            @Nullable UUID decidedBy,
+            @Nullable OffsetDateTime decidedAt,
+            @Nullable UUID closedBy,
+            @Nullable OffsetDateTime closedAt,
+            @Nullable String closeNotes,
+            @Nullable UUID settlementInvoiceId,
+            @Nullable String settlementInvoiceNumber,
+            @Nullable String cancellationReason,
             List<ClaimLineView> lines,
             List<ClaimEvidenceView> evidence,
             List<PenaltyLineView> penalties,
@@ -73,30 +78,33 @@ public final class FreightClaimViews {
     }
 
     /** One part of a claim, with the order line's number and material when it names one. */
+    @DeclaredNullability
     public record ClaimLineView(
             UUID id,
             int lineNumber,
-            UUID orderLineId,
-            Integer orderLineNumber,
-            String materialCode,
+            @Nullable UUID orderLineId,
+            @Nullable Integer orderLineNumber,
+            @Nullable String materialCode,
             String description,
-            BigDecimal quantity,
-            String uom,
+            @Nullable BigDecimal quantity,
+            @Nullable String uom,
             BigDecimal amount) {
     }
 
+    @DeclaredNullability
     public record ClaimEvidenceView(
             UUID id,
             String contentType,
             long sizeBytes,
-            String originalFilename,
-            String description,
+            @Nullable String originalFilename,
+            @Nullable String description,
             UUID uploadedBy,
             OffsetDateTime createdAt) {
     }
 
     /** A penalty line on a carrier document that recovers this claim. {@code amount} is negative. */
-    public record PenaltyLineView(UUID invoiceId, String invoiceNumber, String invoiceStatus, UUID lineId,
+    @DeclaredNullability
+    public record PenaltyLineView(UUID invoiceId, String invoiceNumber, InvoiceStatus invoiceStatus, UUID lineId,
             BigDecimal amount) {
     }
 
@@ -110,33 +118,36 @@ public final class FreightClaimViews {
      * @param existingClaims  claims already open on the same trip, so the same broken chairs are not
      *                        claimed twice
      */
+    @DeclaredNullability
     public record ClaimDraft(
             UUID tripId,
             String shipmentNumber,
-            UUID carrierId,
-            String carrierName,
+            @Nullable UUID carrierId,
+            @Nullable String carrierName,
             boolean claimable,
-            String notClaimableReason,
-            UUID orderId,
-            String orderNumber,
-            UUID orderDeliveryId,
-            String deliveryResult,
-            String deliveryNotes,
-            BigDecimal refusedWeightKg,
-            BigDecimal refusedPallets,
-            UUID tripExceptionId,
-            String exceptionType,
-            String exceptionNotes,
-            ClaimType suggestedType,
+            @Nullable String notClaimableReason,
+            @Nullable UUID orderId,
+            @Nullable String orderNumber,
+            @Nullable UUID orderDeliveryId,
+            @Nullable String deliveryResult,
+            @Nullable String deliveryNotes,
+            @Nullable BigDecimal refusedWeightKg,
+            @Nullable BigDecimal refusedPallets,
+            @Nullable UUID tripExceptionId,
+            @Nullable String exceptionType,
+            @Nullable String exceptionNotes,
+            @Nullable ClaimType suggestedType,
             LocalDate incidentDate,
             List<DraftLine> refusedLines,
             List<ExistingClaim> existingClaims) {
     }
 
-    public record DraftLine(UUID orderLineId, Integer orderLineNumber, String materialCode, BigDecimal quantity,
-            String uom, String notes) {
+    @DeclaredNullability
+    public record DraftLine(UUID orderLineId, @Nullable Integer orderLineNumber, @Nullable String materialCode,
+            BigDecimal quantity, String uom, @Nullable String notes) {
     }
 
+    @DeclaredNullability
     public record ExistingClaim(UUID id, String claimNumber, ClaimStatus status, ClaimType claimType) {
     }
 
@@ -146,6 +157,7 @@ public final class FreightClaimViews {
      *
      * @param awaitingRecovery accepted claims whose recovery is not yet documented
      */
+    @DeclaredNullability
     public record ClaimsOverview(
             long activeCount,
             long openCount,
@@ -156,10 +168,12 @@ public final class FreightClaimViews {
     }
 
     /** {@code acceptedPending}: accepted and not yet recovered. */
+    @DeclaredNullability
     public record CurrencyTotal(String currency, long count, BigDecimal claimedAmount, BigDecimal acceptedPending) {
     }
 
     /** Active claims and open exceptions by age in days: 0-7, 8-30, 31-60, more than 60. */
+    @DeclaredNullability
     public record AgeingBuckets(long upTo7, long from8To30, long from31To60, long over60) {
 
         public static AgeingBuckets of(List<Long> ages) {
@@ -188,12 +202,13 @@ public final class FreightClaimViews {
      *
      * @param penaltyAmount negative - a penalty is a deduction (V66)
      */
+    @DeclaredNullability
     public record PenaltySuggestion(
             UUID claimId,
             String claimNumber,
             ClaimType claimType,
             UUID tripId,
-            String shipmentNumber,
+            @Nullable String shipmentNumber,
             BigDecimal acceptedAmount,
             String currency,
             BigDecimal penaltyAmount,

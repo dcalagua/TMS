@@ -160,7 +160,7 @@ public class AiMappingProposer {
             entry.put("kind", field.kind().name());
             entry.put("required", field.required() && !field.generated());
             if (field.unit() != null) {
-                entry.put("unit", field.unit());
+                entry.put("unit", field.unit().name());
             }
             if (!field.allowedValues().isEmpty()) {
                 entry.put("allowedValues", field.allowedValues());

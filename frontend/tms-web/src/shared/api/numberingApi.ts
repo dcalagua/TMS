@@ -1,24 +1,11 @@
 import { apiRequest } from './httpClient'
+import type { Schemas } from './schemas'
 
-/** Mirrors the backend's `OrderTypeView` (V94, ADR-042). */
-export interface OrderTypeView {
-  id: string
-  code: string
-  name: string
-  numberPrefix: string
-  active: boolean
-  version: number
-  createdAt: string
-  updatedAt: string
-}
+/** The backend's `OrderTypeView` record (V94, ADR-042), generated from its contract. */
+export type OrderTypeView = Schemas['OrderTypeView']
 
-/** Mirrors `OrderTypeRequest`: one shape for create and update. */
-export interface OrderTypeRequest {
-  code: string
-  name: string
-  numberPrefix: string
-  active?: boolean
-}
+/** The backend's `OrderTypeRequest`, generated from its contract: one shape for create and update. */
+export type OrderTypeRequest = Schemas['OrderTypeRequest']
 
 export function fetchOrderTypes(companyId: string, signal?: AbortSignal): Promise<OrderTypeView[]> {
   return apiRequest<OrderTypeView[]>('/masterdata/order-types', { companyId, signal })
@@ -32,13 +19,8 @@ export function updateOrderType(companyId: string, id: string, request: OrderTyp
   return apiRequest<OrderTypeView>(`/masterdata/order-types/${id}`, { method: 'PUT', companyId, body: request })
 }
 
-/** Mirrors `OriginShipmentNumberingView`: an origin's own shipment prefix and counter. */
-export interface OriginShipmentNumberingView {
-  originId: string
-  prefix: string
-  lastValue: number
-  nextNumber: string
-}
+/** An origin's own shipment prefix and counter (ADR-042), generated from the backend's contract. */
+export type OriginShipmentNumberingView = Schemas['OriginShipmentNumberingServiceOriginShipmentNumberingView']
 
 export function fetchOriginShipmentNumbering(companyId: string, signal?: AbortSignal): Promise<OriginShipmentNumberingView[]> {
   return apiRequest<OriginShipmentNumberingView[]>('/planning/origin-shipment-numbering', { companyId, signal })
@@ -46,7 +28,8 @@ export function fetchOriginShipmentNumbering(companyId: string, signal?: AbortSi
 
 export function setOriginShipmentPrefix(companyId: string, originId: string, prefix: string): Promise<OriginShipmentNumberingView> {
   return apiRequest<OriginShipmentNumberingView>(`/planning/origin-shipment-numbering/${originId}`, {
-    method: 'PUT', companyId, body: { prefix },
+    method: 'PUT', companyId,
+    body: { prefix } satisfies Schemas['OriginShipmentNumberingServiceOriginShipmentNumberingRequest'],
   })
 }
 

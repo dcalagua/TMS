@@ -1,11 +1,13 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import com.ebim.tms.shared.reference.MasterReference;
 import com.ebim.tms.shared.reference.PlannableOrder;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One row of the eligible-order list: the order header a planner needs to decide where it goes,
@@ -13,19 +15,20 @@ import java.util.UUID;
  * thousands of orders and must not load what it does not render (the step brief's performance
  * rule).
  */
+@DeclaredNullability
 public record EligibleOrderView(
         UUID id,
         String orderNumber,
         UUID originId,
         UUID destinationId,
-        String destinationCode,
-        String destinationName,
-        String customerName,
-        String customerReference,
+        @Nullable String destinationCode,
+        @Nullable String destinationName,
+        @Nullable String customerName,
+        @Nullable String customerReference,
         LocalDate serviceDate,
         String priority,
-        LocalTime requestedWindowStart,
-        LocalTime requestedWindowEnd,
+        @Nullable LocalTime requestedWindowStart,
+        @Nullable LocalTime requestedWindowEnd,
         BigDecimal totalWeightKg,
         BigDecimal totalVolumeM3,
         BigDecimal totalPallets,
@@ -46,8 +49,8 @@ public record EligibleOrderView(
         BigDecimal planningVolumeM3,
         BigDecimal floorAreaM2,
         BigDecimal pendingFloorAreaM2,
-        BigDecimal maxStackHeightM,
-        BigDecimal maxUnitHeightM) {
+        @Nullable BigDecimal maxStackHeightM,
+        @Nullable BigDecimal maxUnitHeightM) {
 
     public static EligibleOrderView from(PlannableOrder order, MasterReference destination) {
         return new EligibleOrderView(order.id(), order.orderNumber(), order.originId(), order.destinationId(),

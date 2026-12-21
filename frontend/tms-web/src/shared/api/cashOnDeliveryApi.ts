@@ -1,5 +1,5 @@
 import { apiDownload, apiRequest, type DownloadedFile } from './httpClient'
-import type { DeliveryResult, TripStatus } from './planningApi'
+import type { Query, Schemas } from './schemas'
 
 //
 // Cobranza contra entrega (V93, ADR-041). TMS **registra** lo que el pedido pide cobrar, lo que el
@@ -13,8 +13,10 @@ import type { DeliveryResult, TripStatus } from './planningApi'
 // un faltante.
 //
 
-export const CASH_PAYMENT_METHODS = ['CASH', 'TRANSFER', 'YAPE_PLIN', 'CHECK', 'CREDIT'] as const
-export type CashPaymentMethod = (typeof CASH_PAYMENT_METHODS)[number]
+/** El enum `CashPaymentMethod` del backend. */
+export type CashPaymentMethod = OrderCashOnDelivery['acceptedMethods'][number]
+
+export const CASH_PAYMENT_METHODS: CashPaymentMethod[] = ['CASH', 'TRANSFER', 'YAPE_PLIN', 'CHECK', 'CREDIT']
 
 /** Los métodos que llevan referencia (n.º de operación, de cheque). */
 export const METHODS_WITH_REFERENCE: CashPaymentMethod[] = ['TRANSFER', 'YAPE_PLIN', 'CHECK']
@@ -24,22 +26,14 @@ export const HANDED_IN_METHODS: CashPaymentMethod[] = ['CASH', 'CHECK']
 
 // --- order terms ------------------------------------------------------------------------
 
-export interface OrderCashOnDelivery {
-  orderId: string
-  currency: string
-  amount: number
-  acceptedMethods: CashPaymentMethod[]
-  source: 'OFFICE' | 'INTEGRATION'
-  notes: string | null
-  version: number
-  updatedAt: string
-}
+/** El `CashOnDeliveryView` del backend, generado desde su contrato: lo que el pedido pide cobrar. */
+export type OrderCashOnDelivery = Schemas['CashOnDeliveryServiceCashOnDeliveryView']
 
-export interface OrderCashOnDeliveryRequest {
-  currency: string
-  amount: number
-  acceptedMethods: CashPaymentMethod[]
-  notes?: string | null
+/** `acceptedMethods` llega al backend como texto y lo valida él; aquí se acota a los métodos que publica. */
+export type OrderCashOnDeliveryRequest = Omit<
+  Schemas['CashOnDeliveryServiceCashOnDeliveryRequest'], 'acceptedMethods'
+> & {
+  acceptedMethods?: CashPaymentMethod[] | null
 }
 
 /** `orders.order:read`. `null` cuando el pedido no tiene nada que cobrar (204). */
@@ -64,189 +58,61 @@ export function removeOrderCashOnDelivery(companyId: string, orderId: string): P
 
 // --- report -----------------------------------------------------------------------------
 
-export interface CodMethods {
-  cash: number
-  transfer: number
-  yapePlin: number
-  check: number
-  credit: number
-}
+export type CodMethods = Schemas['CodViewsMethodsView']
 
-export interface CodHandoverSummary {
-  id: string
-  status: 'PENDING' | 'CONFIRMED'
-  handedAmount: number
-  difference: number
-}
+export type CodHandoverSummary = Schemas['CodViewsHandoverSummaryView']
 
-export interface CodTripRow {
-  tripId: string
-  shipmentNumber: string
-  planningDate: string
-  tripStatus: TripStatus | string
-  driverId: string | null
-  driverName: string | null
-  carrierId: string | null
-  carrierName: string | null
-  currency: string
-  ordersWithTerms: number
-  ordersDue: number
-  due: number
-  pending: number
-  collected: CodMethods
-  paid: number
-  credit: number
-  covered: number
-  difference: number
-  toHandIn: number
-  handover: CodHandoverSummary | null
-  /**
-   * V98: cobros «observados» del viaje — la entrega dejó de figurar como entregada después de cobrar.
-   * Opcional: un servidor anterior no lo trae.
-   */
-  flaggedCollections?: number
-  /** V98: efectivo y cheques aún no contados en ninguna liquidación del viaje. */
-  uncounted?: number
-}
+/**
+ * El `CodViews.TripRowView` del backend.
+ *
+ * - `flaggedCollections` (V98): cobros «observados» del viaje; la entrega dejó de figurar como entregada después de
+ *   cobrar.
+ * - `uncounted` (V98): efectivo y cheques aún no contados en ninguna liquidación del viaje.
+ */
+export type CodTripRow = Schemas['CodViewsTripRowView']
 
-export interface CodTotal {
-  currency: string
-  trips: number
-  due: number
-  pending: number
-  paid: number
-  credit: number
-  difference: number
-  toHandIn: number
-  handedConfirmed: number
-  handoversPending: number
-  tripsWithoutHandover: number
-  tripsWithDifference: number
-}
+export type CodTotal = Schemas['CodViewsTotalView']
 
-export interface CodReport {
-  from: string
-  to: string
-  trips: CodTripRow[]
-  totals: CodTotal[]
-}
+export type CodReport = Schemas['CodViewsReportView']
 
-export interface CodCollection {
-  id: string
-  kind: 'COLLECTION' | 'ADJUSTMENT'
-  method: CashPaymentMethod
-  currency: string
-  amount: number
-  reference: string | null
-  notes: string | null
-  reason: string | null
-  collectedAt: string
-  source: 'CARRIER_PORTAL' | 'OFFICE'
-  hasVoucher: boolean
-  /** V98: la entrega ya no figura como entregada; hay que revisar este cobro. */
-  flagged?: boolean
-  /** V98: el cobro es de una tarea de cobro, no del pedido. */
-  collectionTaskId?: string | null
-}
+/**
+ * El `CodViews.CollectionView` del backend.
+ *
+ * - `flagged` (V98): la entrega ya no figura como entregada; hay que revisar este cobro.
+ * - `collectionTaskId` (V98): el cobro es de una tarea de cobro, no del pedido.
+ */
+export type CodCollection = Schemas['CodViewsCollectionView']
 
-export interface CodOrder {
-  orderId: string
-  orderNumber: string | null
-  customerName: string | null
-  destinationName: string | null
-  stopId: string | null
-  stopSequence: number | null
-  deliveryResult: DeliveryResult | null
-  currency: string
-  expected: number | null
-  acceptedMethods: CashPaymentMethod[]
-  paid: number
-  credit: number
-  difference: number | null
-  collections: CodCollection[]
-  /**
-   * V98: lo que se debe cobrar en ESTE viaje (una reedición -R lleva el saldo que quedó del intento
-   * anterior). `null` cuando no hay nada que cobrar aquí.
-   */
-  dueOnTrip?: number | null
-  /** V98: cuántos de sus cobros están observados. */
-  flaggedCollections?: number
-}
+/**
+ * El `CodViews.OrderView` del backend.
+ *
+ * - `dueOnTrip` (V98): lo que se debe cobrar en ESTE viaje (una reedición -R lleva el saldo que quedó del intento
+ *   anterior). `null` cuando no hay nada que cobrar aquí.
+ * - `flaggedCollections` (V98): cuántos de sus cobros están observados.
+ */
+export type CodOrder = Schemas['CodViewsOrderView']
 
-/** V98: una tarea de cobro sin entrega, vista desde un viaje. */
-export interface CodTripTask {
-  taskId: string
-  customerName: string
-  documentType: string
-  documentNumber: string
-  destinationName: string | null
-  stopId: string | null
-  stopSequence: number | null
-  currency: string
-  amount: number
-  collectedHere: number
-  collectedElsewhere: number
-  remaining: number
-  status: string
-  /** La tarea está asignada a este viaje (si no, se cobró aquí pero ahora va en otro). */
-  assignedHere: boolean
-  collections: CodCollection[]
-}
+/** V98: una tarea de cobro sin entrega, vista desde un viaje. `assignedHere`: la tarea está asignada a este viaje (si
+ * no, se cobró aquí pero ahora va en otro). */
+export type CodTripTask = Schemas['CodViewsTaskLineView']
 
-export interface CodHandover {
-  id: string
-  currency: string
-  expectedAmount: number
-  handedAmount: number
-  difference: number
-  status: 'PENDING' | 'CONFIRMED' | 'REJECTED'
-  notes: string | null
-  recordedAt: string
-  recordedByMe: boolean
-  confirmedAt: string | null
-  rejectedAt: string | null
-  rejectionReason: string | null
-  version: number
-  /** V98: 0 = el primer conteo; 1, 2… = rendiciones complementarias. Ausente en un servidor anterior. */
-  supplementNumber?: number
-}
+/** El `CodViews.HandoverView` del backend. `supplementNumber` (V98): 0 = el primer conteo; 1, 2… = rendiciones
+ * complementarias. */
+export type CodHandover = Schemas['CodViewsHandoverView']
 
-export interface CodHandIn {
-  currency: string
-  expectedNow: number
-  live: CodHandover | null
-  history: CodHandover[]
-  /** V98: lo ya contado en liquidaciones confirmadas. */
-  counted?: number
-  /** V98: efectivo y cheques cobrados después del último conteo: lo que queda por rendir. */
-  uncounted?: number
-  /** V98: cada liquidación confirmada, de la más antigua a la más nueva. */
-  confirmed?: CodHandover[]
-}
+/**
+ * El `CodViews.HandInView` del backend.
+ *
+ * - `counted` (V98): lo ya contado, en liquidaciones confirmadas o por confirmar; las rechazadas no suman.
+ * - `uncounted` (V98): efectivo y cheques cobrados después del último conteo; lo que queda por rendir.
+ * - `confirmed` (V98): cada liquidación confirmada, de la más antigua a la más nueva.
+ */
+export type CodHandIn = Schemas['CodViewsHandInView']
 
-export interface CodTripDetail {
-  tripId: string
-  shipmentNumber: string
-  planningDate: string
-  tripStatus: TripStatus | string
-  driverId: string | null
-  driverName: string | null
-  carrierId: string | null
-  carrierName: string | null
-  orders: CodOrder[]
-  handIn: CodHandIn[]
-  /** V98: las tareas de cobro sin entrega del viaje. Ausente en un servidor anterior. */
-  tasks?: CodTripTask[]
-}
+/** El `CodViews.TripDetailView` del backend. `tasks` (V98): las tareas de cobro sin entrega del viaje. */
+export type CodTripDetail = Schemas['CodViewsTripDetailView']
 
-export interface CodReportParams {
-  companyId: string
-  from?: string
-  to?: string
-  carrierId?: string | null
-  driverId?: string | null
-  signal?: AbortSignal
-}
+export type CodReportParams = Query<'/cash-on-delivery'> & { companyId: string; signal?: AbortSignal }
 
 /** `settlement.invoice:read`. */
 export function fetchCodReport(params: CodReportParams): Promise<CodReport> {
@@ -270,8 +136,7 @@ export function downloadCodVoucher(companyId: string, tripId: string, collection
 
 /** `settlement.payment:record`: un cobro que el conductor no pudo registrar. */
 export function recordOfficeCollection(companyId: string, tripId: string, stopId: string, orderId: string,
-  body: { method: CashPaymentMethod; amount: number; currency?: string | null; reference?: string | null;
-    notes?: string | null; collectedAt?: string | null }): Promise<CodTripDetail> {
+  body: Schemas['CashOnDeliveryControllerOfficeCollectionRequest']): Promise<CodTripDetail> {
   return apiRequest<CodTripDetail>(`/cash-on-delivery/trips/${tripId}/stops/${stopId}/orders/${orderId}/collections`, {
     method: 'POST', companyId, body,
   })
@@ -279,7 +144,7 @@ export function recordOfficeCollection(companyId: string, tripId: string, stopId
 
 /** `settlement.payment:record`: una corrección con signo y motivo. */
 export function recordCodAdjustment(companyId: string, tripId: string, orderId: string,
-  body: { method: CashPaymentMethod; amount: number; reason: string; notes?: string | null }): Promise<CodTripDetail> {
+  body: Schemas['CodCollectionServiceAdjustmentCommand']): Promise<CodTripDetail> {
   return apiRequest<CodTripDetail>(`/cash-on-delivery/trips/${tripId}/orders/${orderId}/adjustments`, {
     method: 'POST', companyId, body,
   })
@@ -287,8 +152,7 @@ export function recordCodAdjustment(companyId: string, tripId: string, orderId: 
 
 /** V98, `settlement.payment:record`: un cobro de una tarea de cobro que el conductor no pudo registrar. */
 export function recordOfficeTaskCollection(companyId: string, tripId: string, taskId: string,
-  body: { method: CashPaymentMethod; amount: number; currency?: string | null; reference?: string | null;
-    notes?: string | null; collectedAt?: string | null }): Promise<CodTripDetail> {
+  body: Schemas['CashOnDeliveryControllerOfficeCollectionRequest']): Promise<CodTripDetail> {
   return apiRequest<CodTripDetail>(`/cash-on-delivery/trips/${tripId}/collection-tasks/${taskId}/collections`, {
     method: 'POST', companyId, body,
   })
@@ -296,7 +160,7 @@ export function recordOfficeTaskCollection(companyId: string, tripId: string, ta
 
 /** V98, `settlement.payment:record`: una corrección con signo y motivo sobre una tarea de cobro. */
 export function recordTaskAdjustment(companyId: string, tripId: string, taskId: string,
-  body: { method: CashPaymentMethod; amount: number; reason: string; notes?: string | null }): Promise<CodTripDetail> {
+  body: Schemas['CodCollectionServiceAdjustmentCommand']): Promise<CodTripDetail> {
   return apiRequest<CodTripDetail>(`/cash-on-delivery/trips/${tripId}/collection-tasks/${taskId}/adjustments`, {
     method: 'POST', companyId, body,
   })
@@ -308,28 +172,26 @@ export function recordTaskAdjustment(companyId: string, tripId: string, taskId: 
  * confirmada y `uncounted > 0`, `POST /handovers` registra la complementaria.
  */
 export function canRecordSupplementary(handIn: CodHandIn): boolean {
-  if (handIn.live?.status === 'PENDING') return false
-  const confirmed = handIn.confirmed ?? (handIn.live?.status === 'CONFIRMED' ? [handIn.live] : [])
-  return confirmed.length > 0 && (handIn.uncounted ?? 0) > 0
+  return handIn.live?.status !== 'PENDING' && handIn.confirmed.length > 0 && handIn.uncounted > 0
 }
 
 /** `settlement.payment:record`: la liquidación de caja, primer par de ojos. */
 export function recordCodHandover(companyId: string, tripId: string,
-  body: { currency: string; handedAmount: number; notes?: string | null }): Promise<CodTripDetail> {
+  body: Schemas['CodCollectionServiceHandoverCommand']): Promise<CodTripDetail> {
   return apiRequest<CodTripDetail>(`/cash-on-delivery/trips/${tripId}/handovers`, { method: 'POST', companyId, body })
 }
 
 /** `settlement.payment:confirm`: segundo par de ojos; nunca quien contó. */
 export function confirmCodHandover(companyId: string, handoverId: string, version: number): Promise<CodTripDetail> {
   return apiRequest<CodTripDetail>(`/cash-on-delivery/handovers/${handoverId}/confirm`, {
-    method: 'POST', companyId, body: { version },
+    method: 'POST', companyId, body: { version } satisfies Schemas['CodCollectionServiceHandoverDecision'],
   })
 }
 
 export function rejectCodHandover(companyId: string, handoverId: string, version: number,
   reason: string): Promise<CodTripDetail> {
   return apiRequest<CodTripDetail>(`/cash-on-delivery/handovers/${handoverId}/reject`, {
-    method: 'POST', companyId, body: { version, reason },
+    method: 'POST', companyId, body: { version, reason } satisfies Schemas['CodCollectionServiceHandoverDecision'],
   })
 }
 

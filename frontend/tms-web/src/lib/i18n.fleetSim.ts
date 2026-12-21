@@ -85,6 +85,10 @@ export const EN_FLEET_SIM: Record<string, string> = {
   // Por qué no hay costo o no hay escenario
   "Falta tarifa para algún viaje": "A trip has no rate card",
   "Falta perfil de costo de flota propia": "Own-fleet cost profile missing",
+  "Costo incompleto": "Incomplete cost",
+  "{{n}} de {{total}} viajes con algún cargo sin calcular.": "{{n}} of {{total}} trips with a charge that was not calculated.",
+  "El costo de los escenarios marcados «Costo incompleto» puede quedarse corto: alguna tarifa cobra algo que no se pudo calcular porque falta un dato. Revisa que las paradas tengan coordenadas, los pedidos su peso, volumen y pallets, y las unidades sus medidas.":
+    "The cost of the scenarios marked «Incomplete cost» may fall short: some rate charges for something that could not be calculated because a datum is missing. Check that the stops have coordinates, the orders their weight, volume and pallets, and the trucks their dimensions.",
   "Monedas distintas": "Different currencies",
   "No resuelto": "Not solved",
   "Tipo de vehículo sin camiones": "Vehicle type without trucks",

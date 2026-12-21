@@ -32,11 +32,15 @@ const COMPANY: CompanyAccessView = {
   code: "DEMO",
   name: "Demo Lima",
   timeZone: "America/Lima",
+  defaultCountry: "PE",
   organization: { id: "o-1", code: "ORG", name: "Org" },
   permissions: [],
   capabilities: ["CARRIER_PORTAL"],
   carrierId: "22222222-2222-4222-8222-222222222222",
   carrierName: "Transportes Andinos SAC",
+  driverId: null,
+  driverName: null,
+  operationalStatus: { state: "ACTIVE", reason: null, appliedAt: null },
 };
 
 vi.mock("../../shared/company/CompanyContext", () => ({

@@ -7,7 +7,9 @@ import com.ebim.tms.planning.application.port.ShipmentTrackingQueriesPort.Row;
 import com.ebim.tms.planning.application.port.ShipmentTrackingQueriesPort.Stop;
 import com.ebim.tms.planning.application.port.ShipmentTrackingQueriesPort.Totals;
 import com.ebim.tms.planning.application.port.ShipmentTrackingQueriesPort.TrackedDocument;
+import com.ebim.tms.planning.domain.DispatchVerificationStatus;
 import com.ebim.tms.planning.domain.PlanningRun;
+import com.ebim.tms.planning.domain.StopExecutionStatus;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.PageQuery;
 import com.ebim.tms.shared.api.PageResponse;
@@ -163,11 +165,13 @@ public class ShipmentTrackingService {
                                 destination == null ? null : destination.address(),
                                 destination == null ? null : destination.latitude(),
                                 destination == null ? null : destination.longitude(),
-                                stop.executionStatus(), counts[0], counts[1], counts[2], counts[3], counts[4]);
+                                StopExecutionStatus.valueOf(stop.executionStatus()), counts[0], counts[1], counts[2],
+                                counts[3], counts[4]);
                     }).toList();
             result.add(new ShipmentTrackingRowView(row.tripId(), row.shipmentNumber(), row.tripStatus(),
                     row.planningDate(), row.carrierId(), row.carrierId() == null ? null : carrierNames.get(row.carrierId()),
-                    row.dispatchReference(), row.dispatchedAt(), row.dispatchVerification(),
+                    row.dispatchReference(), row.dispatchedAt(),
+                    DispatchVerificationStatus.valueOf(row.dispatchVerification()),
                     row.dispatchPlate() != null ? row.dispatchPlate() : vehicle == null ? null : vehicle.licensePlate(),
                     row.dispatchDriverName() != null ? row.dispatchDriverName()
                             : driver == null ? null : driver.fullName(),

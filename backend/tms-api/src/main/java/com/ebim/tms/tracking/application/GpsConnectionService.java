@@ -261,9 +261,9 @@ public class GpsConnectionService {
             List<Device> found = client.listDevices(credentials.account(connection));
             return merge(scope, connection, found, true, null, null);
         } catch (GpsProviderException failure) {
-            return merge(scope, connection, List.of(), false, failure.kind().name(), failure.getMessage());
+            return merge(scope, connection, List.of(), false, failure.kind(), failure.getMessage());
         } catch (InvalidRequestException refused) {
-            return merge(scope, connection, List.of(), false, GpsProviderException.Kind.UNAVAILABLE.name(),
+            return merge(scope, connection, List.of(), false, GpsProviderException.Kind.UNAVAILABLE,
                     refused.getMessage());
         }
     }
@@ -324,7 +324,7 @@ public class GpsConnectionService {
     // -------------------------------------------------------------------------------------------
 
     private GpsDevicesView merge(CompanyScope scope, GpsProviderConnection connection, List<Device> fromVendor,
-            boolean ok, String errorKind, String error) {
+            boolean ok, GpsProviderException.Kind errorKind, String error) {
         List<VehicleCapacityReference> fleet = vehicles.findActiveInCompany(scope.companyId());
         List<GpsDeviceMatcher.Candidate> candidates = fleet.stream()
                 .map(v -> new GpsDeviceMatcher.Candidate(v.id(), v.code(), v.licensePlate())).toList();

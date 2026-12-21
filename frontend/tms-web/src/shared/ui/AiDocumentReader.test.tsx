@@ -23,7 +23,7 @@ import { cargoRemark, crossCheckMessage, sortCrossChecks } from "./aiDocuments";
 
 const PLATE_MISMATCH: CrossCheck = {
   code: "PLATE_VS_TRIP", status: "MISMATCH", field: "vehiclePlate", documentValue: "ABC-123", tmsValue: "XYZ-789",
-  referenceId: "trip-1",
+  referenceId: "trip-1", problem: true,
 };
 
 const GUIDE: DocumentExtractionView = {
@@ -37,7 +37,7 @@ const GUIDE: DocumentExtractionView = {
   warnings: [{ code: "LOW_CONFIDENCE", field: "carrierName" }],
   crossChecks: [
     { code: "DOCUMENT_NUMBER_FORMAT", status: "MATCH", field: "documentNumber", documentValue: "T001-00000123",
-      tmsValue: "T001-00000123", referenceId: null },
+      tmsValue: "T001-00000123", referenceId: null, problem: false },
     PLATE_MISMATCH,
   ],
   notes: ["La placa está parcialmente tapada."],

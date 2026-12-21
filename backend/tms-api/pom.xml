@@ -116,6 +116,15 @@
             <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
             <version>${springdoc.version}</version>
         </dependency>
+        <!--
+          @Nullable on the components of a response record marked @DeclaredNullability, which publishes
+          them as nullable in the contract (docs/frontend/API_TYPES.md). Spring Framework 7 already
+          depends on it; declared because the code now imports it. Version from the Spring Boot BOM.
+        -->
+        <dependency>
+            <groupId>org.jspecify</groupId>
+            <artifactId>jspecify</artifactId>
+        </dependency>
 
         <!--
           XLSX reading and writing for the bulk order import (Step 05): the downloadable

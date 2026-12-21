@@ -6,6 +6,7 @@ import com.ebim.tms.settlement.domain.ClaimStatus;
 import com.ebim.tms.settlement.domain.FreightClaim;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.PageQuery;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import com.ebim.tms.shared.reference.TripIncidentLookupPort;
 import com.ebim.tms.shared.reference.TripIncidentLookupPort.ClaimableTrip;
 import com.ebim.tms.shared.reference.TripIncidentLookupPort.ExceptionIncident;
@@ -24,6 +25,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -91,15 +93,18 @@ public class IncidentCentreService {
      * @param ageDays   to today while open, to its resolution or close once dealt with
      * @param claims    for an exception, the claims opened from it - so the same problem is not claimed twice
      */
+    @DeclaredNullability
     public record IncidentRow(IncidentKind kind, UUID id, String reference, String type, String status, boolean open,
-            UUID tripId, String shipmentNumber, UUID carrierId, String carrierName, OffsetDateTime occurredAt,
-            OffsetDateTime closedAt, long ageDays, BigDecimal amount, String currency, String summary,
-            List<String> claims) {
+            UUID tripId, @Nullable String shipmentNumber, @Nullable UUID carrierId, @Nullable String carrierName,
+            OffsetDateTime occurredAt, @Nullable OffsetDateTime closedAt, long ageDays, @Nullable BigDecimal amount,
+            @Nullable String currency, @Nullable String summary, List<String> claims) {
     }
 
+    @DeclaredNullability
     public record IncidentTotals(long openExceptions, long activeClaims, AgeingBuckets ageing) {
     }
 
+    @DeclaredNullability
     public record IncidentCentreView(List<IncidentRow> rows, IncidentTotals totals, boolean truncated, int limit) {
     }
 

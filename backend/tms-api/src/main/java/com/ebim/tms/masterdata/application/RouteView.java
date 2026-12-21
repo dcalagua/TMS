@@ -4,9 +4,11 @@ import com.ebim.tms.masterdata.domain.Frequency;
 import com.ebim.tms.masterdata.domain.Location;
 import com.ebim.tms.masterdata.domain.Route;
 import com.ebim.tms.masterdata.domain.Zone;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The list-row view of a {@link Route}: origin/zone/frequency names and a stop <em>count</em>,
@@ -15,21 +17,22 @@ import java.util.UUID;
  * destination for each row (N+1), so the count comes from one batched {@code GROUP BY} query
  * ({@code RouteStopStorePort.countByRouteIds}) instead of walking each route's stop collection.
  */
+@DeclaredNullability
 public record RouteView(
         UUID id,
         String code,
         String name,
         UUID originId,
-        String originCode,
-        String originName,
-        UUID zoneId,
-        String zoneCode,
-        String zoneName,
-        UUID frequencyId,
-        String frequencyCode,
-        String frequencyName,
-        BigDecimal referenceDistanceKm,
-        Integer referenceDurationMinutes,
+        @Nullable String originCode,
+        @Nullable String originName,
+        @Nullable UUID zoneId,
+        @Nullable String zoneCode,
+        @Nullable String zoneName,
+        @Nullable UUID frequencyId,
+        @Nullable String frequencyCode,
+        @Nullable String frequencyName,
+        @Nullable BigDecimal referenceDistanceKm,
+        @Nullable Integer referenceDurationMinutes,
         int stopCount,
         boolean active,
         OffsetDateTime createdAt,

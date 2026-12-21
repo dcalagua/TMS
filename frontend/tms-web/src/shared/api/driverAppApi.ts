@@ -1,5 +1,6 @@
 import { apiDownload, apiRequest, apiUpload, type DownloadedFile } from './httpClient'
 import { IDEMPOTENCY_KEY_HEADER } from './portalApi'
+import type { Schemas } from './schemas'
 
 //
 // Driver app parity (V82, ADR-018 addendum): the trip chat, the load check before the first stop
@@ -8,35 +9,15 @@ import { IDEMPOTENCY_KEY_HEADER } from './portalApi'
 
 // --- trip chat -------------------------------------------------------------------------------
 
-export type MessageAuthorSide = 'CARRIER' | 'OFFICE'
+export type MessageAuthorSide = TripMessage['authorSide']
 
-export interface TripMessage {
-  id: string
-  authorSide: MessageAuthorSide
-  authorName: string | null
-  body: string | null
-  hasPhoto: boolean
-  sentAt: string
-  readAt: string | null
-  /** Written by the caller. */
-  mine: boolean
-}
+/** One message, the backend's `TripMessageView`. `mine`: written by the caller. */
+export type TripMessage = Schemas['TripMessageServiceTripMessageView']
 
-export interface TripMessageThread {
-  tripId: string
-  shipmentNumber: string
-  messages: TripMessage[]
-  /** The other side's messages the caller has not read. */
-  unreadCount: number
-  photosEnabled: boolean
-}
+/** A trip's chat. `unreadCount`: the other side's messages the caller has not read. */
+export type TripMessageThread = Schemas['TripMessageServiceTripMessageThreadView']
 
-export interface UnreadTrip {
-  tripId: string
-  shipmentNumber: string
-  unreadCount: number
-  lastMessageAt: string
-}
+export type UnreadTrip = Schemas['TripMessageServiceUnreadTripView']
 
 export const MAX_MESSAGE_LENGTH = 1000
 
@@ -109,40 +90,17 @@ export function fetchUnreadTrips(companyId: string, signal?: AbortSignal): Promi
 
 // --- load check ------------------------------------------------------------------------------
 
-export type LoadCheckMode = 'OFF' | 'OPTIONAL' | 'REQUIRED'
-export type LoadCheckOutcome = 'CONFIRMED' | 'WITH_DISCREPANCIES'
-export type LoadDiscrepancyKind = 'MISSING' | 'EXTRA' | 'DAMAGED'
+/** El enum `LoadCheckMode` del backend, tal como lo publica la configuración de la app del conductor. */
+export type LoadCheckMode = Schemas['DriverAppSettingsServiceDriverAppSettingsView']['loadCheckMode']
+export type LoadCheckOutcome = LoadCheck['outcome']
+export type LoadDiscrepancyKind = LoadDiscrepancy['kind']
 export const LOAD_DISCREPANCY_KINDS: LoadDiscrepancyKind[] = ['MISSING', 'EXTRA', 'DAMAGED']
 
-export interface LoadDiscrepancy {
-  orderId: string
-  orderNumber: string
-  orderLineId: string | null
-  materialCode: string | null
-  materialDescription: string | null
-  uom: string | null
-  kind: LoadDiscrepancyKind
-  quantity: number | null
-  reason: string
-}
+export type LoadDiscrepancy = Schemas['TripLoadCheckServiceDiscrepancyView']
 
-export interface LoadCheck {
-  id: string
-  outcome: LoadCheckOutcome
-  notes: string | null
-  hasPhoto: boolean
-  checkedAt: string
-  checkedByName: string | null
-  tripExceptionId: string | null
-  discrepancies: LoadDiscrepancy[]
-}
+export type LoadCheck = Schemas['TripLoadCheckServiceLoadCheckView']
 
-export interface TripLoadCheck {
-  tripId: string
-  mode: LoadCheckMode
-  check: LoadCheck | null
-  photosEnabled: boolean
-}
+export type TripLoadCheck = Schemas['TripLoadCheckServiceTripLoadCheckView']
 
 export interface LoadCheckDiscrepancyInput {
   orderId: string
@@ -193,71 +151,36 @@ export function downloadTripLoadCheckPhoto(companyId: string, tripId: string,
 }
 
 /**
- * La configuración de la app del conductor (V82, ADR-044). `driverCanStartTrip`: si el conductor puede
- * iniciar el viaje desde el portal o la app (empresas en MANUAL o HYBRID). Por defecto, sí.
+ * La configuración de la app del conductor (V82), generada desde el contrato. `driverCanStartTrip` (ADR-044): si
+ * el conductor puede iniciar el viaje desde el portal o la app (empresas en MANUAL o HYBRID); por defecto, sí.
+ * `driverStopReorder` (ADR-045): si puede reordenar sus paradas pendientes en ruta - FREE (por defecto: se
+ * aplica), APPROVAL (propone y la oficina aprueba) o DISABLED.
  */
-export interface DriverAppSettings {
-  loadCheckMode: LoadCheckMode
-  /** Ausente en un servidor anterior a ADR-044. */
-  driverCanStartTrip?: boolean
-  /**
-   * ADR-045: si el conductor puede reordenar sus paradas pendientes en ruta - FREE (por defecto: se aplica),
-   * APPROVAL (propone y la oficina aprueba) o DISABLED. Ausente en un servidor anterior; al guardar, ausente
-   * queda como estaba.
-   */
-  driverStopReorder?: 'FREE' | 'APPROVAL' | 'DISABLED'
-}
+export type DriverAppSettings = Schemas['DriverAppSettingsServiceDriverAppSettingsView']
+
+/** Lo que se guarda: `loadCheckMode` siempre; lo demás, si falta, queda como estaba. */
+export type DriverAppSettingsChanges = Schemas['DriverAppSettingsServiceDriverAppSettingsRequest']
 
 /** `iam.company:read`. */
 export function fetchDriverAppSettings(companyId: string, signal?: AbortSignal): Promise<DriverAppSettings> {
   return apiRequest('/admin/companies/current/driver-app', { companyId, signal })
 }
 
-/** `iam.company:manage`. `loadCheckMode` siempre; `driverCanStartTrip` ausente queda como estaba. */
-export function saveDriverAppSettings(companyId: string, changes: DriverAppSettings): Promise<DriverAppSettings> {
+/** `iam.company:manage`. */
+export function saveDriverAppSettings(
+  companyId: string, changes: DriverAppSettingsChanges,
+): Promise<DriverAppSettings> {
   return apiRequest('/admin/companies/current/driver-app', { method: 'PUT', companyId, body: changes })
 }
 
 // --- location proposals ----------------------------------------------------------------------
 
-export type LocationProposalStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
+export type LocationProposalStatus = LocationProposal['status']
 
-export interface LocationProposal {
-  id: string
-  locationId: string
-  locationCode: string
-  locationName: string
-  locationAddress: string | null
-  currentLatitude: number | null
-  currentLongitude: number | null
-  tripId: string
-  shipmentNumber: string
-  tripStopId: string
-  stopSequence: number | null
-  proposedByName: string | null
-  latitude: number
-  longitude: number
-  accuracyM: number | null
-  previousLatitude: number | null
-  previousLongitude: number | null
-  /** Straight-line metres between the location as it is now and the proposal. */
-  distanceFromCurrentM: number | null
-  note: string | null
-  capturedAt: string
-  status: LocationProposalStatus
-  reviewedByName: string | null
-  reviewedAt: string | null
-  reviewNote: string | null
-  createdAt: string
-}
+/** `distanceFromCurrentM`: straight-line metres between the location as it is now and the proposal. */
+export type LocationProposal = Schemas['LocationProposalServiceLocationProposalView']
 
-export interface LocationProposalInput {
-  latitude: number
-  longitude: number
-  accuracyM: number | null
-  note: string | null
-  capturedAt: string
-}
+export type LocationProposalInput = Schemas['PortalDriverAppControllerProposalRequest']
 
 /** `portal.trip:read`. */
 export function fetchPortalLocationProposals(companyId: string, tripId: string,
@@ -283,6 +206,6 @@ export function fetchLocationProposals(companyId: string, status: LocationPropos
 export function reviewLocationProposal(companyId: string, id: string, decision: 'approve' | 'reject',
   note: string | null): Promise<LocationProposal> {
   return apiRequest<LocationProposal>(`/masterdata/location-proposals/${id}/${decision}`, {
-    method: 'POST', companyId, body: { note },
+    method: 'POST', companyId, body: { note } satisfies Schemas['TripDriverAppControllerReviewRequest'],
   })
 }

@@ -1,5 +1,6 @@
 package com.ebim.tms.shared.reference;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.util.Collection;
 import java.util.Map;
 import java.util.UUID;
@@ -17,6 +18,7 @@ public interface DriverLoginPort {
      * @param active the membership and the person are both active - false for a revoked login, which is
      *     still shown so an administrator sees why the phone stopped working
      */
+    @DeclaredNullability
     record DriverLogin(UUID membershipId, UUID appUserId, String fullName, String email, boolean active) {
     }
 

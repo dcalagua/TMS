@@ -1,81 +1,26 @@
 import { appEnv } from "../config/env";
 import { noteNetworkFailure, noteNetworkSuccess } from "./connectivity";
+import type { Schemas } from "./schemas";
 
 /** Nombres de cabecera del contrato de API. En un solo sitio para que un renombrado no se
  * desincronice entre el cliente, la capa de auth y los tests. */
 export const COMPANY_ID_HEADER = "X-Company-Id";
 export const CORRELATION_ID_HEADER = "X-Correlation-Id";
 
-/** Los valores de `code` que documenta el backend (API_CONVENTIONS §4.1). */
-export type ProblemCode =
-  | "unauthenticated"
-  | "invalid-token"
-  | "principal-not-provisioned"
-  | "company-scope-required"
-  | "company-scope-invalid"
-  | "company-scope-forbidden"
-  /** El contrato comercial de la organización (EBIM MasterAdmin) no permite operar ahora. No es un permiso. */
-  | "commercial-access-suspended"
-  /**
-   * ADR-021: EBIM MasterAdmin suspendió la operación de la organización (`lifecycle.v1`). HTTP 423:
-   * las escrituras se rechazan y la lectura sigue. Distinto de lo comercial y de un permiso.
-   */
-  | "tenant-suspended"
-  | "access-denied"
-  | "validation-failed"
-  | "malformed-request"
-  | "resource-not-found"
-  | "conflict"
-  /** Una capacidad opcional para la que este despliegue no está configurado — hoy, los webhooks salientes. */
-  | "feature-not-configured"
-  /** ADR-013 §13.8: la empresa exige la confirmación del almacén y el despacho manual no trae override. */
-  | "dispatch-requires-external-confirmation"
-  /** ADR-044: la empresa no deja que el conductor inicie el viaje desde el portal o la app. HTTP 409. */
-  | "driver-start-disabled"
-  /** ADR-045: la empresa no deja que el conductor reordene sus paradas. HTTP 409. */
-  | "stop-reorder-disabled"
-  /** ADR-045: el orden de las paradas solo se cambia con el viaje en ruta; antes es de la oficina. HTTP 409. */
-  | "stop-reorder-not-on-road"
-  /** ADR-037/045: el viaje cambió (versión o paradas pendientes) desde que se calculó el orden. HTTP 409. */
-  | "stop-sequence-changed"
-  /** ADR-045: la propuesta de orden del conductor ya no está pendiente. HTTP 409. */
-  | "stop-reorder-proposal-closed"
-  /**
-   * V98 (ADR-046): la empresa tiene apagadas las tareas de cobro sin entrega
-   * («Permitir tareas de cobro sin entrega»). HTTP 409.
-   */
-  | "cod-feature-disabled"
-  /** Demasiadas solicitudes seguidas (ADR-029, ADR-031). HTTP 429, con `Retry-After`. */
-  | "rate-limited"
-  /** ADR-030: un cálculo necesita coordenadas que el maestro de ubicaciones aún no tiene. */
-  | "missing-coordinates"
-  /** ADR-030: el asistente de IA falló, tardó demasiado o respondió algo inutilizable. HTTP 502. */
-  | "ai-unavailable"
-  /** ADR-018 §5: la misma `Idempotency-Key` llegó con otro cuerpo. HTTP 409. */
-  | "idempotency-key-reused"
-  /** El fichero supera el tamaño que acepta el servidor. HTTP 413. */
-  | "payload-too-large"
-  /** ADR-006/020: el almacén de evidencias no está configurado. HTTP 503. */
-  | "storage-unavailable"
-  | "internal-error";
+/**
+ * Los valores de `code` que documenta el backend (API_CONVENTIONS §4.1): el enum `ProblemType`, publicado en el
+ * contrato como `ApiProblem.code`. Cada uno tiene su texto en `problemMessages.ts`, que no compila si falta uno.
+ */
+export type ProblemCode = Schemas["ApiProblem"]["code"];
 
-export interface ProblemFieldError {
-  field: string;
-  message: string;
-}
+export type ProblemFieldError = Schemas["ApiProblemFieldError"];
 
-/** Un documento `application/problem+json` (RFC 9457), tal y como lo forma `ApiExceptionHandler`. */
-export interface ProblemDetails {
-  type?: string;
-  title?: string;
-  status?: number;
-  detail?: string;
-  instance?: string;
-  code?: ProblemCode | string;
-  timestamp?: string;
-  correlationId?: string;
-  errors?: ProblemFieldError[];
-}
+/**
+ * Un documento `application/problem+json` (RFC 9457), tal y como lo forma `ApiExceptionHandler` y lo publica el
+ * contrato (`ApiProblem`). Se lee tal como llega: un proxy delante del backend, u otra versión del servidor, puede
+ * mandar menos miembros u otro `code`, así que aquí todos son opcionales y `code` admite uno desconocido.
+ */
+export type ProblemDetails = Partial<Omit<Schemas["ApiProblem"], "code">> & { code?: ProblemCode | string };
 
 function isProblemDetails(payload: unknown): payload is ProblemDetails {
   return typeof payload === "object" && payload !== null && "code" in payload;

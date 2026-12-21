@@ -1,5 +1,6 @@
 import { apiRequest } from './httpClient'
 import type { TripDetailView } from './planningApi'
+import type { Schemas } from './schemas'
 
 /**
  * Route sequence optimisation (ADR-034). Mirrors `RouteOptimizationController`.
@@ -8,75 +9,32 @@ import type { TripDetailView } from './planningApi'
  * proposal was computed on - a trip that changed in between is refused with 409.
  */
 
-/** Mirrors `SequenceOptimizationView.Place`. Coordinates are null together when the master has none. */
-export interface SequencePlace {
-  id: string
-  code: string | null
-  name: string | null
-  latitude: number | null
-  longitude: number | null
-}
+/** The backend's `SequenceOptimizationView.Place`, generated from its contract. Coordinates are null together when
+ * the master has none; `id` is null when the place is no master (the truck's own position, on the road). */
+export type SequencePlace = Schemas['SequenceOptimizationViewPlace']
 
-/** Mirrors `SequenceOptimizationView.Stop`. The ETA fields are null from the first unmeasured leg on. */
-export interface SequenceStop {
-  sequence: number
-  destinationId: string
-  code: string | null
-  name: string | null
-  latitude: number | null
-  longitude: number | null
-  windowStart: string | null
-  windowEnd: string | null
-  legKm: number | null
-  legMinutes: number | null
-  etaArrivalAt: string | null
-  etaDepartureAt: string | null
-  waitMinutes: number
-  missesWindow: boolean
-}
+/** The backend's `SequenceOptimizationView.Stop`. The ETA fields are null from the first unmeasured leg on. */
+export type SequenceStop = Schemas['SequenceOptimizationViewStop']
 
-/** Mirrors `SequenceOptimizationView.Plan`: one stop order, driven and scheduled. */
-export interface SequencePlan {
-  destinationIds: string[]
-  distanceKm: number
-  drivingMinutes: number
-  /** Departure to the end of service at the last scheduled stop: driving, waiting and service. */
-  totalMinutes: number
-  windowViolations: number
-  unscheduledStops: number
-  stops: SequenceStop[]
-}
+/** The backend's `SequenceOptimizationView.Plan`: one stop order, driven and scheduled. `totalMinutes`: departure to
+ * the end of service at the last scheduled stop - driving, waiting and service. */
+export type SequencePlan = Schemas['SequenceOptimizationViewPlan']
 
 /** `ROAD` = every leg from a road router; `ESTIMATE` = some leg from the geodesic estimator (ADR-010). */
-export type SequenceProvenance = 'ROAD' | 'ESTIMATE' | 'NONE'
+export type SequenceProvenance = SequenceOptimizationView['provenance']
 
-export interface SequenceOptimizationView {
-  tripId: string
-  shipmentNumber: string
-  tripVersion: number
-  tripStatus: string
-  applicable: boolean
-  notApplicableReason: string | null
-  /** `JSPRIT_VRPTW` for the optimiser, `MANUAL` for a route-editor preview. */
-  algorithm: string
-  provenance: SequenceProvenance
-  provider: string | null
-  departureAt: string
-  /** The trip has no planned departure: the default shift start was used and ETAs are indicative. */
-  departureAssumed: boolean
-  origin: SequencePlace | null
-  current: SequencePlan
-  proposed: SequencePlan
-  savingsKm: number
-  savingsPercent: number
-  savingsMinutes: number
-  /** False when nothing better than the current order exists: `proposed` is then the current order. */
-  improved: boolean
-  unlocatedStops: number
-  lastChange: { source: 'OPTIMIZED' | 'MANUAL'; at: string; baselineKm: number; resultKm: number } | null
-}
+/**
+ * The backend's `SequenceOptimizationView`.
+ *
+ * - `algorithm`: `JSPRIT_VRPTW` for the optimiser, `MANUAL` for a route-editor preview.
+ * - `departureAssumed`: the trip has no planned departure; the default shift start was used and ETAs are indicative.
+ * - `improved`: false when nothing better than the current order exists - `proposed` is then the current order.
+ * - `lastChange.source`: `DRIVER` when the driver reordered the stops from the app (ADR-045).
+ */
+export type SequenceOptimizationView = Schemas['SequenceOptimizationView']
 
-export type SequenceSource = 'OPTIMIZED' | 'MANUAL'
+/** What the office declares when it applies an order. Never `DRIVER`: that one is written by the driver's app. */
+export type SequenceSource = Exclude<NonNullable<SequenceOptimizationView['lastChange']>['source'], 'DRIVER'>
 
 export function proposeSequence(companyId: string, tripId: string, signal?: AbortSignal): Promise<SequenceOptimizationView> {
   return apiRequest<SequenceOptimizationView>(`/planning/trips/${tripId}/sequence-optimization`, {
@@ -88,39 +46,24 @@ export function previewSequence(
   companyId: string, tripId: string, destinationIds: string[], signal?: AbortSignal,
 ): Promise<SequenceOptimizationView> {
   return apiRequest<SequenceOptimizationView>(`/planning/trips/${tripId}/sequence-optimization/preview`, {
-    method: 'POST', companyId, signal, body: { destinationIds },
+    method: 'POST', companyId, signal, body: { destinationIds } satisfies Schemas['SequencePreviewRequest'],
   })
 }
 
 export function applySequence(
-  companyId: string, tripId: string, request: { destinationIds: string[]; version: number; source: SequenceSource },
+  companyId: string, tripId: string,
+  request: Omit<Schemas['SequenceApplyRequest'], 'source'> & { source: SequenceSource },
 ): Promise<TripDetailView> {
   return apiRequest<TripDetailView>(`/planning/trips/${tripId}/sequence-optimization/apply`, {
     method: 'POST', companyId, body: request,
   })
 }
 
-/** Mirrors `AutoPlanComparisonView.Row`: one engine's proposal, measured with the shared ruler. */
-export interface EngineComparisonRow {
-  engine: string
-  trips: number
-  vehicles: number
-  plannedOrders: number
-  unplannedOrders: number
-  lateOrders: number
-  totalDistanceKm: number
-  totalDurationMinutes: number
-  weightUtilizationPercent: number | null
-  volumeUtilizationPercent: number | null
-  distanceEstimated: boolean
-  /** Km saved against the baseline, in percent; null for the baseline itself. */
-  distanceSavingPercent: number | null
-}
+/** The backend's `AutoPlanComparisonView.Row`: one engine's proposal, measured with the shared ruler.
+ * `distanceSavingPercent`: km saved against the baseline, in percent; null for the baseline itself. */
+export type EngineComparisonRow = Schemas['AutoPlanComparisonViewRow']
 
-export interface AutoPlanComparisonView {
-  baselineEngine: string | null
-  engines: EngineComparisonRow[]
-}
+export type AutoPlanComparisonView = Schemas['AutoPlanComparisonView']
 
 export function compareEngines(
   companyId: string, runId: string, engines: string[], signal?: AbortSignal,

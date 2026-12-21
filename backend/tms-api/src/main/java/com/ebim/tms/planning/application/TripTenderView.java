@@ -3,11 +3,13 @@ package com.ebim.tms.planning.application;
 import com.ebim.tms.planning.domain.TenderResponseSource;
 import com.ebim.tms.planning.domain.TenderStatus;
 import com.ebim.tms.planning.domain.TripTender;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import com.ebim.tms.shared.reference.MasterReference;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.Set;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One attempt to place a shipment with a carrier, as a screen and an API read it (migration V31).
@@ -33,25 +35,26 @@ import java.util.UUID;
  *     copy of the lifecycle in TypeScript. Never authorization: the server re-checks every move it
  *     is asked to make
  */
+@DeclaredNullability
 public record TripTenderView(
         UUID id,
         UUID tripId,
         int attempt,
         TenderStatus status,
         UUID carrierId,
-        String carrierName,
-        BigDecimal offeredAmount,
-        String currency,
-        String notes,
-        OffsetDateTime expiresAt,
-        OffsetDateTime sentAt,
-        OffsetDateTime respondedAt,
-        TenderResponseSource responseSource,
-        UUID respondedByClient,
-        String responseNotes,
-        OffsetDateTime expiredAt,
-        OffsetDateTime cancelledAt,
-        String cancelReason,
+        @Nullable String carrierName,
+        @Nullable BigDecimal offeredAmount,
+        @Nullable String currency,
+        @Nullable String notes,
+        @Nullable OffsetDateTime expiresAt,
+        @Nullable OffsetDateTime sentAt,
+        @Nullable OffsetDateTime respondedAt,
+        @Nullable TenderResponseSource responseSource,
+        @Nullable UUID respondedByClient,
+        @Nullable String responseNotes,
+        @Nullable OffsetDateTime expiredAt,
+        @Nullable OffsetDateTime cancelledAt,
+        @Nullable String cancelReason,
         Set<TenderStatus> allowedTransitions,
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt) {

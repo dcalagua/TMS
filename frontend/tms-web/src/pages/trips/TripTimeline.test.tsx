@@ -26,6 +26,7 @@ function event(overrides: Partial<TransportEventView> = {}): TransportEventView 
     actorName: "EWM_EBIM",
     notes: null,
     metadata: null,
+    distanceToStopKm: null,
     ...overrides,
   };
 }

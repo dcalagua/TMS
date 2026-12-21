@@ -3,25 +3,28 @@ package com.ebim.tms.masterdata.application.imports;
 import com.ebim.tms.masterdata.domain.LocationRole;
 import com.ebim.tms.masterdata.domain.LocationType;
 import com.ebim.tms.shared.imports.ImportOutcome;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
 import java.util.Set;
+import org.jspecify.annotations.Nullable;
 
 /** One location's row in an import report, as the operator reviews it. */
+@DeclaredNullability
 public record LocationImportPreview(
-        String code,
+        @Nullable String code,
         ImportOutcome outcome,
         int rowNumber,
-        String name,
-        LocationType type,
+        @Nullable String name,
+        @Nullable LocationType type,
         Set<LocationRole> roles,
-        String zoneCode,
+        @Nullable String zoneCode,
         String country,
         String timeZone,
-        BigDecimal latitude,
-        BigDecimal longitude,
+        @Nullable BigDecimal latitude,
+        @Nullable BigDecimal longitude,
         int serviceTimeMinutes,
-        String externalSystem,
-        String externalReference) {
+        @Nullable String externalSystem,
+        @Nullable String externalReference) {
 
     static LocationImportPreview from(LocationImportCandidate candidate) {
         return new LocationImportPreview(candidate.code(), candidate.outcome(), candidate.rowNumber(),

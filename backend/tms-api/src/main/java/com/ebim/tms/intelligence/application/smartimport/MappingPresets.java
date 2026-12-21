@@ -260,7 +260,7 @@ public final class MappingPresets {
     /** The unit a header announces ("Capacidad (ton)", "Tiempo servicio (seg)") and the case of codes. */
     private static ImportTransform transformFor(TargetField field, String header) {
         String key = CellValues.headerKey(header);
-        if ("KG".equals(field.unit())) {
+        if (field.unit() == QuantityUnit.KG) {
             if (key.contains("ton")) {
                 return ImportTransform.TONNES_TO_KG;
             }
@@ -268,7 +268,7 @@ public final class MappingPresets {
                 return ImportTransform.GRAMS_TO_KG;
             }
         }
-        if ("M3".equals(field.unit())) {
+        if (field.unit() == QuantityUnit.M3) {
             if (key.contains("cm3")) {
                 return ImportTransform.CM3_TO_M3;
             }
@@ -276,7 +276,7 @@ public final class MappingPresets {
                 return ImportTransform.LITRES_TO_M3;
             }
         }
-        if ("MIN".equals(field.unit())) {
+        if (field.unit() == QuantityUnit.MIN) {
             if (key.contains("seg")) {
                 return ImportTransform.SECONDS_TO_MINUTES;
             }
