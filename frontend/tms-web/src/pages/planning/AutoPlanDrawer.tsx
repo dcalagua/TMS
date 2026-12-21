@@ -401,7 +401,7 @@ function unpricedMessage(pricing: ProposalPricing, reason: NonNullable<ProposalP
     case "NO_TRIPS":
       return t("Sin coste: la propuesta no colocó ningún viaje.");
     case "NO_AGREEMENT_FOR_SOME_TRIP":
-      return t("Sin coste total: {{priced}} de {{total}} viajes tienen tarifa aplicable. Un total parcial haría parecer más barato al peor plan.", {
+      return t("Sin coste total: solo {{priced}} de {{total}} viajes se pueden costear, y falta la tarifa de algún transportista. Un total parcial haría parecer más barato al peor plan.", {
         priced: pricing.pricedTrips, total: pricing.totalTrips,
       });
     case "MIXED_CURRENCIES":

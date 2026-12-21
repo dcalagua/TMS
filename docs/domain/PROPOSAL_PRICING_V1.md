@@ -47,8 +47,10 @@ A sum that quietly omitted the three trips nobody has an agreement for would mak
 look cheaper. Since comparing engines on cost is the entire purpose of the figure, a partial total
 is not a smaller version of the answer - it is the wrong answer, pointed the wrong way.
 
-`pricedTrips` is still reported, because "7 of 10 have an agreement" is the sentence that tells a
-planner what to fix. It is a count, not a price.
+`pricedTrips` is still reported, because "7 of 10 can be costed" is the sentence that tells a
+planner how much is left to fix. It is a count, not a price: the trips with a price of their own - a
+carrier's or our own cost, in whatever currency. Every trip is looked at, so it does not depend on
+where in the plan the first gap falls. The reason reported is the first one met.
 
 ### 2. No currency conversion
 

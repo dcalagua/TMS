@@ -17,8 +17,10 @@ import org.jspecify.annotations.Nullable;
  * @param totalCost the sum across every proposed trip, or null. Never a partial sum
  * @param currency  the one currency that sum is in, or null when there is no sum
  * @param reason    why there is no total, or null when there is one
- * @param pricedTrips  how many trips priced. Reported even when the total is null, because "7 of
- *                     10 have an agreement" is the sentence that tells a planner what to fix
+ * @param pricedTrips  how many trips have a price: a carrier's or our own cost, in whatever currency.
+ *                     Reported even when the total is null, because "7 of 10 can be costed" is the
+ *                     sentence that tells a planner how much is left to fix. Every trip is looked at,
+ *                     so the figure does not depend on where in the plan the first gap falls
  * @param totalTrips   how many there were
  * @param ownFleetCostedTrips how many of {@code pricedTrips} are our own trucks, costed from a
  *                     V48 profile rather than quoted from a carrier's agreement. <b>The provenance

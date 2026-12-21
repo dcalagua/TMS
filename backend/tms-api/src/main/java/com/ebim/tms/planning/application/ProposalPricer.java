@@ -1,6 +1,7 @@
 package com.ebim.tms.planning.application;
 
 import com.ebim.tms.planning.application.PlanningProposal.ProposedTrip;
+import com.ebim.tms.planning.application.ProposalPricing.UnpricedReason;
 import com.ebim.tms.shared.reference.CarrierQuotationPort;
 import com.ebim.tms.shared.reference.CarrierQuote;
 import com.ebim.tms.shared.reference.OwnFleetProposalCostingPort;
@@ -36,8 +37,9 @@ import org.springframework.stereotype.Service;
  * <h2>What it refuses to do</h2>
  *
  * <p><b>No partial totals.</b> If any proposed trip cannot be priced, there is no total - only a
- * count and a reason. A sum that silently omits the three trips nobody has an agreement for makes
- * the worse plan look cheaper, and comparing engines on cost is the entire purpose of the figure.
+ * reason and the count of the trips that could be. A sum that silently omits the three trips nobody
+ * has an agreement for makes the worse plan look cheaper, and comparing engines on cost is the entire
+ * purpose of the figure.
  *
  * <p><b>No currency conversion.</b> Agreements in different currencies do not add up. This product
  * invents no FX rate (V30), and {@code CarrierQuote} already refuses the same thing when ranking
@@ -69,7 +71,7 @@ public class ProposalPricer {
      */
     public ProposalPricing price(UUID companyId, PlanningInput input, List<ProposedTrip> trips) {
         if (trips.isEmpty()) {
-            return ProposalPricing.none(ProposalPricing.UnpricedReason.NO_TRIPS, 0, 0);
+            return ProposalPricing.none(UnpricedReason.NO_TRIPS, 0, 0);
         }
 
         Map<UUID, VehicleCapacityReference> vehicles = input.vehicles().stream()
@@ -82,56 +84,62 @@ public class ProposalPricer {
         BigDecimal total = BigDecimal.ZERO;
         String currency = null;
         int priced = 0;
-
         int ownFleetCosted = 0;
+        // The first thing that denies the plan a total. The loop goes on after it: the count says how many trips
+        // have a price, not how many were looked at before the first that has none.
+        UnpricedReason refusal = null;
 
         for (ProposedTrip proposed : trips) {
             VehicleCapacityReference vehicle = vehicles.get(proposed.vehicleId());
-            if (vehicle != null && vehicle.carrierId() == null) {
-                // Our own truck. Before V48 this fell through as "no agreement", which was the
+            boolean ownFleet = vehicle != null && vehicle.carrierId() == null;
+            Optional<Price> found = ownFleet ? ownFleetPrice(companyId, input, proposed)
+                    : quote(companyId, input, proposed, vehicles, orders)
+                            .map(quote -> new Price(quote.amount(), quote.currency()));
+            if (found.isEmpty()) {
+                // Our own truck has its own reason: before V48 it fell through as "no agreement", which was the
                 // wrong sentence for it - see UnpricedReason.OWN_FLEET_NOT_COSTABLE (debt D6).
-                Optional<TransportCostQuote> costed = ownFleetCostingPort.costProposedTrip(
-                        companyId, proposed.vehicleId(), input.planningDate(),
-                        distanceOf(input, proposed), dutyMinutesOf(input, proposed));
-                // Empty means no profile configured; a present quote with a null amount means a
-                // profile exists and a component it charges for had no quantity. Both leave the
-                // plan without a total, and neither becomes zero.
-                if (costed.isEmpty() || !costed.get().isCosted()) {
-                    return ProposalPricing.none(
-                            ProposalPricing.UnpricedReason.OWN_FLEET_NOT_COSTABLE, priced, trips.size());
-                }
-                TransportCostQuote quoteForOwnFleet = costed.get();
-                if (currency == null) {
-                    currency = quoteForOwnFleet.currency();
-                } else if (!currency.equals(quoteForOwnFleet.currency())) {
-                    return ProposalPricing.none(
-                            ProposalPricing.UnpricedReason.MIXED_CURRENCIES, priced, trips.size());
-                }
-                total = total.add(quoteForOwnFleet.amount());
-                priced++;
-                ownFleetCosted++;
+                refusal = firstOf(refusal, ownFleet ? UnpricedReason.OWN_FLEET_NOT_COSTABLE
+                        : UnpricedReason.NO_AGREEMENT_FOR_SOME_TRIP);
                 continue;
             }
-
-            Optional<CarrierQuote> quote = quote(companyId, input, proposed, vehicles, orders);
-            if (quote.isEmpty()) {
-                // One unpriceable trip is enough. Carrying on to produce a sum over the rest would
-                // be the partial total this refuses to report.
-                return ProposalPricing.none(
-                        ProposalPricing.UnpricedReason.NO_AGREEMENT_FOR_SOME_TRIP, priced, trips.size());
-            }
-            CarrierQuote found = quote.get();
-            if (currency == null) {
-                currency = found.currency();
-            } else if (!currency.equals(found.currency())) {
-                return ProposalPricing.none(
-                        ProposalPricing.UnpricedReason.MIXED_CURRENCIES, priced, trips.size());
-            }
-            total = total.add(found.amount());
+            Price price = found.get();
             priced++;
+            if (ownFleet) {
+                ownFleetCosted++;
+            }
+            if (currency == null) {
+                currency = price.currency();
+            } else if (!currency.equals(price.currency())) {
+                refusal = firstOf(refusal, UnpricedReason.MIXED_CURRENCIES);
+                continue;
+            }
+            total = total.add(price.amount());
         }
 
-        return ProposalPricing.of(total, currency, trips.size(), ownFleetCosted);
+        // One trip without a price is enough to deny the total: what was summed over the rest would be the partial
+        // total this refuses to report.
+        return refusal == null ? ProposalPricing.of(total, currency, trips.size(), ownFleetCosted)
+                : new ProposalPricing(null, null, refusal, priced, trips.size(), ownFleetCosted);
+    }
+
+    /** What one trip costs, whether a carrier's price or our own cost. */
+    private record Price(BigDecimal amount, String currency) {
+    }
+
+    private static UnpricedReason firstOf(UnpricedReason earlier, UnpricedReason found) {
+        return earlier == null ? found : earlier;
+    }
+
+    /**
+     * What our own truck costs to run this trip. Empty when no profile is configured for it, and also when there is
+     * one and a component it charges for had no quantity: both leave the plan without a total, and neither becomes
+     * zero.
+     */
+    private Optional<Price> ownFleetPrice(UUID companyId, PlanningInput input, ProposedTrip proposed) {
+        return ownFleetCostingPort.costProposedTrip(companyId, proposed.vehicleId(), input.planningDate(),
+                        distanceOf(input, proposed), dutyMinutesOf(input, proposed))
+                .filter(TransportCostQuote::isCosted)
+                .map(costed -> new Price(costed.amount(), costed.currency()));
     }
 
     /**

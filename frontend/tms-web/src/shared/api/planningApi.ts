@@ -404,8 +404,9 @@ export type PlaceView = Schemas['AutoPlanViewPlaceView']
 /**
  * The backend's `ProposalPricing` (JOB 11): lo que costaría el plan, o por qué no se puede decir.
  *
- * `pricedTrips` se informa aunque no haya total: "7 de 10 tienen acuerdo" es la frase que le dice a
- * un planificador qué arreglar, y no es un precio. `reason` dice por qué falta el total:
+ * `pricedTrips` se informa aunque no haya total: cuántos viajes tienen precio de un transportista o coste propio.
+ * "7 de 10 se pueden costear" le dice a un planificador cuánto falta por arreglar, y no es un precio. `reason` dice
+ * por qué falta el total (el primer motivo encontrado):
  *
  * - `NO_TRIPS` — el motor no colocó ningún viaje.
  * - `NO_AGREEMENT_FOR_SOME_TRIP` — algún viaje no tiene tarifa aplicable. **No se cotiza a cero**: un transportista

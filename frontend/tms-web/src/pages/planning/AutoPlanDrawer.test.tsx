@@ -107,4 +107,18 @@ describe("AutoPlanDrawer", () => {
     expect(await screen.findByText(/un viaje con flota propia no se puede costear/)).toBeInTheDocument();
     expect(screen.queryByText(/no colocó ningún viaje/)).not.toBeInTheDocument();
   });
+
+  it("cuando falta una tarifa dice cuántos viajes sí se pueden costear, sin mostrar un total", async () => {
+    const partial = {
+      ...PREVIEW,
+      kpis: { ...PREVIEW.kpis, pricing: { ...PREVIEW.kpis.pricing, pricedTrips: 1 } },
+    };
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => new Response(
+      JSON.stringify(String(input).includes("/auto-plan/preview") ? partial : { baselineEngine: "HEURISTIC_V1", engines: [] }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    )));
+    renderDrawer();
+    expect(await screen.findByText(/solo 1 de 2 viajes se pueden costear/)).toBeInTheDocument();
+    expect(screen.queryByText("Coste estimado")).not.toBeInTheDocument();
+  });
 });
