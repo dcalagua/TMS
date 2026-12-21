@@ -456,8 +456,8 @@ public class FleetSimulationService {
                 scenario.templateOf().size(), kpis.vehicles(), kpis.trips(), kpis.plannedOrders(),
                 kpis.unplannedOrders(), kpis.lateOrders(), kpis.totalDistanceKm(), kpis.totalDurationMinutes(),
                 kpis.weightUtilizationPercent(), kpis.volumeUtilizationPercent(), pricing.totalCost(),
-                pricing.currency(), unavailable(pricing), pricing.mixesPriceAndCost(), co2Kg, covered, null, null, 0,
-                false, answer.millis());
+                pricing.currency(), unavailable(pricing), pricing.mixesPriceAndCost(), pricing.incompleteTrips(), co2Kg,
+                covered, null, null, 0, false, answer.millis());
     }
 
     private static Integer atDepot(PlanningInput input) {
@@ -497,6 +497,7 @@ public class FleetSimulationService {
         String currency = null;
         int priced = 0;
         int ownFleet = 0;
+        int incomplete = 0;
         for (Map.Entry<UUID, List<ProposedTrip>> depot : byDepot.entrySet()) {
             PlanningInput pricing = new PlanningInput(depot.getKey(), input.planningDate(), input.orders(),
                     List.copyOf(real.values()), input.routes(), input.travel(), input.serviceMinutesByLocation(),
@@ -513,8 +514,9 @@ public class FleetSimulationService {
             total = total.add(part.totalCost());
             priced += part.pricedTrips();
             ownFleet += part.ownFleetCostedTrips();
+            incomplete += part.incompleteTrips();
         }
-        return ProposalPricing.of(total, currency, trips.size(), ownFleet);
+        return ProposalPricing.of(total, currency, trips.size(), ownFleet, incomplete);
     }
 
     private static ScenarioResult empty(Built scenario, Status status, InvalidReason reason) {
@@ -524,7 +526,7 @@ public class FleetSimulationService {
                 spec.depotId(), scenario.depotCode(), scenario.input() == null ? spec.vehiclesAtDepot()
                         : atDepot(scenario.input()),
                 scenario.input() == null ? 0 : scenario.input().vehicles().size(), scenario.templateOf().size(), 0, 0,
-                0, 0, 0, null, 0, null, null, null, null, CostUnavailable.NOT_SOLVED, false, null, 0, null, null, 0,
+                0, 0, 0, null, 0, null, null, null, null, CostUnavailable.NOT_SOLVED, false, 0, null, 0, null, null, 0,
                 false, 0);
     }
 
@@ -575,8 +577,9 @@ public class FleetSimulationService {
                     r.vehiclesAtDepot(), r.fleetSize(), r.virtualVehicles(), r.vehiclesUsed(), r.trips(),
                     r.plannedOrders(), r.unplannedOrders(), r.lateOrders(), r.totalDistanceKm(),
                     r.totalDurationMinutes(), r.weightUtilizationPercent(), r.volumeUtilizationPercent(),
-                    r.estimatedCost(), r.currency(), r.costUnavailable(), r.mixesPriceAndCost(), r.co2Kg(),
-                    r.co2CoveredTrips(), costDelta, kmDelta, vehiclesDelta, best != null && best.id().equals(r.id()),
+                    r.estimatedCost(), r.currency(), r.costUnavailable(), r.mixesPriceAndCost(),
+                    r.costIncompleteTrips(), r.co2Kg(), r.co2CoveredTrips(), costDelta, kmDelta, vehiclesDelta,
+                    best != null && best.id().equals(r.id()),
                     r.solveMillis()));
         }
         PlanningInput input = day.input();

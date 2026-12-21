@@ -102,6 +102,8 @@ public record FleetSimulationView(
      * @param vehiclesUsed      trucks the plan actually uses
      * @param totalDurationMinutes driving plus service, open routes
      * @param estimatedCost     the plan's cost in one currency, or null with {@code costUnavailable}
+     * @param costIncompleteTrips trips whose price leaves out a charge for want of a datum, so the cost may fall
+     *                          short ({@link ProposalPricing#incompleteTrips}); zero without a cost
      * @param co2Kg             kg CO2e from the V73 emission factors, or null when any truck used has
      *                          no factor (never a partial sum, never zero)
      * @param co2CoveredTrips   trips with a factor - how far {@code co2Kg} could be computed
@@ -137,6 +139,7 @@ public record FleetSimulationView(
             @Nullable String currency,
             @Nullable CostUnavailable costUnavailable,
             boolean mixesPriceAndCost,
+            int costIncompleteTrips,
             @Nullable BigDecimal co2Kg,
             int co2CoveredTrips,
             @Nullable BigDecimal costDeltaVsBaseline,

@@ -747,6 +747,8 @@ const EN_DATA: Record<string, string> = {
   "Este cambio entra en conflicto con otra actualización. Recarga e inténtalo de nuevo.": "This change conflicts with another update. Reload and try again.",
   "Este campo es obligatorio": "This field is required",
   "Este campo es obligatorio.": "This field is required.",
+  "Este coste puede quedarse corto: en {{n}} de {{total}} viajes la tarifa cobra algo que no se pudo calcular porque falta un dato. Revisa que las paradas tengan coordenadas, los pedidos su peso, volumen y pallets, y las unidades sus medidas.":
+    "This cost may fall short: on {{n}} of {{total}} trips the rate charges for something that could not be calculated because a datum is missing. Check that the stops have coordinates, the orders their weight, volume and pallets, and the trucks their dimensions.",
   "Este destino aún no tiene latitud y longitud, así que no puede ubicarse en el mapa.": "This destination has no latitude and longitude yet, so it cannot be placed on the map.",
   "Este envío no tiene estimación, así que hay que indicar la moneda.": "This shipment has no estimate, so the currency has to be stated.",
   "Este envío todavía no tiene costo estimado.": "This shipment has not been priced yet.",

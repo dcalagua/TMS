@@ -24,14 +24,14 @@ function costLabel(pricing: ProposalPricing): string {
 describe("cómo se lee una propuesta tarificada", () => {
   it("con total, muestra el importe y su moneda", () => {
     expect(costLabel({
-      totalCost: 1680, currency: "PEN", reason: null, pricedTrips: 2, totalTrips: 2, ownFleetCostedTrips: 0,
+      totalCost: 1680, currency: "PEN", reason: null, pricedTrips: 2, totalTrips: 2, ownFleetCostedTrips: 0, incompleteTrips: 0,
     })).toBe("1680 PEN");
   });
 
   it("sin acuerdo para algún viaje, no muestra cero: muestra cuántos sí", () => {
     const pricing: ProposalPricing = {
       totalCost: null, currency: null, reason: "NO_AGREEMENT_FOR_SOME_TRIP",
-      pricedTrips: 1, totalTrips: 2, ownFleetCostedTrips: 0,
+      pricedTrips: 1, totalTrips: 2, ownFleetCostedTrips: 0, incompleteTrips: 0,
     };
 
     expect(costLabel(pricing)).toBe("partial:1/2");
@@ -42,7 +42,7 @@ describe("cómo se lee una propuesta tarificada", () => {
   it("con monedas mezcladas no hay total, y no se convierte nada", () => {
     const pricing: ProposalPricing = {
       totalCost: null, currency: null, reason: "MIXED_CURRENCIES", pricedTrips: 1, totalTrips: 2,
-      ownFleetCostedTrips: 0,
+      ownFleetCostedTrips: 0, incompleteTrips: 0,
     };
 
     expect(costLabel(pricing)).toBe("mixed");
@@ -51,7 +51,7 @@ describe("cómo se lee una propuesta tarificada", () => {
 
   it("un plan vacío no tiene coste, que no es lo mismo que no haber podido calcularlo", () => {
     expect(costLabel({
-      totalCost: null, currency: null, reason: "NO_TRIPS", pricedTrips: 0, totalTrips: 0, ownFleetCostedTrips: 0,
+      totalCost: null, currency: null, reason: "NO_TRIPS", pricedTrips: 0, totalTrips: 0, ownFleetCostedTrips: 0, incompleteTrips: 0,
     })).toBe("none");
   });
 });

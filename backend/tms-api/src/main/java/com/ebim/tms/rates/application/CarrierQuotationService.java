@@ -1,6 +1,7 @@
 package com.ebim.tms.rates.application;
 
 import com.ebim.tms.rates.application.port.RateCardStorePort;
+import com.ebim.tms.rates.domain.CostComponentReason;
 import com.ebim.tms.rates.domain.CostComponentStatus;
 import com.ebim.tms.rates.domain.CostEstimate;
 import com.ebim.tms.rates.domain.CostInputs;
@@ -110,7 +111,8 @@ public class CarrierQuotationService implements CarrierQuotationPort {
 
         CostEstimate estimate = TripCostCalculator.calculate(card.get(), inputs);
         boolean partial = estimate.lines().stream()
-                .anyMatch(line -> line.status() == CostComponentStatus.NOT_CALCULABLE);
+                .anyMatch(line -> line.status() == CostComponentStatus.NOT_CALCULABLE
+                        && line.reason() != CostComponentReason.WAITING_NOT_RECORDED);
         return Optional.of(new CarrierQuote(carrierId, estimate.amount(), estimate.currency(),
                 card.get().id(), card.get().code(), partial));
     }

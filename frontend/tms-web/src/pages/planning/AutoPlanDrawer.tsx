@@ -270,18 +270,27 @@ function AutoPlanBody({ plan }: { plan: AutoPlanView }) {
             {/* JOB 11: el coste ya se calcula, y cuando NO se puede se dice por qué en vez de
                 mostrar un cero o una suma parcial que alguien compararía entre motores. */}
             {plan.kpis.pricing.totalCost !== null ? (
-              <KeyFacts columns={2} items={[
-                {
-                  label: t("Coste estimado"),
-                  value: (
-                    <Typography component="span" sx={{ fontWeight: 800, fontSize: "1.25rem" }}>
-                      {formatMoney(plan.kpis.pricing.totalCost, plan.kpis.pricing.currency)}
-                    </Typography>
-                  ),
-                  sub: t("Sobre los acuerdos vigentes de cada transportista, con las mismas reglas que la factura."),
-                  span: true,
-                },
-              ]} />
+              <>
+                <KeyFacts columns={2} items={[
+                  {
+                    label: t("Coste estimado"),
+                    value: (
+                      <Typography component="span" sx={{ fontWeight: 800, fontSize: "1.25rem" }}>
+                        {formatMoney(plan.kpis.pricing.totalCost, plan.kpis.pricing.currency)}
+                      </Typography>
+                    ),
+                    sub: t("Sobre los acuerdos vigentes de cada transportista, con las mismas reglas que la factura."),
+                    span: true,
+                  },
+                ]} />
+                {plan.kpis.pricing.incompleteTrips > 0 && (
+                  <Alert severity="warning" variant="outlined">
+                    {t("Este coste puede quedarse corto: en {{n}} de {{total}} viajes la tarifa cobra algo que no se pudo calcular porque falta un dato. Revisa que las paradas tengan coordenadas, los pedidos su peso, volumen y pallets, y las unidades sus medidas.", {
+                      n: plan.kpis.pricing.incompleteTrips, total: plan.kpis.pricing.totalTrips,
+                    })}
+                  </Alert>
+                )}
+              </>
             ) : plan.kpis.pricing.reason !== null && (
               <Alert severity="info" variant="outlined">
                 {unpricedMessage(plan.kpis.pricing, plan.kpis.pricing.reason)}

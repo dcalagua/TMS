@@ -11,7 +11,7 @@ const PREVIEW = {
   kpis: {
     trips: 2, vehicles: 2, totalDistanceKm: 40, totalDurationMinutes: 200, lateOrders: 0,
     weightUtilizationPercent: null, volumeUtilizationPercent: null, palletUtilizationPercent: null,
-    distanceEstimated: false, pricing: { totalCost: null, currency: null, reason: "NO_AGREEMENT_FOR_SOME_TRIP", pricedTrips: 0, totalTrips: 2, ownFleetCostedTrips: 0 },
+    distanceEstimated: false, pricing: { totalCost: null, currency: null, reason: "NO_AGREEMENT_FOR_SOME_TRIP", pricedTrips: 0, totalTrips: 2, ownFleetCostedTrips: 0, incompleteTrips: 0 },
   },
   origin: { locationId: "o", name: "CD Lurín", latitude: -12.27, longitude: -76.87 },
   proposed: [
@@ -120,5 +120,25 @@ describe("AutoPlanDrawer", () => {
     renderDrawer();
     expect(await screen.findByText(/solo 1 de 2 viajes se pueden costear/)).toBeInTheDocument();
     expect(screen.queryByText("Coste estimado")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [1, true],
+    [0, false],
+  ])("con %i viajes de precio incompleto, el aviso junto al total: %s", async (incompleteTrips, warned) => {
+    const priced = {
+      ...PREVIEW,
+      kpis: {
+        ...PREVIEW.kpis,
+        pricing: { totalCost: 960, currency: "PEN", reason: null, pricedTrips: 2, totalTrips: 2, ownFleetCostedTrips: 0, incompleteTrips },
+      },
+    };
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => new Response(
+      JSON.stringify(String(input).includes("/auto-plan/preview") ? priced : { baselineEngine: "HEURISTIC_V1", engines: [] }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    )));
+    renderDrawer();
+    expect(await screen.findByText("Coste estimado")).toBeInTheDocument();
+    expect(screen.queryAllByText(/puede quedarse corto: en 1 de 2 viajes/)).toHaveLength(warned ? 1 : 0);
   });
 });

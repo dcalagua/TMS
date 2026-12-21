@@ -11255,6 +11255,8 @@ export interface components {
             /** @enum {string|null} */
             costUnavailable: "NO_TRIPS" | "NO_AGREEMENT_FOR_SOME_TRIP" | "MIXED_CURRENCIES" | "OWN_FLEET_NOT_COSTABLE" | "NOT_SOLVED" | null;
             mixesPriceAndCost: boolean;
+            /** Format: int32 */
+            costIncompleteTrips: number;
             co2Kg: number | null;
             /** Format: int32 */
             co2CoveredTrips: number;
@@ -15149,6 +15151,8 @@ export interface components {
             totalTrips: number;
             /** Format: int32 */
             ownFleetCostedTrips: number;
+            /** Format: int32 */
+            incompleteTrips: number;
         };
         ProvisionedTenantView: {
             status?: string;

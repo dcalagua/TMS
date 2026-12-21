@@ -115,6 +115,7 @@ class ProposalPricerTest {
             assertThat(pricing.currency()).isEqualTo("PEN");
             assertThat(pricing.reason()).isNull();
             assertThat(pricing.pricedTrips()).isEqualTo(2);
+            assertThat(pricing.incompleteTrips()).isZero();
         }
 
         /**
@@ -254,6 +255,39 @@ class ProposalPricerTest {
             assertThat(pricing.pricedTrips()).isEqualTo(2);
             assertThat(pricing.totalTrips()).isEqualTo(3);
             assertThat(pricing.ownFleetCostedTrips()).isEqualTo(1);
+        }
+
+        /**
+         * A price that leaves out the kilometres nobody could measure is still a price, so the plan
+         * keeps its total - and says how many trips it may fall short on, instead of letting the
+         * figure pass for a complete one.
+         */
+        @Test
+        @DisplayName("a total that leaves out a charge says on how many trips")
+        void countsTheIncompletePrices() {
+            UUID carrier = UUID.randomUUID();
+            UUID otherCarrier = UUID.randomUUID();
+            UUID complete = UUID.randomUUID();
+            UUID incomplete = UUID.randomUUID();
+            UUID orderA = UUID.randomUUID();
+            UUID orderB = UUID.randomUUID();
+            when(quotationPort.quoteWithKnownDistance(any(), any(), eq(carrier), any()))
+                    .thenReturn(Optional.of(quote(carrier, "840.00", "PEN")));
+            when(quotationPort.quoteWithKnownDistance(any(), any(), eq(otherCarrier), any()))
+                    .thenReturn(Optional.of(new CarrierQuote(otherCarrier, new BigDecimal("120.00"), "PEN",
+                            UUID.randomUUID(), "RC-2", true)));
+
+            ProposalPricing pricing = pricer.price(COMPANY,
+                    input(matrixOver(ORIGIN, DEST_A),
+                            List.of(vehicle(complete, carrier), vehicle(incomplete, otherCarrier)),
+                            List.of(order(orderA, DEST_A, 1000), order(orderB, DEST_B, 1000))),
+                    List.of(new ProposedTrip(complete, null, List.of(orderA), List.of(DEST_A)),
+                            new ProposedTrip(incomplete, null, List.of(orderB), List.of(DEST_B))));
+
+            assertThat(pricing.totalCost()).isEqualByComparingTo("960.00");
+            assertThat(pricing.reason()).isNull();
+            assertThat(pricing.pricedTrips()).isEqualTo(2);
+            assertThat(pricing.incompleteTrips()).isEqualTo(1);
         }
 
         @Test

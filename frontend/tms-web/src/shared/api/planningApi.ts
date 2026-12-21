@@ -415,6 +415,9 @@ export type PlaceView = Schemas['AutoPlanViewPlaceView']
  *   inventa un tipo de cambio.
  * - `OWN_FLEET_NOT_COSTABLE` — algún viaje va con flota propia y no se puede costear: la unidad y su tipo no tienen un
  *   perfil de costos vigente, o falta la distancia o el tiempo que ese perfil cobra.
+ *
+ * `incompleteTrips`: en cuántos viajes el precio deja fuera un cargo de la tarifa porque falta el dato que multiplica
+ * (la distancia, el peso, el volumen, los pallets, los metros de carga). El total sigue, y puede quedarse corto.
  */
 export type ProposalPricing = Schemas['ProposalPricing']
 

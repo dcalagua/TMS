@@ -69,6 +69,13 @@ not.
 distance, so the per-kilometre component reports itself `NOT_CALCULABLE` rather than being multiplied
 by a zero nobody meant - the "do not invent the distance" rule V30 states and V39 kept.
 
+The trip still has a price, and that price may fall short. So the total stands and
+`incompleteTrips` counts the trips whose price leaves out a charge for want of a datum - the
+distance, the weight, the volume, the pallets, the loading metres - and the screen warns beside the
+figure. Detention does not count: no proposal can know it, and a warning every card with a waiting
+charge raised would be one nobody reads. The fleet simulator carries the same count per scenario
+(`costIncompleteTrips`).
+
 ### 4. Own fleet is not free
 
 A vehicle with no carrier has no rate card, because a rate card is an agreement *with a carrier* and

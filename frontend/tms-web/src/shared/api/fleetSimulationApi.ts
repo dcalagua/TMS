@@ -29,6 +29,7 @@ export type FleetCostUnavailable = NonNullable<FleetScenarioResult['costUnavaila
  * The backend's `FleetSimulationView.ScenarioResult`, generated from its contract.
  *
  * - `virtualVehicles`: copies of a real truck the scenario added; priced and charged CO2 as that truck.
+ * - `costIncompleteTrips`: trips whose price leaves out a charge for want of a datum, so the cost may fall short.
  * - `co2Kg`: null when any truck used has no emission factor - never a partial sum.
  */
 export type FleetScenarioResult = Schemas['FleetSimulationViewScenarioResult']

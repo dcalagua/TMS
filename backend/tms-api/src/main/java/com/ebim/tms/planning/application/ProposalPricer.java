@@ -85,6 +85,7 @@ public class ProposalPricer {
         String currency = null;
         int priced = 0;
         int ownFleetCosted = 0;
+        int incomplete = 0;
         // The first thing that denies the plan a total. The loop goes on after it: the count says how many trips
         // have a price, not how many were looked at before the first that has none.
         UnpricedReason refusal = null;
@@ -94,7 +95,7 @@ public class ProposalPricer {
             boolean ownFleet = vehicle != null && vehicle.carrierId() == null;
             Optional<Price> found = ownFleet ? ownFleetPrice(companyId, input, proposed)
                     : quote(companyId, input, proposed, vehicles, orders)
-                            .map(quote -> new Price(quote.amount(), quote.currency()));
+                            .map(quote -> new Price(quote.amount(), quote.currency(), quote.estimated()));
             if (found.isEmpty()) {
                 // Our own truck has its own reason: before V48 it fell through as "no agreement", which was the
                 // wrong sentence for it - see UnpricedReason.OWN_FLEET_NOT_COSTABLE (debt D6).
@@ -107,6 +108,9 @@ public class ProposalPricer {
             if (ownFleet) {
                 ownFleetCosted++;
             }
+            if (price.incomplete()) {
+                incomplete++;
+            }
             if (currency == null) {
                 currency = price.currency();
             } else if (!currency.equals(price.currency())) {
@@ -118,12 +122,16 @@ public class ProposalPricer {
 
         // One trip without a price is enough to deny the total: what was summed over the rest would be the partial
         // total this refuses to report.
-        return refusal == null ? ProposalPricing.of(total, currency, trips.size(), ownFleetCosted)
-                : new ProposalPricing(null, null, refusal, priced, trips.size(), ownFleetCosted);
+        return refusal == null ? ProposalPricing.of(total, currency, trips.size(), ownFleetCosted, incomplete)
+                : new ProposalPricing(null, null, refusal, priced, trips.size(), ownFleetCosted, incomplete);
     }
 
-    /** What one trip costs, whether a carrier's price or our own cost. */
-    private record Price(BigDecimal amount, String currency) {
+    /**
+     * What one trip costs, whether a carrier's price or our own cost.
+     *
+     * @param incomplete the carrier's price leaves out a charge that could not be calculated
+     */
+    private record Price(BigDecimal amount, String currency, boolean incomplete) {
     }
 
     private static UnpricedReason firstOf(UnpricedReason earlier, UnpricedReason found) {
@@ -139,7 +147,7 @@ public class ProposalPricer {
         return ownFleetCostingPort.costProposedTrip(companyId, proposed.vehicleId(), input.planningDate(),
                         distanceOf(input, proposed), dutyMinutesOf(input, proposed))
                 .filter(TransportCostQuote::isCosted)
-                .map(costed -> new Price(costed.amount(), costed.currency()));
+                .map(costed -> new Price(costed.amount(), costed.currency(), false));
     }
 
     /**

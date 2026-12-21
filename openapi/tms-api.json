@@ -36449,6 +36449,10 @@
           "mixesPriceAndCost": {
             "type": "boolean"
           },
+          "costIncompleteTrips": {
+            "type": "integer",
+            "format": "int32"
+          },
           "co2Kg": {
             "type": [
               "number",
@@ -36487,6 +36491,7 @@
           "co2CoveredTrips",
           "co2Kg",
           "costDeltaVsBaseline",
+          "costIncompleteTrips",
           "costUnavailable",
           "currency",
           "depotCode",
@@ -50263,10 +50268,15 @@
           "ownFleetCostedTrips": {
             "type": "integer",
             "format": "int32"
+          },
+          "incompleteTrips": {
+            "type": "integer",
+            "format": "int32"
           }
         },
         "required": [
           "currency",
+          "incompleteTrips",
           "ownFleetCostedTrips",
           "pricedTrips",
           "reason",
