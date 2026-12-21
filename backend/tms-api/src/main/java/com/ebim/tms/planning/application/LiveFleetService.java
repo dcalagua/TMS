@@ -1,5 +1,6 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.LiveFleetView.EtaBasis;
 import com.ebim.tms.planning.application.port.LiveFleetQueriesPort;
 import com.ebim.tms.planning.application.port.LiveFleetQueriesPort.NextStop;
 import com.ebim.tms.planning.application.port.LiveFleetQueriesPort.OnRoadTrip;
@@ -13,9 +14,11 @@ import com.ebim.tms.planning.domain.LiveFleetAssessment.MarkerState;
 import com.ebim.tms.planning.domain.LiveFleetAssessment.ScheduleState;
 import com.ebim.tms.planning.domain.LiveFleetAssessment.Signal;
 import com.ebim.tms.planning.domain.PlanningRun;
+import com.ebim.tms.planning.domain.StopExecutionStatus;
 import com.ebim.tms.planning.domain.StopSchedule;
 import com.ebim.tms.planning.domain.StopScheduleEngine;
 import com.ebim.tms.planning.domain.TripOrderAssignment;
+import com.ebim.tms.planning.domain.TripStatus;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
 import com.ebim.tms.shared.reference.CarrierLookupPort;
 import com.ebim.tms.shared.reference.DestinationLookupPort;
@@ -67,10 +70,6 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class LiveFleetService {
-
-    static final String BASIS_LIVE = "LIVE_POSITION";
-    static final String BASIS_PLAN = "PLAN";
-    static final String BASIS_AT_STOP = "AT_STOP";
 
     private final LiveFleetQueriesPort queries;
     private final LatestPositionPort positions;
@@ -153,8 +152,9 @@ public class LiveFleetService {
             MasterReference place = get(places, stop.destinationId());
             return new LiveFleetView.Stop(stop.stopId(), stop.sequence(), place == null ? null : place.name(),
                     place == null ? null : place.address(), place == null ? null : place.latitude(),
-                    place == null ? null : place.longitude(), stop.executionStatus(), stop.windowStart(),
-                    stop.windowEnd(), stop.plannedEtaAt(), stop.actualArrivalAt(), stop.actualDepartureAt());
+                    place == null ? null : place.longitude(), StopExecutionStatus.valueOf(stop.executionStatus()),
+                    stop.windowStart(), stop.windowEnd(), stop.plannedEtaAt(), stop.actualArrivalAt(),
+                    stop.actualDepartureAt());
         }).toList();
 
         LiveFleetView.Place origin = Optional.ofNullable(trip.planningRunId())
@@ -255,7 +255,7 @@ public class LiveFleetService {
             boolean stopped = stoppedMinutes != null && stoppedMinutes >= stoppedAfter && signal != Signal.NONE
                     && (next == null || !isAtStop(next)) && !nearNextStop;
 
-            result.add(new LiveFleetView.Vehicle(trip.tripId(), trip.shipmentNumber(), "IN_TRANSIT",
+            result.add(new LiveFleetView.Vehicle(trip.tripId(), trip.shipmentNumber(), TripStatus.IN_TRANSIT,
                     trip.carrierId(), carrier == null ? null : carrier.name(),
                     trip.dispatchPlate() != null ? trip.dispatchPlate() : vehicle == null ? null : vehicle.licensePlate(),
                     trip.dispatchDriverName() != null ? trip.dispatchDriverName()
@@ -284,7 +284,7 @@ public class LiveFleetService {
             return Estimate.NONE;
         }
         if (isAtStop(next) && next.actualArrivalAt() != null) {
-            return new Estimate(next.actualArrivalAt(), BASIS_AT_STOP, null);
+            return new Estimate(next.actualArrivalAt(), EtaBasis.AT_STOP, null);
         }
         GeoPoint to = place == null ? null : GeoPoint.of(place.latitude(), place.longitude());
         GeoPoint from = position == null ? null : GeoPoint.of(position.latitude(), position.longitude());
@@ -297,12 +297,13 @@ public class LiveFleetService {
                         next.windowStart(), next.windowEnd())));
                 StopSchedule stop = schedule.getFirst();
                 if (stop.isScheduled()) {
-                    return new Estimate(stop.arrivalAt(), BASIS_LIVE, stop.source().name());
+                    return new Estimate(stop.arrivalAt(), EtaBasis.LIVE_POSITION, stop.source());
                 }
             }
         }
         if (next.plannedEtaAt() != null) {
-            return new Estimate(next.plannedEtaAt(), BASIS_PLAN, next.plannedEtaSource());
+            return new Estimate(next.plannedEtaAt(), EtaBasis.PLAN,
+                    next.plannedEtaSource() == null ? null : EtaSource.valueOf(next.plannedEtaSource()));
         }
         return Estimate.NONE;
     }
@@ -317,15 +318,15 @@ public class LiveFleetService {
         }
         return new LiveFleetView.NextStop(next.stopId(), next.sequence(), place == null ? null : place.name(),
                 place == null ? null : place.latitude(), place == null ? null : place.longitude(),
-                next.executionStatus(), next.windowStart(), next.windowEnd(), estimate.at(), estimate.basis(),
-                estimate.source(), minutesLate);
+                StopExecutionStatus.valueOf(next.executionStatus()), next.windowStart(), next.windowEnd(),
+                estimate.at(), estimate.basis(), estimate.source(), minutesLate);
     }
 
     private static boolean isAtStop(NextStop next) {
         return "ARRIVED".equals(next.executionStatus()) || "IN_SERVICE".equals(next.executionStatus());
     }
 
-    record Estimate(OffsetDateTime at, String basis, String source) {
+    record Estimate(OffsetDateTime at, EtaBasis basis, EtaSource source) {
         static final Estimate NONE = new Estimate(null, null, null);
     }
 

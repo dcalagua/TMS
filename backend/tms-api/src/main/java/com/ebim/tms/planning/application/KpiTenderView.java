@@ -1,6 +1,8 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Whether carriers took the loads they were offered
@@ -33,6 +35,7 @@ import java.math.BigDecimal;
  *                          the client to subtract, so the two cannot round to something other than
  *                          100 on the screen
  */
+@DeclaredNullability
 public record KpiTenderView(
         long attempts,
         long accepted,
@@ -42,6 +45,6 @@ public record KpiTenderView(
         long awaitingResponse,
         long draft,
         long answered,
-        BigDecimal acceptancePercent,
-        BigDecimal rejectionPercent) {
+        @Nullable BigDecimal acceptancePercent,
+        @Nullable BigDecimal rejectionPercent) {
 }

@@ -1,4 +1,5 @@
 import { apiRequest } from './httpClient'
+import type { Schemas } from './schemas'
 
 //
 // Mapa en vivo (ADR-033): los viajes en ruta, su última posición y cómo van contra la ventana de su
@@ -8,130 +9,42 @@ import { apiRequest } from './httpClient'
 //
 
 /** El color del marcador. `LATE` gana a `NO_SIGNAL`, y `NO_SIGNAL` al horario. */
-export type LiveMarkerState = 'ON_TIME' | 'AT_RISK' | 'LATE' | 'NO_SIGNAL' | 'UNKNOWN'
-export type LiveSignal = 'LIVE' | 'STALE' | 'NONE'
-export type LiveScheduleState = 'ON_TIME' | 'AT_RISK' | 'LATE' | 'UNKNOWN'
+export type LiveMarkerState = Schemas['LiveFleetViewVehicle']['state']
+export type LiveSignal = Schemas['LiveFleetViewVehicle']['signal']
+export type LiveScheduleState = Schemas['LiveFleetViewVehicle']['scheduleState']
 /** De dónde sale la hora estimada: la última posición, el plan (ADR-011) o la llegada ya registrada. */
-export type LiveEtaBasis = 'LIVE_POSITION' | 'PLAN' | 'AT_STOP'
+export type LiveEtaBasis = NonNullable<Schemas['LiveFleetViewNextStop']['etaBasis']>
 
 export const LIVE_MARKER_STATES: LiveMarkerState[] = ['ON_TIME', 'AT_RISK', 'LATE', 'NO_SIGNAL', 'UNKNOWN']
 
-/** Mirrors `LiveFleetView.Position`. */
-export interface LivePosition {
-  latitude: number
-  longitude: number
-  recordedAt: string
-  /** `carrier-portal`, `demo-simulator` o el de un proveedor de GPS. */
-  source: string
-  speedKph: number | null
-  headingDegrees: number | null
-  ageSeconds: number
-}
+/** La última posición. `source`: `carrier-portal`, `demo-simulator` o el de un proveedor de GPS. */
+export type LivePosition = Schemas['LiveFleetViewPosition']
 
-/** Mirrors `LiveFleetView.NextStop`. */
-export interface LiveNextStop {
-  stopId: string
-  sequence: number
-  name: string | null
-  latitude: number | null
-  longitude: number | null
-  executionStatus: string
-  windowStart: string | null
-  windowEnd: string | null
-  etaAt: string | null
-  etaBasis: LiveEtaBasis | null
-  etaSource: string | null
-  minutesLate: number
-}
+/** La primera parada sin resolver. */
+export type LiveNextStop = Schemas['LiveFleetViewNextStop']
 
-/** Mirrors `LiveFleetView.Vehicle`. */
-export interface LiveVehicle {
-  tripId: string
-  shipmentNumber: string
-  tripStatus: string
-  carrierId: string | null
-  carrierName: string | null
-  vehiclePlate: string | null
-  driverName: string | null
-  departedAt: string | null
-  state: LiveMarkerState
-  signal: LiveSignal
-  scheduleState: LiveScheduleState
-  position: LivePosition | null
-  nextStop: LiveNextStop | null
-  stopsDone: number
-  stopsTotal: number
-  openIncidents: number
-  /** El camión tiene GPS propio (un equipo asignado en una conexión activa). Opcional en respuestas antiguas. */
-  vehicleHasGps?: boolean
-  /**
-   * Retroalimentación de viajes: desde cuándo el camión no se mueve, solo cuando lleva 15 min o más
-   * detenido lejos de una parada en atención. Opcional en respuestas antiguas.
-   */
-  stoppedSince?: string | null
-  stoppedMinutes?: number | null
-}
+/**
+ * Un viaje en ruta. `vehicleHasGps`: el camión tiene GPS propio (un equipo asignado en una conexión activa).
+ * `stoppedSince` (retroalimentación de viajes): desde cuándo no se mueve, solo cuando lleva 15 min o más detenido
+ * lejos de una parada en atención.
+ */
+export type LiveVehicle = Schemas['LiveFleetViewVehicle']
 
-export interface LiveFleetTotals {
-  total: number
-  onTime: number
-  atRisk: number
-  late: number
-  noSignal: number
-  unknown: number
-}
+export type LiveFleetTotals = Schemas['LiveFleetViewTotals']
 
-/** Mirrors `LiveFleetView`. */
-export interface LiveFleet {
-  generatedAt: string
-  staleAfterSeconds: number
-  refreshSeconds: number
-  totals: LiveFleetTotals
-  vehicles: LiveVehicle[]
-}
+/** El `LiveFleetView` del backend, generado desde su contrato. */
+export type LiveFleet = Schemas['LiveFleetView']
 
-export interface LivePlace {
-  name: string | null
-  latitude: number | null
-  longitude: number | null
-}
+export type LivePlace = Schemas['LiveFleetViewPlace']
 
-export interface LiveStop {
-  stopId: string
-  sequence: number
-  name: string | null
-  address: string | null
-  latitude: number | null
-  longitude: number | null
-  executionStatus: string
-  windowStart: string | null
-  windowEnd: string | null
-  plannedEtaAt: string | null
-  actualArrivalAt: string | null
-  actualDepartureAt: string | null
-}
+export type LiveStop = Schemas['LiveFleetViewStop']
 
-export interface LiveTrackPoint {
-  latitude: number
-  longitude: number
-  recordedAt: string
-  source: string
-}
+export type LiveTrackPoint = Schemas['LiveFleetViewTrackPoint']
 
-export interface LiveOrderRef {
-  orderId: string
-  orderNumber: string
-  customerName: string | null
-}
+export type LiveOrderRef = Schemas['LiveFleetViewOrderRef']
 
-/** Mirrors `LiveFleetView.TripDetail`. */
-export interface LiveTripDetail {
-  vehicle: LiveVehicle
-  origin: LivePlace | null
-  stops: LiveStop[]
-  track: LiveTrackPoint[]
-  nextStopOrders: LiveOrderRef[]
-}
+/** Un viaje abierto: el vehículo, sus paradas, el rastro y los pedidos de la próxima parada. */
+export type LiveTripDetail = Schemas['LiveFleetViewTripDetail']
 
 export const liveFleetKey = (companyId: string) => ['live-fleet', companyId] as const
 export const liveFleetTripKey = (companyId: string, tripId: string) => ['live-fleet', companyId, tripId] as const

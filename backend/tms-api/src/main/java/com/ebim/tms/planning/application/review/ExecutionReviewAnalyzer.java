@@ -1,5 +1,7 @@
 package com.ebim.tms.planning.application.review;
 
+import com.ebim.tms.planning.domain.ExecutionFindingSeverity;
+import com.ebim.tms.planning.domain.ExecutionFindingType;
 import com.ebim.tms.shared.reference.GeoPoint;
 import com.ebim.tms.shared.reference.ReportedPosition;
 import java.math.BigDecimal;
@@ -81,22 +83,14 @@ public final class ExecutionReviewAnalyzer {
     public record Coverage(GpsQuality quality, int positionCount, BigDecimal coveragePct, Integer largestGapMinutes) {
     }
 
-    public record Finding(String type, String severity, UUID stopId, Integer stopSequence, UUID locationId,
-            String locationName, OffsetDateTime startedAt, OffsetDateTime endedAt, BigDecimal durationMinutes,
-            BigDecimal latitude, BigDecimal longitude, Integer distanceM, BigDecimal expectedMinutes,
-            BigDecimal actualMinutes, Map<String, Object> detail) {
+    public record Finding(ExecutionFindingType type, ExecutionFindingSeverity severity, UUID stopId,
+            Integer stopSequence, UUID locationId, String locationName, OffsetDateTime startedAt,
+            OffsetDateTime endedAt, BigDecimal durationMinutes, BigDecimal latitude, BigDecimal longitude,
+            Integer distanceM, BigDecimal expectedMinutes, BigDecimal actualMinutes, Map<String, Object> detail) {
     }
 
     public record Result(Coverage coverage, List<Finding> findings) {
     }
-
-    public static final String LONG_STOP = "LONG_STOP";
-    public static final String SLOW_MOVEMENT = "SLOW_MOVEMENT";
-    public static final String CUSTOMER_WAIT = "CUSTOMER_WAIT";
-    public static final String DEPOT_DELAY = "DEPOT_DELAY";
-    public static final String OUT_OF_SEQUENCE = "OUT_OF_SEQUENCE";
-    public static final String ARRIVAL_NOT_MARKED = "ARRIVAL_NOT_MARKED";
-    public static final String LOCATION_MISMATCH = "LOCATION_MISMATCH";
 
     /**
      * @param positions the trip's GPS track, any order
@@ -172,8 +166,8 @@ public final class ExecutionReviewAnalyzer {
         detail.put("plannedDepartureAt", trip.plannedDepartureAt().toString());
         detail.put("actualDepartureAt", trip.actualDepartureAt().toString());
         Place origin = trip.origin();
-        return java.util.Optional.of(new Finding(DEPOT_DELAY, "WARNING", null, null,
-                origin == null ? null : origin.locationId(), origin == null ? null : origin.name(),
+        return java.util.Optional.of(new Finding(ExecutionFindingType.DEPOT_DELAY, ExecutionFindingSeverity.WARNING,
+                null, null, origin == null ? null : origin.locationId(), origin == null ? null : origin.name(),
                 trip.plannedDepartureAt(), trip.actualDepartureAt(), minutes(late * 60),
                 origin == null || origin.point() == null ? null : origin.point().latitude(),
                 origin == null || origin.point() == null ? null : origin.point().longitude(), null,
@@ -191,10 +185,10 @@ public final class ExecutionReviewAnalyzer {
             if (seconds <= (stop.plannedServiceMinutes() + (long) thresholds.waitToleranceMinutes()) * 60) {
                 continue;
             }
-            found.add(new Finding(CUSTOMER_WAIT, "WARNING", stop.stopId(), stop.sequence(), placeId(stop),
-                    placeName(stop), stop.actualArrivalAt(), stop.actualDepartureAt(), minutes(seconds),
-                    lat(stop), lon(stop), null, BigDecimal.valueOf(stop.plannedServiceMinutes()).setScale(1),
-                    minutes(seconds), Map.of()));
+            found.add(new Finding(ExecutionFindingType.CUSTOMER_WAIT, ExecutionFindingSeverity.WARNING, stop.stopId(),
+                    stop.sequence(), placeId(stop), placeName(stop), stop.actualArrivalAt(), stop.actualDepartureAt(),
+                    minutes(seconds), lat(stop), lon(stop), null,
+                    BigDecimal.valueOf(stop.plannedServiceMinutes()).setScale(1), minutes(seconds), Map.of()));
         }
         return found;
     }
@@ -213,9 +207,9 @@ public final class ExecutionReviewAnalyzer {
             Map<String, Object> detail = new LinkedHashMap<>();
             detail.put("plannedSequence", stop.sequence());
             detail.put("actualOrder", order + 1);
-            found.add(new Finding(OUT_OF_SEQUENCE, "INFO", stop.stopId(), stop.sequence(), placeId(stop),
-                    placeName(stop), stop.actualArrivalAt(), null, null, lat(stop), lon(stop), null, null, null,
-                    detail));
+            found.add(new Finding(ExecutionFindingType.OUT_OF_SEQUENCE, ExecutionFindingSeverity.INFO, stop.stopId(),
+                    stop.sequence(), placeId(stop), placeName(stop), stop.actualArrivalAt(), null, null, lat(stop),
+                    lon(stop), null, null, null, detail));
         }
         return found;
     }
@@ -230,10 +224,11 @@ public final class ExecutionReviewAnalyzer {
             if (distance <= thresholds.locationMismatchM()) {
                 continue;
             }
-            found.add(new Finding(LOCATION_MISMATCH, "WARNING", stop.stopId(), stop.sequence(), placeId(stop),
-                    placeName(stop), stop.actualArrivalAt() == null ? trip.actualDepartureAt() : stop.actualArrivalAt(),
-                    null, null, stop.arrivalPosition().latitude(), stop.arrivalPosition().longitude(),
-                    (int) Math.round(distance), null, null, Map.of()));
+            found.add(new Finding(ExecutionFindingType.LOCATION_MISMATCH, ExecutionFindingSeverity.WARNING,
+                    stop.stopId(), stop.sequence(), placeId(stop), placeName(stop),
+                    stop.actualArrivalAt() == null ? trip.actualDepartureAt() : stop.actualArrivalAt(), null, null,
+                    stop.arrivalPosition().latitude(), stop.arrivalPosition().longitude(), (int) Math.round(distance),
+                    null, null, Map.of()));
         }
         return found;
     }
@@ -301,9 +296,9 @@ public final class ExecutionReviewAnalyzer {
             if (ongoing) {
                 detail.put("ongoing", true);
             }
-            found.add(new Finding(LONG_STOP, "WARNING", null, null, null, null, episode.start(), end,
-                    minutes(seconds), scale(episode.latitude()), scale(episode.longitude()), null, null,
-                    minutes(seconds), detail));
+            found.add(new Finding(ExecutionFindingType.LONG_STOP, ExecutionFindingSeverity.WARNING, null, null, null,
+                    null, episode.start(), end, minutes(seconds), scale(episode.latitude()), scale(episode.longitude()),
+                    null, null, minutes(seconds), detail));
         }
         return found;
     }
@@ -329,8 +324,9 @@ public final class ExecutionReviewAnalyzer {
             long seconds = Duration.between(first, last).toSeconds();
             Map<String, Object> detail = new LinkedHashMap<>();
             detail.put("minutesInsideGeofence", seconds / 60);
-            found.add(new Finding(ARRIVAL_NOT_MARKED, "INFO", stop.stopId(), stop.sequence(), placeId(stop),
-                    placeName(stop), first, last, minutes(seconds), lat(stop), lon(stop), null, null, null, detail));
+            found.add(new Finding(ExecutionFindingType.ARRIVAL_NOT_MARKED, ExecutionFindingSeverity.INFO, stop.stopId(),
+                    stop.sequence(), placeId(stop), placeName(stop), first, last, minutes(seconds), lat(stop),
+                    lon(stop), null, null, null, detail));
         }
         return found;
     }
@@ -382,9 +378,9 @@ public final class ExecutionReviewAnalyzer {
                             .setScale(1, RoundingMode.HALF_UP));
                     detail.put("distanceKm", BigDecimal.valueOf(runMeters / 1000).setScale(2, RoundingMode.HALF_UP));
                     ReportedPosition middle = track.get((runStart + i - 1) / 2);
-                    found.add(new Finding(SLOW_MOVEMENT, "INFO", null, null, null, null, first.occurredAt(),
-                            end.occurredAt(), minutes(seconds), middle.latitude(), middle.longitude(), null, null,
-                            minutes(seconds), detail));
+                    found.add(new Finding(ExecutionFindingType.SLOW_MOVEMENT, ExecutionFindingSeverity.INFO, null, null,
+                            null, null, first.occurredAt(), end.occurredAt(), minutes(seconds), middle.latitude(),
+                            middle.longitude(), null, null, minutes(seconds), detail));
                 }
                 runStart = -1;
             }

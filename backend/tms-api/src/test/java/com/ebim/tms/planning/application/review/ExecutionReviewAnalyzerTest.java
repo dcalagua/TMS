@@ -9,6 +9,7 @@ import com.ebim.tms.planning.application.review.ExecutionReviewAnalyzer.Result;
 import com.ebim.tms.planning.application.review.ExecutionReviewAnalyzer.StopFacts;
 import com.ebim.tms.planning.application.review.ExecutionReviewAnalyzer.Thresholds;
 import com.ebim.tms.planning.application.review.ExecutionReviewAnalyzer.TripFacts;
+import com.ebim.tms.planning.domain.ExecutionFindingType;
 import com.ebim.tms.shared.reference.GeoPoint;
 import com.ebim.tms.shared.reference.ReportedPosition;
 import java.math.BigDecimal;
@@ -57,13 +58,14 @@ class ExecutionReviewAnalyzerTest {
 
         Result result = ExecutionReviewAnalyzer.analyze(trip, List.of(), T0.plusHours(5), THRESHOLDS);
 
-        assertThat(types(result)).containsExactlyInAnyOrder("DEPOT_DELAY", "CUSTOMER_WAIT", "LOCATION_MISMATCH");
-        Finding late = only(result, "DEPOT_DELAY");
+        assertThat(types(result)).containsExactlyInAnyOrder(ExecutionFindingType.DEPOT_DELAY,
+                ExecutionFindingType.CUSTOMER_WAIT, ExecutionFindingType.LOCATION_MISMATCH);
+        Finding late = only(result, ExecutionFindingType.DEPOT_DELAY);
         assertThat(late.durationMinutes()).isEqualByComparingTo("40.0");
-        Finding wait = only(result, "CUSTOMER_WAIT");
+        Finding wait = only(result, ExecutionFindingType.CUSTOMER_WAIT);
         assertThat(wait.expectedMinutes()).isEqualByComparingTo("10.0");
         assertThat(wait.actualMinutes()).isEqualByComparingTo("45.0");
-        Finding mismatch = only(result, "LOCATION_MISMATCH");
+        Finding mismatch = only(result, ExecutionFindingType.LOCATION_MISMATCH);
         assertThat(mismatch.distanceM()).isBetween(1000, 1200);
         assertThat(result.coverage().quality()).isEqualTo(GpsQuality.NONE);
     }
@@ -81,8 +83,8 @@ class ExecutionReviewAnalyzerTest {
 
         Result result = ExecutionReviewAnalyzer.analyze(trip, track, T0.plusHours(5), THRESHOLDS);
 
-        assertThat(types(result)).containsExactly("LONG_STOP");
-        Finding stop = only(result, "LONG_STOP");
+        assertThat(types(result)).containsExactly(ExecutionFindingType.LONG_STOP);
+        Finding stop = only(result, ExecutionFindingType.LONG_STOP);
         assertThat(stop.durationMinutes()).isGreaterThanOrEqualTo(new BigDecimal("24.0"));
         assertThat(stop.latitude().doubleValue()).isCloseTo(-12.08, org.assertj.core.data.Offset.offset(0.001));
     }
@@ -103,8 +105,8 @@ class ExecutionReviewAnalyzerTest {
 
         Result result = ExecutionReviewAnalyzer.analyze(trip, track, T0.plusHours(5), THRESHOLDS);
 
-        assertThat(types(result)).containsExactly("SLOW_MOVEMENT");
-        assertThat(only(result, "SLOW_MOVEMENT").detail()).containsKey("averageSpeedKph");
+        assertThat(types(result)).containsExactly(ExecutionFindingType.SLOW_MOVEMENT);
+        assertThat(only(result, ExecutionFindingType.SLOW_MOVEMENT).detail()).containsKey("averageSpeedKph");
     }
 
     @Test
@@ -128,9 +130,10 @@ class ExecutionReviewAnalyzerTest {
 
         Result result = ExecutionReviewAnalyzer.analyze(withUnmarked, track, T0.plusHours(5), THRESHOLDS);
 
-        assertThat(types(result)).containsExactlyInAnyOrder("OUT_OF_SEQUENCE", "ARRIVAL_NOT_MARKED");
-        assertThat(only(result, "OUT_OF_SEQUENCE").stopSequence()).isEqualTo(2);
-        assertThat(only(result, "ARRIVAL_NOT_MARKED").stopSequence()).isEqualTo(4);
+        assertThat(types(result)).containsExactlyInAnyOrder(ExecutionFindingType.OUT_OF_SEQUENCE,
+                ExecutionFindingType.ARRIVAL_NOT_MARKED);
+        assertThat(only(result, ExecutionFindingType.OUT_OF_SEQUENCE).stopSequence()).isEqualTo(2);
+        assertThat(only(result, ExecutionFindingType.ARRIVAL_NOT_MARKED).stopSequence()).isEqualTo(4);
     }
 
     @Test
@@ -143,7 +146,7 @@ class ExecutionReviewAnalyzerTest {
 
         Result result = ExecutionReviewAnalyzer.analyze(trip, track, T0.plusMinutes(32), THRESHOLDS);
 
-        Finding stop = only(result, "LONG_STOP");
+        Finding stop = only(result, ExecutionFindingType.LONG_STOP);
         assertThat(stop.detail()).containsEntry("ongoing", true);
         assertThat(stop.endedAt()).isEqualTo(T0.plusMinutes(32));
     }
@@ -205,12 +208,12 @@ class ExecutionReviewAnalyzerTest {
         return GeoPoint.of(BigDecimal.valueOf(latitude), BigDecimal.valueOf(longitude));
     }
 
-    private static List<String> types(Result result) {
+    private static List<ExecutionFindingType> types(Result result) {
         return result.findings().stream().map(Finding::type).toList();
     }
 
-    private static Finding only(Result result, String type) {
-        List<Finding> found = result.findings().stream().filter(finding -> finding.type().equals(type)).toList();
+    private static Finding only(Result result, ExecutionFindingType type) {
+        List<Finding> found = result.findings().stream().filter(finding -> finding.type() == type).toList();
         assertThat(found).hasSize(1);
         return found.get(0);
     }

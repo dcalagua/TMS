@@ -13,6 +13,8 @@ import com.ebim.tms.planning.application.port.DriverScorecardQueriesPort.HandedO
 import com.ebim.tms.planning.application.port.DriverScorecardQueriesPort.LoadCheck;
 import com.ebim.tms.planning.application.port.DriverScorecardQueriesPort.ScopedTrip;
 import com.ebim.tms.planning.application.port.DriverScorecardQueriesPort.StopTotals;
+import com.ebim.tms.planning.domain.TripExceptionType;
+import com.ebim.tms.planning.domain.TripStatus;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.reference.CarrierLookupPort;
 import com.ebim.tms.shared.reference.DeliverySurveyLookupPort;
@@ -94,7 +96,8 @@ public class DriverScorecardService {
 
         Map<UUID, List<FailureReasonCount>> reasons = queries.failureReasons(companyId, range.from(), range.to(), null)
                 .stream().collect(Collectors.groupingBy(DriverScorecardQueriesPort.FailureReason::driverId,
-                        Collectors.mapping(reason -> new FailureReasonCount(reason.reason(), reason.count()),
+                        Collectors.mapping(reason -> new FailureReasonCount(TripExceptionType.valueOf(reason.reason()),
+                                reason.count()),
                                 Collectors.toList())));
         boolean codVisible = scope.has(Permission.SETTLEMENT_INVOICE_READ);
         List<CodFacts> codFacts = codVisible ? codFacts(companyId, range) : null;
@@ -133,9 +136,9 @@ public class DriverScorecardService {
         for (ScopedTrip trip : trips) {
             TripFacts fact = byTrip.get(trip.tripId());
             rows.add(new DriverScorecardView.TripRow(trip.tripId(), trip.shipmentNumber(), trip.planningDate(),
-                    trip.status(), fact.stops(), fact.arrivalsMeasured(), fact.arrivalsOnTime(), fact.delivered(),
-                    fact.partial(), fact.failed(), fact.handovers(), fact.complete(), fact.plannedKm(),
-                    fact.drivenKm(), DriverScorecardCalculator.average(fact.ratings()),
+                    TripStatus.valueOf(trip.status()), fact.stops(), fact.arrivalsMeasured(), fact.arrivalsOnTime(),
+                    fact.delivered(), fact.partial(), fact.failed(), fact.handovers(), fact.complete(),
+                    fact.plannedKm(), fact.drivenKm(), DriverScorecardCalculator.average(fact.ratings()),
                     Boolean.TRUE.equals(fact.loadCheck())));
         }
         return new DriverScorecardView.TripsView(driverId, driver == null ? null : driver.fullName(), range.from(),

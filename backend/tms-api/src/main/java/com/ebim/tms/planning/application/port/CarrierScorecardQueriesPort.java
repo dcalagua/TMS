@@ -1,11 +1,13 @@
 package com.ebim.tms.planning.application.port;
 
 import com.ebim.tms.planning.domain.TripStatus;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /** The carrier scorecard's reads. Implemented in {@code infrastructure} over JDBC. */
 public interface CarrierScorecardQueriesPort {
@@ -77,10 +79,11 @@ public interface CarrierScorecardQueriesPort {
      *
      * @param departureLate null when the departure was not measured
      */
+    @DeclaredNullability
     record TripRow(UUID tripId, String shipmentNumber, LocalDate planningDate, TripStatus status,
-            OffsetDateTime plannedDepartureAt, OffsetDateTime actualDepartureAt, Boolean departureLate,
-            long stops, long windowsMeasured, long windowsMissed, long deliveriesRecorded,
-            long deliveriesDelivered, long deliveriesShort, long exceptions) {
+            @Nullable OffsetDateTime plannedDepartureAt, @Nullable OffsetDateTime actualDepartureAt,
+            @Nullable Boolean departureLate, long stops, long windowsMeasured, long windowsMissed,
+            long deliveriesRecorded, long deliveriesDelivered, long deliveriesShort, long exceptions) {
     }
 
     /** How many trips the drill-down has in all, cancelled included, before the page cap. */

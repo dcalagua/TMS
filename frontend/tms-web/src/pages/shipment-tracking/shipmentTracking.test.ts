@@ -15,6 +15,7 @@ function stop(overrides: Partial<ShipmentTrackingStop> = {}): ShipmentTrackingSt
   return {
     stopId: "st-1", sequence: 1, destinationName: "Bodega San Martín", address: "Av. Perú 123",
     latitude: -12.05, longitude: -77.04, executionStatus: "PENDING", documentCount: 2, pendingCount: 0,
+    deliveredCount: 2, rejectedCount: 0, notDeliveredCount: 0,
     ...overrides,
   };
 }
@@ -75,7 +76,9 @@ describe("la regla de color de una parada", () => {
     expect(stopStateFromDocuments(twoDocs, [doc("a", "DELIVERED", []), doc("b", "DELIVERED", [])], true)).toBe("DELIVERED");
     expect(stopStateFromDocuments(twoDocs, [doc("a", "DELIVERED", []), doc("b", "REJECTED", [])], false)).toBe("PROBLEM");
     // Con una parte de los documentos se vuelve a los contadores.
-    expect(stopStateFromDocuments(twoDocs, [doc("a", "DELIVERED", [])], true)).toBe("PROBLEM");
+    const withRejection = stop({ documentCount: 2, pendingCount: 0, deliveredCount: 1, rejectedCount: 1 });
+    expect(stopStateFromDocuments(withRejection, [doc("a", "DELIVERED", [])], true)).toBe("PROBLEM");
+    expect(stopStateFromDocuments(twoDocs, [doc("a", "DELIVERED", [])], true)).toBe("DELIVERED");
   });
 });
 
@@ -107,7 +110,7 @@ describe("los puntos del mapa de conjunto", () => {
     const rows = [
       row(),
       row({ tripId: "trip-2", shipmentNumber: "SH-2", rejectedCount: 1, deliveredCount: 1,
-        stops: [stop({ stopId: "st-2", pendingCount: 0 }), stop({ stopId: "st-3", sequence: 2, latitude: null, longitude: null, documentCount: 0 })] }),
+        stops: [stop({ stopId: "st-2", deliveredCount: 1, rejectedCount: 1 }), stop({ stopId: "st-3", sequence: 2, latitude: null, longitude: null, documentCount: 0 })] }),
     ];
     const points = overviewPoints(rows);
     const origins = points.filter((p) => p.kind === "origin");

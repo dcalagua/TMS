@@ -1,6 +1,8 @@
 package com.ebim.tms.tracking.application;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Where one shipment is, as far as TMS knows.
@@ -26,14 +28,15 @@ import java.util.List;
  * @param track the recent trail, oldest first so a map can draw it directly, bounded by
  *     {@link TrackingProperties#trackLimit()}. Empty rather than null when there is nothing
  */
+@DeclaredNullability
 public record TripTrackingView(
         String shipmentNumber,
         String status,
         boolean trackable,
         boolean providerConfigured,
-        String vehicleCode,
-        String vehicleLicensePlate,
-        TrackingPositionView lastPosition,
+        @Nullable String vehicleCode,
+        @Nullable String vehicleLicensePlate,
+        @Nullable TrackingPositionView lastPosition,
         List<TrackingPositionView> track) {
 
     public TripTrackingView {

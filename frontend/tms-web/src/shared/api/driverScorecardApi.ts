@@ -1,5 +1,5 @@
 import { apiRequest } from './httpClient'
-import type { TripStatus } from './planningApi'
+import type { Schemas } from './schemas'
 
 //
 // Scorecard de conductores (ADR-041 §2): por conductor —y su transportista— cómo atendió sus paradas
@@ -8,111 +8,21 @@ import type { TripStatus } from './planningApi'
 // puede ver la cobranza (`settlement.invoice:read`).
 //
 
-export interface DriverFailureReason {
-  reason: string
-  count: number
-}
+/** Cuántas veces una parada fallida tuvo un incidente de este tipo (`TripExceptionType`). */
+export type DriverFailureReason = Schemas['DriverScorecardViewFailureReasonCount']
 
-export interface DriverCodFigures {
-  currency: string
-  orders: number
-  due: number
-  covered: number
-  difference: number
-}
+export type DriverCodFigures = Schemas['DriverScorecardViewCodFigure']
 
-export interface DriverScoreRow {
-  driverId: string
-  driverCode: string | null
-  driverName: string | null
-  /** `null` = flota propia. */
-  carrierId: string | null
-  carrierName: string | null
-  trips: number
-  stops: number
-  arrivalsMeasured: number
-  arrivalsOnTime: number
-  onTimePercent: number | null
-  windowsMeasured: number
-  windowsHit: number
-  inWindowPercent: number | null
-  deliveries: number
-  delivered: number
-  partial: number
-  failed: number
-  notAttempted: number
-  deliverySuccessPercent: number | null
-  failureReasons: DriverFailureReason[]
-  loadChecks: number
-  loadChecksWithDiscrepancy: number
-  loadDiscrepancyLines: number
-  podHandovers: number
-  podWithPhoto: number
-  podWithSignature: number
-  podComplete: number
-  podCompletePercent: number | null
-  surveys: number
-  surveyAverage: number | null
-  kmTripsMeasured: number
-  plannedKm: number | null
-  drivenKm: number | null
-  kmDeviationPercent: number | null
-  cod: DriverCodFigures[] | null
-  score: number | null
-  rank: number | null
-}
+/** Una fila. `carrierId` null = flota propia. */
+export type DriverScoreRow = Schemas['DriverScorecardViewDriverRow']
 
-export interface CarrierDriverRollup {
-  carrierId: string | null
-  carrierName: string | null
-  drivers: number
-  trips: number
-  stops: number
-  onTimePercent: number | null
-  inWindowPercent: number | null
-  deliverySuccessPercent: number | null
-  podCompletePercent: number | null
-  surveyAverage: number | null
-  score: number | null
-}
+export type CarrierDriverRollup = Schemas['DriverScorecardViewCarrierRollup']
 
-export interface DriverScorecardView {
-  from: string
-  to: string
-  days: number
-  generatedAt: string
-  codVisible: boolean
-  drivers: DriverScoreRow[]
-  carriers: CarrierDriverRollup[]
-}
+export type DriverScorecardView = Schemas['DriverScorecardView']
 
-export interface DriverScorecardTrip {
-  tripId: string
-  shipmentNumber: string
-  planningDate: string
-  status: TripStatus
-  stops: number
-  arrivalsMeasured: number
-  arrivalsOnTime: number
-  delivered: number
-  partial: number
-  failed: number
-  podHandovers: number
-  podComplete: number
-  plannedKm: number | null
-  drivenKm: number | null
-  surveyAverage: number | null
-  loadDiscrepancy: boolean
-}
+export type DriverScorecardTrip = Schemas['DriverScorecardViewTripRow']
 
-export interface DriverScorecardTripsView {
-  driverId: string
-  driverName: string | null
-  from: string
-  to: string
-  truncated: boolean
-  trips: DriverScorecardTrip[]
-}
+export type DriverScorecardTripsView = Schemas['DriverScorecardViewTripsView']
 
 export interface DriverScorecardParams {
   companyId: string

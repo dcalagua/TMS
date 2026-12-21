@@ -29,7 +29,7 @@ const ON_TIME: LiveVehicle = {
   nextStop: { stopId: "s-1", sequence: 1, name: "Bodega San Martín", latitude: -12.1, longitude: -77.03,
     executionStatus: "PENDING", windowStart: "08:00:00", windowEnd: "18:00:00", etaAt: "2026-12-01T15:30:00Z",
     etaBasis: "LIVE_POSITION", etaSource: "FALLBACK", minutesLate: 0 },
-  stopsDone: 0, stopsTotal: 2, openIncidents: 0,
+  stopsDone: 0, stopsTotal: 2, openIncidents: 0, vehicleHasGps: false, stoppedSince: null, stoppedMinutes: null,
 };
 const LATE: LiveVehicle = {
   ...ON_TIME, tripId: "trip-2", shipmentNumber: "SH-00000002", vehiclePlate: "XYZ-987", state: "LATE",

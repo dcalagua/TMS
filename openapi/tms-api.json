@@ -27379,15 +27379,24 @@
             ]
           },
           "plannedDepartureAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "actualDepartureAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "departureLate": {
-            "type": "boolean"
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "stops": {
             "type": "integer",
@@ -27417,7 +27426,23 @@
             "type": "integer",
             "format": "int64"
           }
-        }
+        },
+        "required": [
+          "actualDepartureAt",
+          "deliveriesDelivered",
+          "deliveriesRecorded",
+          "deliveriesShort",
+          "departureLate",
+          "exceptions",
+          "plannedDepartureAt",
+          "planningDate",
+          "shipmentNumber",
+          "status",
+          "stops",
+          "tripId",
+          "windowsMeasured",
+          "windowsMissed"
+        ]
       },
       "CarrierScorecardTripsView": {
         "type": "object",
@@ -27426,14 +27451,20 @@
             "type": "string"
           },
           "carrierId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "ownFleet": {
             "type": "boolean"
           },
           "carrierName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "from": {
             "type": "string",
@@ -27456,7 +27487,18 @@
               "$ref": "#/components/schemas/CarrierScorecardQueriesPortTripRow"
             }
           }
-        }
+        },
+        "required": [
+          "carrierId",
+          "carrierKey",
+          "carrierName",
+          "from",
+          "ownFleet",
+          "to",
+          "total",
+          "trips",
+          "truncated"
+        ]
       },
       "CarrierScorecardView": {
         "type": "object",
@@ -27499,7 +27541,19 @@
               "$ref": "#/components/schemas/CarrierScorecardViewCarrierRow"
             }
           }
-        }
+        },
+        "required": [
+          "carriers",
+          "costVisible",
+          "days",
+          "documentsVisible",
+          "from",
+          "generatedAt",
+          "invoicesVisible",
+          "tendersVisible",
+          "to",
+          "unattributedTrips"
+        ]
       },
       "CarrierScorecardViewCarrierRow": {
         "type": "object",
@@ -27508,17 +27562,26 @@
             "type": "string"
           },
           "carrierId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "ownFleet": {
             "type": "boolean"
           },
           "carrierCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "carrierName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "trips": {
             "type": "integer",
@@ -27545,7 +27608,10 @@
             "format": "int64"
           },
           "onTimeDeparturePercent": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "stops": {
             "type": "integer",
@@ -27560,7 +27626,10 @@
             "format": "int64"
           },
           "inWindowPercent": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "deliveriesRecorded": {
             "type": "integer",
@@ -27579,7 +27648,10 @@
             "format": "int64"
           },
           "deliverySuccessPercent": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "exceptions": {
             "type": "integer",
@@ -27590,27 +27662,80 @@
             "format": "int64"
           },
           "exceptionsPer100Trips": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "tenders": {
-            "$ref": "#/components/schemas/CarrierScorecardViewTenderFigures"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CarrierScorecardViewTenderFigures"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "documents": {
-            "$ref": "#/components/schemas/CarrierScorecardViewDocumentFigures"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CarrierScorecardViewDocumentFigures"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "invoices": {
-            "type": "array",
+            "type": [
+              "array",
+              "null"
+            ],
             "items": {
               "$ref": "#/components/schemas/CarrierScorecardViewInvoiceFigures"
             }
           },
           "cost": {
-            "type": "array",
+            "type": [
+              "array",
+              "null"
+            ],
             "items": {
               "$ref": "#/components/schemas/CarrierScorecardViewCostFigures"
             }
           }
-        }
+        },
+        "required": [
+          "carrierCode",
+          "carrierId",
+          "carrierKey",
+          "carrierName",
+          "cost",
+          "deliveriesDelivered",
+          "deliveriesNotAttempted",
+          "deliveriesRecorded",
+          "deliveriesShort",
+          "deliverySuccessPercent",
+          "departuresLate",
+          "departuresMeasured",
+          "documents",
+          "exceptions",
+          "exceptionsOpen",
+          "exceptionsPer100Trips",
+          "inWindowPercent",
+          "invoices",
+          "onTimeDeparturePercent",
+          "ownFleet",
+          "serviceWindowsMeasured",
+          "serviceWindowsMissed",
+          "stops",
+          "tenders",
+          "trips",
+          "tripsCancelled",
+          "tripsCompleted",
+          "tripsExecuted"
+        ]
       },
       "CarrierScorecardViewCostFigures": {
         "type": "object",
@@ -27630,15 +27755,30 @@
             "type": "number"
           },
           "costPerTrip": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "weightKg": {
             "type": "number"
           },
           "costPerKg": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "amount",
+          "costPerKg",
+          "costPerTrip",
+          "currency",
+          "tripsCosted",
+          "tripsWithActual",
+          "weightKg"
+        ]
       },
       "CarrierScorecardViewDocumentFigures": {
         "type": "object",
@@ -27656,12 +27796,25 @@
             "format": "int64"
           },
           "deliveredPercent": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "cargoReturnPercent": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "cargoReturnPercent",
+          "delivered",
+          "deliveredPercent",
+          "documents",
+          "returned"
+        ]
       },
       "CarrierScorecardViewInvoiceFigures": {
         "type": "object",
@@ -27678,12 +27831,22 @@
             "format": "int64"
           },
           "discrepancyRatePercent": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "amountObserved": {
             "type": "number"
           }
-        }
+        },
+        "required": [
+          "amountObserved",
+          "currency",
+          "discrepancyRatePercent",
+          "invoices",
+          "withDiscrepancy"
+        ]
       },
       "CarrierScorecardViewTenderFigures": {
         "type": "object",
@@ -27713,12 +27876,28 @@
             "format": "int64"
           },
           "acceptancePercent": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "averageResponseMinutes": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "acceptancePercent",
+          "accepted",
+          "averageResponseMinutes",
+          "awaiting",
+          "expired",
+          "offered",
+          "rejected",
+          "timed"
+        ]
       },
       "CarrierView": {
         "type": "object",
@@ -29812,7 +29991,14 @@
             "format": "uuid"
           },
           "current": {
-            "$ref": "#/components/schemas/CostAllocationViewRunView"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CostAllocationViewRunView"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "versions": {
             "type": "array",
@@ -29820,7 +30006,12 @@
               "$ref": "#/components/schemas/CostAllocationViewRunView"
             }
           }
-        }
+        },
+        "required": [
+          "current",
+          "tripId",
+          "versions"
+        ]
       },
       "CostAllocationViewLineView": {
         "type": "object",
@@ -29833,10 +30024,16 @@
             "type": "string"
           },
           "customerLabel": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "destinationLabel": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "weightKg": {
             "type": "number"
@@ -29851,18 +30048,50 @@
             "type": "number"
           },
           "basisQuantity": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "share": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "allocatedAmount": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "reason": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "NO_BASIS",
+              "NO_MEASURABLE_ORDER",
+              "NO_ORDERS",
+              null
+            ]
           }
-        }
+        },
+        "required": [
+          "allocatedAmount",
+          "basisQuantity",
+          "customerLabel",
+          "destinationLabel",
+          "floorAreaM2",
+          "orderId",
+          "orderNumber",
+          "pallets",
+          "reason",
+          "share",
+          "volumeM3",
+          "weightKg"
+        ]
       },
       "CostAllocationViewRunView": {
         "type": "object",
@@ -29876,10 +30105,23 @@
             "format": "int32"
           },
           "basis": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "WEIGHT",
+              "EFFECTIVE_VOLUME",
+              "FLOOR_AREA",
+              "PALLETS",
+              "STOPS",
+              "EQUAL"
+            ]
           },
           "costSource": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "INVOICED",
+              "ACTUAL",
+              "ESTIMATED"
+            ]
           },
           "currency": {
             "type": "string"
@@ -29899,31 +30141,58 @@
             "format": "int32"
           },
           "unallocatedReason": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "NO_BASIS",
+              "NO_MEASURABLE_ORDER",
+              "NO_ORDERS",
+              null
+            ]
           },
           "serviceDate": {
             "type": "string",
             "format": "date"
           },
           "shipmentNumber": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "routeLabel": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "trigger": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "TRIP_EXECUTED",
+              "TRIP_COST_CLOSED",
+              "INVOICE_APPROVED",
+              "MANUAL"
+            ]
           },
           "computedAt": {
             "type": "string",
             "format": "date-time"
           },
           "computedBy": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "supersededAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "lines": {
@@ -29932,7 +30201,27 @@
               "$ref": "#/components/schemas/CostAllocationViewLineView"
             }
           }
-        }
+        },
+        "required": [
+          "allocatedAmount",
+          "basis",
+          "computedAt",
+          "computedBy",
+          "costAmount",
+          "costSource",
+          "currency",
+          "id",
+          "lines",
+          "orderCount",
+          "routeLabel",
+          "serviceDate",
+          "shipmentNumber",
+          "supersededAt",
+          "trigger",
+          "unallocatedOrderCount",
+          "unallocatedReason",
+          "version"
+        ]
       },
       "CostToServeView": {
         "type": "object",
@@ -29946,10 +30235,23 @@
             "format": "date"
           },
           "groupBy": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "DESTINATION",
+              "ROUTE"
+            ]
           },
           "basis": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "WEIGHT",
+              "EFFECTIVE_VOLUME",
+              "FLOOR_AREA",
+              "PALLETS",
+              "STOPS",
+              "EQUAL"
+            ]
           },
           "marginAvailable": {
             "type": "boolean"
@@ -29969,16 +30271,32 @@
               "$ref": "#/components/schemas/CostToServeViewGroup"
             }
           }
-        }
+        },
+        "required": [
+          "basis",
+          "from",
+          "groupBy",
+          "groups",
+          "marginAvailable",
+          "marginNote",
+          "to",
+          "totals"
+        ]
       },
       "CostToServeViewGroup": {
         "type": "object",
         "properties": {
           "key": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "label": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "currency": {
             "type": "string"
@@ -30005,15 +30323,38 @@
             "type": "number"
           },
           "costPerKg": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "costPerM3": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "costPerOrder": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "cost",
+          "costPerKg",
+          "costPerM3",
+          "costPerOrder",
+          "currency",
+          "key",
+          "label",
+          "orders",
+          "trips",
+          "unallocatedOrders",
+          "volumeM3",
+          "weightKg"
+        ]
       },
       "CostToServeViewTotals": {
         "type": "object",
@@ -30052,9 +30393,24 @@
             "format": "int64"
           },
           "costPerKg": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "actualTrips",
+          "allocated",
+          "cost",
+          "costPerKg",
+          "currency",
+          "estimatedTrips",
+          "invoicedTrips",
+          "trips",
+          "tripsNotAllocated",
+          "unallocatedOrders"
+        ]
       },
       "CrossCheck": {
         "type": "object",
@@ -32087,17 +32443,32 @@
               "$ref": "#/components/schemas/DriverScorecardViewCarrierRollup"
             }
           }
-        }
+        },
+        "required": [
+          "carriers",
+          "codVisible",
+          "days",
+          "drivers",
+          "from",
+          "generatedAt",
+          "to"
+        ]
       },
       "DriverScorecardViewCarrierRollup": {
         "type": "object",
         "properties": {
           "carrierId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "carrierName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "drivers": {
             "type": "integer",
@@ -32112,24 +32483,55 @@
             "format": "int64"
           },
           "onTimePercent": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "inWindowPercent": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "deliverySuccessPercent": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "podCompletePercent": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "surveyAverage": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "score": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "carrierId",
+          "carrierName",
+          "deliverySuccessPercent",
+          "drivers",
+          "inWindowPercent",
+          "onTimePercent",
+          "podCompletePercent",
+          "score",
+          "stops",
+          "surveyAverage",
+          "trips"
+        ]
       },
       "DriverScorecardViewCodFigure": {
         "type": "object",
@@ -32150,7 +32552,14 @@
           "difference": {
             "type": "number"
           }
-        }
+        },
+        "required": [
+          "covered",
+          "currency",
+          "difference",
+          "due",
+          "orders"
+        ]
       },
       "DriverScorecardViewDriverRow": {
         "type": "object",
@@ -32160,17 +32569,29 @@
             "format": "uuid"
           },
           "driverCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "driverName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "carrierId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "carrierName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "trips": {
             "type": "integer",
@@ -32189,7 +32610,10 @@
             "format": "int64"
           },
           "onTimePercent": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "windowsMeasured": {
             "type": "integer",
@@ -32200,7 +32624,10 @@
             "format": "int64"
           },
           "inWindowPercent": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "deliveries": {
             "type": "integer",
@@ -32223,7 +32650,10 @@
             "format": "int64"
           },
           "deliverySuccessPercent": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "failureReasons": {
             "type": "array",
@@ -32260,54 +32690,131 @@
             "format": "int64"
           },
           "podCompletePercent": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "surveys": {
             "type": "integer",
             "format": "int64"
           },
           "surveyAverage": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "kmTripsMeasured": {
             "type": "integer",
             "format": "int64"
           },
           "plannedKm": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "drivenKm": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "kmDeviationPercent": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "cod": {
-            "type": "array",
+            "type": [
+              "array",
+              "null"
+            ],
             "items": {
               "$ref": "#/components/schemas/DriverScorecardViewCodFigure"
             }
           },
           "score": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "rank": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           }
-        }
+        },
+        "required": [
+          "arrivalsMeasured",
+          "arrivalsOnTime",
+          "carrierId",
+          "carrierName",
+          "cod",
+          "delivered",
+          "deliveries",
+          "deliverySuccessPercent",
+          "drivenKm",
+          "driverCode",
+          "driverId",
+          "driverName",
+          "failed",
+          "failureReasons",
+          "inWindowPercent",
+          "kmDeviationPercent",
+          "kmTripsMeasured",
+          "loadChecks",
+          "loadChecksWithDiscrepancy",
+          "loadDiscrepancyLines",
+          "notAttempted",
+          "onTimePercent",
+          "partial",
+          "plannedKm",
+          "podComplete",
+          "podCompletePercent",
+          "podHandovers",
+          "podWithPhoto",
+          "podWithSignature",
+          "rank",
+          "score",
+          "stops",
+          "surveyAverage",
+          "surveys",
+          "trips",
+          "windowsHit",
+          "windowsMeasured"
+        ]
       },
       "DriverScorecardViewFailureReasonCount": {
         "type": "object",
         "properties": {
           "reason": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "TRAFFIC_DELAY",
+              "VEHICLE_BREAKDOWN",
+              "CUSTOMER_CLOSED",
+              "DELIVERY_REJECTED",
+              "ADDRESS_NOT_FOUND",
+              "DELIVERY_FAILED",
+              "OTHER",
+              "LOAD_DISCREPANCY"
+            ]
           },
           "count": {
             "type": "integer",
             "format": "int64"
           }
-        }
+        },
+        "required": [
+          "count",
+          "reason"
+        ]
       },
       "DriverScorecardViewTripRow": {
         "type": "object",
@@ -32324,7 +32831,15 @@
             "format": "date"
           },
           "status": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "CONFIRMED",
+              "READY_FOR_DISPATCH",
+              "IN_TRANSIT",
+              "COMPLETED",
+              "CANCELLED"
+            ]
           },
           "stops": {
             "type": "integer",
@@ -32359,18 +32874,45 @@
             "format": "int64"
           },
           "plannedKm": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "drivenKm": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "surveyAverage": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "loadDiscrepancy": {
             "type": "boolean"
           }
-        }
+        },
+        "required": [
+          "arrivalsMeasured",
+          "arrivalsOnTime",
+          "delivered",
+          "drivenKm",
+          "failed",
+          "loadDiscrepancy",
+          "partial",
+          "plannedKm",
+          "planningDate",
+          "podComplete",
+          "podHandovers",
+          "shipmentNumber",
+          "status",
+          "stops",
+          "surveyAverage",
+          "tripId"
+        ]
       },
       "DriverScorecardViewTripsView": {
         "type": "object",
@@ -32380,7 +32922,10 @@
             "format": "uuid"
           },
           "driverName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "from": {
             "type": "string",
@@ -32399,7 +32944,15 @@
               "$ref": "#/components/schemas/DriverScorecardViewTripRow"
             }
           }
-        }
+        },
+        "required": [
+          "driverId",
+          "driverName",
+          "from",
+          "to",
+          "trips",
+          "truncated"
+        ]
       },
       "DriverShiftRequest": {
         "type": "object",
@@ -32984,10 +33537,23 @@
             "format": "date"
           },
           "groupBy": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "DESTINATION",
+              "ROUTE"
+            ]
           },
           "basis": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "WEIGHT",
+              "EFFECTIVE_VOLUME",
+              "FLOOR_AREA",
+              "PALLETS",
+              "STOPS",
+              "EQUAL"
+            ]
           },
           "totals": {
             "$ref": "#/components/schemas/EmissionReportViewTotals"
@@ -33001,16 +33567,31 @@
           "truncated": {
             "type": "boolean"
           }
-        }
+        },
+        "required": [
+          "basis",
+          "from",
+          "groupBy",
+          "groups",
+          "to",
+          "totals",
+          "truncated"
+        ]
       },
       "EmissionReportViewGroup": {
         "type": "object",
         "properties": {
           "key": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "label": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "trips": {
             "type": "integer",
@@ -33027,9 +33608,21 @@
             "type": "number"
           },
           "kgCo2ePerTonne": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "key",
+          "kgCo2e",
+          "kgCo2ePerTonne",
+          "label",
+          "orders",
+          "trips",
+          "weightKg"
+        ]
       },
       "EmissionReportViewTotals": {
         "type": "object",
@@ -33067,7 +33660,18 @@
           "unallocatedKgCo2e": {
             "type": "number"
           }
-        }
+        },
+        "required": [
+          "distanceKm",
+          "kgCo2e",
+          "trips",
+          "tripsCalculated",
+          "tripsEstimated",
+          "tripsWithoutDistance",
+          "tripsWithoutFactor",
+          "tripsWithoutVehicle",
+          "unallocatedKgCo2e"
+        ]
       },
       "EnRouteApplyRequest": {
         "type": "object",
@@ -33177,62 +33781,129 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "type": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "LONG_STOP",
+              "SLOW_MOVEMENT",
+              "CUSTOMER_WAIT",
+              "DEPOT_DELAY",
+              "OUT_OF_SEQUENCE",
+              "ARRIVAL_NOT_MARKED",
+              "LOCATION_MISMATCH"
+            ]
           },
           "severity": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "INFO",
+              "WARNING"
+            ]
           },
           "stopId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "stopSequence": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           },
           "locationId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "locationName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "startedAt": {
             "type": "string",
             "format": "date-time"
           },
           "endedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "durationMinutes": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "latitude": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "longitude": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "distanceM": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           },
           "expectedMinutes": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "actualMinutes": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "detail": {
             "type": "object",
             "additionalProperties": {}
           }
-        }
+        },
+        "required": [
+          "actualMinutes",
+          "detail",
+          "distanceM",
+          "durationMinutes",
+          "endedAt",
+          "expectedMinutes",
+          "id",
+          "latitude",
+          "locationId",
+          "locationName",
+          "longitude",
+          "severity",
+          "startedAt",
+          "stopId",
+          "stopSequence",
+          "type"
+        ]
       },
       "ExecutionReviewViewsFindingRow": {
         "type": "object",
@@ -33242,52 +33913,98 @@
             "format": "uuid"
           },
           "type": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "LONG_STOP",
+              "SLOW_MOVEMENT",
+              "CUSTOMER_WAIT",
+              "DEPOT_DELAY",
+              "OUT_OF_SEQUENCE",
+              "ARRIVAL_NOT_MARKED",
+              "LOCATION_MISMATCH"
+            ]
           },
           "severity": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "INFO",
+              "WARNING"
+            ]
           },
           "stopId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "stopSequence": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           },
           "locationId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "locationName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "startedAt": {
             "type": "string",
             "format": "date-time"
           },
           "endedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "durationMinutes": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "latitude": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "longitude": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "distanceM": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           },
           "expectedMinutes": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "actualMinutes": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "detail": {
             "type": "object",
@@ -33301,39 +34018,92 @@
             "type": "string"
           },
           "carrierId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "carrierName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "driverId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "driverName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "actualMinutes",
+          "carrierId",
+          "carrierName",
+          "detail",
+          "distanceM",
+          "driverId",
+          "driverName",
+          "durationMinutes",
+          "endedAt",
+          "expectedMinutes",
+          "id",
+          "latitude",
+          "locationId",
+          "locationName",
+          "longitude",
+          "severity",
+          "shipmentNumber",
+          "startedAt",
+          "stopId",
+          "stopSequence",
+          "tripId",
+          "type"
+        ]
       },
       "ExecutionReviewViewsGps": {
         "type": "object",
         "properties": {
           "quality": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "COMPLETE",
+              "PARTIAL",
+              "NONE"
+            ]
           },
           "positionCount": {
             "type": "integer",
             "format": "int32"
           },
           "coveragePct": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "largestGapMinutes": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           }
-        }
+        },
+        "required": [
+          "coveragePct",
+          "largestGapMinutes",
+          "positionCount",
+          "quality"
+        ]
       },
       "ExecutionReviewViewsLocationRow": {
         "type": "object",
@@ -33343,16 +34113,28 @@
             "format": "uuid"
           },
           "code": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "name": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "latitude": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "longitude": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "visits": {
             "type": "integer",
@@ -33363,7 +34145,10 @@
             "format": "int32"
           },
           "medianDistanceM": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           },
           "mismatchVisits": {
@@ -33371,19 +34156,46 @@
             "format": "int32"
           },
           "suggestedLatitude": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "suggestedLongitude": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "plannedServiceMinutes": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           },
           "averageServiceMinutes": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "averageServiceMinutes",
+          "code",
+          "latitude",
+          "locationId",
+          "longitude",
+          "measuredVisits",
+          "medianDistanceM",
+          "mismatchVisits",
+          "name",
+          "plannedServiceMinutes",
+          "suggestedLatitude",
+          "suggestedLongitude",
+          "visits"
+        ]
       },
       "ExecutionReviewViewsSummary": {
         "type": "object",
@@ -33397,17 +34209,27 @@
           "totals": {
             "$ref": "#/components/schemas/ExecutionReviewViewsSummaryRow"
           }
-        }
+        },
+        "required": [
+          "rows",
+          "totals"
+        ]
       },
       "ExecutionReviewViewsSummaryRow": {
         "type": "object",
         "properties": {
           "id": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "name": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "trips": {
             "type": "integer",
@@ -33431,7 +34253,16 @@
           "minutesLost": {
             "type": "number"
           }
-        }
+        },
+        "required": [
+          "countsByType",
+          "id",
+          "minutesLost",
+          "name",
+          "reviewedTrips",
+          "trips",
+          "tripsWithFindings"
+        ]
       },
       "ExecutionReviewViewsTripReview": {
         "type": "object",
@@ -33444,7 +34275,15 @@
             "type": "string"
           },
           "tripStatus": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "CONFIRMED",
+              "READY_FOR_DISPATCH",
+              "IN_TRANSIT",
+              "COMPLETED",
+              "CANCELLED"
+            ]
           },
           "provisional": {
             "type": "boolean"
@@ -33457,10 +34296,16 @@
             "$ref": "#/components/schemas/ExecutionReviewViewsGps"
           },
           "plannedKm": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "drivenKm": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "findings": {
             "type": "array",
@@ -33468,7 +34313,18 @@
               "$ref": "#/components/schemas/ExecutionReviewViewsFinding"
             }
           }
-        }
+        },
+        "required": [
+          "analyzedAt",
+          "drivenKm",
+          "findings",
+          "gps",
+          "plannedKm",
+          "provisional",
+          "shipmentNumber",
+          "tripId",
+          "tripStatus"
+        ]
       },
       "FindingItem": {
         "type": "object",
@@ -37483,12 +38339,30 @@
             "type": "number"
           },
           "variance": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "variancePercent": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "actualAmount",
+          "comparableActual",
+          "comparableEstimated",
+          "currency",
+          "estimatedAmount",
+          "tripsComparable",
+          "tripsEstimated",
+          "tripsWithActual",
+          "variance",
+          "variancePercent"
+        ]
       },
       "KpiDailyRow": {
         "type": "object",
@@ -37518,7 +38392,10 @@
             "format": "int64"
           },
           "onTimeDeparturePercent": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "deliveriesRecorded": {
             "type": "integer",
@@ -37529,7 +38406,10 @@
             "format": "int64"
           },
           "deliverySuccessPercent": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "exceptions": {
             "type": "integer",
@@ -37539,7 +38419,21 @@
             "type": "integer",
             "format": "int64"
           }
-        }
+        },
+        "required": [
+          "date",
+          "deliveriesDelivered",
+          "deliveriesRecorded",
+          "deliverySuccessPercent",
+          "departuresLate",
+          "departuresMeasured",
+          "exceptions",
+          "exceptionsOpen",
+          "onTimeDeparturePercent",
+          "trips",
+          "tripsCancelled",
+          "tripsCompleted"
+        ]
       },
       "KpiExceptionsView": {
         "type": "object",
@@ -37557,9 +38451,18 @@
             "format": "int64"
           },
           "per100Trips": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "exceptions",
+          "open",
+          "per100Trips",
+          "resolved"
+        ]
       },
       "KpiFilter": {
         "type": "object",
@@ -37584,13 +38487,21 @@
             }
           },
           "averageDaysToPayment": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "paidInvoices": {
             "type": "integer",
             "format": "int64"
           }
-        }
+        },
+        "required": [
+          "averageDaysToPayment",
+          "byCurrency",
+          "paidInvoices"
+        ]
       },
       "KpiFinanceViewCurrencyRow": {
         "type": "object",
@@ -37619,7 +38530,10 @@
             "type": "number"
           },
           "variancePercent": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "allocatedCost": {
             "type": "number"
@@ -37628,9 +38542,25 @@
             "type": "number"
           },
           "costPerKg": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "accrualsBilled",
+          "accruedAmount",
+          "allocatedCost",
+          "allocatedWeightKg",
+          "costPerKg",
+          "currency",
+          "invoicedAmount",
+          "openAccrualBalance",
+          "openAccruals",
+          "varianceAmount",
+          "variancePercent"
+        ]
       },
       "KpiOrdersView": {
         "type": "object",
@@ -37660,9 +38590,21 @@
             "format": "int64"
           },
           "plannedPercent": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "cancelled",
+          "inputOrders",
+          "notReady",
+          "planned",
+          "plannedPercent",
+          "readyToPlan",
+          "unplanned"
+        ]
       },
       "KpiReportView": {
         "type": "object",
@@ -37696,22 +38638,53 @@
             "$ref": "#/components/schemas/KpiUtilizationView"
           },
           "orders": {
-            "$ref": "#/components/schemas/KpiOrdersView"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KpiOrdersView"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "tenders": {
-            "$ref": "#/components/schemas/KpiTenderView"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KpiTenderView"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "cost": {
-            "type": "array",
+            "type": [
+              "array",
+              "null"
+            ],
             "items": {
               "$ref": "#/components/schemas/KpiCostView"
             }
           },
           "settlement": {
-            "$ref": "#/components/schemas/KpiSettlementView"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KpiSettlementView"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "finance": {
-            "$ref": "#/components/schemas/KpiFinanceView"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KpiFinanceView"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "daily": {
             "type": "array",
@@ -37719,7 +38692,23 @@
               "$ref": "#/components/schemas/KpiDailyRow"
             }
           }
-        }
+        },
+        "required": [
+          "cost",
+          "daily",
+          "days",
+          "exceptions",
+          "finance",
+          "from",
+          "generatedAt",
+          "orders",
+          "service",
+          "settlement",
+          "shipments",
+          "tenders",
+          "to",
+          "utilization"
+        ]
       },
       "KpiServiceView": {
         "type": "object",
@@ -37749,7 +38738,10 @@
             "format": "int64"
           },
           "onTimeServicePercent": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "deliveriesRecorded": {
             "type": "integer",
@@ -37768,9 +38760,26 @@
             "format": "int64"
           },
           "deliverySuccessPercent": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "deliveriesDelivered",
+          "deliveriesNotAttempted",
+          "deliveriesRecorded",
+          "deliveriesShort",
+          "deliverySuccessPercent",
+          "onTimeServicePercent",
+          "serviceWindowsMeasured",
+          "serviceWindowsMissed",
+          "stops",
+          "stopsCompleted",
+          "stopsFailed",
+          "stopsSkipped"
+        ]
       },
       "KpiSettlementView": {
         "type": "object",
@@ -37788,13 +38797,22 @@
             "format": "int64"
           },
           "discrepancyRatePercent": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "cycleMedianHours": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "cycleP90Hours": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "byCarrier": {
             "type": "array",
@@ -37802,7 +38820,16 @@
               "$ref": "#/components/schemas/KpiSettlementViewCarrierRow"
             }
           }
-        }
+        },
+        "required": [
+          "byCarrier",
+          "cycleMedianHours",
+          "cycleP90Hours",
+          "discrepancyRatePercent",
+          "invoicesApproved",
+          "invoicesReceived",
+          "invoicesWithDiscrepancy"
+        ]
       },
       "KpiSettlementViewCarrierRow": {
         "type": "object",
@@ -37812,7 +38839,10 @@
             "format": "uuid"
           },
           "carrierName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "currency": {
             "type": "string"
@@ -37830,7 +38860,10 @@
             "format": "int64"
           },
           "discrepancyRatePercent": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "amountObserved": {
             "type": "number"
@@ -37839,12 +38872,31 @@
             "type": "number"
           },
           "cycleMedianHours": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "cycleP90Hours": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "amountObserved",
+          "amountSaved",
+          "approved",
+          "carrierId",
+          "carrierName",
+          "currency",
+          "cycleMedianHours",
+          "cycleP90Hours",
+          "discrepancyRatePercent",
+          "invoices",
+          "withDiscrepancy"
+        ]
       },
       "KpiShipmentsView": {
         "type": "object",
@@ -37881,12 +38933,29 @@
             "format": "int64"
           },
           "onTimeDeparturePercent": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "completionPercent": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "byStatus",
+          "completionPercent",
+          "departuresLate",
+          "departuresMeasured",
+          "onTimeDeparturePercent",
+          "trips",
+          "tripsCancelled",
+          "tripsCompleted",
+          "tripsRun"
+        ]
       },
       "KpiTenderView": {
         "type": "object",
@@ -37924,12 +38993,30 @@
             "format": "int64"
           },
           "acceptancePercent": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "rejectionPercent": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "acceptancePercent",
+          "accepted",
+          "answered",
+          "attempts",
+          "awaitingResponse",
+          "cancelled",
+          "draft",
+          "expired",
+          "rejected",
+          "rejectionPercent"
+        ]
       },
       "KpiUtilizationView": {
         "type": "object",
@@ -37945,7 +39032,10 @@
             "type": "number"
           },
           "weightPercent": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "volumeUsedM3": {
             "type": "number"
@@ -37954,7 +39044,10 @@
             "type": "number"
           },
           "volumePercent": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "palletsUsed": {
             "type": "number"
@@ -37963,9 +39056,24 @@
             "type": "number"
           },
           "palletsPercent": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "palletCapacity",
+          "palletsPercent",
+          "palletsUsed",
+          "trips",
+          "volumeCapacityM3",
+          "volumePercent",
+          "volumeUsedM3",
+          "weightCapacityKg",
+          "weightPercent",
+          "weightUsedKg"
+        ]
       },
       "LiveFleetView": {
         "type": "object",
@@ -37991,7 +39099,14 @@
               "$ref": "#/components/schemas/LiveFleetViewVehicle"
             }
           }
-        }
+        },
+        "required": [
+          "generatedAt",
+          "refreshSeconds",
+          "staleAfterSeconds",
+          "totals",
+          "vehicles"
+        ]
       },
       "LiveFleetViewNextStop": {
         "type": "object",
@@ -38005,38 +39120,95 @@
             "format": "int32"
           },
           "name": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "latitude": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "longitude": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "executionStatus": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "ARRIVED",
+              "IN_SERVICE",
+              "COMPLETED",
+              "SKIPPED",
+              "FAILED"
+            ]
           },
           "windowStart": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "windowEnd": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "etaAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "etaBasis": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "LIVE_POSITION",
+              "PLAN",
+              "AT_STOP",
+              null
+            ]
           },
           "etaSource": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "MEASURED_ROUTE",
+              "FALLBACK",
+              null
+            ]
           },
           "minutesLate": {
             "type": "integer",
             "format": "int64"
           }
-        }
+        },
+        "required": [
+          "etaAt",
+          "etaBasis",
+          "etaSource",
+          "executionStatus",
+          "latitude",
+          "longitude",
+          "minutesLate",
+          "name",
+          "sequence",
+          "stopId",
+          "windowEnd",
+          "windowStart"
+        ]
       },
       "LiveFleetViewOrderRef": {
         "type": "object",
@@ -38049,9 +39221,17 @@
             "type": "string"
           },
           "customerName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "customerName",
+          "orderId",
+          "orderNumber"
+        ]
       },
       "LiveFleetViewPlace": {
         "type": "object",
@@ -38060,12 +39240,23 @@
             "type": "string"
           },
           "latitude": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "longitude": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "latitude",
+          "longitude",
+          "name"
+        ]
       },
       "LiveFleetViewPosition": {
         "type": "object",
@@ -38084,16 +39275,31 @@
             "type": "string"
           },
           "speedKph": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "headingDegrees": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "ageSeconds": {
             "type": "integer",
             "format": "int64"
           }
-        }
+        },
+        "required": [
+          "ageSeconds",
+          "headingDegrees",
+          "latitude",
+          "longitude",
+          "recordedAt",
+          "source",
+          "speedKph"
+        ]
       },
       "LiveFleetViewStop": {
         "type": "object",
@@ -38107,39 +39313,88 @@
             "format": "int32"
           },
           "name": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "address": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "latitude": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "longitude": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "executionStatus": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "ARRIVED",
+              "IN_SERVICE",
+              "COMPLETED",
+              "SKIPPED",
+              "FAILED"
+            ]
           },
           "windowStart": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "windowEnd": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "plannedEtaAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "actualArrivalAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "actualDepartureAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "actualArrivalAt",
+          "actualDepartureAt",
+          "address",
+          "executionStatus",
+          "latitude",
+          "longitude",
+          "name",
+          "plannedEtaAt",
+          "sequence",
+          "stopId",
+          "windowEnd",
+          "windowStart"
+        ]
       },
       "LiveFleetViewTotals": {
         "type": "object",
@@ -38168,7 +39423,15 @@
             "type": "integer",
             "format": "int32"
           }
-        }
+        },
+        "required": [
+          "atRisk",
+          "late",
+          "noSignal",
+          "onTime",
+          "total",
+          "unknown"
+        ]
       },
       "LiveFleetViewTrackPoint": {
         "type": "object",
@@ -38186,7 +39449,13 @@
           "source": {
             "type": "string"
           }
-        }
+        },
+        "required": [
+          "latitude",
+          "longitude",
+          "recordedAt",
+          "source"
+        ]
       },
       "LiveFleetViewTripDetail": {
         "type": "object",
@@ -38195,7 +39464,14 @@
             "$ref": "#/components/schemas/LiveFleetViewVehicle"
           },
           "origin": {
-            "$ref": "#/components/schemas/LiveFleetViewPlace"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiveFleetViewPlace"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "stops": {
             "type": "array",
@@ -38215,7 +39491,14 @@
               "$ref": "#/components/schemas/LiveFleetViewOrderRef"
             }
           }
-        }
+        },
+        "required": [
+          "nextStopOrders",
+          "origin",
+          "stops",
+          "track",
+          "vehicle"
+        ]
       },
       "LiveFleetViewVehicle": {
         "type": "object",
@@ -38228,23 +39511,46 @@
             "type": "string"
           },
           "tripStatus": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "CONFIRMED",
+              "READY_FOR_DISPATCH",
+              "IN_TRANSIT",
+              "COMPLETED",
+              "CANCELLED"
+            ]
           },
           "carrierId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "carrierName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "vehiclePlate": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "driverName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "departedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "state": {
@@ -38275,10 +39581,24 @@
             ]
           },
           "position": {
-            "$ref": "#/components/schemas/LiveFleetViewPosition"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiveFleetViewPosition"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "nextStop": {
-            "$ref": "#/components/schemas/LiveFleetViewNextStop"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiveFleetViewNextStop"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "stopsDone": {
             "type": "integer",
@@ -38296,14 +39616,41 @@
             "type": "boolean"
           },
           "stoppedSince": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "stoppedMinutes": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           }
-        }
+        },
+        "required": [
+          "carrierId",
+          "carrierName",
+          "departedAt",
+          "driverName",
+          "nextStop",
+          "openIncidents",
+          "position",
+          "scheduleState",
+          "shipmentNumber",
+          "signal",
+          "state",
+          "stoppedMinutes",
+          "stoppedSince",
+          "stopsDone",
+          "stopsTotal",
+          "tripId",
+          "tripStatus",
+          "vehicleHasGps",
+          "vehiclePlate"
+        ]
       },
       "LocationBatchRequest": {
         "type": "object",
@@ -48820,11 +50167,17 @@
             "format": "date"
           },
           "carrierId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "carrierName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "dispatchReference": {
             "type": "string"
@@ -48834,22 +50187,43 @@
             "format": "date-time"
           },
           "dispatchVerification": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "UNVERIFIED",
+              "MATCHED",
+              "MISMATCH",
+              "OVERRIDDEN"
+            ]
           },
           "vehicleLicensePlate": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "driverName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "originName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "originLatitude": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "originLongitude": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "stopsTotal": {
             "type": "integer",
@@ -48888,7 +50262,10 @@
             "format": "int32"
           },
           "lastReportAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "stops": {
@@ -48897,7 +50274,34 @@
               "$ref": "#/components/schemas/ShipmentTrackingStopView"
             }
           }
-        }
+        },
+        "required": [
+          "carrierId",
+          "carrierName",
+          "deliveredCount",
+          "dispatchReference",
+          "dispatchVerification",
+          "dispatchedAt",
+          "documentCount",
+          "driverName",
+          "inconsistentCount",
+          "lastReportAt",
+          "notDeliveredCount",
+          "originLatitude",
+          "originLongitude",
+          "originName",
+          "pendingCount",
+          "planningDate",
+          "rejectedCount",
+          "returnedCount",
+          "shipmentNumber",
+          "stops",
+          "stopsResolved",
+          "stopsTotal",
+          "tripId",
+          "tripStatus",
+          "vehicleLicensePlate"
+        ]
       },
       "ShipmentTrackingStopView": {
         "type": "object",
@@ -48911,19 +50315,39 @@
             "format": "int32"
           },
           "destinationName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "address": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "latitude": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "longitude": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "executionStatus": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "ARRIVED",
+              "IN_SERVICE",
+              "COMPLETED",
+              "SKIPPED",
+              "FAILED"
+            ]
           },
           "documentCount": {
             "type": "integer",
@@ -48945,7 +50369,21 @@
             "type": "integer",
             "format": "int32"
           }
-        }
+        },
+        "required": [
+          "address",
+          "deliveredCount",
+          "destinationName",
+          "documentCount",
+          "executionStatus",
+          "latitude",
+          "longitude",
+          "notDeliveredCount",
+          "pendingCount",
+          "rejectedCount",
+          "sequence",
+          "stopId"
+        ]
       },
       "ShipmentTrackingSummaryView": {
         "type": "object",
@@ -48994,7 +50432,20 @@
             "type": "integer",
             "format": "int64"
           }
-        }
+        },
+        "required": [
+          "awaitingReturn",
+          "completed",
+          "dispatchMismatches",
+          "documentsDelivered",
+          "documentsNotDelivered",
+          "documentsPending",
+          "documentsRejected",
+          "documentsTotal",
+          "inTransit",
+          "shipments",
+          "withPendingDocuments"
+        ]
       },
       "SmartImportAnalysis": {
         "type": "object",
@@ -50286,7 +51737,10 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "occurredAt": {
@@ -50294,7 +51748,10 @@
             "format": "date-time"
           },
           "receivedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "latitude": {
@@ -50304,18 +51761,38 @@
             "type": "number"
           },
           "speedKph": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "headingDegrees": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "provider": {
             "type": "string"
           },
           "externalVehicleReference": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "externalVehicleReference",
+          "headingDegrees",
+          "id",
+          "latitude",
+          "longitude",
+          "occurredAt",
+          "provider",
+          "receivedAt",
+          "speedKph"
+        ]
       },
       "TrackingWidgetServiceTrackingWidgetRequest": {
         "type": "object",
@@ -50855,10 +52332,16 @@
             ]
           },
           "kgCo2e": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "distanceKm": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "estimated": {
             "type": "boolean"
@@ -50868,23 +52351,41 @@
             "format": "int32"
           },
           "provider": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "vehiclePlate": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "vehicleTypeId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "vehicleTypeCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "vehicleTypeName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "fuelType": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "DIESEL",
               "GASOLINE",
@@ -50892,31 +52393,50 @@
               "CNG",
               "ELECTRIC",
               "HYBRID",
-              "OTHER"
+              "OTHER",
+              null
             ]
           },
           "factorKgCo2ePerKm": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "basis": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "WEIGHT",
+              "EFFECTIVE_VOLUME",
+              "FLOOR_AREA",
+              "PALLETS",
+              "STOPS",
+              "EQUAL"
+            ]
           },
           "weightKg": {
             "type": "number"
           },
           "gramsPerTonneKm": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "unallocatedOrderCount": {
             "type": "integer",
             "format": "int32"
           },
           "unallocatedReason": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "NO_BASIS",
               "NO_MEASURABLE_ORDER",
-              "NO_ORDERS"
+              "NO_ORDERS",
+              null
             ]
           },
           "orders": {
@@ -50925,7 +52445,29 @@
               "$ref": "#/components/schemas/TripEmissionViewOrderEmission"
             }
           }
-        }
+        },
+        "required": [
+          "basis",
+          "distanceKm",
+          "estimated",
+          "factorKgCo2ePerKm",
+          "fuelType",
+          "gramsPerTonneKm",
+          "kgCo2e",
+          "orders",
+          "provider",
+          "shipmentNumber",
+          "status",
+          "tripId",
+          "unallocatedOrderCount",
+          "unallocatedReason",
+          "unmeasurableLegs",
+          "vehiclePlate",
+          "vehicleTypeCode",
+          "vehicleTypeId",
+          "vehicleTypeName",
+          "weightKg"
+        ]
       },
       "TripEmissionViewOrderEmission": {
         "type": "object",
@@ -50942,25 +52484,54 @@
             "type": "string"
           },
           "customerLabel": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "destinationId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "destinationLabel": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "basisQuantity": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "share": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "kgCo2e": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "assignmentId",
+          "basisQuantity",
+          "customerLabel",
+          "destinationId",
+          "destinationLabel",
+          "kgCo2e",
+          "orderId",
+          "orderNumber",
+          "share"
+        ]
       },
       "TripExceptionRequest": {
         "type": "object",
@@ -51704,13 +53275,26 @@
             "type": "boolean"
           },
           "vehicleCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "vehicleLicensePlate": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "lastPosition": {
-            "$ref": "#/components/schemas/TrackingPositionView"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrackingPositionView"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "track": {
             "type": "array",
@@ -51718,7 +53302,17 @@
               "$ref": "#/components/schemas/TrackingPositionView"
             }
           }
-        }
+        },
+        "required": [
+          "lastPosition",
+          "providerConfigured",
+          "shipmentNumber",
+          "status",
+          "track",
+          "trackable",
+          "vehicleCode",
+          "vehicleLicensePlate"
+        ]
       },
       "TripVehicleRequest": {
         "type": "object",

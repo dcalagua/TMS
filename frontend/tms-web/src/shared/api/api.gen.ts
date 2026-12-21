@@ -8891,155 +8891,155 @@ export interface components {
         };
         CarrierScorecardQueriesPortTripRow: {
             /** Format: uuid */
-            tripId?: string;
-            shipmentNumber?: string;
+            tripId: string;
+            shipmentNumber: string;
             /** Format: date */
-            planningDate?: string;
+            planningDate: string;
             /** @enum {string} */
-            status?: "DRAFT" | "CONFIRMED" | "READY_FOR_DISPATCH" | "IN_TRANSIT" | "COMPLETED" | "CANCELLED";
+            status: "DRAFT" | "CONFIRMED" | "READY_FOR_DISPATCH" | "IN_TRANSIT" | "COMPLETED" | "CANCELLED";
             /** Format: date-time */
-            plannedDepartureAt?: string;
+            plannedDepartureAt: string | null;
             /** Format: date-time */
-            actualDepartureAt?: string;
-            departureLate?: boolean;
+            actualDepartureAt: string | null;
+            departureLate: boolean | null;
             /** Format: int64 */
-            stops?: number;
+            stops: number;
             /** Format: int64 */
-            windowsMeasured?: number;
+            windowsMeasured: number;
             /** Format: int64 */
-            windowsMissed?: number;
+            windowsMissed: number;
             /** Format: int64 */
-            deliveriesRecorded?: number;
+            deliveriesRecorded: number;
             /** Format: int64 */
-            deliveriesDelivered?: number;
+            deliveriesDelivered: number;
             /** Format: int64 */
-            deliveriesShort?: number;
+            deliveriesShort: number;
             /** Format: int64 */
-            exceptions?: number;
+            exceptions: number;
         };
         CarrierScorecardTripsView: {
-            carrierKey?: string;
+            carrierKey: string;
             /** Format: uuid */
-            carrierId?: string;
-            ownFleet?: boolean;
-            carrierName?: string;
+            carrierId: string | null;
+            ownFleet: boolean;
+            carrierName: string | null;
             /** Format: date */
-            from?: string;
+            from: string;
             /** Format: date */
-            to?: string;
+            to: string;
             /** Format: int64 */
-            total?: number;
-            truncated?: boolean;
-            trips?: components["schemas"]["CarrierScorecardQueriesPortTripRow"][];
+            total: number;
+            truncated: boolean;
+            trips: components["schemas"]["CarrierScorecardQueriesPortTripRow"][];
         };
         CarrierScorecardView: {
             /** Format: date */
-            from?: string;
+            from: string;
             /** Format: date */
-            to?: string;
+            to: string;
             /** Format: int32 */
-            days?: number;
+            days: number;
             /** Format: date-time */
-            generatedAt?: string;
-            tendersVisible?: boolean;
-            documentsVisible?: boolean;
-            invoicesVisible?: boolean;
-            costVisible?: boolean;
+            generatedAt: string;
+            tendersVisible: boolean;
+            documentsVisible: boolean;
+            invoicesVisible: boolean;
+            costVisible: boolean;
             /** Format: int64 */
-            unattributedTrips?: number;
-            carriers?: components["schemas"]["CarrierScorecardViewCarrierRow"][];
+            unattributedTrips: number;
+            carriers: components["schemas"]["CarrierScorecardViewCarrierRow"][];
         };
         CarrierScorecardViewCarrierRow: {
-            carrierKey?: string;
+            carrierKey: string;
             /** Format: uuid */
-            carrierId?: string;
-            ownFleet?: boolean;
-            carrierCode?: string;
-            carrierName?: string;
+            carrierId: string | null;
+            ownFleet: boolean;
+            carrierCode: string | null;
+            carrierName: string | null;
             /** Format: int64 */
-            trips?: number;
+            trips: number;
             /** Format: int64 */
-            tripsCancelled?: number;
+            tripsCancelled: number;
             /** Format: int64 */
-            tripsExecuted?: number;
+            tripsExecuted: number;
             /** Format: int64 */
-            tripsCompleted?: number;
+            tripsCompleted: number;
             /** Format: int64 */
-            departuresMeasured?: number;
+            departuresMeasured: number;
             /** Format: int64 */
-            departuresLate?: number;
-            onTimeDeparturePercent?: number;
+            departuresLate: number;
+            onTimeDeparturePercent: number | null;
             /** Format: int64 */
-            stops?: number;
+            stops: number;
             /** Format: int64 */
-            serviceWindowsMeasured?: number;
+            serviceWindowsMeasured: number;
             /** Format: int64 */
-            serviceWindowsMissed?: number;
-            inWindowPercent?: number;
+            serviceWindowsMissed: number;
+            inWindowPercent: number | null;
             /** Format: int64 */
-            deliveriesRecorded?: number;
+            deliveriesRecorded: number;
             /** Format: int64 */
-            deliveriesDelivered?: number;
+            deliveriesDelivered: number;
             /** Format: int64 */
-            deliveriesShort?: number;
+            deliveriesShort: number;
             /** Format: int64 */
-            deliveriesNotAttempted?: number;
-            deliverySuccessPercent?: number;
+            deliveriesNotAttempted: number;
+            deliverySuccessPercent: number | null;
             /** Format: int64 */
-            exceptions?: number;
+            exceptions: number;
             /** Format: int64 */
-            exceptionsOpen?: number;
-            exceptionsPer100Trips?: number;
-            tenders?: components["schemas"]["CarrierScorecardViewTenderFigures"];
-            documents?: components["schemas"]["CarrierScorecardViewDocumentFigures"];
-            invoices?: components["schemas"]["CarrierScorecardViewInvoiceFigures"][];
-            cost?: components["schemas"]["CarrierScorecardViewCostFigures"][];
+            exceptionsOpen: number;
+            exceptionsPer100Trips: number | null;
+            tenders: components["schemas"]["CarrierScorecardViewTenderFigures"] | null;
+            documents: components["schemas"]["CarrierScorecardViewDocumentFigures"] | null;
+            invoices: components["schemas"]["CarrierScorecardViewInvoiceFigures"][] | null;
+            cost: components["schemas"]["CarrierScorecardViewCostFigures"][] | null;
         };
         CarrierScorecardViewCostFigures: {
-            currency?: string;
+            currency: string;
             /** Format: int64 */
-            tripsCosted?: number;
+            tripsCosted: number;
             /** Format: int64 */
-            tripsWithActual?: number;
-            amount?: number;
-            costPerTrip?: number;
-            weightKg?: number;
-            costPerKg?: number;
+            tripsWithActual: number;
+            amount: number;
+            costPerTrip: number | null;
+            weightKg: number;
+            costPerKg: number | null;
         };
         CarrierScorecardViewDocumentFigures: {
             /** Format: int64 */
-            documents?: number;
+            documents: number;
             /** Format: int64 */
-            delivered?: number;
+            delivered: number;
             /** Format: int64 */
-            returned?: number;
-            deliveredPercent?: number;
-            cargoReturnPercent?: number;
+            returned: number;
+            deliveredPercent: number | null;
+            cargoReturnPercent: number | null;
         };
         CarrierScorecardViewInvoiceFigures: {
-            currency?: string;
+            currency: string;
             /** Format: int64 */
-            invoices?: number;
+            invoices: number;
             /** Format: int64 */
-            withDiscrepancy?: number;
-            discrepancyRatePercent?: number;
-            amountObserved?: number;
+            withDiscrepancy: number;
+            discrepancyRatePercent: number | null;
+            amountObserved: number;
         };
         CarrierScorecardViewTenderFigures: {
             /** Format: int64 */
-            offered?: number;
+            offered: number;
             /** Format: int64 */
-            accepted?: number;
+            accepted: number;
             /** Format: int64 */
-            rejected?: number;
+            rejected: number;
             /** Format: int64 */
-            expired?: number;
+            expired: number;
             /** Format: int64 */
-            awaiting?: number;
+            awaiting: number;
             /** Format: int64 */
-            timed?: number;
-            acceptancePercent?: number;
-            averageResponseMinutes?: number;
+            timed: number;
+            acceptancePercent: number | null;
+            averageResponseMinutes: number | null;
         };
         CarrierView: {
             /** Format: uuid */
@@ -9711,99 +9711,106 @@ export interface components {
         };
         CostAllocationView: {
             /** Format: uuid */
-            tripId?: string;
-            current?: components["schemas"]["CostAllocationViewRunView"];
-            versions?: components["schemas"]["CostAllocationViewRunView"][];
+            tripId: string;
+            current: components["schemas"]["CostAllocationViewRunView"] | null;
+            versions: components["schemas"]["CostAllocationViewRunView"][];
         };
         CostAllocationViewLineView: {
             /** Format: uuid */
-            orderId?: string;
-            orderNumber?: string;
-            customerLabel?: string;
-            destinationLabel?: string;
-            weightKg?: number;
-            volumeM3?: number;
-            pallets?: number;
-            floorAreaM2?: number;
-            basisQuantity?: number;
-            share?: number;
-            allocatedAmount?: number;
-            reason?: string;
+            orderId: string;
+            orderNumber: string;
+            customerLabel: string | null;
+            destinationLabel: string | null;
+            weightKg: number;
+            volumeM3: number;
+            pallets: number;
+            floorAreaM2: number;
+            basisQuantity: number | null;
+            share: number | null;
+            allocatedAmount: number | null;
+            /** @enum {string|null} */
+            reason: "NO_BASIS" | "NO_MEASURABLE_ORDER" | "NO_ORDERS" | null;
         };
         CostAllocationViewRunView: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** Format: int32 */
-            version?: number;
-            basis?: string;
-            costSource?: string;
-            currency?: string;
-            costAmount?: number;
-            allocatedAmount?: number;
+            version: number;
+            /** @enum {string} */
+            basis: "WEIGHT" | "EFFECTIVE_VOLUME" | "FLOOR_AREA" | "PALLETS" | "STOPS" | "EQUAL";
+            /** @enum {string} */
+            costSource: "INVOICED" | "ACTUAL" | "ESTIMATED";
+            currency: string;
+            costAmount: number;
+            allocatedAmount: number;
             /** Format: int32 */
-            orderCount?: number;
+            orderCount: number;
             /** Format: int32 */
-            unallocatedOrderCount?: number;
-            unallocatedReason?: string;
+            unallocatedOrderCount: number;
+            /** @enum {string|null} */
+            unallocatedReason: "NO_BASIS" | "NO_MEASURABLE_ORDER" | "NO_ORDERS" | null;
             /** Format: date */
-            serviceDate?: string;
-            shipmentNumber?: string;
-            routeLabel?: string;
-            trigger?: string;
+            serviceDate: string;
+            shipmentNumber: string | null;
+            routeLabel: string | null;
+            /** @enum {string} */
+            trigger: "TRIP_EXECUTED" | "TRIP_COST_CLOSED" | "INVOICE_APPROVED" | "MANUAL";
             /** Format: date-time */
-            computedAt?: string;
+            computedAt: string;
             /** Format: uuid */
-            computedBy?: string;
+            computedBy: string | null;
             /** Format: date-time */
-            supersededAt?: string;
-            lines?: components["schemas"]["CostAllocationViewLineView"][];
+            supersededAt: string | null;
+            lines: components["schemas"]["CostAllocationViewLineView"][];
         };
         CostToServeView: {
             /** Format: date */
-            from?: string;
+            from: string;
             /** Format: date */
-            to?: string;
-            groupBy?: string;
-            basis?: string;
-            marginAvailable?: boolean;
-            marginNote?: string;
-            totals?: components["schemas"]["CostToServeViewTotals"][];
-            groups?: components["schemas"]["CostToServeViewGroup"][];
+            to: string;
+            /** @enum {string} */
+            groupBy: "CUSTOMER" | "DESTINATION" | "ROUTE";
+            /** @enum {string} */
+            basis: "WEIGHT" | "EFFECTIVE_VOLUME" | "FLOOR_AREA" | "PALLETS" | "STOPS" | "EQUAL";
+            marginAvailable: boolean;
+            marginNote: string;
+            totals: components["schemas"]["CostToServeViewTotals"][];
+            groups: components["schemas"]["CostToServeViewGroup"][];
         };
         CostToServeViewGroup: {
-            key?: string;
-            label?: string;
-            currency?: string;
+            key: string | null;
+            label: string | null;
+            currency: string;
             /** Format: int64 */
-            trips?: number;
+            trips: number;
             /** Format: int64 */
-            orders?: number;
+            orders: number;
             /** Format: int64 */
-            unallocatedOrders?: number;
-            cost?: number;
-            weightKg?: number;
-            volumeM3?: number;
-            costPerKg?: number;
-            costPerM3?: number;
-            costPerOrder?: number;
+            unallocatedOrders: number;
+            cost: number;
+            weightKg: number;
+            volumeM3: number;
+            costPerKg: number | null;
+            costPerM3: number | null;
+            costPerOrder: number | null;
         };
         CostToServeViewTotals: {
-            currency?: string;
+            currency: string;
             /** Format: int64 */
-            trips?: number;
-            cost?: number;
-            allocated?: number;
+            trips: number;
+            cost: number;
+            allocated: number;
             /** Format: int64 */
-            tripsNotAllocated?: number;
+            tripsNotAllocated: number;
             /** Format: int64 */
-            unallocatedOrders?: number;
+            unallocatedOrders: number;
             /** Format: int64 */
-            invoicedTrips?: number;
+            invoicedTrips: number;
             /** Format: int64 */
-            actualTrips?: number;
+            actualTrips: number;
             /** Format: int64 */
-            estimatedTrips?: number;
-            costPerKg?: number;
+            estimatedTrips: number;
+            costPerKg: number | null;
         };
         CrossCheck: {
             code?: string;
@@ -10425,147 +10432,149 @@ export interface components {
         };
         DriverScorecardView: {
             /** Format: date */
-            from?: string;
+            from: string;
             /** Format: date */
-            to?: string;
+            to: string;
             /** Format: int64 */
-            days?: number;
+            days: number;
             /** Format: date-time */
-            generatedAt?: string;
-            codVisible?: boolean;
-            drivers?: components["schemas"]["DriverScorecardViewDriverRow"][];
-            carriers?: components["schemas"]["DriverScorecardViewCarrierRollup"][];
+            generatedAt: string;
+            codVisible: boolean;
+            drivers: components["schemas"]["DriverScorecardViewDriverRow"][];
+            carriers: components["schemas"]["DriverScorecardViewCarrierRollup"][];
         };
         DriverScorecardViewCarrierRollup: {
             /** Format: uuid */
-            carrierId?: string;
-            carrierName?: string;
+            carrierId: string | null;
+            carrierName: string | null;
             /** Format: int64 */
-            drivers?: number;
+            drivers: number;
             /** Format: int64 */
-            trips?: number;
+            trips: number;
             /** Format: int64 */
-            stops?: number;
-            onTimePercent?: number;
-            inWindowPercent?: number;
-            deliverySuccessPercent?: number;
-            podCompletePercent?: number;
-            surveyAverage?: number;
-            score?: number;
+            stops: number;
+            onTimePercent: number | null;
+            inWindowPercent: number | null;
+            deliverySuccessPercent: number | null;
+            podCompletePercent: number | null;
+            surveyAverage: number | null;
+            score: number | null;
         };
         DriverScorecardViewCodFigure: {
-            currency?: string;
+            currency: string;
             /** Format: int64 */
-            orders?: number;
-            due?: number;
-            covered?: number;
-            difference?: number;
+            orders: number;
+            due: number;
+            covered: number;
+            difference: number;
         };
         DriverScorecardViewDriverRow: {
             /** Format: uuid */
-            driverId?: string;
-            driverCode?: string;
-            driverName?: string;
+            driverId: string;
+            driverCode: string | null;
+            driverName: string | null;
             /** Format: uuid */
-            carrierId?: string;
-            carrierName?: string;
+            carrierId: string | null;
+            carrierName: string | null;
             /** Format: int64 */
-            trips?: number;
+            trips: number;
             /** Format: int64 */
-            stops?: number;
+            stops: number;
             /** Format: int64 */
-            arrivalsMeasured?: number;
+            arrivalsMeasured: number;
             /** Format: int64 */
-            arrivalsOnTime?: number;
-            onTimePercent?: number;
+            arrivalsOnTime: number;
+            onTimePercent: number | null;
             /** Format: int64 */
-            windowsMeasured?: number;
+            windowsMeasured: number;
             /** Format: int64 */
-            windowsHit?: number;
-            inWindowPercent?: number;
+            windowsHit: number;
+            inWindowPercent: number | null;
             /** Format: int64 */
-            deliveries?: number;
+            deliveries: number;
             /** Format: int64 */
-            delivered?: number;
+            delivered: number;
             /** Format: int64 */
-            partial?: number;
+            partial: number;
             /** Format: int64 */
-            failed?: number;
+            failed: number;
             /** Format: int64 */
-            notAttempted?: number;
-            deliverySuccessPercent?: number;
-            failureReasons?: components["schemas"]["DriverScorecardViewFailureReasonCount"][];
+            notAttempted: number;
+            deliverySuccessPercent: number | null;
+            failureReasons: components["schemas"]["DriverScorecardViewFailureReasonCount"][];
             /** Format: int64 */
-            loadChecks?: number;
+            loadChecks: number;
             /** Format: int64 */
-            loadChecksWithDiscrepancy?: number;
+            loadChecksWithDiscrepancy: number;
             /** Format: int64 */
-            loadDiscrepancyLines?: number;
+            loadDiscrepancyLines: number;
             /** Format: int64 */
-            podHandovers?: number;
+            podHandovers: number;
             /** Format: int64 */
-            podWithPhoto?: number;
+            podWithPhoto: number;
             /** Format: int64 */
-            podWithSignature?: number;
+            podWithSignature: number;
             /** Format: int64 */
-            podComplete?: number;
-            podCompletePercent?: number;
+            podComplete: number;
+            podCompletePercent: number | null;
             /** Format: int64 */
-            surveys?: number;
-            surveyAverage?: number;
+            surveys: number;
+            surveyAverage: number | null;
             /** Format: int64 */
-            kmTripsMeasured?: number;
-            plannedKm?: number;
-            drivenKm?: number;
-            kmDeviationPercent?: number;
-            cod?: components["schemas"]["DriverScorecardViewCodFigure"][];
-            score?: number;
+            kmTripsMeasured: number;
+            plannedKm: number | null;
+            drivenKm: number | null;
+            kmDeviationPercent: number | null;
+            cod: components["schemas"]["DriverScorecardViewCodFigure"][] | null;
+            score: number | null;
             /** Format: int32 */
-            rank?: number;
+            rank: number | null;
         };
         DriverScorecardViewFailureReasonCount: {
-            reason?: string;
+            /** @enum {string} */
+            reason: "TRAFFIC_DELAY" | "VEHICLE_BREAKDOWN" | "CUSTOMER_CLOSED" | "DELIVERY_REJECTED" | "ADDRESS_NOT_FOUND" | "DELIVERY_FAILED" | "OTHER" | "LOAD_DISCREPANCY";
             /** Format: int64 */
-            count?: number;
+            count: number;
         };
         DriverScorecardViewTripRow: {
             /** Format: uuid */
-            tripId?: string;
-            shipmentNumber?: string;
+            tripId: string;
+            shipmentNumber: string;
             /** Format: date */
-            planningDate?: string;
-            status?: string;
+            planningDate: string;
+            /** @enum {string} */
+            status: "DRAFT" | "CONFIRMED" | "READY_FOR_DISPATCH" | "IN_TRANSIT" | "COMPLETED" | "CANCELLED";
             /** Format: int64 */
-            stops?: number;
+            stops: number;
             /** Format: int64 */
-            arrivalsMeasured?: number;
+            arrivalsMeasured: number;
             /** Format: int64 */
-            arrivalsOnTime?: number;
+            arrivalsOnTime: number;
             /** Format: int64 */
-            delivered?: number;
+            delivered: number;
             /** Format: int64 */
-            partial?: number;
+            partial: number;
             /** Format: int64 */
-            failed?: number;
+            failed: number;
             /** Format: int64 */
-            podHandovers?: number;
+            podHandovers: number;
             /** Format: int64 */
-            podComplete?: number;
-            plannedKm?: number;
-            drivenKm?: number;
-            surveyAverage?: number;
-            loadDiscrepancy?: boolean;
+            podComplete: number;
+            plannedKm: number | null;
+            drivenKm: number | null;
+            surveyAverage: number | null;
+            loadDiscrepancy: boolean;
         };
         DriverScorecardViewTripsView: {
             /** Format: uuid */
-            driverId?: string;
-            driverName?: string;
+            driverId: string;
+            driverName: string | null;
             /** Format: date */
-            from?: string;
+            from: string;
             /** Format: date */
-            to?: string;
-            truncated?: boolean;
-            trips?: components["schemas"]["DriverScorecardViewTripRow"][];
+            to: string;
+            truncated: boolean;
+            trips: components["schemas"]["DriverScorecardViewTripRow"][];
         };
         DriverShiftRequest: {
             /** @enum {string} */
@@ -10746,42 +10755,44 @@ export interface components {
         };
         EmissionReportView: {
             /** Format: date */
-            from?: string;
+            from: string;
             /** Format: date */
-            to?: string;
-            groupBy?: string;
-            basis?: string;
-            totals?: components["schemas"]["EmissionReportViewTotals"];
-            groups?: components["schemas"]["EmissionReportViewGroup"][];
-            truncated?: boolean;
+            to: string;
+            /** @enum {string} */
+            groupBy: "CUSTOMER" | "DESTINATION" | "ROUTE";
+            /** @enum {string} */
+            basis: "WEIGHT" | "EFFECTIVE_VOLUME" | "FLOOR_AREA" | "PALLETS" | "STOPS" | "EQUAL";
+            totals: components["schemas"]["EmissionReportViewTotals"];
+            groups: components["schemas"]["EmissionReportViewGroup"][];
+            truncated: boolean;
         };
         EmissionReportViewGroup: {
-            key?: string;
-            label?: string;
+            key: string | null;
+            label: string | null;
             /** Format: int64 */
-            trips?: number;
+            trips: number;
             /** Format: int64 */
-            orders?: number;
-            kgCo2e?: number;
-            weightKg?: number;
-            kgCo2ePerTonne?: number;
+            orders: number;
+            kgCo2e: number;
+            weightKg: number;
+            kgCo2ePerTonne: number | null;
         };
         EmissionReportViewTotals: {
             /** Format: int64 */
-            trips?: number;
+            trips: number;
             /** Format: int64 */
-            tripsCalculated?: number;
+            tripsCalculated: number;
             /** Format: int64 */
-            tripsEstimated?: number;
+            tripsEstimated: number;
             /** Format: int64 */
-            tripsWithoutFactor?: number;
+            tripsWithoutFactor: number;
             /** Format: int64 */
-            tripsWithoutDistance?: number;
+            tripsWithoutDistance: number;
             /** Format: int64 */
-            tripsWithoutVehicle?: number;
-            kgCo2e?: number;
-            distanceKm?: number;
-            unallocatedKgCo2e?: number;
+            tripsWithoutVehicle: number;
+            kgCo2e: number;
+            distanceKm: number;
+            unallocatedKgCo2e: number;
         };
         EnRouteApplyRequest: {
             pendingDestinationIds: string[];
@@ -10820,127 +10831,133 @@ export interface components {
         };
         ExecutionReviewViewsFinding: {
             /** Format: uuid */
-            id?: string;
-            type?: string;
-            severity?: string;
+            id: string | null;
+            /** @enum {string} */
+            type: "LONG_STOP" | "SLOW_MOVEMENT" | "CUSTOMER_WAIT" | "DEPOT_DELAY" | "OUT_OF_SEQUENCE" | "ARRIVAL_NOT_MARKED" | "LOCATION_MISMATCH";
+            /** @enum {string} */
+            severity: "INFO" | "WARNING";
             /** Format: uuid */
-            stopId?: string;
+            stopId: string | null;
             /** Format: int32 */
-            stopSequence?: number;
+            stopSequence: number | null;
             /** Format: uuid */
-            locationId?: string;
-            locationName?: string;
+            locationId: string | null;
+            locationName: string | null;
             /** Format: date-time */
-            startedAt?: string;
+            startedAt: string;
             /** Format: date-time */
-            endedAt?: string;
-            durationMinutes?: number;
-            latitude?: number;
-            longitude?: number;
+            endedAt: string | null;
+            durationMinutes: number | null;
+            latitude: number | null;
+            longitude: number | null;
             /** Format: int32 */
-            distanceM?: number;
-            expectedMinutes?: number;
-            actualMinutes?: number;
-            detail?: {
+            distanceM: number | null;
+            expectedMinutes: number | null;
+            actualMinutes: number | null;
+            detail: {
                 [key: string]: unknown;
             };
         };
         ExecutionReviewViewsFindingRow: {
             /** Format: uuid */
-            id?: string;
-            type?: string;
-            severity?: string;
+            id: string;
+            /** @enum {string} */
+            type: "LONG_STOP" | "SLOW_MOVEMENT" | "CUSTOMER_WAIT" | "DEPOT_DELAY" | "OUT_OF_SEQUENCE" | "ARRIVAL_NOT_MARKED" | "LOCATION_MISMATCH";
+            /** @enum {string} */
+            severity: "INFO" | "WARNING";
             /** Format: uuid */
-            stopId?: string;
+            stopId: string | null;
             /** Format: int32 */
-            stopSequence?: number;
+            stopSequence: number | null;
             /** Format: uuid */
-            locationId?: string;
-            locationName?: string;
+            locationId: string | null;
+            locationName: string | null;
             /** Format: date-time */
-            startedAt?: string;
+            startedAt: string;
             /** Format: date-time */
-            endedAt?: string;
-            durationMinutes?: number;
-            latitude?: number;
-            longitude?: number;
+            endedAt: string | null;
+            durationMinutes: number | null;
+            latitude: number | null;
+            longitude: number | null;
             /** Format: int32 */
-            distanceM?: number;
-            expectedMinutes?: number;
-            actualMinutes?: number;
-            detail?: {
+            distanceM: number | null;
+            expectedMinutes: number | null;
+            actualMinutes: number | null;
+            detail: {
                 [key: string]: unknown;
             };
             /** Format: uuid */
-            tripId?: string;
-            shipmentNumber?: string;
+            tripId: string;
+            shipmentNumber: string;
             /** Format: uuid */
-            carrierId?: string;
-            carrierName?: string;
+            carrierId: string | null;
+            carrierName: string | null;
             /** Format: uuid */
-            driverId?: string;
-            driverName?: string;
+            driverId: string | null;
+            driverName: string | null;
         };
         ExecutionReviewViewsGps: {
-            quality?: string;
+            /** @enum {string} */
+            quality: "COMPLETE" | "PARTIAL" | "NONE";
             /** Format: int32 */
-            positionCount?: number;
-            coveragePct?: number;
+            positionCount: number;
+            coveragePct: number | null;
             /** Format: int32 */
-            largestGapMinutes?: number;
+            largestGapMinutes: number | null;
         };
         ExecutionReviewViewsLocationRow: {
             /** Format: uuid */
-            locationId?: string;
-            code?: string;
-            name?: string;
-            latitude?: number;
-            longitude?: number;
+            locationId: string;
+            code: string | null;
+            name: string | null;
+            latitude: number | null;
+            longitude: number | null;
             /** Format: int32 */
-            visits?: number;
+            visits: number;
             /** Format: int32 */
-            measuredVisits?: number;
+            measuredVisits: number;
             /** Format: int32 */
-            medianDistanceM?: number;
+            medianDistanceM: number | null;
             /** Format: int32 */
-            mismatchVisits?: number;
-            suggestedLatitude?: number;
-            suggestedLongitude?: number;
+            mismatchVisits: number;
+            suggestedLatitude: number | null;
+            suggestedLongitude: number | null;
             /** Format: int32 */
-            plannedServiceMinutes?: number;
-            averageServiceMinutes?: number;
+            plannedServiceMinutes: number | null;
+            averageServiceMinutes: number | null;
         };
         ExecutionReviewViewsSummary: {
-            rows?: components["schemas"]["ExecutionReviewViewsSummaryRow"][];
-            totals?: components["schemas"]["ExecutionReviewViewsSummaryRow"];
+            rows: components["schemas"]["ExecutionReviewViewsSummaryRow"][];
+            totals: components["schemas"]["ExecutionReviewViewsSummaryRow"];
         };
         ExecutionReviewViewsSummaryRow: {
             /** Format: uuid */
-            id?: string;
-            name?: string;
+            id: string | null;
+            name: string | null;
             /** Format: int64 */
-            trips?: number;
+            trips: number;
             /** Format: int64 */
-            reviewedTrips?: number;
+            reviewedTrips: number;
             /** Format: int64 */
-            tripsWithFindings?: number;
-            countsByType?: {
+            tripsWithFindings: number;
+            countsByType: {
                 [key: string]: number;
             };
-            minutesLost?: number;
+            minutesLost: number;
         };
         ExecutionReviewViewsTripReview: {
             /** Format: uuid */
-            tripId?: string;
-            shipmentNumber?: string;
-            tripStatus?: string;
-            provisional?: boolean;
+            tripId: string;
+            shipmentNumber: string;
+            /** @enum {string} */
+            tripStatus: "DRAFT" | "CONFIRMED" | "READY_FOR_DISPATCH" | "IN_TRANSIT" | "COMPLETED" | "CANCELLED";
+            provisional: boolean;
             /** Format: date-time */
-            analyzedAt?: string;
-            gps?: components["schemas"]["ExecutionReviewViewsGps"];
-            plannedKm?: number;
-            drivenKm?: number;
-            findings?: components["schemas"]["ExecutionReviewViewsFinding"][];
+            analyzedAt: string;
+            gps: components["schemas"]["ExecutionReviewViewsGps"];
+            plannedKm: number | null;
+            drivenKm: number | null;
+            findings: components["schemas"]["ExecutionReviewViewsFinding"][];
         };
         FindingItem: {
             reference?: string;
@@ -12141,52 +12158,52 @@ export interface components {
             path?: string;
         };
         KpiCostView: {
-            currency?: string;
+            currency: string;
             /** Format: int64 */
-            tripsEstimated?: number;
-            estimatedAmount?: number;
+            tripsEstimated: number;
+            estimatedAmount: number;
             /** Format: int64 */
-            tripsWithActual?: number;
-            actualAmount?: number;
+            tripsWithActual: number;
+            actualAmount: number;
             /** Format: int64 */
-            tripsComparable?: number;
-            comparableEstimated?: number;
-            comparableActual?: number;
-            variance?: number;
-            variancePercent?: number;
+            tripsComparable: number;
+            comparableEstimated: number;
+            comparableActual: number;
+            variance: number | null;
+            variancePercent: number | null;
         };
         KpiDailyRow: {
             /** Format: date */
-            date?: string;
+            date: string;
             /** Format: int64 */
-            trips?: number;
+            trips: number;
             /** Format: int64 */
-            tripsCancelled?: number;
+            tripsCancelled: number;
             /** Format: int64 */
-            tripsCompleted?: number;
+            tripsCompleted: number;
             /** Format: int64 */
-            departuresMeasured?: number;
+            departuresMeasured: number;
             /** Format: int64 */
-            departuresLate?: number;
-            onTimeDeparturePercent?: number;
+            departuresLate: number;
+            onTimeDeparturePercent: number | null;
             /** Format: int64 */
-            deliveriesRecorded?: number;
+            deliveriesRecorded: number;
             /** Format: int64 */
-            deliveriesDelivered?: number;
-            deliverySuccessPercent?: number;
+            deliveriesDelivered: number;
+            deliverySuccessPercent: number | null;
             /** Format: int64 */
-            exceptions?: number;
+            exceptions: number;
             /** Format: int64 */
-            exceptionsOpen?: number;
+            exceptionsOpen: number;
         };
         KpiExceptionsView: {
             /** Format: int64 */
-            exceptions?: number;
+            exceptions: number;
             /** Format: int64 */
-            open?: number;
+            open: number;
             /** Format: int64 */
-            resolved?: number;
-            per100Trips?: number;
+            resolved: number;
+            per100Trips: number | null;
         };
         KpiFilter: {
             /** Format: date */
@@ -12195,294 +12212,299 @@ export interface components {
             to?: string;
         };
         KpiFinanceView: {
-            byCurrency?: components["schemas"]["KpiFinanceViewCurrencyRow"][];
-            averageDaysToPayment?: number;
+            byCurrency: components["schemas"]["KpiFinanceViewCurrencyRow"][];
+            averageDaysToPayment: number | null;
             /** Format: int64 */
-            paidInvoices?: number;
+            paidInvoices: number;
         };
         KpiFinanceViewCurrencyRow: {
-            currency?: string;
-            openAccrualBalance?: number;
+            currency: string;
+            openAccrualBalance: number;
             /** Format: int64 */
-            openAccruals?: number;
+            openAccruals: number;
             /** Format: int64 */
-            accrualsBilled?: number;
-            accruedAmount?: number;
-            invoicedAmount?: number;
-            varianceAmount?: number;
-            variancePercent?: number;
-            allocatedCost?: number;
-            allocatedWeightKg?: number;
-            costPerKg?: number;
+            accrualsBilled: number;
+            accruedAmount: number;
+            invoicedAmount: number;
+            varianceAmount: number;
+            variancePercent: number | null;
+            allocatedCost: number;
+            allocatedWeightKg: number;
+            costPerKg: number | null;
         };
         KpiOrdersView: {
             /** Format: int64 */
-            inputOrders?: number;
+            inputOrders: number;
             /** Format: int64 */
-            planned?: number;
+            planned: number;
             /** Format: int64 */
-            unplanned?: number;
+            unplanned: number;
             /** Format: int64 */
-            readyToPlan?: number;
+            readyToPlan: number;
             /** Format: int64 */
-            notReady?: number;
+            notReady: number;
             /** Format: int64 */
-            cancelled?: number;
-            plannedPercent?: number;
+            cancelled: number;
+            plannedPercent: number | null;
         };
         KpiReportView: {
             /** Format: date */
-            from?: string;
+            from: string;
             /** Format: date */
-            to?: string;
+            to: string;
             /** Format: int32 */
-            days?: number;
+            days: number;
             /** Format: date-time */
-            generatedAt?: string;
-            shipments?: components["schemas"]["KpiShipmentsView"];
-            service?: components["schemas"]["KpiServiceView"];
-            exceptions?: components["schemas"]["KpiExceptionsView"];
-            utilization?: components["schemas"]["KpiUtilizationView"];
-            orders?: components["schemas"]["KpiOrdersView"];
-            tenders?: components["schemas"]["KpiTenderView"];
-            cost?: components["schemas"]["KpiCostView"][];
-            settlement?: components["schemas"]["KpiSettlementView"];
-            finance?: components["schemas"]["KpiFinanceView"];
-            daily?: components["schemas"]["KpiDailyRow"][];
+            generatedAt: string;
+            shipments: components["schemas"]["KpiShipmentsView"];
+            service: components["schemas"]["KpiServiceView"];
+            exceptions: components["schemas"]["KpiExceptionsView"];
+            utilization: components["schemas"]["KpiUtilizationView"];
+            orders: components["schemas"]["KpiOrdersView"] | null;
+            tenders: components["schemas"]["KpiTenderView"] | null;
+            cost: components["schemas"]["KpiCostView"][] | null;
+            settlement: components["schemas"]["KpiSettlementView"] | null;
+            finance: components["schemas"]["KpiFinanceView"] | null;
+            daily: components["schemas"]["KpiDailyRow"][];
         };
         KpiServiceView: {
             /** Format: int64 */
-            stops?: number;
+            stops: number;
             /** Format: int64 */
-            stopsCompleted?: number;
+            stopsCompleted: number;
             /** Format: int64 */
-            stopsSkipped?: number;
+            stopsSkipped: number;
             /** Format: int64 */
-            stopsFailed?: number;
+            stopsFailed: number;
             /** Format: int64 */
-            serviceWindowsMeasured?: number;
+            serviceWindowsMeasured: number;
             /** Format: int64 */
-            serviceWindowsMissed?: number;
-            onTimeServicePercent?: number;
+            serviceWindowsMissed: number;
+            onTimeServicePercent: number | null;
             /** Format: int64 */
-            deliveriesRecorded?: number;
+            deliveriesRecorded: number;
             /** Format: int64 */
-            deliveriesDelivered?: number;
+            deliveriesDelivered: number;
             /** Format: int64 */
-            deliveriesShort?: number;
+            deliveriesShort: number;
             /** Format: int64 */
-            deliveriesNotAttempted?: number;
-            deliverySuccessPercent?: number;
+            deliveriesNotAttempted: number;
+            deliverySuccessPercent: number | null;
         };
         KpiSettlementView: {
             /** Format: int64 */
-            invoicesReceived?: number;
+            invoicesReceived: number;
             /** Format: int64 */
-            invoicesApproved?: number;
+            invoicesApproved: number;
             /** Format: int64 */
-            invoicesWithDiscrepancy?: number;
-            discrepancyRatePercent?: number;
-            cycleMedianHours?: number;
-            cycleP90Hours?: number;
-            byCarrier?: components["schemas"]["KpiSettlementViewCarrierRow"][];
+            invoicesWithDiscrepancy: number;
+            discrepancyRatePercent: number | null;
+            cycleMedianHours: number | null;
+            cycleP90Hours: number | null;
+            byCarrier: components["schemas"]["KpiSettlementViewCarrierRow"][];
         };
         KpiSettlementViewCarrierRow: {
             /** Format: uuid */
-            carrierId?: string;
-            carrierName?: string;
-            currency?: string;
+            carrierId: string;
+            carrierName: string | null;
+            currency: string;
             /** Format: int64 */
-            invoices?: number;
+            invoices: number;
             /** Format: int64 */
-            approved?: number;
+            approved: number;
             /** Format: int64 */
-            withDiscrepancy?: number;
-            discrepancyRatePercent?: number;
-            amountObserved?: number;
-            amountSaved?: number;
-            cycleMedianHours?: number;
-            cycleP90Hours?: number;
+            withDiscrepancy: number;
+            discrepancyRatePercent: number | null;
+            amountObserved: number;
+            amountSaved: number;
+            cycleMedianHours: number | null;
+            cycleP90Hours: number | null;
         };
         KpiShipmentsView: {
             /** Format: int64 */
-            trips?: number;
+            trips: number;
             /** Format: int64 */
-            tripsRun?: number;
+            tripsRun: number;
             /** Format: int64 */
-            tripsCancelled?: number;
+            tripsCancelled: number;
             /** Format: int64 */
-            tripsCompleted?: number;
-            byStatus?: {
+            tripsCompleted: number;
+            byStatus: {
                 [key: string]: number;
             };
             /** Format: int64 */
-            departuresMeasured?: number;
+            departuresMeasured: number;
             /** Format: int64 */
-            departuresLate?: number;
-            onTimeDeparturePercent?: number;
-            completionPercent?: number;
+            departuresLate: number;
+            onTimeDeparturePercent: number | null;
+            completionPercent: number | null;
         };
         KpiTenderView: {
             /** Format: int64 */
-            attempts?: number;
+            attempts: number;
             /** Format: int64 */
-            accepted?: number;
+            accepted: number;
             /** Format: int64 */
-            rejected?: number;
+            rejected: number;
             /** Format: int64 */
-            expired?: number;
+            expired: number;
             /** Format: int64 */
-            cancelled?: number;
+            cancelled: number;
             /** Format: int64 */
-            awaitingResponse?: number;
+            awaitingResponse: number;
             /** Format: int64 */
-            draft?: number;
+            draft: number;
             /** Format: int64 */
-            answered?: number;
-            acceptancePercent?: number;
-            rejectionPercent?: number;
+            answered: number;
+            acceptancePercent: number | null;
+            rejectionPercent: number | null;
         };
         KpiUtilizationView: {
             /** Format: int64 */
-            trips?: number;
-            weightUsedKg?: number;
-            weightCapacityKg?: number;
-            weightPercent?: number;
-            volumeUsedM3?: number;
-            volumeCapacityM3?: number;
-            volumePercent?: number;
-            palletsUsed?: number;
-            palletCapacity?: number;
-            palletsPercent?: number;
+            trips: number;
+            weightUsedKg: number;
+            weightCapacityKg: number;
+            weightPercent: number | null;
+            volumeUsedM3: number;
+            volumeCapacityM3: number;
+            volumePercent: number | null;
+            palletsUsed: number;
+            palletCapacity: number;
+            palletsPercent: number | null;
         };
         LiveFleetView: {
             /** Format: date-time */
-            generatedAt?: string;
+            generatedAt: string;
             /** Format: int64 */
-            staleAfterSeconds?: number;
+            staleAfterSeconds: number;
             /** Format: int64 */
-            refreshSeconds?: number;
-            totals?: components["schemas"]["LiveFleetViewTotals"];
-            vehicles?: components["schemas"]["LiveFleetViewVehicle"][];
+            refreshSeconds: number;
+            totals: components["schemas"]["LiveFleetViewTotals"];
+            vehicles: components["schemas"]["LiveFleetViewVehicle"][];
         };
         LiveFleetViewNextStop: {
             /** Format: uuid */
-            stopId?: string;
+            stopId: string;
             /** Format: int32 */
-            sequence?: number;
-            name?: string;
-            latitude?: number;
-            longitude?: number;
-            executionStatus?: string;
-            windowStart?: string;
-            windowEnd?: string;
+            sequence: number;
+            name: string | null;
+            latitude: number | null;
+            longitude: number | null;
+            /** @enum {string} */
+            executionStatus: "PENDING" | "ARRIVED" | "IN_SERVICE" | "COMPLETED" | "SKIPPED" | "FAILED";
+            windowStart: string | null;
+            windowEnd: string | null;
             /** Format: date-time */
-            etaAt?: string;
-            etaBasis?: string;
-            etaSource?: string;
+            etaAt: string | null;
+            /** @enum {string|null} */
+            etaBasis: "LIVE_POSITION" | "PLAN" | "AT_STOP" | null;
+            /** @enum {string|null} */
+            etaSource: "MEASURED_ROUTE" | "FALLBACK" | null;
             /** Format: int64 */
-            minutesLate?: number;
+            minutesLate: number;
         };
         LiveFleetViewOrderRef: {
             /** Format: uuid */
-            orderId?: string;
-            orderNumber?: string;
-            customerName?: string;
+            orderId: string;
+            orderNumber: string;
+            customerName: string | null;
         };
         LiveFleetViewPlace: {
-            name?: string;
-            latitude?: number;
-            longitude?: number;
+            name: string;
+            latitude: number | null;
+            longitude: number | null;
         };
         LiveFleetViewPosition: {
-            latitude?: number;
-            longitude?: number;
+            latitude: number;
+            longitude: number;
             /** Format: date-time */
-            recordedAt?: string;
-            source?: string;
-            speedKph?: number;
-            headingDegrees?: number;
+            recordedAt: string;
+            source: string;
+            speedKph: number | null;
+            headingDegrees: number | null;
             /** Format: int64 */
-            ageSeconds?: number;
+            ageSeconds: number;
         };
         LiveFleetViewStop: {
             /** Format: uuid */
-            stopId?: string;
+            stopId: string;
             /** Format: int32 */
-            sequence?: number;
-            name?: string;
-            address?: string;
-            latitude?: number;
-            longitude?: number;
-            executionStatus?: string;
-            windowStart?: string;
-            windowEnd?: string;
+            sequence: number;
+            name: string | null;
+            address: string | null;
+            latitude: number | null;
+            longitude: number | null;
+            /** @enum {string} */
+            executionStatus: "PENDING" | "ARRIVED" | "IN_SERVICE" | "COMPLETED" | "SKIPPED" | "FAILED";
+            windowStart: string | null;
+            windowEnd: string | null;
             /** Format: date-time */
-            plannedEtaAt?: string;
+            plannedEtaAt: string | null;
             /** Format: date-time */
-            actualArrivalAt?: string;
+            actualArrivalAt: string | null;
             /** Format: date-time */
-            actualDepartureAt?: string;
+            actualDepartureAt: string | null;
         };
         LiveFleetViewTotals: {
             /** Format: int32 */
-            total?: number;
+            total: number;
             /** Format: int32 */
-            onTime?: number;
+            onTime: number;
             /** Format: int32 */
-            atRisk?: number;
+            atRisk: number;
             /** Format: int32 */
-            late?: number;
+            late: number;
             /** Format: int32 */
-            noSignal?: number;
+            noSignal: number;
             /** Format: int32 */
-            unknown?: number;
+            unknown: number;
         };
         LiveFleetViewTrackPoint: {
-            latitude?: number;
-            longitude?: number;
+            latitude: number;
+            longitude: number;
             /** Format: date-time */
-            recordedAt?: string;
-            source?: string;
+            recordedAt: string;
+            source: string;
         };
         LiveFleetViewTripDetail: {
-            vehicle?: components["schemas"]["LiveFleetViewVehicle"];
-            origin?: components["schemas"]["LiveFleetViewPlace"];
-            stops?: components["schemas"]["LiveFleetViewStop"][];
-            track?: components["schemas"]["LiveFleetViewTrackPoint"][];
-            nextStopOrders?: components["schemas"]["LiveFleetViewOrderRef"][];
+            vehicle: components["schemas"]["LiveFleetViewVehicle"];
+            origin: components["schemas"]["LiveFleetViewPlace"] | null;
+            stops: components["schemas"]["LiveFleetViewStop"][];
+            track: components["schemas"]["LiveFleetViewTrackPoint"][];
+            nextStopOrders: components["schemas"]["LiveFleetViewOrderRef"][];
         };
         LiveFleetViewVehicle: {
             /** Format: uuid */
-            tripId?: string;
-            shipmentNumber?: string;
-            tripStatus?: string;
+            tripId: string;
+            shipmentNumber: string;
+            /** @enum {string} */
+            tripStatus: "DRAFT" | "CONFIRMED" | "READY_FOR_DISPATCH" | "IN_TRANSIT" | "COMPLETED" | "CANCELLED";
             /** Format: uuid */
-            carrierId?: string;
-            carrierName?: string;
-            vehiclePlate?: string;
-            driverName?: string;
+            carrierId: string | null;
+            carrierName: string | null;
+            vehiclePlate: string | null;
+            driverName: string | null;
             /** Format: date-time */
-            departedAt?: string;
+            departedAt: string | null;
             /** @enum {string} */
-            state?: "ON_TIME" | "AT_RISK" | "LATE" | "NO_SIGNAL" | "UNKNOWN";
+            state: "ON_TIME" | "AT_RISK" | "LATE" | "NO_SIGNAL" | "UNKNOWN";
             /** @enum {string} */
-            signal?: "LIVE" | "STALE" | "NONE";
+            signal: "LIVE" | "STALE" | "NONE";
             /** @enum {string} */
-            scheduleState?: "ON_TIME" | "AT_RISK" | "LATE" | "UNKNOWN";
-            position?: components["schemas"]["LiveFleetViewPosition"];
-            nextStop?: components["schemas"]["LiveFleetViewNextStop"];
+            scheduleState: "ON_TIME" | "AT_RISK" | "LATE" | "UNKNOWN";
+            position: components["schemas"]["LiveFleetViewPosition"] | null;
+            nextStop: components["schemas"]["LiveFleetViewNextStop"] | null;
             /** Format: int32 */
-            stopsDone?: number;
+            stopsDone: number;
             /** Format: int32 */
-            stopsTotal?: number;
+            stopsTotal: number;
             /** Format: int32 */
-            openIncidents?: number;
-            vehicleHasGps?: boolean;
+            openIncidents: number;
+            vehicleHasGps: boolean;
             /** Format: date-time */
-            stoppedSince?: string;
+            stoppedSince: string | null;
             /** Format: int32 */
-            stoppedMinutes?: number;
+            stoppedMinutes: number | null;
         };
         LocationBatchRequest: {
             locations: components["schemas"]["LocationUpsertRequest"][];
@@ -15797,90 +15819,92 @@ export interface components {
         };
         ShipmentTrackingRowView: {
             /** Format: uuid */
-            tripId?: string;
-            shipmentNumber?: string;
+            tripId: string;
+            shipmentNumber: string;
             /** @enum {string} */
-            tripStatus?: "DRAFT" | "CONFIRMED" | "READY_FOR_DISPATCH" | "IN_TRANSIT" | "COMPLETED" | "CANCELLED";
+            tripStatus: "DRAFT" | "CONFIRMED" | "READY_FOR_DISPATCH" | "IN_TRANSIT" | "COMPLETED" | "CANCELLED";
             /** Format: date */
-            planningDate?: string;
+            planningDate: string;
             /** Format: uuid */
-            carrierId?: string;
-            carrierName?: string;
-            dispatchReference?: string;
+            carrierId: string | null;
+            carrierName: string | null;
+            dispatchReference: string;
             /** Format: date-time */
-            dispatchedAt?: string;
-            dispatchVerification?: string;
-            vehicleLicensePlate?: string;
-            driverName?: string;
-            originName?: string;
-            originLatitude?: number;
-            originLongitude?: number;
+            dispatchedAt: string;
+            /** @enum {string} */
+            dispatchVerification: "UNVERIFIED" | "MATCHED" | "MISMATCH" | "OVERRIDDEN";
+            vehicleLicensePlate: string | null;
+            driverName: string | null;
+            originName: string | null;
+            originLatitude: number | null;
+            originLongitude: number | null;
             /** Format: int32 */
-            stopsTotal?: number;
+            stopsTotal: number;
             /** Format: int32 */
-            stopsResolved?: number;
+            stopsResolved: number;
             /** Format: int32 */
-            documentCount?: number;
+            documentCount: number;
             /** Format: int32 */
-            pendingCount?: number;
+            pendingCount: number;
             /** Format: int32 */
-            deliveredCount?: number;
+            deliveredCount: number;
             /** Format: int32 */
-            rejectedCount?: number;
+            rejectedCount: number;
             /** Format: int32 */
-            notDeliveredCount?: number;
+            notDeliveredCount: number;
             /** Format: int32 */
-            returnedCount?: number;
+            returnedCount: number;
             /** Format: int32 */
-            inconsistentCount?: number;
+            inconsistentCount: number;
             /** Format: date-time */
-            lastReportAt?: string;
-            stops?: components["schemas"]["ShipmentTrackingStopView"][];
+            lastReportAt: string | null;
+            stops: components["schemas"]["ShipmentTrackingStopView"][];
         };
         ShipmentTrackingStopView: {
             /** Format: uuid */
-            stopId?: string;
+            stopId: string;
             /** Format: int32 */
-            sequence?: number;
-            destinationName?: string;
-            address?: string;
-            latitude?: number;
-            longitude?: number;
-            executionStatus?: string;
+            sequence: number;
+            destinationName: string | null;
+            address: string | null;
+            latitude: number | null;
+            longitude: number | null;
+            /** @enum {string} */
+            executionStatus: "PENDING" | "ARRIVED" | "IN_SERVICE" | "COMPLETED" | "SKIPPED" | "FAILED";
             /** Format: int32 */
-            documentCount?: number;
+            documentCount: number;
             /** Format: int32 */
-            pendingCount?: number;
+            pendingCount: number;
             /** Format: int32 */
-            deliveredCount?: number;
+            deliveredCount: number;
             /** Format: int32 */
-            rejectedCount?: number;
+            rejectedCount: number;
             /** Format: int32 */
-            notDeliveredCount?: number;
+            notDeliveredCount: number;
         };
         ShipmentTrackingSummaryView: {
             /** Format: int64 */
-            shipments?: number;
+            shipments: number;
             /** Format: int64 */
-            inTransit?: number;
+            inTransit: number;
             /** Format: int64 */
-            completed?: number;
+            completed: number;
             /** Format: int64 */
-            withPendingDocuments?: number;
+            withPendingDocuments: number;
             /** Format: int64 */
-            documentsTotal?: number;
+            documentsTotal: number;
             /** Format: int64 */
-            documentsPending?: number;
+            documentsPending: number;
             /** Format: int64 */
-            documentsDelivered?: number;
+            documentsDelivered: number;
             /** Format: int64 */
-            documentsRejected?: number;
+            documentsRejected: number;
             /** Format: int64 */
-            documentsNotDelivered?: number;
+            documentsNotDelivered: number;
             /** Format: int64 */
-            awaitingReturn?: number;
+            awaitingReturn: number;
             /** Format: int64 */
-            dispatchMismatches?: number;
+            dispatchMismatches: number;
         };
         SmartImportAnalysis: {
             /** @enum {string} */
@@ -16318,17 +16342,17 @@ export interface components {
         };
         TrackingPositionView: {
             /** Format: uuid */
-            id?: string;
+            id: string | null;
             /** Format: date-time */
-            occurredAt?: string;
+            occurredAt: string;
             /** Format: date-time */
-            receivedAt?: string;
-            latitude?: number;
-            longitude?: number;
-            speedKph?: number;
-            headingDegrees?: number;
-            provider?: string;
-            externalVehicleReference?: string;
+            receivedAt: string | null;
+            latitude: number;
+            longitude: number;
+            speedKph: number | null;
+            headingDegrees: number | null;
+            provider: string;
+            externalVehicleReference: string | null;
         };
         TrackingWidgetServiceTrackingWidgetRequest: {
             enabled: boolean;
@@ -16488,46 +16512,47 @@ export interface components {
         };
         TripEmissionView: {
             /** Format: uuid */
-            tripId?: string;
-            shipmentNumber?: string;
+            tripId: string;
+            shipmentNumber: string;
             /** @enum {string} */
-            status?: "CALCULATED" | "NO_VEHICLE" | "NO_FACTOR" | "NO_DISTANCE";
-            kgCo2e?: number;
-            distanceKm?: number;
-            estimated?: boolean;
+            status: "CALCULATED" | "NO_VEHICLE" | "NO_FACTOR" | "NO_DISTANCE";
+            kgCo2e: number | null;
+            distanceKm: number | null;
+            estimated: boolean;
             /** Format: int32 */
-            unmeasurableLegs?: number;
-            provider?: string;
-            vehiclePlate?: string;
+            unmeasurableLegs: number;
+            provider: string | null;
+            vehiclePlate: string | null;
             /** Format: uuid */
-            vehicleTypeId?: string;
-            vehicleTypeCode?: string;
-            vehicleTypeName?: string;
+            vehicleTypeId: string | null;
+            vehicleTypeCode: string | null;
+            vehicleTypeName: string | null;
+            /** @enum {string|null} */
+            fuelType: "DIESEL" | "GASOLINE" | "LPG" | "CNG" | "ELECTRIC" | "HYBRID" | "OTHER" | null;
+            factorKgCo2ePerKm: number | null;
             /** @enum {string} */
-            fuelType?: "DIESEL" | "GASOLINE" | "LPG" | "CNG" | "ELECTRIC" | "HYBRID" | "OTHER";
-            factorKgCo2ePerKm?: number;
-            basis?: string;
-            weightKg?: number;
-            gramsPerTonneKm?: number;
+            basis: "WEIGHT" | "EFFECTIVE_VOLUME" | "FLOOR_AREA" | "PALLETS" | "STOPS" | "EQUAL";
+            weightKg: number;
+            gramsPerTonneKm: number | null;
             /** Format: int32 */
-            unallocatedOrderCount?: number;
-            /** @enum {string} */
-            unallocatedReason?: "NO_BASIS" | "NO_MEASURABLE_ORDER" | "NO_ORDERS";
-            orders?: components["schemas"]["TripEmissionViewOrderEmission"][];
+            unallocatedOrderCount: number;
+            /** @enum {string|null} */
+            unallocatedReason: "NO_BASIS" | "NO_MEASURABLE_ORDER" | "NO_ORDERS" | null;
+            orders: components["schemas"]["TripEmissionViewOrderEmission"][];
         };
         TripEmissionViewOrderEmission: {
             /** Format: uuid */
-            assignmentId?: string;
+            assignmentId: string;
             /** Format: uuid */
-            orderId?: string;
-            orderNumber?: string;
-            customerLabel?: string;
+            orderId: string;
+            orderNumber: string;
+            customerLabel: string | null;
             /** Format: uuid */
-            destinationId?: string;
-            destinationLabel?: string;
-            basisQuantity?: number;
-            share?: number;
-            kgCo2e?: number;
+            destinationId: string | null;
+            destinationLabel: string | null;
+            basisQuantity: number | null;
+            share: number | null;
+            kgCo2e: number | null;
         };
         TripExceptionRequest: {
             /** Format: uuid */
@@ -16784,14 +16809,14 @@ export interface components {
             updatedAt?: string;
         };
         TripTrackingView: {
-            shipmentNumber?: string;
-            status?: string;
-            trackable?: boolean;
-            providerConfigured?: boolean;
-            vehicleCode?: string;
-            vehicleLicensePlate?: string;
-            lastPosition?: components["schemas"]["TrackingPositionView"];
-            track?: components["schemas"]["TrackingPositionView"][];
+            shipmentNumber: string;
+            status: string;
+            trackable: boolean;
+            providerConfigured: boolean;
+            vehicleCode: string | null;
+            vehicleLicensePlate: string | null;
+            lastPosition: components["schemas"]["TrackingPositionView"] | null;
+            track: components["schemas"]["TrackingPositionView"][];
         };
         TripVehicleRequest: {
             /** Format: uuid */

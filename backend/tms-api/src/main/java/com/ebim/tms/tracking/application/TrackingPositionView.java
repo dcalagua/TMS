@@ -1,8 +1,10 @@
 package com.ebim.tms.tracking.application;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One position as a screen reads it.
@@ -16,14 +18,15 @@ import java.util.UUID;
  * have it" against the database; a dispatcher has no use for a vendor's message id, and a field on
  * a screen is a field somebody eventually asks to search by.
  */
+@DeclaredNullability
 public record TrackingPositionView(
-        UUID id,
+        @Nullable UUID id,
         OffsetDateTime occurredAt,
-        OffsetDateTime receivedAt,
+        @Nullable OffsetDateTime receivedAt,
         BigDecimal latitude,
         BigDecimal longitude,
-        BigDecimal speedKph,
-        BigDecimal headingDegrees,
+        @Nullable BigDecimal speedKph,
+        @Nullable BigDecimal headingDegrees,
         String provider,
-        String externalVehicleReference) {
+        @Nullable String externalVehicleReference) {
 }

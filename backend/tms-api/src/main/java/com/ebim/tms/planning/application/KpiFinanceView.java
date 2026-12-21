@@ -1,9 +1,11 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import com.ebim.tms.shared.reference.SettlementKpiPort;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Finance over the range (V68, ADR-026 section 8; {@code docs/domain/KPIS_REPORTING_V1.md}, "Finance"):
@@ -15,11 +17,14 @@ import java.util.List;
  * @param averageDaysToPayment approval to last payment of the invoices paid in full in the range;
  *                             null when none was
  */
-public record KpiFinanceView(List<CurrencyRow> byCurrency, BigDecimal averageDaysToPayment, long paidInvoices) {
+@DeclaredNullability
+public record KpiFinanceView(List<CurrencyRow> byCurrency, @Nullable BigDecimal averageDaysToPayment,
+        long paidInvoices) {
 
     /**
      * @param variancePercent invoiced over accrued, minus one, in percent; null when nothing was accrued
      */
+    @DeclaredNullability
     public record CurrencyRow(
             String currency,
             BigDecimal openAccrualBalance,
@@ -28,10 +33,10 @@ public record KpiFinanceView(List<CurrencyRow> byCurrency, BigDecimal averageDay
             BigDecimal accruedAmount,
             BigDecimal invoicedAmount,
             BigDecimal varianceAmount,
-            BigDecimal variancePercent,
+            @Nullable BigDecimal variancePercent,
             BigDecimal allocatedCost,
             BigDecimal allocatedWeightKg,
-            BigDecimal costPerKg) {
+            @Nullable BigDecimal costPerKg) {
     }
 
     public static KpiFinanceView from(SettlementKpiPort.FinanceKpiTotals totals) {

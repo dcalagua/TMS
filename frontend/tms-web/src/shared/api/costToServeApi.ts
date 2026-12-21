@@ -7,59 +7,26 @@ import type { Schemas } from './schemas'
 // reporte por cliente, destino o ruta. **Sin margen**: TMS no tiene tarifa de venta.
 //
 
-/** Mirrors `CostToServeQueries.GroupBy`. */
-export const COST_TO_SERVE_GROUPS = ['CUSTOMER', 'DESTINATION', 'ROUTE'] as const
-export type CostToServeGroupBy = (typeof COST_TO_SERVE_GROUPS)[number]
+/** El enum `GroupBy` del reporte en el backend. */
+export type CostToServeGroupBy = Schemas['CostToServeView']['groupBy']
+export const COST_TO_SERVE_GROUPS: readonly CostToServeGroupBy[] = ['CUSTOMER', 'DESTINATION', 'ROUTE']
 
 /** The backend's `CostAllocationBasis` enum, as `CompanySettingsView` publishes it. */
 export type CostAllocationBasis = NonNullable<Schemas['CompanySettingsView']['costAllocationBasis']>
 export const COST_ALLOCATION_BASES: readonly CostAllocationBasis[] =
   ['WEIGHT', 'EFFECTIVE_VOLUME', 'FLOOR_AREA', 'PALLETS', 'STOPS', 'EQUAL']
 
-/** Mirrors `AllocationCostSource`. */
-export type AllocationCostSource = 'INVOICED' | 'ACTUAL' | 'ESTIMATED'
+/** El enum `AllocationCostSource` del backend: qué cifra se repartió. */
+export type AllocationCostSource = Schemas['CostAllocationViewRunView']['costSource']
 
-/** Mirrors `CostToServeView.Group`: un grupo en una moneda. `key`/`label` null = «sin cliente/destino/ruta». */
-export interface CostToServeGroup {
-  key: string | null
-  label: string | null
-  currency: string
-  trips: number
-  orders: number
-  unallocatedOrders: number
-  cost: number
-  weightKg: number
-  volumeM3: number
-  costPerKg: number | null
-  costPerM3: number | null
-  costPerOrder: number | null
-}
+/** Un grupo en una moneda. `key`/`label` null = «sin cliente/destino/ruta». */
+export type CostToServeGroup = Schemas['CostToServeViewGroup']
 
-/** Mirrors `CostToServeView.Totals`: el rango en una moneda, por viaje. */
-export interface CostToServeTotals {
-  currency: string
-  trips: number
-  cost: number
-  allocated: number
-  tripsNotAllocated: number
-  unallocatedOrders: number
-  invoicedTrips: number
-  actualTrips: number
-  estimatedTrips: number
-  costPerKg: number | null
-}
+/** El rango en una moneda, por viaje. */
+export type CostToServeTotals = Schemas['CostToServeViewTotals']
 
-/** Mirrors `CostToServeView`. `marginAvailable` es siempre false: no hay tarifa de venta. */
-export interface CostToServeView {
-  from: string
-  to: string
-  groupBy: CostToServeGroupBy
-  basis: CostAllocationBasis
-  marginAvailable: boolean
-  marginNote: string
-  totals: CostToServeTotals[]
-  groups: CostToServeGroup[]
-}
+/** El `CostToServeView` del backend. `marginAvailable` es siempre false: no hay tarifa de venta. */
+export type CostToServeView = Schemas['CostToServeView']
 
 export interface CostToServeQuery {
   from: string
@@ -79,49 +46,14 @@ export function downloadCostToServe(companyId: string, query: CostToServeQuery, 
   })
 }
 
-/** Mirrors `CostAllocationView.LineView`. `allocatedAmount` null con `reason`: no se pudo medir. */
-export interface CostAllocationLineView {
-  orderId: string
-  orderNumber: string
-  customerLabel: string | null
-  destinationLabel: string | null
-  weightKg: number
-  volumeM3: number
-  pallets: number
-  floorAreaM2: number
-  basisQuantity: number | null
-  share: number | null
-  allocatedAmount: number | null
-  reason: string | null
-}
+/** Lo que recibió un pedido. `allocatedAmount` null con `reason`: no se pudo medir. */
+export type CostAllocationLineView = Schemas['CostAllocationViewLineView']
 
-/** Mirrors `CostAllocationView.RunView`. */
-export interface CostAllocationRunView {
-  id: string
-  version: number
-  basis: CostAllocationBasis
-  costSource: AllocationCostSource
-  currency: string
-  costAmount: number
-  allocatedAmount: number
-  orderCount: number
-  unallocatedOrderCount: number
-  unallocatedReason: string | null
-  serviceDate: string
-  shipmentNumber: string | null
-  routeLabel: string | null
-  trigger: string
-  computedAt: string
-  computedBy: string | null
-  supersededAt: string | null
-  lines: CostAllocationLineView[]
-}
+/** Una versión del reparto; recalcular crea la siguiente y no pisa esta. */
+export type CostAllocationRunView = Schemas['CostAllocationViewRunView']
 
-export interface CostAllocationView {
-  tripId: string
-  current: CostAllocationRunView | null
-  versions: CostAllocationRunView[]
-}
+/** `current` es null cuando el viaje nunca se repartió. */
+export type CostAllocationView = Schemas['CostAllocationView']
 
 export function fetchTripAllocation(companyId: string, tripId: string, signal?: AbortSignal): Promise<CostAllocationView> {
   return apiRequest<CostAllocationView>(`/settlement/cost-allocation/trips/${tripId}`, { companyId, signal })

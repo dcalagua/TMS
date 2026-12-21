@@ -2,8 +2,9 @@
 
 > **Status (2026-12-21).** Phase 1 of EBIM guideline **F-02** ("types are generated, never written by hand"),
 > decided in [ADR-049](../architecture/ADR-049-frontend-types-generated-from-openapi.md). Done: the contract
-> corrected in the backend, versioned, the generation, both CI checks and **three slices**: all the responses of
-> fleet, master data, configuration and administration. Pending: the rest of the hand-written types (section 5).
+> corrected in the backend, versioned, the generation, both CI checks and **four slices**: all the responses of
+> fleet, master data, configuration, administration and the read-only reports. Pending: the rest of the
+> hand-written types (section 5).
 
 ## 1. The pipeline
 
@@ -101,6 +102,13 @@ Per record:
    whole union says so to the compiler: `{ ... } satisfies Record<AuditAction, string>` (`lib/enums.ts`).
 5. A generic envelope is published once per use (`ImportReportCarrierImportPreview`...). The frontend's generic
    takes one of them and opens the generic part: `Omit<Schemas['ImportReportX'], 'items'> & { items: T[] }`.
+6. A `Map` keyed by an enum is published with free keys (`{ [key: string]: number }`): OpenAPI has no closed form
+   the generator reads. When the backend fills every key, the alias closes them with the generated enum:
+   `Omit<Schemas['KpiShipmentsView'], 'byStatus'> & { byStatus: Record<TripStatus, number> }`.
+7. Giving a `String` an enum in the backend: search for the comparisons with a literal too.
+   `"LIVE_POSITION".equals(next.etaBasis())` still compiles when `etaBasis()` returns an enum, and is always false.
+   And if the enum lands on an entity column (`@Enumerated`), the column needs a single-column `CHECK`
+   (`PersistedEnumConstraintTest`): run `com.ebim.tms.database.*`.
 
 ### First slice (2026-12-18)
 
@@ -147,19 +155,38 @@ Six types, no screen import touched, typecheck and the 201 tests of `pages/fleet
 | `notificationsApi` | the bell | nothing |
 | `auditApi` | `AuditEventView`, `AuditAction`, `AuditAggregateType` | the hand-written lists had 33 of 92 actions and 16 of 31 record types: the filters of «Auditoría» could not ask for the others, and 38 actions and 11 record types showed their raw code. Both filters come from `lib/enums.ts` now, and a missing label does not compile |
 
+### Fourth slice (2026-12-21): read-only reports
+
+72 types in 9 modules, plus `TripStatus` in `planningApi`; no exported name changed and no screen was touched.
+
+| Module | Types | What really changed |
+|---|---|---|
+| `reportingApi` | the KPI report and its sections | `finance` required (null without `settlement.accrual:read`) |
+| `carrierScorecardApi` | the scorecard, its figures and the trips behind a row | nothing |
+| `driverScorecardApi` | the same, per driver | a failure reason was a `String` in the backend: now `TripExceptionType` |
+| `emissionsApi` | the footprint of a trip and of a period | `basis` was a `String`; `shipmentNumber` and `weightKg` are never null |
+| `costToServeApi` | the report and a trip's allocation | `groupBy`, `basis`, `costSource`, `trigger` and the reasons were `String` |
+| `executionReviewApi` | a trip's review, the findings, the summary, the locations | `type`, `severity`, `quality` and `tripStatus` were `String` (new enums `ExecutionFindingType`, `ExecutionFindingSeverity`); `analyzedAt` is never null; `countsByType` carries every type |
+| `liveFleetApi` | the live map and an open trip | `vehicleHasGps`, `stoppedSince`, `stoppedMinutes` required; the statuses and `etaBasis` (new enum `LiveFleetView.EtaBasis`), `etaSource` were `String` |
+| `shipmentTrackingApi` | the dispatched shipments, their stops and the totals | `deliveredCount`, `rejectedCount`, `notDeliveredCount` of a stop required; `dispatchVerification` and `executionStatus` were `String` |
+| `trackingApi` | where a shipment is | nothing. `status` stays text: the tracking module reads it through a port and does not know planning's enum |
+
+The control tower stays for the planning slice: its rows embed `TripView`.
+
 ## 5. Plan for the rest
 
-**Left:** about 650 exported types in 68 modules of `src/shared/api` (not all mirror a record: list parameters,
+**Left:** about 585 exported types in 68 modules of `src/shared/api` (not all mirror a record: list parameters,
 helpers and request bodies are among them). The contract has 446 paths, 525 operations and 714 schemas.
 
 Suggested order - from the most isolated and stable to the most cross-cutting, one module per slice:
 
 1. ~~**Rest of fleet and master data**~~ - done, second slice (section 4).
 2. ~~**Configuration and administration**~~ - done, third slice (section 4).
-3. **Read-only reports**: KPIs, scorecards, emissions, cost to serve, execution review, live map, shipment
-   tracking.
+3. ~~**Read-only reports**: KPIs, scorecards, emissions, cost to serve, execution review, live map, shipment
+   tracking~~ - done, fourth slice (section 4).
 4. **Orders**: orders, scheduling and holds, reschedule and redelivery, cash-on-delivery terms.
-5. **Planning and the carrier portal**: runs, trips, stops, proposals, tendering, sequence optimisation.
+5. **Planning and the carrier portal**: runs, trips, stops, the control tower, proposals, tendering, sequence
+   optimisation.
 6. **Settlement**: invoices, payables, accruals, claims, taxes.
 7. **Integration, intelligence and AI** views.
 

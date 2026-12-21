@@ -1,6 +1,8 @@
 package com.ebim.tms.planning.infrastructure;
 
 import com.ebim.tms.planning.application.port.ExecutionReviewStorePort;
+import com.ebim.tms.planning.domain.ExecutionFindingSeverity;
+import com.ebim.tms.planning.domain.ExecutionFindingType;
 import com.ebim.tms.shared.reference.GeoPoint;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -89,7 +91,7 @@ public class ExecutionReviewStore implements ExecutionReviewStorePort {
                     """)
                     .param("companyId", companyId).param("tripId", review.tripId())
                     .param("stopId", finding.tripStopId()).param("locationId", finding.locationId())
-                    .param("type", finding.type()).param("severity", finding.severity())
+                    .param("type", finding.type().name()).param("severity", finding.severity().name())
                     .param("startedAt", finding.startedAt()).param("endedAt", finding.endedAt())
                     .param("duration", finding.durationMinutes()).param("latitude", finding.latitude())
                     .param("longitude", finding.longitude()).param("distance", finding.distanceM())
@@ -167,7 +169,7 @@ public class ExecutionReviewStore implements ExecutionReviewStorePort {
         params.put("before", filter.before());
         if (filter.type() != null) {
             where.append(" AND f.finding_type = :type");
-            params.put("type", filter.type());
+            params.put("type", filter.type().name());
         }
         if (filter.carrierId() != null) {
             where.append(" AND t.carrier_id = :carrierId");
@@ -214,7 +216,8 @@ public class ExecutionReviewStore implements ExecutionReviewStorePort {
                         + " AND t.actual_departure_at >= :from AND t.actual_departure_at < :before"
                         + " GROUP BY " + key + ", f.finding_type")
                 .param("companyId", companyId).param("from", from).param("before", before)
-                .query((rs, row) -> new TypeTotals(rs.getObject("key_id", UUID.class), rs.getString("finding_type"),
+                .query((rs, row) -> new TypeTotals(rs.getObject("key_id", UUID.class),
+                        ExecutionFindingType.valueOf(rs.getString("finding_type")),
                         rs.getLong("findings"), rs.getBigDecimal("minutes_lost")))
                 .list();
     }
@@ -277,7 +280,8 @@ public class ExecutionReviewStore implements ExecutionReviewStorePort {
     private static FindingRow finding(ResultSet rs, int row) throws SQLException {
         return new FindingRow(rs.getObject("id", UUID.class), rs.getObject("trip_id", UUID.class),
                 rs.getObject("trip_stop_id", UUID.class), (Integer) rs.getObject("stop_sequence"),
-                rs.getObject("location_id", UUID.class), rs.getString("finding_type"), rs.getString("severity"),
+                rs.getObject("location_id", UUID.class), ExecutionFindingType.valueOf(rs.getString("finding_type")),
+                ExecutionFindingSeverity.valueOf(rs.getString("severity")),
                 rs.getObject("started_at", OffsetDateTime.class), rs.getObject("ended_at", OffsetDateTime.class),
                 rs.getBigDecimal("duration_minutes"), rs.getBigDecimal("latitude"), rs.getBigDecimal("longitude"),
                 (Integer) rs.getObject("distance_m"), rs.getBigDecimal("expected_minutes"),

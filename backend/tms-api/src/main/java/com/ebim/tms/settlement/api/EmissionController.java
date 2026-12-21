@@ -65,8 +65,8 @@ public class EmissionController {
             @RequestParam(defaultValue = "CUSTOMER") GroupBy groupBy,
             @RequestParam(defaultValue = "CSV") String format) {
         EmissionReportView report = emissionService.report(scope, from, to, groupBy);
-        String name = "carbon-footprint-" + scope.companyCode() + "-" + report.groupBy().toLowerCase() + "-" + from
-                + "-" + to;
+        String name = "carbon-footprint-" + scope.companyCode() + "-" + report.groupBy().name().toLowerCase()
+                + "-" + from + "-" + to;
         if ("JSON".equalsIgnoreCase(format)) {
             return ResponseEntity.ok()
                     .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()

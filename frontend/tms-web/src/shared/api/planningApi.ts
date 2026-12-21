@@ -2,6 +2,7 @@ import type { DriverLicenseStatus } from './driversApi'
 import { apiDownload, apiRequest, apiUpload, type DownloadedFile } from './httpClient'
 import type { PageResponse } from './pageResponse'
 import type { ComplianceFinding } from './fleetDocumentsApi'
+import type { Schemas } from './schemas'
 
 /** Mirrors the backend's `PlanningRunStatus` enum (`planning/domain/PlanningRunStatus.java`). */
 export type PlanningRunStatus = 'DRAFT' | 'CONFIRMED' | 'CANCELLED'
@@ -11,18 +12,8 @@ export const PLANNING_RUN_STATUSES: PlanningRunStatus[] = ['DRAFT', 'CONFIRMED',
 /** Mirrors the backend's `PlanningMode` enum. Only `MANUAL` is reachable in V1. */
 export type PlanningMode = 'MANUAL' | 'AUTOMATIC'
 
-/** Mirrors the backend's `TripStatus` enum (`planning/domain/TripStatus.java`).
- *
- * The legal moves between these values live on the server and reach the browser as
- * `TripView.allowedTransitions` - there is deliberately no transition table in TypeScript, because
- * a second copy of the lifecycle is a copy that goes out of date. */
-export type TripStatus =
-  | 'DRAFT'
-  | 'CONFIRMED'
-  | 'READY_FOR_DISPATCH'
-  | 'IN_TRANSIT'
-  | 'COMPLETED'
-  | 'CANCELLED'
+/** The backend's `TripStatus` enum, as `TripView` publishes it. */
+export type TripStatus = NonNullable<Schemas['TripView']['status']>
 
 /** In lifecycle order, which is the order a status filter should offer them in. */
 export const TRIP_STATUSES: TripStatus[] = [

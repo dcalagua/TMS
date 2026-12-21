@@ -1,5 +1,6 @@
 import { apiDownload, apiRequest, type DownloadedFile } from './httpClient'
 import type { TripStatus } from './planningApi'
+import type { Schemas } from './schemas'
 
 //
 // KPIs and reporting (`docs/domain/KPIS_REPORTING_V1.md`): one company, a span of operating days,
@@ -17,224 +18,92 @@ import type { TripStatus } from './planningApi'
 //
 
 /**
- * Mirrors the backend's `KpiShipmentsView`.
+ * The backend's `KpiShipmentsView`, generated from its contract.
  *
- * `departuresMeasured` is the denominator of `onTimeDeparturePercent` and is sent so a screen can
- * say what the percentage is *about*: 92% over five measured departures is a different claim from
- * 92% over four hundred.
+ * - `departuresMeasured` is the denominator of `onTimeDeparturePercent` and is sent so a screen can say what the
+ *   percentage is *about*: 92% over five measured departures is a different claim from 92% over four hundred.
+ * - `tripsRun` is `trips` minus the cancelled ones: the denominator of `completionPercent`.
+ * - `byStatus` carries every `TripStatus`, padded server-side. OpenAPI publishes a map with free keys, so the
+ *   keys are closed here with the enum.
  */
-export interface KpiShipmentsView {
-  /** Every shipment planned in the range, cancelled ones included. */
-  trips: number
-  /** `trips` minus the cancelled ones - the denominator of `completionPercent`. */
-  tripsRun: number
-  tripsCancelled: number
-  tripsCompleted: number
-  /** Every `TripStatus` is present, padded server-side, so a client never has to know the enum. */
-  byStatus: Record<TripStatus, number>
-  /** Shipments carrying both a planned and an actual departure. */
-  departuresMeasured: number
-  departuresLate: number
-  /** 0-100, or `null` when nothing was measured. */
-  onTimeDeparturePercent: number | null
-  completionPercent: number | null
-}
-
-/** Mirrors the backend's `KpiServiceView` - what the vehicle did, and separately what the goods did. */
-export interface KpiServiceView {
-  stops: number
-  stopsCompleted: number
-  stopsSkipped: number
-  stopsFailed: number
-  /** Stops carrying both a recorded arrival and a promised window. */
-  serviceWindowsMeasured: number
-  serviceWindowsMissed: number
-  onTimeServicePercent: number | null
-  deliveriesRecorded: number
-  deliveriesDelivered: number
-  /** Partial, refused or failed. Deliberately excludes `NOT_ATTEMPTED` - see `DeliveryResult`. */
-  deliveriesShort: number
-  deliveriesNotAttempted: number
-  deliverySuccessPercent: number | null
-}
-
-/** Mirrors the backend's `KpiExceptionsView`. */
-export interface KpiExceptionsView {
-  exceptions: number
-  open: number
-  resolved: number
-  /** Problems per hundred shipments that ran. Not a percentage: it may exceed 100. */
-  per100Trips: number | null
-}
+export type KpiShipmentsView = Omit<Schemas['KpiShipmentsView'], 'byStatus'> & { byStatus: Record<TripStatus, number> }
 
 /**
- * Mirrors the backend's `KpiUtilizationView`.
+ * The backend's `KpiServiceView` - what the vehicle did, and separately what the goods did.
+ * `serviceWindowsMeasured`: stops with both a recorded arrival and a promised window. `deliveriesShort`:
+ * partial, refused or failed; it deliberately excludes `NOT_ATTEMPTED` (see `DeliveryResult`).
+ */
+export type KpiServiceView = Schemas['KpiServiceView']
+
+/** The backend's `KpiExceptionsView`. `per100Trips` is not a percentage: it may exceed 100. */
+export type KpiExceptionsView = Schemas['KpiExceptionsView']
+
+/**
+ * The backend's `KpiUtilizationView`.
  *
  * Each percentage is the range's whole load over its whole capacity - never the average of the
  * per-shipment percentages. `trips` says how many shipments the three figures cover, which is not
  * the same as the range's shipment count: drafts and cancellations are outside it.
  */
-export interface KpiUtilizationView {
-  trips: number
-  weightUsedKg: number
-  weightCapacityKg: number
-  weightPercent: number | null
-  volumeUsedM3: number
-  volumeCapacityM3: number
-  volumePercent: number | null
-  palletsUsed: number
-  palletCapacity: number
-  palletsPercent: number | null
-}
-
-/** Mirrors the backend's `KpiOrdersView`. `inputOrders === planned + unplanned`, always. */
-export interface KpiOrdersView {
-  inputOrders: number
-  planned: number
-  unplanned: number
-  readyToPlan: number
-  notReady: number
-  /** Outside the three figures above: a withdrawn order was never work the plan failed to cover. */
-  cancelled: number
-  plannedPercent: number | null
-}
-
-/** Mirrors the backend's `KpiTenderView`. Counted in offers, not in shipments. */
-export interface KpiTenderView {
-  attempts: number
-  accepted: number
-  rejected: number
-  /** A floor, not an exact figure: an offer that lapsed today may still be awaiting a response. */
-  expired: number
-  cancelled: number
-  awaitingResponse: number
-  draft: number
-  /** `accepted + rejected` - the denominator of both rates below. */
-  answered: number
-  acceptancePercent: number | null
-  rejectionPercent: number | null
-}
-
-/** Mirrors the backend's `KpiCostView`. One per currency; there is no grand total and never will be. */
-export interface KpiCostView {
-  currency: string
-  tripsEstimated: number
-  estimatedAmount: number
-  tripsWithActual: number
-  actualAmount: number
-  /** Shipments carrying both figures - the only ones `variance` is about. */
-  tripsComparable: number
-  comparableEstimated: number
-  comparableActual: number
-  /** Positive means it cost more than the tariff said. `null` when nothing is comparable. */
-  variance: number | null
-  variancePercent: number | null
-}
+export type KpiUtilizationView = Schemas['KpiUtilizationView']
 
 /**
- * Mirrors the backend's `KpiSettlementCarrierRow` - one per carrier **and** currency. There is no
- * exchange rate in TMS, so two currencies of the same carrier are two rows and never one sum.
+ * The backend's `KpiOrdersView`. `inputOrders === planned + unplanned`, always. `cancelled` is outside those
+ * three figures: a withdrawn order was never work the plan failed to cover.
  */
-export interface KpiSettlementCarrierRow {
-  carrierId: string
-  carrierName: string | null
-  currency: string
-  invoices: number
-  approved: number
-  withDiscrepancy: number
-  discrepancyRatePercent: number | null
-  /** Positive header differences flagged: billed over what was expected. */
-  amountObserved: number
-  /** The part of `amountObserved` refused - discrepancy rejected, or the invoice rejected. */
-  amountSaved: number
-  cycleMedianHours: number | null
-  cycleP90Hours: number | null
-}
+export type KpiOrdersView = Schemas['KpiOrdersView']
 
 /**
- * Mirrors the backend's `KpiSettlementView`: freight audit over the invoices *dated* in the range
- * (`invoice_date`), not the ones received in it.
+ * The backend's `KpiTenderView`. Counted in offers, not in shipments. `answered` is `accepted + rejected`, the
+ * denominator of both rates; `expired` is a floor, not an exact figure: an offer that lapsed today may still be
+ * awaiting a response.
  */
-export interface KpiSettlementView {
-  invoicesReceived: number
-  /** Of those, APPROVED or EXPORTED. */
-  invoicesApproved: number
-  /** Of those, with at least one discrepancy on their current match. */
-  invoicesWithDiscrepancy: number
-  discrepancyRatePercent: number | null
-  /** Received -> approved, in hours. Null when nothing was approved. */
-  cycleMedianHours: number | null
-  cycleP90Hours: number | null
-  byCarrier: KpiSettlementCarrierRow[]
-}
+export type KpiTenderView = Schemas['KpiTenderView']
 
 /**
- * Mirrors the backend's `KpiFinanceView.CurrencyRow` (V68, ADR-026 §8): una moneda. `varianceAmount`
+ * The backend's `KpiCostView`. One per currency; there is no grand total and never will be. `variance` is about
+ * the `tripsComparable` shipments carrying both figures: positive means it cost more than the tariff said, null
+ * that nothing is comparable.
+ */
+export type KpiCostView = Schemas['KpiCostView']
+
+/**
+ * The backend's `KpiSettlementView.CarrierRow` - one per carrier **and** currency. There is no exchange rate in
+ * TMS, so two currencies of the same carrier are two rows and never one sum. `amountObserved` is what was billed
+ * over what was expected; `amountSaved`, the part of it refused.
+ */
+export type KpiSettlementCarrierRow = Schemas['KpiSettlementViewCarrierRow']
+
+/**
+ * The backend's `KpiSettlementView`: freight audit over the invoices *dated* in the range (`invoice_date`), not
+ * the ones received in it. The cycle is received -> approved, in hours; null when nothing was approved.
+ */
+export type KpiSettlementView = Schemas['KpiSettlementView']
+
+/**
+ * The backend's `KpiFinanceView.CurrencyRow` (V68, ADR-026 §8): una moneda. `varianceAmount`
  * es facturado − provisionado de los viajes servidos en el rango que ya se facturaron.
  */
-export interface KpiFinanceCurrencyRow {
-  currency: string
-  openAccrualBalance: number
-  openAccruals: number
-  accrualsBilled: number
-  accruedAmount: number
-  invoicedAmount: number
-  varianceAmount: number
-  variancePercent: number | null
-  allocatedCost: number
-  allocatedWeightKg: number
-  costPerKg: number | null
-}
-
-/** Mirrors the backend's `KpiFinanceView`. Null sin `settlement.accrual:read`. */
-export interface KpiFinanceView {
-  byCurrency: KpiFinanceCurrencyRow[]
-  /** De aprobada a pagada (último pago), de las facturas pagadas del todo en el rango. */
-  averageDaysToPayment: number | null
-  paidInvoices: number
-}
-
-/** Mirrors the backend's `KpiDailyRow` - one operating day, including the days nothing happened on. */
-export interface KpiDailyRow {
-  date: string
-  trips: number
-  tripsCancelled: number
-  tripsCompleted: number
-  departuresMeasured: number
-  departuresLate: number
-  onTimeDeparturePercent: number | null
-  deliveriesRecorded: number
-  deliveriesDelivered: number
-  deliverySuccessPercent: number | null
-  exceptions: number
-  exceptionsOpen: number
-}
+export type KpiFinanceCurrencyRow = Schemas['KpiFinanceViewCurrencyRow']
 
 /**
- * Mirrors the backend's `KpiReportView`.
+ * The backend's `KpiFinanceView`. `averageDaysToPayment`: de aprobada a pagada (último pago), de las facturas
+ * pagadas del todo en el rango.
+ */
+export type KpiFinanceView = Schemas['KpiFinanceView']
+
+/** The backend's `KpiDailyRow` - one operating day, including the days nothing happened on. */
+export type KpiDailyRow = Schemas['KpiDailyRow']
+
+/**
+ * The backend's `KpiReportView`, generated from its contract.
  *
- * `orders`, `tenders`, `cost` and `settlement` are `null` when the caller does not hold the permission
+ * `orders`, `tenders`, `cost`, `settlement` and `finance` are `null` when the caller does not hold the permission
  * that owns them (`orders.order:read`, `planning.tender:read`, `rates.trip_cost:read`,
- * `settlement.invoice:read`). Null is not empty: the
+ * `settlement.invoice:read`, `settlement.accrual:read`). Null is not empty: the
  * screen says "not available to you" rather than showing a zero it was never told.
  */
-export interface KpiReportView {
-  from: string
-  to: string
-  days: number
-  generatedAt: string
-  shipments: KpiShipmentsView
-  service: KpiServiceView
-  exceptions: KpiExceptionsView
-  utilization: KpiUtilizationView
-  orders: KpiOrdersView | null
-  tenders: KpiTenderView | null
-  cost: KpiCostView[] | null
-  settlement: KpiSettlementView | null
-  /** Ausente en un backend anterior a V68; null sin `settlement.accrual:read`. */
-  finance?: KpiFinanceView | null
-  daily: KpiDailyRow[]
-}
+export type KpiReportView = Omit<Schemas['KpiReportView'], 'shipments'> & { shipments: KpiShipmentsView }
 
 export interface KpiParams {
   companyId: string

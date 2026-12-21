@@ -1,4 +1,5 @@
 import { apiRequest } from './httpClient'
+import type { Schemas } from './schemas'
 
 //
 // Where a shipment is (`docs/domain/TRACKING_V1.md`).
@@ -8,26 +9,17 @@ import { apiRequest } from './httpClient'
 // `monitoring.transport:read`, and a screen that imported both from one file would make that easy
 // to forget.
 
-/** Mirrors the backend's `TrackingPositionView` record.
+/** The backend's `TrackingPositionView` record, generated from its contract.
+ *
+ * `occurredAt` is when the device was at this point - the business time, as everywhere else in execution;
+ * `receivedAt`, when TMS stored it: the gap between them is feed latency.
  *
  * `id` and `receivedAt` are null for a position pulled live from a provider rather than stored -
  * see `TrackingQueryService`. Nothing in the UI branches on that today; it is here so that a
  * position which has no row cannot be mistaken for one that has. */
-export interface TrackingPositionView {
-  id: string | null
-  /** When the device was at this point - the business time, as everywhere else in execution. */
-  occurredAt: string
-  /** When TMS stored it. The gap to `occurredAt` is feed latency. */
-  receivedAt: string | null
-  latitude: number
-  longitude: number
-  speedKph: number | null
-  headingDegrees: number | null
-  provider: string
-  externalVehicleReference: string | null
-}
+export type TrackingPositionView = Schemas['TrackingPositionView']
 
-/** Mirrors the backend's `TripTrackingView` record.
+/** The backend's `TripTrackingView` record, generated from its contract.
  *
  * The three "no position" cases are deliberately distinguishable from this one document:
  *
@@ -36,18 +28,10 @@ export interface TrackingPositionView {
  *   * both true, `lastPosition` null - there is a feed and it has said nothing about this
  *     shipment, which is the only one of the three worth a phone call.
  *
- * A single empty field would tell a dispatcher which of the three it is: nothing. */
-export interface TripTrackingView {
-  shipmentNumber: string
-  status: string
-  trackable: boolean
-  providerConfigured: boolean
-  vehicleCode: string | null
-  vehicleLicensePlate: string | null
-  lastPosition: TrackingPositionView | null
-  /** The recent trail, oldest first so a map can draw it directly. Bounded server-side. */
-  track: TrackingPositionView[]
-}
+ * A single empty field would tell a dispatcher which of the three it is: nothing.
+ *
+ * `track` is the recent trail, oldest first so a map can draw it directly, bounded server-side. */
+export type TripTrackingView = Schemas['TripTrackingView']
 
 export function fetchTripTracking(
   companyId: string, tripId: string, signal?: AbortSignal,

@@ -6,16 +6,37 @@ import static com.ebim.tms.intelligence.application.delayrisk.DelayRiskFixtures.
 import static com.ebim.tms.intelligence.application.delayrisk.DelayRiskFixtures.ZONE;
 import static com.ebim.tms.intelligence.application.delayrisk.DelayRiskFixtures.ZONE_NORTH;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import com.ebim.tms.intelligence.application.delayrisk.DelayRiskViews.StopRisk;
 import com.ebim.tms.intelligence.application.delayrisk.DelayRiskViews.TripRisk;
+import com.ebim.tms.intelligence.application.port.DelayRiskModelStore;
 import com.ebim.tms.intelligence.domain.delayrisk.DelayRiskModel;
 import com.ebim.tms.intelligence.domain.delayrisk.RiskBand;
 import com.ebim.tms.intelligence.domain.delayrisk.RiskProvenance;
+import com.ebim.tms.planning.application.LiveFleetService;
+import com.ebim.tms.planning.application.LiveFleetView;
+import com.ebim.tms.planning.application.LiveFleetView.EtaBasis;
+import com.ebim.tms.planning.application.StopPunctualityService;
 import com.ebim.tms.planning.application.StopPunctualityService.PunctualityStop;
+import com.ebim.tms.planning.domain.EtaSource;
+import com.ebim.tms.planning.domain.LiveFleetAssessment.MarkerState;
+import com.ebim.tms.planning.domain.LiveFleetAssessment.ScheduleState;
+import com.ebim.tms.planning.domain.LiveFleetAssessment.Signal;
+import com.ebim.tms.planning.domain.StopExecutionStatus;
+import com.ebim.tms.planning.domain.TripStatus;
+import com.ebim.tms.shared.security.CompanyScope;
+import com.ebim.tms.shared.security.Permission;
+import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -104,6 +125,41 @@ class DelayRiskServiceTest {
         assertThat(risk.runningDelayMinutes()).isEqualTo(80);
         assertThat(risk.stops().get(0).expectedDelayMinutes()).isEqualTo(20);
         assertThat(risk.band()).isEqualTo(RiskBand.HIGH);
+    }
+
+    @Test
+    @DisplayName("the live map's estimate counts only when it comes from the vehicle's position, not from the plan")
+    void readsTheLiveMapByTheBasisOfItsEstimate() {
+        OffsetDateTime planned = DAY.atTime(9, 0).atOffset(ZONE);
+        PunctualityStop next = stop(UUID.randomUUID(), 1, "PENDING", DAY.atTime(11, 0).atOffset(ZONE), planned, null,
+                null, planned, planned);
+
+        TripRisk fromPosition = riskWithMapEstimate(next, EtaBasis.LIVE_POSITION);
+        assertThat(fromPosition.liveEstimate()).isTrue();
+        assertThat(fromPosition.runningDelayMinutes()).isEqualTo(80);
+        assertThat(riskWithMapEstimate(next, EtaBasis.PLAN).liveEstimate()).isFalse();
+    }
+
+    /** The trip's risk when the live map expects the vehicle at 12:20, on that basis. */
+    private static TripRisk riskWithMapEstimate(PunctualityStop next, EtaBasis basis) {
+        CompanyScope scope = new CompanyScope(UUID.randomUUID(), "TST", "Test", "America/Lima", UUID.randomUUID(),
+                "ORG", "Org", Set.of(Permission.MONITORING_TRANSPORT_READ));
+        StopPunctualityService punctuality = mock(StopPunctualityService.class);
+        when(punctuality.openStops(any(), any(), anyBoolean(), anyInt())).thenReturn(List.of(next));
+        DelayRiskModelStore store = mock(DelayRiskModelStore.class);
+        when(store.load(any())).thenReturn(Optional.empty());
+        LiveFleetView.NextStop onTheMap = new LiveFleetView.NextStop(next.stopId(), 1, "Bodega 1", null, null,
+                StopExecutionStatus.PENDING, null, null, DAY.atTime(12, 20).atOffset(ZONE), basis,
+                EtaSource.FALLBACK, 20);
+        LiveFleetView.Vehicle vehicle = new LiveFleetView.Vehicle(next.tripId(), "SH-7", TripStatus.IN_TRANSIT, null,
+                null, null, null, null, MarkerState.LATE, Signal.LIVE, ScheduleState.LATE, null, onTheMap, 0, 1, 0,
+                false);
+        LiveFleetService liveFleet = mock(LiveFleetService.class);
+        when(liveFleet.fleet(scope)).thenReturn(new LiveFleetView(NOW, 600, 25,
+                new LiveFleetView.Totals(1, 0, 0, 1, 0, 0), List.of(vehicle)));
+        DelayRiskService service = new DelayRiskService(punctuality, liveFleet, store, DelayRiskProperties.defaults(),
+                null, null, Clock.fixed(NOW.toInstant(), ZONE));
+        return service.trips(scope, DAY).trips().getFirst();
     }
 
     @Test

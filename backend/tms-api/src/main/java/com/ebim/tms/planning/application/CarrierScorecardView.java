@@ -1,10 +1,12 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The carrier scorecard ({@code docs/domain/CARRIER_SCORECARD_V1.md}): one row per carrier - and
@@ -24,6 +26,7 @@ import java.util.UUID;
  * @param unattributedTrips trips of the range with neither a carrier nor a vehicle: nobody's record
  *                          yet, counted here so the carriers' trips plus these add up to the range
  */
+@DeclaredNullability
 public record CarrierScorecardView(
         LocalDate from,
         LocalDate to,
@@ -48,35 +51,36 @@ public record CarrierScorecardView(
      * @param trips           trips of the range that were not cancelled
      * @param tripsExecuted   of those, the ones that left ({@code IN_TRANSIT} or {@code COMPLETED})
      */
+    @DeclaredNullability
     public record CarrierRow(
             String carrierKey,
-            UUID carrierId,
+            @Nullable UUID carrierId,
             boolean ownFleet,
-            String carrierCode,
-            String carrierName,
+            @Nullable String carrierCode,
+            @Nullable String carrierName,
             long trips,
             long tripsCancelled,
             long tripsExecuted,
             long tripsCompleted,
             long departuresMeasured,
             long departuresLate,
-            BigDecimal onTimeDeparturePercent,
+            @Nullable BigDecimal onTimeDeparturePercent,
             long stops,
             long serviceWindowsMeasured,
             long serviceWindowsMissed,
-            BigDecimal inWindowPercent,
+            @Nullable BigDecimal inWindowPercent,
             long deliveriesRecorded,
             long deliveriesDelivered,
             long deliveriesShort,
             long deliveriesNotAttempted,
-            BigDecimal deliverySuccessPercent,
+            @Nullable BigDecimal deliverySuccessPercent,
             long exceptions,
             long exceptionsOpen,
-            BigDecimal exceptionsPer100Trips,
-            TenderFigures tenders,
-            DocumentFigures documents,
-            List<InvoiceFigures> invoices,
-            List<CostFigures> cost) {
+            @Nullable BigDecimal exceptionsPer100Trips,
+            @Nullable TenderFigures tenders,
+            @Nullable DocumentFigures documents,
+            @Nullable List<InvoiceFigures> invoices,
+            @Nullable List<CostFigures> cost) {
     }
 
     /**
@@ -87,16 +91,18 @@ public record CarrierScorecardView(
      * @param acceptancePercent      accepted / (accepted + rejected + expired)
      * @param averageResponseMinutes sent to answered, over {@code timed} answers; null when none
      */
+    @DeclaredNullability
     public record TenderFigures(long offered, long accepted, long rejected, long expired, long awaiting,
-            long timed, BigDecimal acceptancePercent, BigDecimal averageResponseMinutes) {
+            long timed, @Nullable BigDecimal acceptancePercent, @Nullable BigDecimal averageResponseMinutes) {
     }
 
     /**
      * @param deliveredPercent    documents reported delivered / documents carried
      * @param cargoReturnPercent  signed copies returned to the office / documents delivered
      */
-    public record DocumentFigures(long documents, long delivered, long returned, BigDecimal deliveredPercent,
-            BigDecimal cargoReturnPercent) {
+    @DeclaredNullability
+    public record DocumentFigures(long documents, long delivered, long returned, @Nullable BigDecimal deliveredPercent,
+            @Nullable BigDecimal cargoReturnPercent) {
     }
 
     /**
@@ -105,8 +111,9 @@ public record CarrierScorecardView(
      *
      * @param amountObserved billed over what was expected, outside tolerance, on the flagged invoices
      */
+    @DeclaredNullability
     public record InvoiceFigures(String currency, long invoices, long withDiscrepancy,
-            BigDecimal discrepancyRatePercent, BigDecimal amountObserved) {
+            @Nullable BigDecimal discrepancyRatePercent, BigDecimal amountObserved) {
     }
 
     /**
@@ -119,7 +126,8 @@ public record CarrierScorecardView(
      * @param weightKg        kilograms assigned to the costed trips that carried weight
      * @param costPerKg       the cost of those trips / weightKg, four decimals; null without weight
      */
+    @DeclaredNullability
     public record CostFigures(String currency, long tripsCosted, long tripsWithActual, BigDecimal amount,
-            BigDecimal costPerTrip, BigDecimal weightKg, BigDecimal costPerKg) {
+            @Nullable BigDecimal costPerTrip, BigDecimal weightKg, @Nullable BigDecimal costPerKg) {
     }
 }

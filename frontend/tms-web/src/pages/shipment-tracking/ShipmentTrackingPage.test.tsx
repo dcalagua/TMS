@@ -45,9 +45,11 @@ const ROW: ShipmentTrackingRow = {
   notDeliveredCount: 0, returnedCount: 0, inconsistentCount: 0, lastReportAt: "2026-10-12T15:00:00Z",
   stops: [
     { stopId: "stop-1", sequence: 1, destinationName: "Bodega San Martín", address: "Av. Perú 123",
-      latitude: -12.05, longitude: -77.04, executionStatus: "COMPLETED", documentCount: 2, pendingCount: 0 },
+      latitude: -12.05, longitude: -77.04, executionStatus: "COMPLETED", documentCount: 2, pendingCount: 0,
+      deliveredCount: 1, rejectedCount: 1, notDeliveredCount: 0 },
     { stopId: "stop-2", sequence: 2, destinationName: "Minimarket Lucía", address: null,
-      latitude: null, longitude: null, executionStatus: "PENDING", documentCount: 1, pendingCount: 1 },
+      latitude: null, longitude: null, executionStatus: "PENDING", documentCount: 1, pendingCount: 1,
+      deliveredCount: 0, rejectedCount: 0, notDeliveredCount: 0 },
   ],
 };
 
