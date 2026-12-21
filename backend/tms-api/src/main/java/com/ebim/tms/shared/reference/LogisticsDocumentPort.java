@@ -94,6 +94,8 @@ public interface LogisticsDocumentPort {
     }
 
     /** What the carrier portal shows of a document's fiscal identity (ADR-028). */
-    record FiscalIdentity(String fiscalCountry, String fiscalDocumentCode, String authorizationNumber) {
+    @DeclaredNullability
+    record FiscalIdentity(@Nullable String fiscalCountry, @Nullable String fiscalDocumentCode,
+            @Nullable String authorizationNumber) {
     }
 }

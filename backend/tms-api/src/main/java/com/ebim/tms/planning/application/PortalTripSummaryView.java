@@ -1,9 +1,11 @@
 package com.ebim.tms.planning.application;
 
 import com.ebim.tms.planning.domain.TripStatus;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A trip as the carrier portal lists it (ADR-018). Plate and driver are the warehouse dispatch's -
@@ -13,15 +15,16 @@ import java.util.UUID;
  * dispatched yet: «Próximos»), {@code ON_ROAD} («En ruta») or {@code FINISHED} («Finalizados»).
  * {@code dispatchedAt} is the warehouse dispatch time, else the departure TMS recorded; null while upcoming.
  */
+@DeclaredNullability
 public record PortalTripSummaryView(
         UUID tripId,
         String shipmentNumber,
         TripStatus status,
         LocalDate planningDate,
-        OffsetDateTime dispatchedAt,
-        String originName,
-        String vehicleLicensePlate,
-        String driverName,
+        @Nullable OffsetDateTime dispatchedAt,
+        @Nullable String originName,
+        @Nullable String vehicleLicensePlate,
+        @Nullable String driverName,
         int stopCount,
         int documentCount,
         int pendingCount,
@@ -36,9 +39,9 @@ public record PortalTripSummaryView(
          * report is what is counted, not a good outcome. The same rule «Pendientes» reads.
          */
         int recordedOrderCount,
-        LocationFeed locationFeed,
+        @Nullable LocationFeed locationFeed,
         Phase phase,
-        OffsetDateTime plannedDepartureAt) {
+        @Nullable OffsetDateTime plannedDepartureAt) {
 
     /** Where the trip stands for the driver (ADR-044). */
     public enum Phase {
@@ -66,6 +69,14 @@ public record PortalTripSummaryView(
                 null);
     }
 
+    /** Who sent a trip's latest position. */
+    public enum PositionSource {
+        /** The driver's phone: this portal or the driver app. */
+        DEVICE,
+        /** The truck's telematics. */
+        GPS
+    }
+
     /**
      * Whether the office already sees this truck without the driver's help, for the portal's «Comparte tu
      * ubicación» banner (ADR-033). Only for a trip on the road; {@code null} otherwise.
@@ -77,8 +88,10 @@ public record PortalTripSummaryView(
      *
      * @param gpsReporting       a vendor feed reported recently
      * @param lastPositionAt     the trip's latest position, whoever sent it; null when there is none
-     * @param lastPositionSource {@code DEVICE} (this portal or the driver app) or {@code GPS}; null when none
+     * @param lastPositionSource who sent it; null when there is none
      */
-    public record LocationFeed(boolean gpsReporting, OffsetDateTime lastPositionAt, String lastPositionSource) {
+    @DeclaredNullability
+    public record LocationFeed(boolean gpsReporting, @Nullable OffsetDateTime lastPositionAt,
+            @Nullable PositionSource lastPositionSource) {
     }
 }

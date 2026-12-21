@@ -11,8 +11,8 @@ function stop(id: string, name: string, orders: [string, string][], docs: [strin
       recordedAt: null, returnedAt: null, editable: true, evidence: [],
     })),
     orders: orders.map(([orderNumber, customerName]) => ({
-      orderId: orderNumber, orderNumber, customerName, assignedWeightKg: null, assignedVolumeM3: null,
-      assignedPallets: null, delivery: null,
+      orderId: orderNumber, orderNumber, customerName, assignedWeightKg: 0, assignedVolumeM3: 0,
+      assignedPallets: 0, delivery: null,
     })),
   } as PortalStop;
 }

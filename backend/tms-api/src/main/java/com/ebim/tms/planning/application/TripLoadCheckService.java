@@ -20,6 +20,7 @@ import com.ebim.tms.shared.api.IdempotencyConflictException;
 import com.ebim.tms.shared.api.InvalidRequestException;
 import com.ebim.tms.shared.api.ResourceNotFoundException;
 import com.ebim.tms.shared.audit.AuditActorProvider;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import com.ebim.tms.shared.security.CompanyScope;
 import com.ebim.tms.shared.settings.DriverAppSettingsPort;
 import com.ebim.tms.shared.settings.LoadCheckMode;
@@ -34,6 +35,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -61,15 +63,21 @@ public class TripLoadCheckService {
     static final int MAX_LINES = 200;
 
     /** What the portal and the office read: the mode in force and the check, when there is one. */
-    public record TripLoadCheckView(UUID tripId, LoadCheckMode mode, LoadCheckView check, boolean photosEnabled) {
+    @DeclaredNullability
+    public record TripLoadCheckView(UUID tripId, LoadCheckMode mode, @Nullable LoadCheckView check,
+            boolean photosEnabled) {
     }
 
-    public record LoadCheckView(UUID id, LoadCheckOutcome outcome, String notes, boolean hasPhoto,
-            OffsetDateTime checkedAt, String checkedByName, UUID tripExceptionId, List<DiscrepancyView> discrepancies) {
+    @DeclaredNullability
+    public record LoadCheckView(UUID id, LoadCheckOutcome outcome, @Nullable String notes, boolean hasPhoto,
+            OffsetDateTime checkedAt, @Nullable String checkedByName, @Nullable UUID tripExceptionId,
+            List<DiscrepancyView> discrepancies) {
     }
 
-    public record DiscrepancyView(UUID orderId, String orderNumber, UUID orderLineId, String materialCode,
-            String materialDescription, String uom, LoadDiscrepancyKind kind, BigDecimal quantity, String reason) {
+    @DeclaredNullability
+    public record DiscrepancyView(UUID orderId, String orderNumber, @Nullable UUID orderLineId,
+            @Nullable String materialCode, @Nullable String materialDescription, @Nullable String uom,
+            LoadDiscrepancyKind kind, @Nullable BigDecimal quantity, String reason) {
     }
 
     /** What the driver sends. {@code discrepancies} empty: everything as planned. */

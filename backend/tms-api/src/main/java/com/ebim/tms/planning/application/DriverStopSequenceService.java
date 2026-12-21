@@ -96,9 +96,6 @@ public class DriverStopSequenceService {
 
     static final String REORDER_METRIC = "tms.planning.driver_stop_reorder";
     static final int MAX_PROPOSALS = 20;
-    static final String BLOCKER_DISABLED = "DISABLED";
-    static final String BLOCKER_NOT_ON_ROAD = "NOT_ON_ROAD";
-    static final String BLOCKER_FEWER_THAN_TWO = "FEWER_THAN_TWO_PENDING";
     static final String SOURCE = "DRIVER";
 
     private static final DateTimeFormatter HOUR = DateTimeFormatter.ofPattern("HH:mm");
@@ -207,10 +204,11 @@ public class DriverStopSequenceService {
             StopSchedule schedule = live.get(stop.destinationId());
             PortalRouteView.Eta eta = schedule != null
                     ? (schedule.isScheduled() ? new PortalRouteView.Eta(schedule.arrivalAt(), schedule.departureAt(),
-                            schedule.source(), schedule.missesWindow(), "LIVE") : null)
+                            schedule.source(), schedule.missesWindow(),
+                            PortalRouteView.EtaBasis.LIVE) : null)
                     : stop.etaArrivalAt() == null ? null
                             : new PortalRouteView.Eta(stop.etaArrivalAt(), stop.etaDepartureAt(), stop.etaSource(),
-                                    stop.etaMissesWindow(), "PLANNED");
+                                    stop.etaMissesWindow(), PortalRouteView.EtaBasis.PLANNED);
             stops.add(new PortalRouteView.RouteStop(stop.id(), stop.sequence(), stop.executionStatus(),
                     onRoad && stop.executionStatus() == com.ebim.tms.planning.domain.StopExecutionStatus.PENDING,
                     place == null ? null : place.code(), place == null ? null : place.name(),
@@ -231,7 +229,8 @@ public class DriverStopSequenceService {
             }
             legs.add(new PortalRouteView.Leg(previousStop, stop.id(), leg == null ? null : leg.distanceKm(),
                     leg == null ? null : leg.travelMinutes(),
-                    leg == null ? null : leg.isEstimated() ? "ESTIMATE" : "ROAD"));
+                    leg == null ? null : leg.isEstimated() ? SequenceOptimizationView.Provenance.ESTIMATE
+                            : SequenceOptimizationView.Provenance.ROAD));
             if (here != null) {
                 previous = here;
             }
@@ -241,31 +240,30 @@ public class DriverStopSequenceService {
         ReportedPosition reported = positions.latestByTrip(scope.companyId(), List.of(trip.id())).get(trip.id());
         PortalRouteView.Position position = reported == null ? null
                 : new PortalRouteView.Position(reported.latitude(), reported.longitude(), reported.occurredAt());
-        VehicleStart vehicle = frame.start();
-        PortalRouteView.Start start = !onRoad ? null
-                : new PortalRouteView.Start(vehicle.source().name(), vehicle.label(), vehicle.latitude(),
-                        vehicle.longitude(), vehicle.at());
+        PortalRouteView.Start start = !onRoad ? null : PortalRouteView.Start.of(frame.start());
 
         return new PortalRouteView(trip.id(), trip.shipmentNumber(), trip.status(),
                 PortalTripSummaryView.Phase.of(trip.status()), trip.version(), origin, List.copyOf(stops), position,
                 start, List.copyOf(legs), km.setScale(3, RoundingMode.HALF_UP),
-                anyEstimate ? "ESTIMATE" : anyRoad ? "ROAD" : "NONE", null, trip.sequenceSource(),
-                trip.sequenceChangedAt(), reorderOf(scope, trip, pending.size()));
+                anyEstimate ? SequenceOptimizationView.Provenance.ESTIMATE
+                        : anyRoad ? SequenceOptimizationView.Provenance.ROAD : SequenceOptimizationView.Provenance.NONE,
+                null, SequenceOptimizationView.ChangeSource.of(trip), trip.sequenceChangedAt(),
+                reorderOf(scope, trip, pending.size()));
     }
 
     private PortalRouteView.Reorder reorderOf(CompanyScope scope, Trip trip, int pendingCount) {
         DriverStopReorderMode mode = settings.driverStopReorder(scope.companyId());
-        List<String> blockers = new ArrayList<>();
+        List<PortalRouteView.ReorderBlocker> blockers = new ArrayList<>();
         if (mode == DriverStopReorderMode.DISABLED) {
-            blockers.add(BLOCKER_DISABLED);
+            blockers.add(PortalRouteView.ReorderBlocker.DISABLED);
         }
         if (trip.status() != TripStatus.IN_TRANSIT) {
-            blockers.add(BLOCKER_NOT_ON_ROAD);
+            blockers.add(PortalRouteView.ReorderBlocker.NOT_ON_ROAD);
         } else if (pendingCount < 2) {
-            blockers.add(BLOCKER_FEWER_THAN_TWO);
+            blockers.add(PortalRouteView.ReorderBlocker.FEWER_THAN_TWO_PENDING);
         }
         PortalRouteView.Proposal proposal = proposals.latest(scope.companyId(), trip.id())
-                .map(row -> new PortalRouteView.Proposal(row.id(), row.status().name(), row.stopIds(), row.createdAt(),
+                .map(row -> new PortalRouteView.Proposal(row.id(), row.status(), row.stopIds(), row.createdAt(),
                         row.decidedAt(), row.decisionReason()))
                 .orElse(null);
         return new PortalRouteView.Reorder(mode, blockers.isEmpty(), List.copyOf(blockers),
@@ -297,18 +295,16 @@ public class DriverStopSequenceService {
         List<UUID> newlyAtRisk = after.stops().stream()
                 .filter(stop -> stop.missesWindow() && !missedBefore.contains(stop.destinationId()))
                 .map(stop -> stopByDestination.get(stop.destinationId())).toList();
-        VehicleStart vehicle = frame.start();
         return new StopSequencePreviewView(trip.id(), trip.version(), mode, mode == DriverStopReorderMode.APPROVAL,
                 !submitted.equals(pending),
-                new PortalRouteView.Start(vehicle.source().name(), vehicle.label(), vehicle.latitude(),
-                        vehicle.longitude(), vehicle.at()),
-                frame.provenance().name(), run(before, stopByDestination), run(after, stopByDestination),
+                PortalRouteView.Start.of(frame.start()), frame.provenance(), run(before, stopByDestination),
+                run(after, stopByDestination),
                 after.distanceKm().subtract(before.distanceKm()).setScale(3, RoundingMode.HALF_UP),
                 after.totalMinutes() - before.totalMinutes(), newlyAtRisk);
     }
 
     /** What {@link #reorder} did, for the controller to answer with the route read after the commit. */
-    public record ReorderOutcome(String outcome, UUID proposalId) {
+    public record ReorderOutcome(StopReorderResultView.Outcome outcome, UUID proposalId) {
     }
 
     /**
@@ -331,7 +327,7 @@ public class DriverStopSequenceService {
                 throw new IdempotencyConflictException(
                         "This Idempotency-Key was already used for another action. Send this one with a new key.");
             }
-            return new ReorderOutcome("REPLAYED", null);
+            return new ReorderOutcome(StopReorderResultView.Outcome.REPLAYED, null);
         }
 
         DriverStopReorderMode mode = requireReorderable(scope, trip);
@@ -357,7 +353,7 @@ public class DriverStopSequenceService {
             messages.carrierNotice(scope, tripId, "stop-reorder:" + tripId + ":" + trip.version(),
                     carrierMessage("Reordené mis paradas pendientes.", done.before(), done.after(), done.frame().zone()));
             count("applied");
-            outcome = new ReorderOutcome("APPLIED", null);
+            outcome = new ReorderOutcome(StopReorderResultView.Outcome.APPLIED, null);
         } else {
             List<UUID> pending = EnRoutePlanner.pending(states);
             RouteFrame frame = frames.frame(scope, trip, null, null);
@@ -383,7 +379,7 @@ public class DriverStopSequenceService {
                     carrierMessage("Propongo un nuevo orden para mis paradas pendientes. Espera la aprobación de la"
                             + " oficina (Viaje › Orden del conductor).", before, after, frame.zone()));
             count("proposed");
-            outcome = new ReorderOutcome("PROPOSED", proposalId);
+            outcome = new ReorderOutcome(StopReorderResultView.Outcome.PROPOSED, proposalId);
         }
 
         try {
@@ -501,14 +497,14 @@ public class DriverStopSequenceService {
             }
             boolean applicable = row.status() == Status.PENDING && trip.status() == TripStatus.IN_TRANSIT
                     && row.stopIds().size() == pendingStops.size() && pendingStops.containsAll(row.stopIds());
-            return new StopSequenceProposalsView.ProposalView(row.id(), row.status().name(), row.proposedByName(),
+            return new StopSequenceProposalsView.ProposalView(row.id(), row.status(), row.proposedByName(),
                     row.createdAt(), row.tripVersion(), List.copyOf(stops), row.distanceKmBefore(),
                     row.distanceKmAfter(), row.windowViolationsBefore(), row.windowViolationsAfter(),
                     row.decidedByName(), row.decidedAt(), row.decisionReason(), applicable);
         }).toList();
         return new StopSequenceProposalsView(trip.id(), trip.shipmentNumber(), trip.status(), trip.version(),
-                trip.sequenceSource(), trip.sequenceChangedAt(), trip.sequenceBaselineKm(), trip.sequenceResultKm(),
-                views);
+                SequenceOptimizationView.ChangeSource.of(trip), trip.sequenceChangedAt(), trip.sequenceBaselineKm(),
+                trip.sequenceResultKm(), views);
     }
 
     /** The stops' place names - one lookup, no routing: the office's list needs names, not distances. */

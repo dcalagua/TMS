@@ -320,23 +320,23 @@ public class PortalExecutionService {
 
     /** The company's reasons, in the order the app's messages are most useful. */
     private static void requireStartable(Trip trip, TripStartPolicy.Assessment assessment) {
-        java.util.List<String> blockers = assessment.blockers();
-        if (blockers.contains(TripStartPolicy.EXTERNAL_CONFIRMATION_REQUIRED)) {
+        java.util.List<TripStartPolicy.Blocker> blockers = assessment.blockers();
+        if (blockers.contains(TripStartPolicy.Blocker.EXTERNAL_CONFIRMATION_REQUIRED)) {
             throw new DispatchRequiresExternalConfirmationException("Trip " + trip.shipmentNumber()
                     + " is dispatched by the warehouse's (or the ERP's) confirmation in this company. The driver"
                     + " cannot start it; wait for the confirmation.");
         }
-        if (blockers.contains(TripStartPolicy.DRIVER_START_DISABLED)) {
+        if (blockers.contains(TripStartPolicy.Blocker.DRIVER_START_DISABLED)) {
             throw new DriverStartDisabledException("This company does not let drivers start their trips. Ask the"
                     + " office to dispatch trip " + trip.shipmentNumber() + ".");
         }
-        if (blockers.contains(TripStartPolicy.NO_VEHICLE)) {
+        if (blockers.contains(TripStartPolicy.Blocker.NO_VEHICLE)) {
             throw new ConflictException("Trip " + trip.shipmentNumber() + " has no vehicle assigned.");
         }
-        if (blockers.contains(TripStartPolicy.NO_DRIVER)) {
+        if (blockers.contains(TripStartPolicy.Blocker.NO_DRIVER)) {
             throw new ConflictException("Trip " + trip.shipmentNumber() + " has no driver assigned.");
         }
-        if (blockers.contains(TripStartPolicy.LOAD_CHECK_REQUIRED)) {
+        if (blockers.contains(TripStartPolicy.Blocker.LOAD_CHECK_REQUIRED)) {
             throw new ConflictException("Confirm the load of trip " + trip.shipmentNumber()
                     + " before starting it.");
         }

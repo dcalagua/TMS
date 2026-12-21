@@ -2,10 +2,13 @@ package com.ebim.tms.planning.application;
 
 import com.ebim.tms.planning.domain.DocumentDeliveryReason;
 import com.ebim.tms.planning.domain.DocumentDeliveryStatus;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import com.ebim.tms.shared.reference.LogisticsDocumentPort;
+import com.ebim.tms.shared.reference.LogisticsDocumentType;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A document on a trip as the carrier sees it (ADR-018). No amount: what an invoice is worth is
@@ -13,20 +16,21 @@ import java.util.UUID;
  * {@code fiscal} (ADR-028) is the authority's identity of the document - an Ecuadorian guide's clave
  * de acceso, for a roadside check - or null when the ERP sent none.
  */
+@DeclaredNullability
 public record PortalDocumentView(
         UUID id,
         UUID documentId,
-        String documentType,
+        LogisticsDocumentType documentType,
         String documentNumber,
         List<String> orderNumbers,
-        String customerName,
+        @Nullable String customerName,
         DocumentDeliveryStatus status,
-        DocumentDeliveryReason reasonCode,
-        String remark,
-        OffsetDateTime reportedAt,
-        OffsetDateTime recordedAt,
-        OffsetDateTime returnedAt,
+        @Nullable DocumentDeliveryReason reasonCode,
+        @Nullable String remark,
+        @Nullable OffsetDateTime reportedAt,
+        @Nullable OffsetDateTime recordedAt,
+        @Nullable OffsetDateTime returnedAt,
         boolean editable,
         List<DocumentEvidenceRefView> evidence,
-        LogisticsDocumentPort.FiscalIdentity fiscal) {
+        LogisticsDocumentPort.@Nullable FiscalIdentity fiscal) {
 }

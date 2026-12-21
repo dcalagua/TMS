@@ -26609,11 +26609,17 @@
         "type": "object",
         "properties": {
           "carrierId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "carrierName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "total": {
             "type": "integer",
@@ -26639,7 +26645,17 @@
             "type": "integer",
             "format": "int64"
           }
-        }
+        },
+        "required": [
+          "awaitingReturn",
+          "carrierId",
+          "carrierName",
+          "delivered",
+          "notDelivered",
+          "pending",
+          "rejected",
+          "total"
+        ]
       },
       "CarrierFilter": {
         "type": "object",
@@ -27423,16 +27439,30 @@
         "type": "object",
         "properties": {
           "kind": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "PE_DETRACTION",
+              "PE_RETENTION",
+              "EC_INCOME_TAX_WITHHOLDING",
+              "EC_VAT_WITHHOLDING"
+            ]
           },
           "label": {
             "type": "string"
           },
           "code": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "base": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "TOTAL",
+              "SUBTOTAL",
+              "VAT"
+            ]
           },
           "baseAmount": {
             "type": "number"
@@ -27447,16 +27477,38 @@
             "type": "number"
           },
           "overrideReason": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "certificateNumber": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "certificateDate": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date"
           }
-        }
+        },
+        "required": [
+          "amount",
+          "base",
+          "baseAmount",
+          "certificateDate",
+          "certificateNumber",
+          "code",
+          "computedAmount",
+          "kind",
+          "label",
+          "overrideReason",
+          "rate"
+        ]
       },
       "CarrierRequest": {
         "type": "object",
@@ -32689,7 +32741,12 @@
               "$ref": "#/components/schemas/DocumentEvidenceView"
             }
           }
-        }
+        },
+        "required": [
+          "delivery",
+          "events",
+          "evidence"
+        ]
       },
       "DocumentDeliveryEventView": {
         "type": "object",
@@ -32706,16 +32763,23 @@
             ]
           },
           "status": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "PENDING",
               "DELIVERED",
               "REJECTED",
-              "NOT_DELIVERED"
+              "NOT_DELIVERED",
+              null
             ]
           },
           "reasonCode": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "CUSTOMER_ABSENT",
               "CUSTOMER_REFUSED",
@@ -32723,24 +32787,44 @@
               "ADDRESS_NOT_FOUND",
               "DOCUMENT_ERROR",
               "GOODS_REJECTED",
-              "OTHER"
+              "OTHER",
+              null
             ]
           },
           "remark": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "reportedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "actorName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "recordedAt": {
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "actorName",
+          "eventType",
+          "id",
+          "reasonCode",
+          "recordedAt",
+          "remark",
+          "reportedAt",
+          "status"
+        ]
       },
       "DocumentDeliveryRowView": {
         "type": "object",
@@ -32768,28 +32852,51 @@
             ]
           },
           "dispatchedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "carrierId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "carrierName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "vehicleLicensePlate": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "driverName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "documentId": {
             "type": "string",
             "format": "uuid"
           },
           "documentType": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "INVOICE",
+              "DELIVERY_NOTE",
+              "REMISSION_GUIDE",
+              "GRE_REMITENTE",
+              "GRE_TRANSPORTISTA",
+              "OTHER"
+            ]
           },
           "documentNumber": {
             "type": "string"
@@ -32801,7 +32908,10 @@
             }
           },
           "customerName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "status": {
             "type": "string",
@@ -32813,7 +32923,10 @@
             ]
           },
           "reasonCode": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "CUSTOMER_ABSENT",
               "CUSTOMER_REFUSED",
@@ -32821,38 +32934,91 @@
               "ADDRESS_NOT_FOUND",
               "DOCUMENT_ERROR",
               "GOODS_REJECTED",
-              "OTHER"
+              "OTHER",
+              null
             ]
           },
           "remark": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "reportedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "recordedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "recordedByName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "returnedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "returnedByName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "evidenceCount": {
             "type": "integer",
             "format": "int32"
           },
           "inconsistency": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "DOCUMENT_DELIVERED_GOODS_FAILED",
+              "GOODS_DELIVERED_DOCUMENT_NOT",
+              null
+            ]
           }
-        }
+        },
+        "required": [
+          "carrierId",
+          "carrierName",
+          "customerName",
+          "dispatchedAt",
+          "documentId",
+          "documentNumber",
+          "documentType",
+          "driverName",
+          "evidenceCount",
+          "id",
+          "inconsistency",
+          "orderNumbers",
+          "reasonCode",
+          "recordedAt",
+          "recordedByName",
+          "remark",
+          "reportedAt",
+          "returnedAt",
+          "returnedByName",
+          "shipmentNumber",
+          "status",
+          "tripId",
+          "tripStatus",
+          "vehicleLicensePlate"
+        ]
       },
       "DocumentDeliverySummaryView": {
         "type": "object",
@@ -32895,7 +33061,18 @@
               "$ref": "#/components/schemas/CarrierDocumentTotalsView"
             }
           }
-        }
+        },
+        "required": [
+          "awaitingReturn",
+          "byCarrier",
+          "delivered",
+          "inconsistent",
+          "notDelivered",
+          "pending",
+          "rejected",
+          "returned",
+          "total"
+        ]
       },
       "DocumentEvidenceRefView": {
         "type": "object",
@@ -32918,7 +33095,13 @@
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "contentType",
+          "evidenceType",
+          "id",
+          "uploadedAt"
+        ]
       },
       "DocumentEvidenceView": {
         "type": "object",
@@ -32942,16 +33125,31 @@
             "format": "int64"
           },
           "originalFilename": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "uploadedAt": {
             "type": "string",
             "format": "date-time"
           },
           "uploadedByName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "contentType",
+          "evidenceType",
+          "id",
+          "originalFilename",
+          "sizeBytes",
+          "uploadedAt",
+          "uploadedByName"
+        ]
       },
       "DocumentExtractionView": {
         "type": "object",
@@ -41354,13 +41552,22 @@
             "type": "string"
           },
           "locationAddress": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "currentLatitude": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "currentLongitude": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "tripId": {
             "type": "string",
@@ -41374,11 +41581,17 @@
             "format": "uuid"
           },
           "stopSequence": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           },
           "proposedByName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "latitude": {
             "type": "number"
@@ -41387,20 +41600,35 @@
             "type": "number"
           },
           "accuracyM": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "previousLatitude": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "previousLongitude": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "distanceFromCurrentM": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           },
           "note": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "capturedAt": {
             "type": "string",
@@ -41415,20 +41643,56 @@
             ]
           },
           "reviewedByName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "reviewedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "reviewNote": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "createdAt": {
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "accuracyM",
+          "capturedAt",
+          "createdAt",
+          "currentLatitude",
+          "currentLongitude",
+          "distanceFromCurrentM",
+          "id",
+          "latitude",
+          "locationAddress",
+          "locationCode",
+          "locationId",
+          "locationName",
+          "longitude",
+          "note",
+          "previousLatitude",
+          "previousLongitude",
+          "proposedByName",
+          "reviewNote",
+          "reviewedAt",
+          "reviewedByName",
+          "shipmentNumber",
+          "status",
+          "stopSequence",
+          "tripId",
+          "tripStopId"
+        ]
       },
       "LocationRequest": {
         "type": "object",
@@ -42228,15 +42492,29 @@
         "type": "object",
         "properties": {
           "fiscalCountry": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "fiscalDocumentCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "authorizationNumber": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "authorizationNumber",
+          "fiscalCountry",
+          "fiscalDocumentCode"
+        ]
       },
       "LogisticsDocumentPortItem": {
         "type": "object",
@@ -48542,7 +48820,11 @@
             "format": "date"
           },
           "scope": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "DRIVER",
+              "CARRIER"
+            ]
           },
           "totals": {
             "type": "array",
@@ -48556,7 +48838,13 @@
               "$ref": "#/components/schemas/PortalCashSummaryViewTripCash"
             }
           }
-        }
+        },
+        "required": [
+          "date",
+          "scope",
+          "totals",
+          "trips"
+        ]
       },
       "PortalCashSummaryViewByMethod": {
         "type": "object",
@@ -48576,7 +48864,14 @@
           "credit": {
             "type": "number"
           }
-        }
+        },
+        "required": [
+          "cash",
+          "check",
+          "credit",
+          "transfer",
+          "yapePlin"
+        ]
       },
       "PortalCashSummaryViewCurrencyTotal": {
         "type": "object",
@@ -48605,13 +48900,28 @@
           "stillToCollect": {
             "type": "number"
           }
-        }
+        },
+        "required": [
+          "byMethod",
+          "credit",
+          "currency",
+          "handedIn",
+          "paid",
+          "pendingHandIn",
+          "stillToCollect",
+          "toHandIn"
+        ]
       },
       "PortalCashSummaryViewHandover": {
         "type": "object",
         "properties": {
           "status": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "NOT_COUNTED",
+              "PENDING",
+              "CONFIRMED"
+            ]
           },
           "expectedAmount": {
             "type": "number"
@@ -48622,13 +48932,23 @@
           "outstanding": {
             "type": "number"
           }
-        }
+        },
+        "required": [
+          "expectedAmount",
+          "handedAmount",
+          "outstanding",
+          "status"
+        ]
       },
       "PortalCashSummaryViewItem": {
         "type": "object",
         "properties": {
           "kind": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "ORDER",
+              "TASK"
+            ]
           },
           "id": {
             "type": "string",
@@ -48638,7 +48958,10 @@
             "type": "string"
           },
           "customerName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "currency": {
             "type": "string"
@@ -48653,7 +48976,18 @@
             "type": "number"
           },
           "deliveryResult": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "DELIVERED",
+              "PARTIAL",
+              "REJECTED",
+              "FAILED",
+              "NOT_ATTEMPTED",
+              null
+            ]
           },
           "collections": {
             "type": "array",
@@ -48661,7 +48995,19 @@
               "$ref": "#/components/schemas/PortalCashSummaryViewPayment"
             }
           }
-        }
+        },
+        "required": [
+          "amount",
+          "collectedHere",
+          "collections",
+          "currency",
+          "customerName",
+          "deliveryResult",
+          "id",
+          "kind",
+          "label",
+          "remaining"
+        ]
       },
       "PortalCashSummaryViewPayment": {
         "type": "object",
@@ -48680,13 +49026,22 @@
             "type": "number"
           },
           "reference": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "collectedAt": {
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "amount",
+          "collectedAt",
+          "method",
+          "reference"
+        ]
       },
       "PortalCashSummaryViewStopCash": {
         "type": "object",
@@ -48700,7 +49055,10 @@
             "format": "int32"
           },
           "destinationName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "items": {
             "type": "array",
@@ -48708,7 +49066,13 @@
               "$ref": "#/components/schemas/PortalCashSummaryViewItem"
             }
           }
-        }
+        },
+        "required": [
+          "destinationName",
+          "items",
+          "sequence",
+          "stopId"
+        ]
       },
       "PortalCashSummaryViewTripCash": {
         "type": "object",
@@ -48721,10 +49085,21 @@
             "type": "string"
           },
           "tripStatus": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "CONFIRMED",
+              "READY_FOR_DISPATCH",
+              "IN_TRANSIT",
+              "COMPLETED",
+              "CANCELLED"
+            ]
           },
           "driverName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "currencies": {
             "type": "array",
@@ -48738,7 +49113,15 @@
               "$ref": "#/components/schemas/PortalCashSummaryViewStopCash"
             }
           }
-        }
+        },
+        "required": [
+          "currencies",
+          "driverName",
+          "shipmentNumber",
+          "stops",
+          "tripId",
+          "tripStatus"
+        ]
       },
       "PortalCashSummaryViewTripCurrency": {
         "type": "object",
@@ -48764,7 +49147,16 @@
           "handover": {
             "$ref": "#/components/schemas/PortalCashSummaryViewHandover"
           }
-        }
+        },
+        "required": [
+          "byMethod",
+          "credit",
+          "currency",
+          "handover",
+          "paid",
+          "stillToCollect",
+          "toHandIn"
+        ]
       },
       "PortalDeliveryView": {
         "type": "object",
@@ -48784,17 +49176,29 @@
             ]
           },
           "deliveredAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "receiverName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "receiverDocument": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "notes": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "source": {
             "type": "string",
@@ -48814,13 +49218,22 @@
             "format": "int32"
           },
           "refusedWeightKg": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "refusedVolumeM3": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "refusedPallets": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "refusedLines": {
             "type": "array",
@@ -48828,7 +49241,22 @@
               "$ref": "#/components/schemas/PortalDeliveryViewRefusedLineView"
             }
           }
-        }
+        },
+        "required": [
+          "deliveredAt",
+          "evidenceCount",
+          "id",
+          "notes",
+          "receiverDocument",
+          "receiverName",
+          "recordedAt",
+          "refusedLines",
+          "refusedPallets",
+          "refusedVolumeM3",
+          "refusedWeightKg",
+          "result",
+          "source"
+        ]
       },
       "PortalDeliveryViewRefusedLineView": {
         "type": "object",
@@ -48838,11 +49266,17 @@
             "format": "uuid"
           },
           "lineNumber": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           },
           "materialCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "quantity": {
             "type": "number"
@@ -48851,9 +49285,20 @@
             "type": "string"
           },
           "notes": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "lineNumber",
+          "materialCode",
+          "notes",
+          "orderLineId",
+          "quantity",
+          "uom"
+        ]
       },
       "PortalDeviceControllerDeviceRegistrationRequest": {
         "type": "object",
@@ -48881,7 +49326,15 @@
             "format": "uuid"
           },
           "documentType": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "INVOICE",
+              "DELIVERY_NOTE",
+              "REMISSION_GUIDE",
+              "GRE_REMITENTE",
+              "GRE_TRANSPORTISTA",
+              "OTHER"
+            ]
           },
           "documentNumber": {
             "type": "string"
@@ -48893,7 +49346,10 @@
             }
           },
           "customerName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "status": {
             "type": "string",
@@ -48905,7 +49361,10 @@
             ]
           },
           "reasonCode": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "CUSTOMER_ABSENT",
               "CUSTOMER_REFUSED",
@@ -48913,22 +49372,35 @@
               "ADDRESS_NOT_FOUND",
               "DOCUMENT_ERROR",
               "GOODS_REJECTED",
-              "OTHER"
+              "OTHER",
+              null
             ]
           },
           "remark": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "reportedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "recordedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "returnedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "editable": {
@@ -48941,9 +49413,33 @@
             }
           },
           "fiscal": {
-            "$ref": "#/components/schemas/LogisticsDocumentPortFiscalIdentity"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LogisticsDocumentPortFiscalIdentity"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
-        }
+        },
+        "required": [
+          "customerName",
+          "documentId",
+          "documentNumber",
+          "documentType",
+          "editable",
+          "evidence",
+          "fiscal",
+          "id",
+          "orderNumbers",
+          "reasonCode",
+          "recordedAt",
+          "remark",
+          "reportedAt",
+          "returnedAt",
+          "status"
+        ]
       },
       "PortalDriverAppControllerProposalRequest": {
         "type": "object",
@@ -48974,11 +49470,17 @@
             "format": "uuid"
           },
           "tripStopId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "stopSequence": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           },
           "exceptionType": {
@@ -49006,17 +49508,34 @@
             "format": "date-time"
           },
           "notes": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "resolvedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "videoCount": {
             "type": "integer",
             "format": "int32"
           }
-        }
+        },
+        "required": [
+          "exceptionType",
+          "id",
+          "notes",
+          "reportedAt",
+          "resolvedAt",
+          "status",
+          "stopSequence",
+          "tripStopId",
+          "videoCount"
+        ]
       },
       "PortalInvoiceViewsDetail": {
         "type": "object",
@@ -49029,13 +49548,24 @@
             "type": "string"
           },
           "documentKind": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "INVOICE",
+              "CREDIT_NOTE",
+              "DEBIT_NOTE"
+            ]
           },
           "fiscalDocumentCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "vatLabel": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "invoiceDate": {
             "type": "string",
@@ -49060,14 +49590,20 @@
             ]
           },
           "dueDate": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date"
           },
           "paidAmount": {
             "type": "number"
           },
           "openBalance": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "withholdings": {
             "type": "array",
@@ -49079,13 +49615,22 @@
             "type": "number"
           },
           "netAmount": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "payableAmount": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "rejectionReason": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "lines": {
             "type": "array",
@@ -49099,7 +49644,28 @@
               "$ref": "#/components/schemas/PortalInvoiceViewsPayment"
             }
           }
-        }
+        },
+        "required": [
+          "currency",
+          "documentKind",
+          "dueDate",
+          "fiscalDocumentCode",
+          "id",
+          "invoiceDate",
+          "invoiceNumber",
+          "lines",
+          "netAmount",
+          "openBalance",
+          "paidAmount",
+          "payableAmount",
+          "payments",
+          "rejectionReason",
+          "status",
+          "totalAmount",
+          "vatLabel",
+          "withholdingTotalAmount",
+          "withholdings"
+        ]
       },
       "PortalInvoiceViewsLine": {
         "type": "object",
@@ -49115,9 +49681,30 @@
             "type": "number"
           },
           "chargeCode": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "FREIGHT",
+              "BASE",
+              "DISTANCE",
+              "WEIGHT",
+              "VOLUME",
+              "PALLETS",
+              "LOADING_METERS",
+              "STOP_OFF",
+              "FUEL_SURCHARGE",
+              "WAITING_TIME",
+              "TOLL",
+              "OTHER_ACCESSORIAL",
+              "PENALTY"
+            ]
           }
-        }
+        },
+        "required": [
+          "chargeCode",
+          "description",
+          "lineAmount",
+          "lineNumber"
+        ]
       },
       "PortalInvoiceViewsPayment": {
         "type": "object",
@@ -49138,7 +49725,13 @@
               "$ref": "#/components/schemas/ReportedWithholding"
             }
           }
-        }
+        },
+        "required": [
+          "amount",
+          "paidOn",
+          "paymentReference",
+          "withholdings"
+        ]
       },
       "PortalInvoiceViewsSummary": {
         "type": "object",
@@ -49151,10 +49744,18 @@
             "type": "string"
           },
           "documentKind": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "INVOICE",
+              "CREDIT_NOTE",
+              "DEBIT_NOTE"
+            ]
           },
           "fiscalDocumentCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "invoiceDate": {
             "type": "string",
@@ -49179,19 +49780,42 @@
             ]
           },
           "dueDate": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date"
           },
           "paidAmount": {
             "type": "number"
           },
           "openBalance": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "withholdingTotalAmount": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "currency",
+          "documentKind",
+          "dueDate",
+          "fiscalDocumentCode",
+          "id",
+          "invoiceDate",
+          "invoiceNumber",
+          "openBalance",
+          "paidAmount",
+          "status",
+          "totalAmount",
+          "withholdingTotalAmount"
+        ]
       },
       "PortalPositionRequest": {
         "type": "object",
@@ -49272,7 +49896,12 @@
             "type": "integer",
             "format": "int32"
           }
-        }
+        },
+        "required": [
+          "recorded",
+          "refused",
+          "skipped"
+        ]
       },
       "PortalRouteView": {
         "type": "object",
@@ -49308,7 +49937,14 @@
             "format": "int64"
           },
           "origin": {
-            "$ref": "#/components/schemas/PortalRouteViewPoint"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortalRouteViewPoint"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "stops": {
             "type": "array",
@@ -49317,10 +49953,24 @@
             }
           },
           "position": {
-            "$ref": "#/components/schemas/PortalRouteViewPosition"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortalRouteViewPosition"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "start": {
-            "$ref": "#/components/schemas/PortalRouteViewStart"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortalRouteViewStart"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "legs": {
             "type": "array",
@@ -49332,22 +49982,64 @@
             "type": "number"
           },
           "provenance": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "ROAD",
+              "ESTIMATE",
+              "NONE"
+            ]
           },
           "geometry": {
-            "$ref": "#/components/schemas/PortalRouteViewGeometry"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortalRouteViewGeometry"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "sequenceSource": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "OPTIMIZED",
+              "MANUAL",
+              "DRIVER",
+              null
+            ]
           },
           "sequenceChangedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "reorder": {
             "$ref": "#/components/schemas/PortalRouteViewReorder"
           }
-        }
+        },
+        "required": [
+          "distanceKm",
+          "geometry",
+          "legs",
+          "origin",
+          "phase",
+          "position",
+          "provenance",
+          "reorder",
+          "sequenceChangedAt",
+          "sequenceSource",
+          "shipmentNumber",
+          "start",
+          "status",
+          "stops",
+          "tripId",
+          "tripVersion"
+        ]
       },
       "PortalRouteViewEta": {
         "type": "object",
@@ -49371,9 +50063,20 @@
             "type": "boolean"
           },
           "basis": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "LIVE",
+              "PLANNED"
+            ]
           }
-        }
+        },
+        "required": [
+          "arrivalAt",
+          "basis",
+          "departureAt",
+          "missesWindow",
+          "source"
+        ]
       },
       "PortalRouteViewGeometry": {
         "type": "object",
@@ -49387,13 +50090,21 @@
           "provider": {
             "type": "string"
           }
-        }
+        },
+        "required": [
+          "encoding",
+          "polyline",
+          "provider"
+        ]
       },
       "PortalRouteViewLeg": {
         "type": "object",
         "properties": {
           "fromStopId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "toStopId": {
@@ -49401,16 +50112,38 @@
             "format": "uuid"
           },
           "distanceKm": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "travelMinutes": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int64"
           },
           "provenance": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "ROAD",
+              "ESTIMATE",
+              "NONE",
+              null
+            ]
           }
-        }
+        },
+        "required": [
+          "distanceKm",
+          "fromStopId",
+          "provenance",
+          "toStopId",
+          "travelMinutes"
+        ]
       },
       "PortalRouteViewPoint": {
         "type": "object",
@@ -49419,12 +50152,23 @@
             "type": "string"
           },
           "latitude": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "longitude": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "latitude",
+          "longitude",
+          "name"
+        ]
       },
       "PortalRouteViewPosition": {
         "type": "object",
@@ -49439,7 +50183,12 @@
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "latitude",
+          "longitude",
+          "recordedAt"
+        ]
       },
       "PortalRouteViewProposal": {
         "type": "object",
@@ -49449,7 +50198,13 @@
             "format": "uuid"
           },
           "status": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "APPROVED",
+              "REJECTED",
+              "SUPERSEDED"
+            ]
           },
           "stopIds": {
             "type": "array",
@@ -49463,13 +50218,27 @@
             "format": "date-time"
           },
           "decidedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "decisionReason": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "createdAt",
+          "decidedAt",
+          "decisionReason",
+          "id",
+          "status",
+          "stopIds"
+        ]
       },
       "PortalRouteViewReorder": {
         "type": "object",
@@ -49488,16 +50257,35 @@
           "blockers": {
             "type": "array",
             "items": {
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "DISABLED",
+                "NOT_ON_ROAD",
+                "FEWER_THAN_TWO_PENDING"
+              ]
             }
           },
           "requiresApproval": {
             "type": "boolean"
           },
           "proposal": {
-            "$ref": "#/components/schemas/PortalRouteViewProposal"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortalRouteViewProposal"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
-        }
+        },
+        "required": [
+          "allowed",
+          "blockers",
+          "mode",
+          "proposal",
+          "requiresApproval"
+        ]
       },
       "PortalRouteViewRouteStop": {
         "type": "object",
@@ -49525,61 +50313,138 @@
             "type": "boolean"
           },
           "locationCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "locationName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "address": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "latitude": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "longitude": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "windowStart": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "windowEnd": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "contactName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "contactPhone": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "plannedArrivalAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "eta": {
-            "$ref": "#/components/schemas/PortalRouteViewEta"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortalRouteViewEta"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
-        }
+        },
+        "required": [
+          "address",
+          "contactName",
+          "contactPhone",
+          "eta",
+          "latitude",
+          "locationCode",
+          "locationName",
+          "longitude",
+          "movable",
+          "plannedArrivalAt",
+          "sequence",
+          "status",
+          "stopId",
+          "windowEnd",
+          "windowStart"
+        ]
       },
       "PortalRouteViewStart": {
         "type": "object",
         "properties": {
           "source": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "AT_STOP",
+              "LIVE_POSITION",
+              "LAST_STOP",
+              "ORIGIN",
+              "PLANNED_DEPARTURE"
+            ]
           },
           "label": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "latitude": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "longitude": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "at": {
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "at",
+          "label",
+          "latitude",
+          "longitude",
+          "source"
+        ]
       },
       "PortalStopOrderView": {
         "type": "object",
@@ -49592,7 +50457,10 @@
             "type": "string"
           },
           "customerName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "assignedWeightKg": {
             "type": "number"
@@ -49604,7 +50472,14 @@
             "type": "number"
           },
           "delivery": {
-            "$ref": "#/components/schemas/PortalDeliveryView"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortalDeliveryView"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "lines": {
             "type": "array",
@@ -49613,9 +50488,27 @@
             }
           },
           "cashOnDelivery": {
-            "$ref": "#/components/schemas/PortalStopOrderViewPortalCashOnDeliveryView"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortalStopOrderViewPortalCashOnDeliveryView"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
-        }
+        },
+        "required": [
+          "assignedPallets",
+          "assignedVolumeM3",
+          "assignedWeightKg",
+          "cashOnDelivery",
+          "customerName",
+          "delivery",
+          "lines",
+          "orderId",
+          "orderNumber"
+        ]
       },
       "PortalStopOrderViewPortalCashOnDeliveryView": {
         "type": "object",
@@ -49657,7 +50550,17 @@
           "collectOnFailedDelivery": {
             "type": "boolean"
           }
-        }
+        },
+        "required": [
+          "acceptedMethods",
+          "amount",
+          "collectOnFailedDelivery",
+          "collections",
+          "currency",
+          "onCredit",
+          "paid",
+          "remaining"
+        ]
       },
       "PortalStopOrderViewPortalCollectionTaskView": {
         "type": "object",
@@ -49670,7 +50573,13 @@
             "type": "string"
           },
           "documentType": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "INVOICE",
+              "RECEIPT",
+              "DEBIT_NOTE",
+              "OTHER"
+            ]
           },
           "documentNumber": {
             "type": "string"
@@ -49695,11 +50604,17 @@
             }
           },
           "dueDate": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date"
           },
           "notes": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "collected": {
             "type": "number"
@@ -49708,7 +50623,13 @@
             "type": "number"
           },
           "status": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "PARTIAL",
+              "COLLECTED",
+              "CANCELLED"
+            ]
           },
           "collections": {
             "type": "array",
@@ -49716,7 +50637,22 @@
               "$ref": "#/components/schemas/PortalStopOrderViewPortalCollectionView"
             }
           }
-        }
+        },
+        "required": [
+          "acceptedMethods",
+          "amount",
+          "collected",
+          "collections",
+          "currency",
+          "customerName",
+          "documentNumber",
+          "documentType",
+          "dueDate",
+          "notes",
+          "remaining",
+          "status",
+          "taskId"
+        ]
       },
       "PortalStopOrderViewPortalCollectionView": {
         "type": "object",
@@ -49726,7 +50662,11 @@
             "format": "uuid"
           },
           "kind": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "COLLECTION",
+              "ADJUSTMENT"
+            ]
           },
           "method": {
             "type": "string",
@@ -49742,7 +50682,10 @@
             "type": "number"
           },
           "reference": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "collectedAt": {
             "type": "string",
@@ -49752,9 +50695,23 @@
             "type": "boolean"
           },
           "source": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "CARRIER_PORTAL",
+              "OFFICE"
+            ]
           }
-        }
+        },
+        "required": [
+          "amount",
+          "collectedAt",
+          "hasVoucher",
+          "id",
+          "kind",
+          "method",
+          "reference",
+          "source"
+        ]
       },
       "PortalStopOrderViewPortalOrderLineView": {
         "type": "object",
@@ -49771,7 +50728,10 @@
             "type": "string"
           },
           "materialDescription": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "quantity": {
             "type": "number"
@@ -49780,41 +50740,80 @@
             "type": "string"
           },
           "unitWeightKg": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "lineNumber",
+          "materialCode",
+          "materialDescription",
+          "orderLineId",
+          "quantity",
+          "unitWeightKg",
+          "uom"
+        ]
       },
       "PortalStopView": {
         "type": "object",
         "properties": {
           "stopId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "sequence": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           },
           "destinationName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "address": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "contactName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "contactPhone": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "deliveryInstructions": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "latitude": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "longitude": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "documents": {
             "type": "array",
@@ -49823,18 +50822,25 @@
             }
           },
           "executionStatus": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "PENDING",
               "ARRIVED",
               "IN_SERVICE",
               "COMPLETED",
               "SKIPPED",
-              "FAILED"
+              "FAILED",
+              null
             ]
           },
           "allowedExecutionTransitions": {
-            "type": "array",
+            "type": [
+              "array",
+              "null"
+            ],
             "items": {
               "type": "string",
               "enum": [
@@ -49849,15 +50855,24 @@
             "uniqueItems": true
           },
           "actualArrivalAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "serviceStartedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "actualDepartureAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "orders": {
@@ -49872,7 +50887,26 @@
               "$ref": "#/components/schemas/PortalStopOrderViewPortalCollectionTaskView"
             }
           }
-        }
+        },
+        "required": [
+          "actualArrivalAt",
+          "actualDepartureAt",
+          "address",
+          "allowedExecutionTransitions",
+          "collectionTasks",
+          "contactName",
+          "contactPhone",
+          "deliveryInstructions",
+          "destinationName",
+          "documents",
+          "executionStatus",
+          "latitude",
+          "longitude",
+          "orders",
+          "sequence",
+          "serviceStartedAt",
+          "stopId"
+        ]
       },
       "PortalTripDetailView": {
         "type": "object",
@@ -49896,12 +50930,34 @@
             }
           },
           "routeChange": {
-            "$ref": "#/components/schemas/PortalTripDetailViewRouteChange"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortalTripDetailViewRouteChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "start": {
-            "$ref": "#/components/schemas/PortalTripDetailViewTripStart"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortalTripDetailViewTripStart"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
-        }
+        },
+        "required": [
+          "evidenceEnabled",
+          "incidents",
+          "routeChange",
+          "start",
+          "stops",
+          "trip"
+        ]
       },
       "PortalTripDetailViewRouteChange": {
         "type": "object",
@@ -49911,7 +50967,12 @@
             "format": "date-time"
           },
           "source": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "OPTIMIZED",
+              "MANUAL",
+              "DRIVER"
+            ]
           },
           "baselineKm": {
             "type": "number"
@@ -49919,7 +50980,13 @@
           "resultKm": {
             "type": "number"
           }
-        }
+        },
+        "required": [
+          "baselineKm",
+          "changedAt",
+          "resultKm",
+          "source"
+        ]
       },
       "PortalTripDetailViewTripStart": {
         "type": "object",
@@ -49930,16 +50997,39 @@
           "blockers": {
             "type": "array",
             "items": {
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "EXTERNAL_CONFIRMATION_REQUIRED",
+                "DRIVER_START_DISABLED",
+                "NO_VEHICLE",
+                "NO_DRIVER",
+                "LOAD_CHECK_REQUIRED"
+              ]
             }
           },
           "dispatchMode": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "MANUAL",
+              "EXTERNAL_REQUIRED",
+              "HYBRID"
+            ]
           },
           "loadCheckMode": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "OFF",
+              "OPTIONAL",
+              "REQUIRED"
+            ]
           }
-        }
+        },
+        "required": [
+          "allowed",
+          "blockers",
+          "dispatchMode",
+          "loadCheckMode"
+        ]
       },
       "PortalTripStartRequest": {
         "type": "object",
@@ -49991,17 +51081,29 @@
             "format": "date"
           },
           "dispatchedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "originName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "vehicleLicensePlate": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "driverName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "stopCount": {
             "type": "integer",
@@ -50040,7 +51142,14 @@
             "format": "int32"
           },
           "locationFeed": {
-            "$ref": "#/components/schemas/PortalTripSummaryViewLocationFeed"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortalTripSummaryViewLocationFeed"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "phase": {
             "type": "string",
@@ -50051,10 +51160,35 @@
             ]
           },
           "plannedDepartureAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "deliveredCount",
+          "dispatchedAt",
+          "documentCount",
+          "driverName",
+          "locationFeed",
+          "notDeliveredCount",
+          "orderCount",
+          "originName",
+          "pendingCount",
+          "phase",
+          "plannedDepartureAt",
+          "planningDate",
+          "recordedOrderCount",
+          "rejectedCount",
+          "returnedCount",
+          "shipmentNumber",
+          "status",
+          "stopCount",
+          "tripId",
+          "vehicleLicensePlate"
+        ]
       },
       "PortalTripSummaryViewLocationFeed": {
         "type": "object",
@@ -50063,13 +51197,29 @@
             "type": "boolean"
           },
           "lastPositionAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "lastPositionSource": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "DEVICE",
+              "GPS",
+              null
+            ]
           }
-        }
+        },
+        "required": [
+          "gpsReporting",
+          "lastPositionAt",
+          "lastPositionSource"
+        ]
       },
       "PreviewRow": {
         "type": "object",
@@ -50978,16 +52128,31 @@
             ]
           },
           "amount": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "certificateNumber": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "certificateDate": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date"
           }
-        }
+        },
+        "required": [
+          "amount",
+          "certificateDate",
+          "certificateNumber",
+          "kind"
+        ]
       },
       "RescheduleRequestsBulkRescheduleRequest": {
         "type": "object",
@@ -53424,16 +54589,29 @@
         "type": "object",
         "properties": {
           "outcome": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "APPLIED",
+              "PROPOSED",
+              "REPLAYED"
+            ]
           },
           "proposalId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "route": {
             "$ref": "#/components/schemas/PortalRouteView"
           }
-        }
+        },
+        "required": [
+          "outcome",
+          "proposalId",
+          "route"
+        ]
       },
       "StopSequenceDecisionRequest": {
         "type": "object",
@@ -53478,7 +54656,12 @@
             "$ref": "#/components/schemas/PortalRouteViewStart"
           },
           "provenance": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "ROAD",
+              "ESTIMATE",
+              "NONE"
+            ]
           },
           "before": {
             "$ref": "#/components/schemas/StopSequencePreviewViewRun"
@@ -53500,7 +54683,21 @@
               "format": "uuid"
             }
           }
-        }
+        },
+        "required": [
+          "after",
+          "before",
+          "changed",
+          "deltaKm",
+          "deltaMinutes",
+          "mode",
+          "provenance",
+          "requiresApproval",
+          "start",
+          "tripId",
+          "tripVersion",
+          "windowsNewlyAtRisk"
+        ]
       },
       "StopSequencePreviewViewRun": {
         "type": "object",
@@ -53537,7 +54734,16 @@
               "$ref": "#/components/schemas/StopSequencePreviewViewRunStop"
             }
           }
-        }
+        },
+        "required": [
+          "distanceKm",
+          "drivingMinutes",
+          "stopIds",
+          "stops",
+          "totalMinutes",
+          "unscheduledStops",
+          "windowViolations"
+        ]
       },
       "StopSequencePreviewViewRunStop": {
         "type": "object",
@@ -53551,33 +54757,66 @@
             "format": "int32"
           },
           "locationName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "windowStart": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "windowEnd": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "legKm": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "legMinutes": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int64"
           },
           "etaArrivalAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "etaDepartureAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "missesWindow": {
             "type": "boolean"
           }
-        }
+        },
+        "required": [
+          "etaArrivalAt",
+          "etaDepartureAt",
+          "legKm",
+          "legMinutes",
+          "locationName",
+          "missesWindow",
+          "sequence",
+          "stopId",
+          "windowEnd",
+          "windowStart"
+        ]
       },
       "StopSequenceProposalsView": {
         "type": "object",
@@ -53605,17 +54844,35 @@
             "format": "int64"
           },
           "sequenceSource": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "OPTIMIZED",
+              "MANUAL",
+              "DRIVER",
+              null
+            ]
           },
           "sequenceChangedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "sequenceBaselineKm": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "sequenceResultKm": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "proposals": {
             "type": "array",
@@ -53623,7 +54880,18 @@
               "$ref": "#/components/schemas/StopSequenceProposalsViewProposalView"
             }
           }
-        }
+        },
+        "required": [
+          "proposals",
+          "sequenceBaselineKm",
+          "sequenceChangedAt",
+          "sequenceResultKm",
+          "sequenceSource",
+          "shipmentNumber",
+          "tripId",
+          "tripStatus",
+          "tripVersion"
+        ]
       },
       "StopSequenceProposalsViewProposalView": {
         "type": "object",
@@ -53633,10 +54901,19 @@
             "format": "uuid"
           },
           "status": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "APPROVED",
+              "REJECTED",
+              "SUPERSEDED"
+            ]
           },
           "proposedByName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "createdAt": {
             "type": "string",
@@ -53653,33 +54930,70 @@
             }
           },
           "distanceKmBefore": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "distanceKmAfter": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "windowViolationsBefore": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           },
           "windowViolationsAfter": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           },
           "decidedByName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "decidedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "decisionReason": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "applicable": {
             "type": "boolean"
           }
-        }
+        },
+        "required": [
+          "applicable",
+          "createdAt",
+          "decidedAt",
+          "decidedByName",
+          "decisionReason",
+          "distanceKmAfter",
+          "distanceKmBefore",
+          "id",
+          "proposedByName",
+          "status",
+          "stops",
+          "tripVersion",
+          "windowViolationsAfter",
+          "windowViolationsBefore"
+        ]
       },
       "StopSequenceProposalsViewProposedStop": {
         "type": "object",
@@ -53693,9 +55007,17 @@
             "format": "int32"
           },
           "locationName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "locationName",
+          "sequence",
+          "stopId"
+        ]
       },
       "StopSequenceRequest": {
         "type": "object",
@@ -55645,17 +56967,29 @@
             "type": "string"
           },
           "orderLineId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "materialCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "materialDescription": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "uom": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "kind": {
             "type": "string",
@@ -55666,12 +57000,26 @@
             ]
           },
           "quantity": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "reason": {
             "type": "string"
           }
-        }
+        },
+        "required": [
+          "kind",
+          "materialCode",
+          "materialDescription",
+          "orderId",
+          "orderLineId",
+          "orderNumber",
+          "quantity",
+          "reason",
+          "uom"
+        ]
       },
       "TripLoadCheckServiceLoadCheckView": {
         "type": "object",
@@ -55688,7 +57036,10 @@
             ]
           },
           "notes": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "hasPhoto": {
             "type": "boolean"
@@ -55698,10 +57049,16 @@
             "format": "date-time"
           },
           "checkedByName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "tripExceptionId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "discrepancies": {
@@ -55710,7 +57067,17 @@
               "$ref": "#/components/schemas/TripLoadCheckServiceDiscrepancyView"
             }
           }
-        }
+        },
+        "required": [
+          "checkedAt",
+          "checkedByName",
+          "discrepancies",
+          "hasPhoto",
+          "id",
+          "notes",
+          "outcome",
+          "tripExceptionId"
+        ]
       },
       "TripLoadCheckServiceTripLoadCheckView": {
         "type": "object",
@@ -55728,12 +57095,25 @@
             ]
           },
           "check": {
-            "$ref": "#/components/schemas/TripLoadCheckServiceLoadCheckView"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TripLoadCheckServiceLoadCheckView"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "photosEnabled": {
             "type": "boolean"
           }
-        }
+        },
+        "required": [
+          "check",
+          "mode",
+          "photosEnabled",
+          "tripId"
+        ]
       },
       "TripMessageServiceTripMessageThreadView": {
         "type": "object",
@@ -55758,7 +57138,14 @@
           "photosEnabled": {
             "type": "boolean"
           }
-        }
+        },
+        "required": [
+          "messages",
+          "photosEnabled",
+          "shipmentNumber",
+          "tripId",
+          "unreadCount"
+        ]
       },
       "TripMessageServiceTripMessageView": {
         "type": "object",
@@ -55775,10 +57162,16 @@
             ]
           },
           "authorName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "body": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "hasPhoto": {
             "type": "boolean"
@@ -55788,13 +57181,26 @@
             "format": "date-time"
           },
           "readAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "mine": {
             "type": "boolean"
           }
-        }
+        },
+        "required": [
+          "authorName",
+          "authorSide",
+          "body",
+          "hasPhoto",
+          "id",
+          "mine",
+          "readAt",
+          "sentAt"
+        ]
       },
       "TripMessageServiceUnreadTripView": {
         "type": "object",
@@ -55814,7 +57220,13 @@
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "lastMessageAt",
+          "shipmentNumber",
+          "tripId",
+          "unreadCount"
+        ]
       },
       "TripRouteMetrics": {
         "type": "object",

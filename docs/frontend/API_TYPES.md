@@ -2,9 +2,9 @@
 
 > **Status (2026-12-21).** Phase 1 of EBIM guideline **F-02** ("types are generated, never written by hand"),
 > decided in [ADR-049](../architecture/ADR-049-frontend-types-generated-from-openapi.md). Done: the contract
-> corrected in the backend, versioned, the generation, both CI checks and **six slices**: all the responses of
-> fleet, master data, configuration, administration, the read-only reports, orders and planning. Pending: the rest
-> of the hand-written types (section 5).
+> corrected in the backend, versioned, the generation, both CI checks and **seven slices**: all the responses of
+> fleet, master data, configuration, administration, the read-only reports, orders, planning and the carrier portal.
+> Pending: the rest of the hand-written types (section 5).
 
 ## 1. The pipeline
 
@@ -114,6 +114,11 @@ Per record:
    (`PersistedEnumConstraintTest`): run `com.ebim.tms.database.*`. When the value is read by hand
    (`Enum.valueOf(rs.getString(...))`), a value the column admits and the enum lacks becomes a 500: add the pair to
    `HandReadEnumConstraintTest`, which compares the enum with the column's `CHECK`.
+8. What the portal keeps on the phone (ADR-019: the trips in IndexedDB, 30 days) may have been written by an older
+   version, so a field the server always sends can be missing there. The alias names those fields and nothing else -
+   `AbsentInOldCopies<Schemas['PortalStopView'], 'orders' | 'collectionTasks'>` (`portalApi.ts`) - and the compiler
+   keeps asking for `?.` or `??`. **A field added to a portal trip record goes into that list**; a view that is never
+   kept (invoices, «Mi caja», the route) takes the plain alias.
 
 ### First slice (2026-12-18)
 
@@ -197,8 +202,8 @@ The control tower stays for the planning slice: its rows embed `TripView`.
 
 ### Sixth slice (2026-12-21): planning
 
-106 types in 10 modules: what the office reads of planning. The carrier portal, served by the same module, is the next
-slice. No exported name changed.
+106 types in 10 modules: what the office reads of planning. The carrier portal, served by the same module, is the
+seventh slice. No exported name changed.
 
 | Module | Types | What really changed |
 |---|---|---|
@@ -213,9 +218,24 @@ slice. No exported name changed.
 `priority` stays text: it belongs to orders and planning reads it through a port. The bodies stay hand-written, and with
 them the unions only a body uses (`SequenceSource`, `PlanningEngineName`, `FleetScenarioKind`).
 
+### Seventh slice (2026-12-21): the carrier portal and the driver app
+
+74 types in 5 modules. No exported name of a response changed. The fields added to a trip since V69 are always sent by
+the server and stay optional here because of the copies kept on the phone (rule 8 above).
+
+| Module | Types | What really changed |
+|---|---|---|
+| `portalApi` | the trips, the stops with their orders, documents, deliveries, collections and incidents, the start of a trip, «Mi caja», the carrier's invoices | the assigned amounts of an order, `recordedAt` of a delivery, the kilometres of a route change, `description` of an invoice line, `sequence` of a stop and `handover` of a currency in «Mi caja» are never null; the status of a trip, the document type, the charge code, the source of a collection, the type and the status of a collection task and the status of a hand-over were `String` |
+| `documentDeliveriesApi` | the office's monitor of documents: row, detail, events, evidence, totals | `documentType`, `tripStatus` and `inconsistency` were `String` |
+| `driverRouteApi` | the route of a trip, the preview of a new order, the proposals the office answers | `start` of a preview was missing; an ETA always carries arrival, departure and source; the reorder blockers, `basis` and the outcome were `String` |
+| `driverAppApi` | the chat, the load check, the location proposals | nothing |
+| `settlementApi` | `WithholdingView` and `ReportedWithholding` only: the portal's invoices share them | the label, the base, the rate and the computed amount are never null; `computedAmount` and `overrideReason` required |
+
+The answer of `POST /portal/devices` is not marked: no screen reads it.
+
 ## 5. Plan for the rest
 
-**Left:** about 415 exported types in 65 modules of `src/shared/api` (not all mirror a record: list parameters,
+**Left:** about 340 exported types in 64 modules of `src/shared/api` (not all mirror a record: list parameters,
 helpers and request bodies are among them). The contract has 446 paths, 525 operations and 714 schemas.
 
 Suggested order - from the most isolated and stable to the most cross-cutting, one module per slice:
@@ -228,8 +248,8 @@ Suggested order - from the most isolated and stable to the most cross-cutting, o
    tracking links~~ - done, fifth slice (section 4).
 5. ~~**Planning**: runs, trips, stops, the control tower, proposals, tendering, sequence optimisation, «Cobranza en
    ruta»~~ - done, sixth slice (section 4).
-6. **The carrier portal and the driver app**: `portalApi`, `documentDeliveriesApi`, `driverRouteApi`, the rest of
-   `driverAppApi`.
+6. ~~**The carrier portal and the driver app**: `portalApi`, `documentDeliveriesApi`, `driverRouteApi`, the rest of
+   `driverAppApi`~~ - done, seventh slice (section 4).
 7. **Settlement**: invoices, payables, accruals, claims, taxes, rates.
 8. **Integration, intelligence and AI** views, and dock appointments.
 

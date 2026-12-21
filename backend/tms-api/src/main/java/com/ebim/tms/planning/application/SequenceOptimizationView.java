@@ -66,7 +66,12 @@ public record SequenceOptimizationView(
         OPTIMIZED,
         MANUAL,
         /** The trip's driver, from the portal (ADR-045). */
-        DRIVER
+        DRIVER;
+
+        /** Who chose {@code trip}'s order, or null while the stops are still in assignment order. */
+        static @Nullable ChangeSource of(Trip trip) {
+            return trip.sequenceSource() == null ? null : valueOf(trip.sequenceSource());
+        }
     }
 
     /**
@@ -117,7 +122,7 @@ public record SequenceOptimizationView(
         /** What {@code trip} recorded, or null when nobody has resequenced it. */
         static LastChange of(Trip trip) {
             return trip.sequenceSource() == null ? null
-                    : new LastChange(ChangeSource.valueOf(trip.sequenceSource()), trip.sequenceChangedAt(),
+                    : new LastChange(ChangeSource.of(trip), trip.sequenceChangedAt(),
                             trip.sequenceBaselineKm(), trip.sequenceResultKm());
         }
     }

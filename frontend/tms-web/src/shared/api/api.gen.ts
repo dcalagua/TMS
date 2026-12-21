@@ -8632,20 +8632,20 @@ export interface components {
         };
         CarrierDocumentTotalsView: {
             /** Format: uuid */
-            carrierId?: string;
-            carrierName?: string;
+            carrierId: string | null;
+            carrierName: string | null;
             /** Format: int64 */
-            total?: number;
+            total: number;
             /** Format: int64 */
-            pending?: number;
+            pending: number;
             /** Format: int64 */
-            delivered?: number;
+            delivered: number;
             /** Format: int64 */
-            rejected?: number;
+            rejected: number;
             /** Format: int64 */
-            notDelivered?: number;
+            notDelivered: number;
             /** Format: int64 */
-            awaitingReturn?: number;
+            awaitingReturn: number;
         };
         CarrierFilter: {
             code?: string;
@@ -8866,18 +8866,20 @@ export interface components {
             status?: "RECEIVED" | "MATCHING" | "MATCHED" | "DISCREPANCY" | "UNDER_REVIEW" | "APPROVED" | "REJECTED" | "EXPORTED" | "SCHEDULED" | "PARTIALLY_PAID" | "PAID" | "ON_HOLD";
         };
         CarrierInvoiceViewWithholdingView: {
-            kind?: string;
-            label?: string;
-            code?: string;
-            base?: string;
-            baseAmount?: number;
-            rate?: number;
-            computedAmount?: number;
-            amount?: number;
-            overrideReason?: string;
-            certificateNumber?: string;
+            /** @enum {string} */
+            kind: "PE_DETRACTION" | "PE_RETENTION" | "EC_INCOME_TAX_WITHHOLDING" | "EC_VAT_WITHHOLDING";
+            label: string;
+            code: string | null;
+            /** @enum {string} */
+            base: "TOTAL" | "SUBTOTAL" | "VAT";
+            baseAmount: number;
+            rate: number;
+            computedAmount: number;
+            amount: number;
+            overrideReason: string | null;
+            certificateNumber: string | null;
             /** Format: date */
-            certificateDate?: string;
+            certificateDate: string | null;
         };
         CarrierRequest: {
             code: string;
@@ -10263,104 +10265,106 @@ export interface components {
             detail: string | null;
         };
         DocumentDeliveryDetailView: {
-            delivery?: components["schemas"]["DocumentDeliveryRowView"];
-            events?: components["schemas"]["DocumentDeliveryEventView"][];
-            evidence?: components["schemas"]["DocumentEvidenceView"][];
+            delivery: components["schemas"]["DocumentDeliveryRowView"];
+            events: components["schemas"]["DocumentDeliveryEventView"][];
+            evidence: components["schemas"]["DocumentEvidenceView"][];
         };
         DocumentDeliveryEventView: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** @enum {string} */
-            eventType?: "REPORTED" | "RETURNED";
-            /** @enum {string} */
-            status?: "PENDING" | "DELIVERED" | "REJECTED" | "NOT_DELIVERED";
-            /** @enum {string} */
-            reasonCode?: "CUSTOMER_ABSENT" | "CUSTOMER_REFUSED" | "CUSTOMER_CLOSED" | "ADDRESS_NOT_FOUND" | "DOCUMENT_ERROR" | "GOODS_REJECTED" | "OTHER";
-            remark?: string;
+            eventType: "REPORTED" | "RETURNED";
+            /** @enum {string|null} */
+            status: "PENDING" | "DELIVERED" | "REJECTED" | "NOT_DELIVERED" | null;
+            /** @enum {string|null} */
+            reasonCode: "CUSTOMER_ABSENT" | "CUSTOMER_REFUSED" | "CUSTOMER_CLOSED" | "ADDRESS_NOT_FOUND" | "DOCUMENT_ERROR" | "GOODS_REJECTED" | "OTHER" | null;
+            remark: string | null;
             /** Format: date-time */
-            reportedAt?: string;
-            actorName?: string;
+            reportedAt: string | null;
+            actorName: string | null;
             /** Format: date-time */
-            recordedAt?: string;
+            recordedAt: string;
         };
         DocumentDeliveryRowView: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** Format: uuid */
-            tripId?: string;
-            shipmentNumber?: string;
+            tripId: string;
+            shipmentNumber: string;
             /** @enum {string} */
-            tripStatus?: "DRAFT" | "CONFIRMED" | "READY_FOR_DISPATCH" | "IN_TRANSIT" | "COMPLETED" | "CANCELLED";
+            tripStatus: "DRAFT" | "CONFIRMED" | "READY_FOR_DISPATCH" | "IN_TRANSIT" | "COMPLETED" | "CANCELLED";
             /** Format: date-time */
-            dispatchedAt?: string;
+            dispatchedAt: string | null;
             /** Format: uuid */
-            carrierId?: string;
-            carrierName?: string;
-            vehicleLicensePlate?: string;
-            driverName?: string;
+            carrierId: string | null;
+            carrierName: string | null;
+            vehicleLicensePlate: string | null;
+            driverName: string | null;
             /** Format: uuid */
-            documentId?: string;
-            documentType?: string;
-            documentNumber?: string;
-            orderNumbers?: string[];
-            customerName?: string;
+            documentId: string;
             /** @enum {string} */
-            status?: "PENDING" | "DELIVERED" | "REJECTED" | "NOT_DELIVERED";
+            documentType: "INVOICE" | "DELIVERY_NOTE" | "REMISSION_GUIDE" | "GRE_REMITENTE" | "GRE_TRANSPORTISTA" | "OTHER";
+            documentNumber: string;
+            orderNumbers: string[];
+            customerName: string | null;
             /** @enum {string} */
-            reasonCode?: "CUSTOMER_ABSENT" | "CUSTOMER_REFUSED" | "CUSTOMER_CLOSED" | "ADDRESS_NOT_FOUND" | "DOCUMENT_ERROR" | "GOODS_REJECTED" | "OTHER";
-            remark?: string;
+            status: "PENDING" | "DELIVERED" | "REJECTED" | "NOT_DELIVERED";
+            /** @enum {string|null} */
+            reasonCode: "CUSTOMER_ABSENT" | "CUSTOMER_REFUSED" | "CUSTOMER_CLOSED" | "ADDRESS_NOT_FOUND" | "DOCUMENT_ERROR" | "GOODS_REJECTED" | "OTHER" | null;
+            remark: string | null;
             /** Format: date-time */
-            reportedAt?: string;
+            reportedAt: string | null;
             /** Format: date-time */
-            recordedAt?: string;
-            recordedByName?: string;
+            recordedAt: string | null;
+            recordedByName: string | null;
             /** Format: date-time */
-            returnedAt?: string;
-            returnedByName?: string;
+            returnedAt: string | null;
+            returnedByName: string | null;
             /** Format: int32 */
-            evidenceCount?: number;
-            inconsistency?: string;
+            evidenceCount: number;
+            /** @enum {string|null} */
+            inconsistency: "DOCUMENT_DELIVERED_GOODS_FAILED" | "GOODS_DELIVERED_DOCUMENT_NOT" | null;
         };
         DocumentDeliverySummaryView: {
             /** Format: int64 */
-            total?: number;
+            total: number;
             /** Format: int64 */
-            pending?: number;
+            pending: number;
             /** Format: int64 */
-            delivered?: number;
+            delivered: number;
             /** Format: int64 */
-            rejected?: number;
+            rejected: number;
             /** Format: int64 */
-            notDelivered?: number;
+            notDelivered: number;
             /** Format: int64 */
-            returned?: number;
+            returned: number;
             /** Format: int64 */
-            awaitingReturn?: number;
+            awaitingReturn: number;
             /** Format: int64 */
-            inconsistent?: number;
-            byCarrier?: components["schemas"]["CarrierDocumentTotalsView"][];
+            inconsistent: number;
+            byCarrier: components["schemas"]["CarrierDocumentTotalsView"][];
         };
         DocumentEvidenceRefView: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** @enum {string} */
-            evidenceType?: "PHOTO" | "SIGNATURE";
-            contentType?: string;
+            evidenceType: "PHOTO" | "SIGNATURE";
+            contentType: string;
             /** Format: date-time */
-            uploadedAt?: string;
+            uploadedAt: string;
         };
         DocumentEvidenceView: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** @enum {string} */
-            evidenceType?: "PHOTO" | "SIGNATURE";
-            contentType?: string;
+            evidenceType: "PHOTO" | "SIGNATURE";
+            contentType: string;
             /** Format: int64 */
-            sizeBytes?: number;
-            originalFilename?: string;
+            sizeBytes: number;
+            originalFilename: string | null;
             /** Format: date-time */
-            uploadedAt?: string;
-            uploadedByName?: string;
+            uploadedAt: string;
+            uploadedByName: string | null;
         };
         DocumentExtractionView: {
             /** @enum {string} */
@@ -12621,40 +12625,40 @@ export interface components {
         };
         LocationProposalServiceLocationProposalView: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** Format: uuid */
-            locationId?: string;
-            locationCode?: string;
-            locationName?: string;
-            locationAddress?: string;
-            currentLatitude?: number;
-            currentLongitude?: number;
+            locationId: string;
+            locationCode: string;
+            locationName: string;
+            locationAddress: string | null;
+            currentLatitude: number | null;
+            currentLongitude: number | null;
             /** Format: uuid */
-            tripId?: string;
-            shipmentNumber?: string;
+            tripId: string;
+            shipmentNumber: string;
             /** Format: uuid */
-            tripStopId?: string;
+            tripStopId: string;
             /** Format: int32 */
-            stopSequence?: number;
-            proposedByName?: string;
-            latitude?: number;
-            longitude?: number;
-            accuracyM?: number;
-            previousLatitude?: number;
-            previousLongitude?: number;
+            stopSequence: number | null;
+            proposedByName: string | null;
+            latitude: number;
+            longitude: number;
+            accuracyM: number | null;
+            previousLatitude: number | null;
+            previousLongitude: number | null;
             /** Format: int32 */
-            distanceFromCurrentM?: number;
-            note?: string;
+            distanceFromCurrentM: number | null;
+            note: string | null;
             /** Format: date-time */
-            capturedAt?: string;
+            capturedAt: string;
             /** @enum {string} */
-            status?: "PENDING" | "APPROVED" | "REJECTED";
-            reviewedByName?: string;
+            status: "PENDING" | "APPROVED" | "REJECTED";
+            reviewedByName: string | null;
             /** Format: date-time */
-            reviewedAt?: string;
-            reviewNote?: string;
+            reviewedAt: string | null;
+            reviewNote: string | null;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
         };
         LocationRequest: {
             code: string;
@@ -12826,9 +12830,9 @@ export interface components {
             transferReason: string | null;
         };
         LogisticsDocumentPortFiscalIdentity: {
-            fiscalCountry?: string;
-            fiscalDocumentCode?: string;
-            authorizationNumber?: string;
+            fiscalCountry: string | null;
+            fiscalDocumentCode: string | null;
+            authorizationNumber: string | null;
         };
         LogisticsDocumentPortItem: {
             code: string | null;
@@ -14581,111 +14585,116 @@ export interface components {
         };
         PortalCashSummaryView: {
             /** Format: date */
-            date?: string;
-            scope?: string;
-            totals?: components["schemas"]["PortalCashSummaryViewCurrencyTotal"][];
-            trips?: components["schemas"]["PortalCashSummaryViewTripCash"][];
+            date: string;
+            /** @enum {string} */
+            scope: "DRIVER" | "CARRIER";
+            totals: components["schemas"]["PortalCashSummaryViewCurrencyTotal"][];
+            trips: components["schemas"]["PortalCashSummaryViewTripCash"][];
         };
         PortalCashSummaryViewByMethod: {
-            cash?: number;
-            transfer?: number;
-            yapePlin?: number;
-            check?: number;
-            credit?: number;
+            cash: number;
+            transfer: number;
+            yapePlin: number;
+            check: number;
+            credit: number;
         };
         PortalCashSummaryViewCurrencyTotal: {
-            currency?: string;
-            byMethod?: components["schemas"]["PortalCashSummaryViewByMethod"];
-            paid?: number;
-            credit?: number;
-            toHandIn?: number;
-            handedIn?: number;
-            pendingHandIn?: number;
-            stillToCollect?: number;
+            currency: string;
+            byMethod: components["schemas"]["PortalCashSummaryViewByMethod"];
+            paid: number;
+            credit: number;
+            toHandIn: number;
+            handedIn: number;
+            pendingHandIn: number;
+            stillToCollect: number;
         };
         PortalCashSummaryViewHandover: {
-            status?: string;
-            expectedAmount?: number;
-            handedAmount?: number;
-            outstanding?: number;
+            /** @enum {string} */
+            status: "NOT_COUNTED" | "PENDING" | "CONFIRMED";
+            expectedAmount: number;
+            handedAmount: number;
+            outstanding: number;
         };
         PortalCashSummaryViewItem: {
-            kind?: string;
+            /** @enum {string} */
+            kind: "ORDER" | "TASK";
             /** Format: uuid */
-            id?: string;
-            label?: string;
-            customerName?: string;
-            currency?: string;
-            amount?: number;
-            collectedHere?: number;
-            remaining?: number;
-            deliveryResult?: string;
-            collections?: components["schemas"]["PortalCashSummaryViewPayment"][];
+            id: string;
+            label: string;
+            customerName: string | null;
+            currency: string;
+            amount: number;
+            collectedHere: number;
+            remaining: number;
+            /** @enum {string|null} */
+            deliveryResult: "DELIVERED" | "PARTIAL" | "REJECTED" | "FAILED" | "NOT_ATTEMPTED" | null;
+            collections: components["schemas"]["PortalCashSummaryViewPayment"][];
         };
         PortalCashSummaryViewPayment: {
             /** @enum {string} */
-            method?: "CASH" | "TRANSFER" | "YAPE_PLIN" | "CHECK" | "CREDIT";
-            amount?: number;
-            reference?: string;
+            method: "CASH" | "TRANSFER" | "YAPE_PLIN" | "CHECK" | "CREDIT";
+            amount: number;
+            reference: string | null;
             /** Format: date-time */
-            collectedAt?: string;
+            collectedAt: string;
         };
         PortalCashSummaryViewStopCash: {
             /** Format: uuid */
-            stopId?: string;
+            stopId: string;
             /** Format: int32 */
-            sequence?: number;
-            destinationName?: string;
-            items?: components["schemas"]["PortalCashSummaryViewItem"][];
+            sequence: number;
+            destinationName: string | null;
+            items: components["schemas"]["PortalCashSummaryViewItem"][];
         };
         PortalCashSummaryViewTripCash: {
             /** Format: uuid */
-            tripId?: string;
-            shipmentNumber?: string;
-            tripStatus?: string;
-            driverName?: string;
-            currencies?: components["schemas"]["PortalCashSummaryViewTripCurrency"][];
-            stops?: components["schemas"]["PortalCashSummaryViewStopCash"][];
+            tripId: string;
+            shipmentNumber: string;
+            /** @enum {string} */
+            tripStatus: "DRAFT" | "CONFIRMED" | "READY_FOR_DISPATCH" | "IN_TRANSIT" | "COMPLETED" | "CANCELLED";
+            driverName: string | null;
+            currencies: components["schemas"]["PortalCashSummaryViewTripCurrency"][];
+            stops: components["schemas"]["PortalCashSummaryViewStopCash"][];
         };
         PortalCashSummaryViewTripCurrency: {
-            currency?: string;
-            byMethod?: components["schemas"]["PortalCashSummaryViewByMethod"];
-            paid?: number;
-            credit?: number;
-            toHandIn?: number;
-            stillToCollect?: number;
-            handover?: components["schemas"]["PortalCashSummaryViewHandover"];
+            currency: string;
+            byMethod: components["schemas"]["PortalCashSummaryViewByMethod"];
+            paid: number;
+            credit: number;
+            toHandIn: number;
+            stillToCollect: number;
+            handover: components["schemas"]["PortalCashSummaryViewHandover"];
         };
         PortalDeliveryView: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** @enum {string} */
-            result?: "DELIVERED" | "PARTIAL" | "REJECTED" | "FAILED" | "NOT_ATTEMPTED";
+            result: "DELIVERED" | "PARTIAL" | "REJECTED" | "FAILED" | "NOT_ATTEMPTED";
             /** Format: date-time */
-            deliveredAt?: string;
-            receiverName?: string;
-            receiverDocument?: string;
-            notes?: string;
+            deliveredAt: string | null;
+            receiverName: string | null;
+            receiverDocument: string | null;
+            notes: string | null;
             /** @enum {string} */
-            source?: "OPERATOR" | "SYSTEM" | "INTEGRATION" | "CARRIER_PORTAL";
+            source: "OPERATOR" | "SYSTEM" | "INTEGRATION" | "CARRIER_PORTAL";
             /** Format: date-time */
-            recordedAt?: string;
+            recordedAt: string;
             /** Format: int32 */
-            evidenceCount?: number;
-            refusedWeightKg?: number;
-            refusedVolumeM3?: number;
-            refusedPallets?: number;
-            refusedLines?: components["schemas"]["PortalDeliveryViewRefusedLineView"][];
+            evidenceCount: number;
+            refusedWeightKg: number | null;
+            refusedVolumeM3: number | null;
+            refusedPallets: number | null;
+            refusedLines: components["schemas"]["PortalDeliveryViewRefusedLineView"][];
         };
         PortalDeliveryViewRefusedLineView: {
             /** Format: uuid */
-            orderLineId?: string;
+            orderLineId: string;
             /** Format: int32 */
-            lineNumber?: number;
-            materialCode?: string;
-            quantity?: number;
-            uom?: string;
-            notes?: string;
+            lineNumber: number | null;
+            materialCode: string | null;
+            quantity: number;
+            uom: string;
+            notes: string | null;
         };
         PortalDeviceControllerDeviceRegistrationRequest: {
             platform?: string;
@@ -14694,27 +14703,28 @@ export interface components {
         };
         PortalDocumentView: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** Format: uuid */
-            documentId?: string;
-            documentType?: string;
-            documentNumber?: string;
-            orderNumbers?: string[];
-            customerName?: string;
+            documentId: string;
             /** @enum {string} */
-            status?: "PENDING" | "DELIVERED" | "REJECTED" | "NOT_DELIVERED";
+            documentType: "INVOICE" | "DELIVERY_NOTE" | "REMISSION_GUIDE" | "GRE_REMITENTE" | "GRE_TRANSPORTISTA" | "OTHER";
+            documentNumber: string;
+            orderNumbers: string[];
+            customerName: string | null;
             /** @enum {string} */
-            reasonCode?: "CUSTOMER_ABSENT" | "CUSTOMER_REFUSED" | "CUSTOMER_CLOSED" | "ADDRESS_NOT_FOUND" | "DOCUMENT_ERROR" | "GOODS_REJECTED" | "OTHER";
-            remark?: string;
+            status: "PENDING" | "DELIVERED" | "REJECTED" | "NOT_DELIVERED";
+            /** @enum {string|null} */
+            reasonCode: "CUSTOMER_ABSENT" | "CUSTOMER_REFUSED" | "CUSTOMER_CLOSED" | "ADDRESS_NOT_FOUND" | "DOCUMENT_ERROR" | "GOODS_REJECTED" | "OTHER" | null;
+            remark: string | null;
             /** Format: date-time */
-            reportedAt?: string;
+            reportedAt: string | null;
             /** Format: date-time */
-            recordedAt?: string;
+            recordedAt: string | null;
             /** Format: date-time */
-            returnedAt?: string;
-            editable?: boolean;
-            evidence?: components["schemas"]["DocumentEvidenceRefView"][];
-            fiscal?: components["schemas"]["LogisticsDocumentPortFiscalIdentity"];
+            returnedAt: string | null;
+            editable: boolean;
+            evidence: components["schemas"]["DocumentEvidenceRefView"][];
+            fiscal: components["schemas"]["LogisticsDocumentPortFiscalIdentity"] | null;
         };
         PortalDriverAppControllerProposalRequest: {
             latitude?: number;
@@ -14726,79 +14736,82 @@ export interface components {
         };
         PortalIncidentView: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** Format: uuid */
-            tripStopId?: string;
+            tripStopId: string | null;
             /** Format: int32 */
-            stopSequence?: number;
+            stopSequence: number | null;
             /** @enum {string} */
-            exceptionType?: "TRAFFIC_DELAY" | "VEHICLE_BREAKDOWN" | "CUSTOMER_CLOSED" | "DELIVERY_REJECTED" | "ADDRESS_NOT_FOUND" | "DELIVERY_FAILED" | "OTHER" | "LOAD_DISCREPANCY";
+            exceptionType: "TRAFFIC_DELAY" | "VEHICLE_BREAKDOWN" | "CUSTOMER_CLOSED" | "DELIVERY_REJECTED" | "ADDRESS_NOT_FOUND" | "DELIVERY_FAILED" | "OTHER" | "LOAD_DISCREPANCY";
             /** @enum {string} */
-            status?: "OPEN" | "RESOLVED";
+            status: "OPEN" | "RESOLVED";
             /** Format: date-time */
-            reportedAt?: string;
-            notes?: string;
+            reportedAt: string;
+            notes: string | null;
             /** Format: date-time */
-            resolvedAt?: string;
+            resolvedAt: string | null;
             /** Format: int32 */
-            videoCount?: number;
+            videoCount: number;
         };
         PortalInvoiceViewsDetail: {
             /** Format: uuid */
-            id?: string;
-            invoiceNumber?: string;
-            documentKind?: string;
-            fiscalDocumentCode?: string;
-            vatLabel?: string;
-            /** Format: date */
-            invoiceDate?: string;
-            currency?: string;
-            totalAmount?: number;
+            id: string;
+            invoiceNumber: string;
             /** @enum {string} */
-            status?: "IN_REVIEW" | "APPROVED" | "SCHEDULED" | "PARTIALLY_PAID" | "PAID" | "ON_HOLD" | "REJECTED";
+            documentKind: "INVOICE" | "CREDIT_NOTE" | "DEBIT_NOTE";
+            fiscalDocumentCode: string | null;
+            vatLabel: string | null;
             /** Format: date */
-            dueDate?: string;
-            paidAmount?: number;
-            openBalance?: number;
-            withholdings?: components["schemas"]["CarrierInvoiceViewWithholdingView"][];
-            withholdingTotalAmount?: number;
-            netAmount?: number;
-            payableAmount?: number;
-            rejectionReason?: string;
-            lines?: components["schemas"]["PortalInvoiceViewsLine"][];
-            payments?: components["schemas"]["PortalInvoiceViewsPayment"][];
+            invoiceDate: string;
+            currency: string;
+            totalAmount: number;
+            /** @enum {string} */
+            status: "IN_REVIEW" | "APPROVED" | "SCHEDULED" | "PARTIALLY_PAID" | "PAID" | "ON_HOLD" | "REJECTED";
+            /** Format: date */
+            dueDate: string | null;
+            paidAmount: number;
+            openBalance: number | null;
+            withholdings: components["schemas"]["CarrierInvoiceViewWithholdingView"][];
+            withholdingTotalAmount: number;
+            netAmount: number | null;
+            payableAmount: number | null;
+            rejectionReason: string | null;
+            lines: components["schemas"]["PortalInvoiceViewsLine"][];
+            payments: components["schemas"]["PortalInvoiceViewsPayment"][];
         };
         PortalInvoiceViewsLine: {
             /** Format: int32 */
-            lineNumber?: number;
-            description?: string;
-            lineAmount?: number;
-            chargeCode?: string;
+            lineNumber: number;
+            description: string;
+            lineAmount: number;
+            /** @enum {string} */
+            chargeCode: "FREIGHT" | "BASE" | "DISTANCE" | "WEIGHT" | "VOLUME" | "PALLETS" | "LOADING_METERS" | "STOP_OFF" | "FUEL_SURCHARGE" | "WAITING_TIME" | "TOLL" | "OTHER_ACCESSORIAL" | "PENALTY";
         };
         PortalInvoiceViewsPayment: {
-            paymentReference?: string;
+            paymentReference: string;
             /** Format: date */
-            paidOn?: string;
-            amount?: number;
-            withholdings?: components["schemas"]["ReportedWithholding"][];
+            paidOn: string;
+            amount: number;
+            withholdings: components["schemas"]["ReportedWithholding"][];
         };
         PortalInvoiceViewsSummary: {
             /** Format: uuid */
-            id?: string;
-            invoiceNumber?: string;
-            documentKind?: string;
-            fiscalDocumentCode?: string;
-            /** Format: date */
-            invoiceDate?: string;
-            currency?: string;
-            totalAmount?: number;
+            id: string;
+            invoiceNumber: string;
             /** @enum {string} */
-            status?: "IN_REVIEW" | "APPROVED" | "SCHEDULED" | "PARTIALLY_PAID" | "PAID" | "ON_HOLD" | "REJECTED";
+            documentKind: "INVOICE" | "CREDIT_NOTE" | "DEBIT_NOTE";
+            fiscalDocumentCode: string | null;
             /** Format: date */
-            dueDate?: string;
-            paidAmount?: number;
-            openBalance?: number;
-            withholdingTotalAmount?: number;
+            invoiceDate: string;
+            currency: string;
+            totalAmount: number;
+            /** @enum {string} */
+            status: "IN_REVIEW" | "APPROVED" | "SCHEDULED" | "PARTIALLY_PAID" | "PAID" | "ON_HOLD" | "REJECTED";
+            /** Format: date */
+            dueDate: string | null;
+            paidAmount: number;
+            openBalance: number | null;
+            withholdingTotalAmount: number | null;
         };
         PortalPositionRequest: {
             source?: string;
@@ -14816,227 +14829,240 @@ export interface components {
         };
         PortalPositionResult: {
             /** Format: int32 */
-            recorded?: number;
+            recorded: number;
             /** Format: int32 */
-            skipped?: number;
+            skipped: number;
             /** Format: int32 */
-            refused?: number;
+            refused: number;
         };
         PortalRouteView: {
             /** Format: uuid */
-            tripId?: string;
-            shipmentNumber?: string;
+            tripId: string;
+            shipmentNumber: string;
             /** @enum {string} */
-            status?: "DRAFT" | "CONFIRMED" | "READY_FOR_DISPATCH" | "IN_TRANSIT" | "COMPLETED" | "CANCELLED";
+            status: "DRAFT" | "CONFIRMED" | "READY_FOR_DISPATCH" | "IN_TRANSIT" | "COMPLETED" | "CANCELLED";
             /** @enum {string} */
-            phase?: "UPCOMING" | "ON_ROAD" | "FINISHED";
+            phase: "UPCOMING" | "ON_ROAD" | "FINISHED";
             /** Format: int64 */
-            tripVersion?: number;
-            origin?: components["schemas"]["PortalRouteViewPoint"];
-            stops?: components["schemas"]["PortalRouteViewRouteStop"][];
-            position?: components["schemas"]["PortalRouteViewPosition"];
-            start?: components["schemas"]["PortalRouteViewStart"];
-            legs?: components["schemas"]["PortalRouteViewLeg"][];
-            distanceKm?: number;
-            provenance?: string;
-            geometry?: components["schemas"]["PortalRouteViewGeometry"];
-            sequenceSource?: string;
+            tripVersion: number;
+            origin: components["schemas"]["PortalRouteViewPoint"] | null;
+            stops: components["schemas"]["PortalRouteViewRouteStop"][];
+            position: components["schemas"]["PortalRouteViewPosition"] | null;
+            start: components["schemas"]["PortalRouteViewStart"] | null;
+            legs: components["schemas"]["PortalRouteViewLeg"][];
+            distanceKm: number;
+            /** @enum {string} */
+            provenance: "ROAD" | "ESTIMATE" | "NONE";
+            geometry: components["schemas"]["PortalRouteViewGeometry"] | null;
+            /** @enum {string|null} */
+            sequenceSource: "OPTIMIZED" | "MANUAL" | "DRIVER" | null;
             /** Format: date-time */
-            sequenceChangedAt?: string;
-            reorder?: components["schemas"]["PortalRouteViewReorder"];
+            sequenceChangedAt: string | null;
+            reorder: components["schemas"]["PortalRouteViewReorder"];
         };
         PortalRouteViewEta: {
             /** Format: date-time */
-            arrivalAt?: string;
+            arrivalAt: string;
             /** Format: date-time */
-            departureAt?: string;
+            departureAt: string;
             /** @enum {string} */
-            source?: "MEASURED_ROUTE" | "FALLBACK";
-            missesWindow?: boolean;
-            basis?: string;
+            source: "MEASURED_ROUTE" | "FALLBACK";
+            missesWindow: boolean;
+            /** @enum {string} */
+            basis: "LIVE" | "PLANNED";
         };
         PortalRouteViewGeometry: {
-            encoding?: string;
-            polyline?: string;
-            provider?: string;
+            encoding: string;
+            polyline: string;
+            provider: string;
         };
         PortalRouteViewLeg: {
             /** Format: uuid */
-            fromStopId?: string;
+            fromStopId: string | null;
             /** Format: uuid */
-            toStopId?: string;
-            distanceKm?: number;
+            toStopId: string;
+            distanceKm: number | null;
             /** Format: int64 */
-            travelMinutes?: number;
-            provenance?: string;
+            travelMinutes: number | null;
+            /** @enum {string|null} */
+            provenance: "ROAD" | "ESTIMATE" | "NONE" | null;
         };
         PortalRouteViewPoint: {
-            name?: string;
-            latitude?: number;
-            longitude?: number;
+            name: string;
+            latitude: number | null;
+            longitude: number | null;
         };
         PortalRouteViewPosition: {
-            latitude?: number;
-            longitude?: number;
+            latitude: number;
+            longitude: number;
             /** Format: date-time */
-            recordedAt?: string;
+            recordedAt: string;
         };
         PortalRouteViewProposal: {
             /** Format: uuid */
-            id?: string;
-            status?: string;
-            stopIds?: string[];
+            id: string;
+            /** @enum {string} */
+            status: "PENDING" | "APPROVED" | "REJECTED" | "SUPERSEDED";
+            stopIds: string[];
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: date-time */
-            decidedAt?: string;
-            decisionReason?: string;
+            decidedAt: string | null;
+            decisionReason: string | null;
         };
         PortalRouteViewReorder: {
             /** @enum {string} */
-            mode?: "FREE" | "APPROVAL" | "DISABLED";
-            allowed?: boolean;
-            blockers?: string[];
-            requiresApproval?: boolean;
-            proposal?: components["schemas"]["PortalRouteViewProposal"];
+            mode: "FREE" | "APPROVAL" | "DISABLED";
+            allowed: boolean;
+            blockers: ("DISABLED" | "NOT_ON_ROAD" | "FEWER_THAN_TWO_PENDING")[];
+            requiresApproval: boolean;
+            proposal: components["schemas"]["PortalRouteViewProposal"] | null;
         };
         PortalRouteViewRouteStop: {
             /** Format: uuid */
-            stopId?: string;
+            stopId: string;
             /** Format: int32 */
-            sequence?: number;
+            sequence: number;
             /** @enum {string} */
-            status?: "PENDING" | "ARRIVED" | "IN_SERVICE" | "COMPLETED" | "SKIPPED" | "FAILED";
-            movable?: boolean;
-            locationCode?: string;
-            locationName?: string;
-            address?: string;
-            latitude?: number;
-            longitude?: number;
-            windowStart?: string;
-            windowEnd?: string;
-            contactName?: string;
-            contactPhone?: string;
+            status: "PENDING" | "ARRIVED" | "IN_SERVICE" | "COMPLETED" | "SKIPPED" | "FAILED";
+            movable: boolean;
+            locationCode: string | null;
+            locationName: string | null;
+            address: string | null;
+            latitude: number | null;
+            longitude: number | null;
+            windowStart: string | null;
+            windowEnd: string | null;
+            contactName: string | null;
+            contactPhone: string | null;
             /** Format: date-time */
-            plannedArrivalAt?: string;
-            eta?: components["schemas"]["PortalRouteViewEta"];
+            plannedArrivalAt: string | null;
+            eta: components["schemas"]["PortalRouteViewEta"] | null;
         };
         PortalRouteViewStart: {
-            source?: string;
-            label?: string;
-            latitude?: number;
-            longitude?: number;
+            /** @enum {string} */
+            source: "AT_STOP" | "LIVE_POSITION" | "LAST_STOP" | "ORIGIN" | "PLANNED_DEPARTURE";
+            label: string | null;
+            latitude: number | null;
+            longitude: number | null;
             /** Format: date-time */
-            at?: string;
+            at: string;
         };
         PortalStopOrderView: {
             /** Format: uuid */
-            orderId?: string;
-            orderNumber?: string;
-            customerName?: string;
-            assignedWeightKg?: number;
-            assignedVolumeM3?: number;
-            assignedPallets?: number;
-            delivery?: components["schemas"]["PortalDeliveryView"];
-            lines?: components["schemas"]["PortalStopOrderViewPortalOrderLineView"][];
-            cashOnDelivery?: components["schemas"]["PortalStopOrderViewPortalCashOnDeliveryView"];
+            orderId: string;
+            orderNumber: string;
+            customerName: string | null;
+            assignedWeightKg: number;
+            assignedVolumeM3: number;
+            assignedPallets: number;
+            delivery: components["schemas"]["PortalDeliveryView"] | null;
+            lines: components["schemas"]["PortalStopOrderViewPortalOrderLineView"][];
+            cashOnDelivery: components["schemas"]["PortalStopOrderViewPortalCashOnDeliveryView"] | null;
         };
         PortalStopOrderViewPortalCashOnDeliveryView: {
-            currency?: string;
-            amount?: number;
-            acceptedMethods?: ("CASH" | "TRANSFER" | "YAPE_PLIN" | "CHECK" | "CREDIT")[];
-            paid?: number;
-            onCredit?: number;
-            remaining?: number;
-            collections?: components["schemas"]["PortalStopOrderViewPortalCollectionView"][];
-            collectOnFailedDelivery?: boolean;
+            currency: string;
+            amount: number;
+            acceptedMethods: ("CASH" | "TRANSFER" | "YAPE_PLIN" | "CHECK" | "CREDIT")[];
+            paid: number;
+            onCredit: number;
+            remaining: number;
+            collections: components["schemas"]["PortalStopOrderViewPortalCollectionView"][];
+            collectOnFailedDelivery: boolean;
         };
         PortalStopOrderViewPortalCollectionTaskView: {
             /** Format: uuid */
-            taskId?: string;
-            customerName?: string;
-            documentType?: string;
-            documentNumber?: string;
-            currency?: string;
-            amount?: number;
-            acceptedMethods?: ("CASH" | "TRANSFER" | "YAPE_PLIN" | "CHECK" | "CREDIT")[];
+            taskId: string;
+            customerName: string;
+            /** @enum {string} */
+            documentType: "INVOICE" | "RECEIPT" | "DEBIT_NOTE" | "OTHER";
+            documentNumber: string;
+            currency: string;
+            amount: number;
+            acceptedMethods: ("CASH" | "TRANSFER" | "YAPE_PLIN" | "CHECK" | "CREDIT")[];
             /** Format: date */
-            dueDate?: string;
-            notes?: string;
-            collected?: number;
-            remaining?: number;
-            status?: string;
-            collections?: components["schemas"]["PortalStopOrderViewPortalCollectionView"][];
+            dueDate: string | null;
+            notes: string | null;
+            collected: number;
+            remaining: number;
+            /** @enum {string} */
+            status: "OPEN" | "PARTIAL" | "COLLECTED" | "CANCELLED";
+            collections: components["schemas"]["PortalStopOrderViewPortalCollectionView"][];
         };
         PortalStopOrderViewPortalCollectionView: {
             /** Format: uuid */
-            id?: string;
-            kind?: string;
+            id: string;
             /** @enum {string} */
-            method?: "CASH" | "TRANSFER" | "YAPE_PLIN" | "CHECK" | "CREDIT";
-            amount?: number;
-            reference?: string;
+            kind: "COLLECTION" | "ADJUSTMENT";
+            /** @enum {string} */
+            method: "CASH" | "TRANSFER" | "YAPE_PLIN" | "CHECK" | "CREDIT";
+            amount: number;
+            reference: string | null;
             /** Format: date-time */
-            collectedAt?: string;
-            hasVoucher?: boolean;
-            source?: string;
+            collectedAt: string;
+            hasVoucher: boolean;
+            /** @enum {string} */
+            source: "CARRIER_PORTAL" | "OFFICE";
         };
         PortalStopOrderViewPortalOrderLineView: {
             /** Format: uuid */
-            orderLineId?: string;
+            orderLineId: string;
             /** Format: int32 */
-            lineNumber?: number;
-            materialCode?: string;
-            materialDescription?: string;
-            quantity?: number;
-            uom?: string;
-            unitWeightKg?: number;
+            lineNumber: number;
+            materialCode: string;
+            materialDescription: string | null;
+            quantity: number;
+            uom: string;
+            unitWeightKg: number | null;
         };
         PortalStopView: {
             /** Format: uuid */
-            stopId?: string;
+            stopId: string | null;
             /** Format: int32 */
-            sequence?: number;
-            destinationName?: string;
-            address?: string;
-            contactName?: string;
-            contactPhone?: string;
-            deliveryInstructions?: string;
-            latitude?: number;
-            longitude?: number;
-            documents?: components["schemas"]["PortalDocumentView"][];
-            /** @enum {string} */
-            executionStatus?: "PENDING" | "ARRIVED" | "IN_SERVICE" | "COMPLETED" | "SKIPPED" | "FAILED";
-            allowedExecutionTransitions?: ("PENDING" | "ARRIVED" | "IN_SERVICE" | "COMPLETED" | "SKIPPED" | "FAILED")[];
+            sequence: number | null;
+            destinationName: string | null;
+            address: string | null;
+            contactName: string | null;
+            contactPhone: string | null;
+            deliveryInstructions: string | null;
+            latitude: number | null;
+            longitude: number | null;
+            documents: components["schemas"]["PortalDocumentView"][];
+            /** @enum {string|null} */
+            executionStatus: "PENDING" | "ARRIVED" | "IN_SERVICE" | "COMPLETED" | "SKIPPED" | "FAILED" | null;
+            allowedExecutionTransitions: ("PENDING" | "ARRIVED" | "IN_SERVICE" | "COMPLETED" | "SKIPPED" | "FAILED")[] | null;
             /** Format: date-time */
-            actualArrivalAt?: string;
+            actualArrivalAt: string | null;
             /** Format: date-time */
-            serviceStartedAt?: string;
+            serviceStartedAt: string | null;
             /** Format: date-time */
-            actualDepartureAt?: string;
-            orders?: components["schemas"]["PortalStopOrderView"][];
-            collectionTasks?: components["schemas"]["PortalStopOrderViewPortalCollectionTaskView"][];
+            actualDepartureAt: string | null;
+            orders: components["schemas"]["PortalStopOrderView"][];
+            collectionTasks: components["schemas"]["PortalStopOrderViewPortalCollectionTaskView"][];
         };
         PortalTripDetailView: {
-            trip?: components["schemas"]["PortalTripSummaryView"];
-            evidenceEnabled?: boolean;
-            stops?: components["schemas"]["PortalStopView"][];
-            incidents?: components["schemas"]["PortalIncidentView"][];
-            routeChange?: components["schemas"]["PortalTripDetailViewRouteChange"];
-            start?: components["schemas"]["PortalTripDetailViewTripStart"];
+            trip: components["schemas"]["PortalTripSummaryView"];
+            evidenceEnabled: boolean;
+            stops: components["schemas"]["PortalStopView"][];
+            incidents: components["schemas"]["PortalIncidentView"][];
+            routeChange: components["schemas"]["PortalTripDetailViewRouteChange"] | null;
+            start: components["schemas"]["PortalTripDetailViewTripStart"] | null;
         };
         PortalTripDetailViewRouteChange: {
             /** Format: date-time */
-            changedAt?: string;
-            source?: string;
-            baselineKm?: number;
-            resultKm?: number;
+            changedAt: string;
+            /** @enum {string} */
+            source: "OPTIMIZED" | "MANUAL" | "DRIVER";
+            baselineKm: number;
+            resultKm: number;
         };
         PortalTripDetailViewTripStart: {
-            allowed?: boolean;
-            blockers?: string[];
-            dispatchMode?: string;
-            loadCheckMode?: string;
+            allowed: boolean;
+            blockers: ("EXTERNAL_CONFIRMATION_REQUIRED" | "DRIVER_START_DISABLED" | "NO_VEHICLE" | "NO_DRIVER" | "LOAD_CHECK_REQUIRED")[];
+            /** @enum {string} */
+            dispatchMode: "MANUAL" | "EXTERNAL_REQUIRED" | "HYBRID";
+            /** @enum {string} */
+            loadCheckMode: "OFF" | "OPTIONAL" | "REQUIRED";
         };
         PortalTripStartRequest: {
             /** Format: date-time */
@@ -15047,46 +15073,47 @@ export interface components {
         };
         PortalTripSummaryView: {
             /** Format: uuid */
-            tripId?: string;
-            shipmentNumber?: string;
+            tripId: string;
+            shipmentNumber: string;
             /** @enum {string} */
-            status?: "DRAFT" | "CONFIRMED" | "READY_FOR_DISPATCH" | "IN_TRANSIT" | "COMPLETED" | "CANCELLED";
+            status: "DRAFT" | "CONFIRMED" | "READY_FOR_DISPATCH" | "IN_TRANSIT" | "COMPLETED" | "CANCELLED";
             /** Format: date */
-            planningDate?: string;
+            planningDate: string;
             /** Format: date-time */
-            dispatchedAt?: string;
-            originName?: string;
-            vehicleLicensePlate?: string;
-            driverName?: string;
+            dispatchedAt: string | null;
+            originName: string | null;
+            vehicleLicensePlate: string | null;
+            driverName: string | null;
             /** Format: int32 */
-            stopCount?: number;
+            stopCount: number;
             /** Format: int32 */
-            documentCount?: number;
+            documentCount: number;
             /** Format: int32 */
-            pendingCount?: number;
+            pendingCount: number;
             /** Format: int32 */
-            deliveredCount?: number;
+            deliveredCount: number;
             /** Format: int32 */
-            rejectedCount?: number;
+            rejectedCount: number;
             /** Format: int32 */
-            notDeliveredCount?: number;
+            notDeliveredCount: number;
             /** Format: int32 */
-            returnedCount?: number;
+            returnedCount: number;
             /** Format: int32 */
-            orderCount?: number;
+            orderCount: number;
             /** Format: int32 */
-            recordedOrderCount?: number;
-            locationFeed?: components["schemas"]["PortalTripSummaryViewLocationFeed"];
+            recordedOrderCount: number;
+            locationFeed: components["schemas"]["PortalTripSummaryViewLocationFeed"] | null;
             /** @enum {string} */
-            phase?: "UPCOMING" | "ON_ROAD" | "FINISHED";
+            phase: "UPCOMING" | "ON_ROAD" | "FINISHED";
             /** Format: date-time */
-            plannedDepartureAt?: string;
+            plannedDepartureAt: string | null;
         };
         PortalTripSummaryViewLocationFeed: {
-            gpsReporting?: boolean;
+            gpsReporting: boolean;
             /** Format: date-time */
-            lastPositionAt?: string;
-            lastPositionSource?: string;
+            lastPositionAt: string | null;
+            /** @enum {string|null} */
+            lastPositionSource: "DEVICE" | "GPS" | null;
         };
         PreviewRow: {
             /** Format: int32 */
@@ -15356,11 +15383,11 @@ export interface components {
         };
         ReportedWithholding: {
             /** @enum {string} */
-            kind?: "PE_DETRACTION" | "PE_RETENTION" | "EC_INCOME_TAX_WITHHOLDING" | "EC_VAT_WITHHOLDING";
-            amount?: number;
-            certificateNumber?: string;
+            kind: "PE_DETRACTION" | "PE_RETENTION" | "EC_INCOME_TAX_WITHHOLDING" | "EC_VAT_WITHHOLDING";
+            amount: number | null;
+            certificateNumber: string | null;
             /** Format: date */
-            certificateDate?: string;
+            certificateDate: string | null;
         };
         RescheduleRequestsBulkRescheduleRequest: {
             orderIds: string[];
@@ -16044,10 +16071,11 @@ export interface components {
             };
         };
         StopReorderResultView: {
-            outcome?: string;
+            /** @enum {string} */
+            outcome: "APPLIED" | "PROPOSED" | "REPLAYED";
             /** Format: uuid */
-            proposalId?: string;
-            route?: components["schemas"]["PortalRouteView"];
+            proposalId: string | null;
+            route: components["schemas"]["PortalRouteView"];
         };
         StopSequenceDecisionRequest: {
             /** Format: int64 */
@@ -16056,95 +16084,98 @@ export interface components {
         };
         StopSequencePreviewView: {
             /** Format: uuid */
-            tripId?: string;
+            tripId: string;
             /** Format: int64 */
-            tripVersion?: number;
+            tripVersion: number;
             /** @enum {string} */
-            mode?: "FREE" | "APPROVAL" | "DISABLED";
-            requiresApproval?: boolean;
-            changed?: boolean;
-            start?: components["schemas"]["PortalRouteViewStart"];
-            provenance?: string;
-            before?: components["schemas"]["StopSequencePreviewViewRun"];
-            after?: components["schemas"]["StopSequencePreviewViewRun"];
-            deltaKm?: number;
+            mode: "FREE" | "APPROVAL" | "DISABLED";
+            requiresApproval: boolean;
+            changed: boolean;
+            start: components["schemas"]["PortalRouteViewStart"];
+            /** @enum {string} */
+            provenance: "ROAD" | "ESTIMATE" | "NONE";
+            before: components["schemas"]["StopSequencePreviewViewRun"];
+            after: components["schemas"]["StopSequencePreviewViewRun"];
+            deltaKm: number;
             /** Format: int64 */
-            deltaMinutes?: number;
-            windowsNewlyAtRisk?: string[];
+            deltaMinutes: number;
+            windowsNewlyAtRisk: string[];
         };
         StopSequencePreviewViewRun: {
-            stopIds?: string[];
-            distanceKm?: number;
+            stopIds: string[];
+            distanceKm: number;
             /** Format: int64 */
-            drivingMinutes?: number;
+            drivingMinutes: number;
             /** Format: int64 */
-            totalMinutes?: number;
+            totalMinutes: number;
             /** Format: int32 */
-            windowViolations?: number;
+            windowViolations: number;
             /** Format: int32 */
-            unscheduledStops?: number;
-            stops?: components["schemas"]["StopSequencePreviewViewRunStop"][];
+            unscheduledStops: number;
+            stops: components["schemas"]["StopSequencePreviewViewRunStop"][];
         };
         StopSequencePreviewViewRunStop: {
             /** Format: uuid */
-            stopId?: string;
+            stopId: string;
             /** Format: int32 */
-            sequence?: number;
-            locationName?: string;
-            windowStart?: string;
-            windowEnd?: string;
-            legKm?: number;
+            sequence: number;
+            locationName: string | null;
+            windowStart: string | null;
+            windowEnd: string | null;
+            legKm: number | null;
             /** Format: int64 */
-            legMinutes?: number;
+            legMinutes: number | null;
             /** Format: date-time */
-            etaArrivalAt?: string;
+            etaArrivalAt: string | null;
             /** Format: date-time */
-            etaDepartureAt?: string;
-            missesWindow?: boolean;
+            etaDepartureAt: string | null;
+            missesWindow: boolean;
         };
         StopSequenceProposalsView: {
             /** Format: uuid */
-            tripId?: string;
-            shipmentNumber?: string;
+            tripId: string;
+            shipmentNumber: string;
             /** @enum {string} */
-            tripStatus?: "DRAFT" | "CONFIRMED" | "READY_FOR_DISPATCH" | "IN_TRANSIT" | "COMPLETED" | "CANCELLED";
+            tripStatus: "DRAFT" | "CONFIRMED" | "READY_FOR_DISPATCH" | "IN_TRANSIT" | "COMPLETED" | "CANCELLED";
             /** Format: int64 */
-            tripVersion?: number;
-            sequenceSource?: string;
+            tripVersion: number;
+            /** @enum {string|null} */
+            sequenceSource: "OPTIMIZED" | "MANUAL" | "DRIVER" | null;
             /** Format: date-time */
-            sequenceChangedAt?: string;
-            sequenceBaselineKm?: number;
-            sequenceResultKm?: number;
-            proposals?: components["schemas"]["StopSequenceProposalsViewProposalView"][];
+            sequenceChangedAt: string | null;
+            sequenceBaselineKm: number | null;
+            sequenceResultKm: number | null;
+            proposals: components["schemas"]["StopSequenceProposalsViewProposalView"][];
         };
         StopSequenceProposalsViewProposalView: {
             /** Format: uuid */
-            id?: string;
-            status?: string;
-            proposedByName?: string;
+            id: string;
+            /** @enum {string} */
+            status: "PENDING" | "APPROVED" | "REJECTED" | "SUPERSEDED";
+            proposedByName: string | null;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: int64 */
-            tripVersion?: number;
-            stops?: components["schemas"]["StopSequenceProposalsViewProposedStop"][];
-            distanceKmBefore?: number;
-            distanceKmAfter?: number;
+            tripVersion: number;
+            stops: components["schemas"]["StopSequenceProposalsViewProposedStop"][];
+            distanceKmBefore: number | null;
+            distanceKmAfter: number | null;
             /** Format: int32 */
-            windowViolationsBefore?: number;
+            windowViolationsBefore: number | null;
             /** Format: int32 */
-            windowViolationsAfter?: number;
-            decidedByName?: string;
+            windowViolationsAfter: number | null;
+            decidedByName: string | null;
             /** Format: date-time */
-            decidedAt?: string;
-            decisionReason?: string;
-            applicable?: boolean;
+            decidedAt: string | null;
+            decisionReason: string | null;
+            applicable: boolean;
         };
         StopSequenceProposalsViewProposedStop: {
             /** Format: uuid */
-            stopId?: string;
+            stopId: string;
             /** Format: int32 */
-            sequence?: number;
-            locationName?: string;
+            sequence: number;
+            locationName: string | null;
         };
         StopSequenceRequest: {
             stopIds: string[];
@@ -16667,71 +16698,71 @@ export interface components {
         };
         TripLoadCheckServiceDiscrepancyView: {
             /** Format: uuid */
-            orderId?: string;
-            orderNumber?: string;
+            orderId: string;
+            orderNumber: string;
             /** Format: uuid */
-            orderLineId?: string;
-            materialCode?: string;
-            materialDescription?: string;
-            uom?: string;
+            orderLineId: string | null;
+            materialCode: string | null;
+            materialDescription: string | null;
+            uom: string | null;
             /** @enum {string} */
-            kind?: "MISSING" | "EXTRA" | "DAMAGED";
-            quantity?: number;
-            reason?: string;
+            kind: "MISSING" | "EXTRA" | "DAMAGED";
+            quantity: number | null;
+            reason: string;
         };
         TripLoadCheckServiceLoadCheckView: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** @enum {string} */
-            outcome?: "CONFIRMED" | "WITH_DISCREPANCIES";
-            notes?: string;
-            hasPhoto?: boolean;
+            outcome: "CONFIRMED" | "WITH_DISCREPANCIES";
+            notes: string | null;
+            hasPhoto: boolean;
             /** Format: date-time */
-            checkedAt?: string;
-            checkedByName?: string;
+            checkedAt: string;
+            checkedByName: string | null;
             /** Format: uuid */
-            tripExceptionId?: string;
-            discrepancies?: components["schemas"]["TripLoadCheckServiceDiscrepancyView"][];
+            tripExceptionId: string | null;
+            discrepancies: components["schemas"]["TripLoadCheckServiceDiscrepancyView"][];
         };
         TripLoadCheckServiceTripLoadCheckView: {
             /** Format: uuid */
-            tripId?: string;
+            tripId: string;
             /** @enum {string} */
-            mode?: "OFF" | "OPTIONAL" | "REQUIRED";
-            check?: components["schemas"]["TripLoadCheckServiceLoadCheckView"];
-            photosEnabled?: boolean;
+            mode: "OFF" | "OPTIONAL" | "REQUIRED";
+            check: components["schemas"]["TripLoadCheckServiceLoadCheckView"] | null;
+            photosEnabled: boolean;
         };
         TripMessageServiceTripMessageThreadView: {
             /** Format: uuid */
-            tripId?: string;
-            shipmentNumber?: string;
-            messages?: components["schemas"]["TripMessageServiceTripMessageView"][];
+            tripId: string;
+            shipmentNumber: string;
+            messages: components["schemas"]["TripMessageServiceTripMessageView"][];
             /** Format: int32 */
-            unreadCount?: number;
-            photosEnabled?: boolean;
+            unreadCount: number;
+            photosEnabled: boolean;
         };
         TripMessageServiceTripMessageView: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** @enum {string} */
-            authorSide?: "CARRIER" | "OFFICE";
-            authorName?: string;
-            body?: string;
-            hasPhoto?: boolean;
+            authorSide: "CARRIER" | "OFFICE";
+            authorName: string | null;
+            body: string | null;
+            hasPhoto: boolean;
             /** Format: date-time */
-            sentAt?: string;
+            sentAt: string;
             /** Format: date-time */
-            readAt?: string;
-            mine?: boolean;
+            readAt: string | null;
+            mine: boolean;
         };
         TripMessageServiceUnreadTripView: {
             /** Format: uuid */
-            tripId?: string;
-            shipmentNumber?: string;
+            tripId: string;
+            shipmentNumber: string;
             /** Format: int32 */
-            unreadCount?: number;
+            unreadCount: number;
             /** Format: date-time */
-            lastMessageAt?: string;
+            lastMessageAt: string;
         };
         TripRouteMetrics: {
             totalDistanceKm: number;

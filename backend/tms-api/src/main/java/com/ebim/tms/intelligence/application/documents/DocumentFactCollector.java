@@ -80,8 +80,8 @@ public class DocumentFactCollector {
         if (context.documentDeliveryId() != null) {
             require(scope, Permission.PLANNING_DOCUMENT_DELIVERY_READ);
             DocumentDeliveryRowView row = deliveries.detail(scope, context.documentDeliveryId()).delivery();
-            facts = facts.withDelivery(new DocumentFacts.Delivery(row.id(), row.tripId(), row.documentType(),
-                    row.documentNumber(), row.dispatchedAt(), row.reportedAt(),
+            facts = facts.withDelivery(new DocumentFacts.Delivery(row.id(), row.tripId(),
+                    row.documentType().name(), row.documentNumber(), row.dispatchedAt(), row.reportedAt(),
                     row.status() == null ? null : row.status().name()));
         }
         if (tripId != null) {

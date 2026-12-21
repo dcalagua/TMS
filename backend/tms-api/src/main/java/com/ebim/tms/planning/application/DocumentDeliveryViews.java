@@ -9,6 +9,7 @@ import com.ebim.tms.shared.reference.CarrierLookupPort;
 import com.ebim.tms.shared.reference.DriverLookupPort;
 import com.ebim.tms.shared.reference.DriverReference;
 import com.ebim.tms.shared.reference.LogisticsDocumentPort;
+import com.ebim.tms.shared.reference.LogisticsDocumentType;
 import com.ebim.tms.shared.reference.MasterReference;
 import com.ebim.tms.shared.reference.OrderPlanningPort;
 import com.ebim.tms.shared.reference.PlannableOrder;
@@ -95,8 +96,9 @@ public class DocumentDeliveryViews {
 
     public static PortalDocumentView portalDocument(DocumentDelivery delivery, OrderLinks links,
             List<DocumentDeliveryEvidence> artefacts, LogisticsDocumentPort.FiscalIdentity fiscal) {
-        return new PortalDocumentView(delivery.id(), delivery.documentId(), delivery.documentType(),
-                delivery.documentNumber(), links.orderNumbersOf(delivery.id()), links.customerNameOf(delivery.id()),
+        return new PortalDocumentView(delivery.id(), delivery.documentId(),
+                LogisticsDocumentType.valueOf(delivery.documentType()), delivery.documentNumber(),
+                links.orderNumbersOf(delivery.id()), links.customerNameOf(delivery.id()),
                 delivery.status(), delivery.reasonCode(), delivery.remark(), delivery.reportedAt(),
                 delivery.recordedAt(), delivery.returnedAt(), delivery.isOpenForReport(),
                 artefacts.stream().map(item -> new DocumentEvidenceRefView(item.id(), item.evidenceType(),
@@ -129,10 +131,12 @@ public class DocumentDeliveryViews {
                 row.dispatchDriverName() != null ? row.dispatchDriverName()
                         : Optional.ofNullable(lookup(plannedDrivers, row.driverId()))
                                 .map(DriverReference::fullName).orElse(null),
-                row.documentId(), row.documentType(), row.documentNumber(), links.orderNumbersOf(row.id()),
+                row.documentId(), LogisticsDocumentType.valueOf(row.documentType()), row.documentNumber(),
+                links.orderNumbersOf(row.id()),
                 links.customerNameOf(row.id()), row.status(), row.reasonCode(), row.remark(), row.reportedAt(),
                 row.recordedAt(), row.recordedByLabel(), row.returnedAt(), row.returnedByLabel(),
-                row.evidenceCount(), row.inconsistency())).toList();
+                row.evidenceCount(), row.inconsistency() == null ? null
+                        : DocumentDeliveryRowView.Inconsistency.valueOf(row.inconsistency()))).toList();
     }
 
     public Map<UUID, String> carrierNames(UUID companyId, Set<UUID> carrierIds) {

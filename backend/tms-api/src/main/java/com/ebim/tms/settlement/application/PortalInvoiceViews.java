@@ -1,10 +1,14 @@
 package com.ebim.tms.settlement.application;
 
+import com.ebim.tms.settlement.domain.ChargeCode;
 import com.ebim.tms.settlement.domain.InvoiceStatus;
+import com.ebim.tms.settlement.domain.tax.DocumentKind;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * "Mis facturas" in the carrier portal (V67, ADR-023 section 2): what a carrier may know about its own
@@ -41,23 +45,31 @@ public final class PortalInvoiceViews {
      *                               authorised it
      * @param withholdingTotalAmount what the shipper withholds and deposits elsewhere; null when nothing
      */
-    public record Summary(UUID id, String invoiceNumber, String documentKind, String fiscalDocumentCode,
-            LocalDate invoiceDate, String currency, BigDecimal totalAmount, PortalInvoiceStatus status,
-            LocalDate dueDate, BigDecimal paidAmount, BigDecimal openBalance, BigDecimal withholdingTotalAmount) {
+    @DeclaredNullability
+    public record Summary(UUID id, String invoiceNumber, DocumentKind documentKind,
+            @Nullable String fiscalDocumentCode, LocalDate invoiceDate, String currency, BigDecimal totalAmount,
+            PortalInvoiceStatus status, @Nullable LocalDate dueDate, BigDecimal paidAmount,
+            @Nullable BigDecimal openBalance, @Nullable BigDecimal withholdingTotalAmount) {
     }
 
-    /** @param rejectionReason what the office said when it refused the document: the carrier has to answer it */
-    public record Detail(UUID id, String invoiceNumber, String documentKind, String fiscalDocumentCode,
-            String vatLabel, LocalDate invoiceDate, String currency, BigDecimal totalAmount,
-            PortalInvoiceStatus status, LocalDate dueDate, BigDecimal paidAmount, BigDecimal openBalance,
-            List<CarrierInvoiceView.WithholdingView> withholdings, BigDecimal withholdingTotalAmount,
-            BigDecimal netAmount, BigDecimal payableAmount, String rejectionReason, List<Line> lines,
-            List<Payment> payments) {
+    /**
+     * @param withholdingTotalAmount zero when nothing is withheld
+     * @param rejectionReason        what the office said when it refused the document: the carrier has to answer it
+     */
+    @DeclaredNullability
+    public record Detail(UUID id, String invoiceNumber, DocumentKind documentKind,
+            @Nullable String fiscalDocumentCode, @Nullable String vatLabel, LocalDate invoiceDate, String currency,
+            BigDecimal totalAmount, PortalInvoiceStatus status, @Nullable LocalDate dueDate, BigDecimal paidAmount,
+            @Nullable BigDecimal openBalance, List<CarrierInvoiceView.WithholdingView> withholdings,
+            BigDecimal withholdingTotalAmount, @Nullable BigDecimal netAmount, @Nullable BigDecimal payableAmount,
+            @Nullable String rejectionReason, List<Line> lines, List<Payment> payments) {
     }
 
-    public record Line(int lineNumber, String description, BigDecimal lineAmount, String chargeCode) {
+    @DeclaredNullability
+    public record Line(int lineNumber, String description, BigDecimal lineAmount, ChargeCode chargeCode) {
     }
 
+    @DeclaredNullability
     public record Payment(String paymentReference, LocalDate paidOn, BigDecimal amount,
             List<com.ebim.tms.settlement.domain.ReportedWithholding> withholdings) {
     }

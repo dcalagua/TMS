@@ -8,7 +8,7 @@ function stop(id: string, status: string, orders: { orderNumber: string; deliver
     stopId: id, sequence: Number(id), destinationName: `Cliente ${id}`, address: null, documents: [],
     executionStatus: status as PortalStop["executionStatus"],
     orders: orders.map((o) => ({ orderId: o.orderNumber, orderNumber: o.orderNumber, customerName: null,
-      assignedWeightKg: null, assignedVolumeM3: null, assignedPallets: null,
+      assignedWeightKg: 0, assignedVolumeM3: 0, assignedPallets: 0,
       delivery: o.delivered ? ({ result: "DELIVERED" } as never) : null })),
   } as PortalStop;
 }

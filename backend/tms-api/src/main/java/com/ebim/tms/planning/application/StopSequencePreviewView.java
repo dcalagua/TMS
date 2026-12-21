@@ -1,11 +1,13 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import com.ebim.tms.shared.settings.DriverStopReorderMode;
 import java.math.BigDecimal;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * What a new order of the pending stops would do, before it is saved (ADR-045): the same measuring the
@@ -15,8 +17,9 @@ import java.util.UUID;
  * @param deltaKm              after - before (negative is shorter)
  * @param deltaMinutes         after - before, total minutes to the end of the last pending stop
  * @param windowsNewlyAtRisk   stops that miss their window after and did not before
- * @param provenance           {@code ROAD}, {@code ESTIMATE} (a straight-line leg was used) or {@code NONE}
+ * @param provenance           what the distances were measured with
  */
+@DeclaredNullability
 public record StopSequencePreviewView(
         UUID tripId,
         long tripVersion,
@@ -24,7 +27,7 @@ public record StopSequencePreviewView(
         boolean requiresApproval,
         boolean changed,
         PortalRouteView.Start start,
-        String provenance,
+        SequenceOptimizationView.Provenance provenance,
         Run before,
         Run after,
         BigDecimal deltaKm,
@@ -32,13 +35,15 @@ public record StopSequencePreviewView(
         List<UUID> windowsNewlyAtRisk) {
 
     /** One order of the pending stops, measured. */
+    @DeclaredNullability
     public record Run(List<UUID> stopIds, BigDecimal distanceKm, long drivingMinutes, long totalMinutes,
             int windowViolations, int unscheduledStops, List<RunStop> stops) {
     }
 
     /** One pending stop in that order. */
-    public record RunStop(UUID stopId, int sequence, String locationName, LocalTime windowStart, LocalTime windowEnd,
-            BigDecimal legKm, Long legMinutes, OffsetDateTime etaArrivalAt, OffsetDateTime etaDepartureAt,
-            boolean missesWindow) {
+    @DeclaredNullability
+    public record RunStop(UUID stopId, int sequence, @Nullable String locationName, @Nullable LocalTime windowStart,
+            @Nullable LocalTime windowEnd, @Nullable BigDecimal legKm, @Nullable Long legMinutes,
+            @Nullable OffsetDateTime etaArrivalAt, @Nullable OffsetDateTime etaDepartureAt, boolean missesWindow) {
     }
 }

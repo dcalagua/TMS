@@ -3,7 +3,9 @@ package com.ebim.tms.planning.application;
 import com.ebim.tms.planning.application.PortalCashSummaryView.ByMethod;
 import com.ebim.tms.planning.application.PortalCashSummaryView.CurrencyTotal;
 import com.ebim.tms.planning.application.PortalCashSummaryView.Handover;
+import com.ebim.tms.planning.application.PortalCashSummaryView.HandoverState;
 import com.ebim.tms.planning.application.PortalCashSummaryView.Item;
+import com.ebim.tms.planning.application.PortalCashSummaryView.ItemKind;
 import com.ebim.tms.planning.application.PortalCashSummaryView.Payment;
 import com.ebim.tms.planning.application.PortalCashSummaryView.StopCash;
 import com.ebim.tms.planning.application.PortalCashSummaryView.TripCash;
@@ -88,8 +90,9 @@ public class PortalCashSummaryService {
         }
         List<CurrencyTotal> currencyTotals = totals.entrySet().stream()
                 .map(entry -> entry.getValue().toView(entry.getKey())).toList();
-        return new PortalCashSummaryView(day, scope.isDriverScoped() ? "DRIVER" : "CARRIER", currencyTotals,
-                tripViews);
+        return new PortalCashSummaryView(day,
+                scope.isDriverScoped() ? PortalCashSummaryView.Scope.DRIVER : PortalCashSummaryView.Scope.CARRIER,
+                currencyTotals, tripViews);
     }
 
     private TripCash trip(CompanyScope scope, Trip trip, CashOnDeliverySettings cod, Map<String, Totals> totals) {
@@ -137,8 +140,8 @@ public class PortalCashSummaryService {
                         : BigDecimal.ZERO;
                 List<CollectionRow> here = byOrder.getOrDefault(assignment.orderId(), List.of());
                 stillByCurrency.merge(term.currency(), remaining, BigDecimal::add);
-                items.add(new Item("ORDER", assignment.orderId(), assignment.orderNumber(), assignment.customerName(),
-                        term.currency(), term.amount(), net(here), remaining, result == null ? null : result.name(),
+                items.add(new Item(ItemKind.ORDER, assignment.orderId(), assignment.orderNumber(),
+                        assignment.customerName(), term.currency(), term.amount(), net(here), remaining, result,
                         payments(here)));
             }
             for (TaskRow task : tasksByStop.getOrDefault(stop.id(), List.of())) {
@@ -146,8 +149,8 @@ public class PortalCashSummaryService {
                 BigDecimal remaining = task.amount().subtract(covered).max(BigDecimal.ZERO);
                 List<CollectionRow> here = byTask.getOrDefault(task.id(), List.of());
                 stillByCurrency.merge(task.currency(), remaining, BigDecimal::add);
-                items.add(new Item("TASK", task.id(), task.documentNumber(), task.customerName(), task.currency(),
-                        task.amount(), net(here), remaining, null, payments(here)));
+                items.add(new Item(ItemKind.TASK, task.id(), task.documentNumber(), task.customerName(),
+                        task.currency(), task.amount(), net(here), remaining, null, payments(here)));
             }
             if (!items.isEmpty()) {
                 stops.add(new StopCash(stop.id(), stop.sequence(), stop.destinationName(), items));
@@ -172,15 +175,17 @@ public class PortalCashSummaryService {
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
             BigDecimal allHanded = live.stream().map(HandoverRow::handedAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
             BigDecimal outstanding = toHandIn.subtract(confirmedExpected).max(BigDecimal.ZERO);
-            String status = live.stream().anyMatch(row -> "PENDING".equals(row.status())) ? "PENDING"
-                    : outstanding.signum() == 0 && !live.isEmpty() ? "CONFIRMED" : "NOT_COUNTED";
+            HandoverState status = live.stream().anyMatch(row -> "PENDING".equals(row.status()))
+                    ? HandoverState.PENDING
+                    : outstanding.signum() == 0 && !live.isEmpty() ? HandoverState.CONFIRMED
+                            : HandoverState.NOT_COUNTED;
             BigDecimal still = stillByCurrency.getOrDefault(currency, BigDecimal.ZERO);
             tripCurrencies.add(new TripCurrency(currency, byMethod, paid, credit, toHandIn, still,
                     new Handover(status, allExpected, allHanded, outstanding)));
             totals.computeIfAbsent(currency, key -> new Totals())
                     .add(byMethod, paid, credit, toHandIn, confirmedHanded, outstanding, still);
         }
-        return new TripCash(trip.id(), trip.shipmentNumber(), trip.status().name(), plan.trip().driverName(),
+        return new TripCash(trip.id(), trip.shipmentNumber(), trip.status(), plan.trip().driverName(),
                 tripCurrencies, stops);
     }
 

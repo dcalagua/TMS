@@ -1,5 +1,5 @@
 import { apiRequest } from './httpClient'
-import type { PortalTripPhase } from './portalApi'
+import type { Schemas } from './schemas'
 
 /**
  * La ruta del conductor en un mapa y el orden de sus paradas pendientes (ADR-045).
@@ -12,137 +12,39 @@ import type { PortalTripPhase } from './portalApi'
  * pasa por la cola sin señal del portal.
  */
 
-export type DriverStopReorderMode = 'FREE' | 'APPROVAL' | 'DISABLED'
-export type ReorderBlocker = 'DISABLED' | 'NOT_ON_ROAD' | 'FEWER_THAN_TWO_PENDING'
-export type RouteProvenance = 'ROAD' | 'ESTIMATE' | 'NONE'
-export type StopSequenceProposalStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'SUPERSEDED'
+export type DriverStopReorderMode = PortalRoute['reorder']['mode']
+export type ReorderBlocker = PortalRoute['reorder']['blockers'][number]
+export type RouteProvenance = PortalRoute['provenance']
+export type StopSequenceProposalStatus = RouteProposal['status']
 
-export interface RoutePoint {
-  name: string | null
-  latitude: number | null
-  longitude: number | null
-}
+export type RoutePoint = Schemas['PortalRouteViewPoint']
 
-export interface RouteEta {
-  arrivalAt: string | null
-  departureAt: string | null
-  source: 'MEASURED_ROUTE' | 'FALLBACK' | null
-  missesWindow: boolean
-  /** LIVE: medida ahora desde el vehículo. PLANNED: la que la oficina dejó estampada. */
-  basis: 'LIVE' | 'PLANNED'
-}
+/** `basis`: LIVE, medida ahora desde el vehículo; PLANNED, la que la oficina dejó estampada. */
+export type RouteEta = Schemas['PortalRouteViewEta']
 
-export interface RouteStop {
-  stopId: string
-  sequence: number
-  status: 'PENDING' | 'ARRIVED' | 'IN_SERVICE' | 'COMPLETED' | 'SKIPPED' | 'FAILED'
-  /** Pendiente y con el viaje en ruta: se puede mover. */
-  movable: boolean
-  locationCode: string | null
-  locationName: string | null
-  address: string | null
-  latitude: number | null
-  longitude: number | null
-  windowStart: string | null
-  windowEnd: string | null
-  contactName: string | null
-  contactPhone: string | null
-  plannedArrivalAt: string | null
-  eta: RouteEta | null
-}
+/** `movable`: pendiente y con el viaje en ruta, se puede mover. */
+export type RouteStop = Schemas['PortalRouteViewRouteStop']
 
-export interface RouteLeg {
-  fromStopId: string | null
-  toStopId: string
-  distanceKm: number | null
-  travelMinutes: number | null
-  provenance: 'ROAD' | 'ESTIMATE' | null
-}
+export type RouteLeg = Schemas['PortalRouteViewLeg']
 
-export interface RouteGeometry {
-  /** `polyline6`: el algoritmo de Google con 6 decimales. */
-  encoding: string
-  polyline: string
-  provider: string
-}
+/** `encoding` es `polyline6`: el algoritmo de Google con 6 decimales. */
+export type RouteGeometry = Schemas['PortalRouteViewGeometry']
 
-export interface RouteProposal {
-  id: string
-  status: StopSequenceProposalStatus
-  stopIds: string[]
-  createdAt: string
-  decidedAt: string | null
-  decisionReason: string | null
-}
+export type RouteProposal = Schemas['PortalRouteViewProposal']
 
-export interface PortalRoute {
-  tripId: string
-  shipmentNumber: string
-  status: string
-  phase: PortalTripPhase
-  tripVersion: number
-  origin: RoutePoint | null
-  stops: RouteStop[]
-  position: { latitude: number; longitude: number; recordedAt: string } | null
-  start: { source: string; label: string | null; latitude: number | null; longitude: number | null; at: string } | null
-  legs: RouteLeg[]
-  distanceKm: number
-  provenance: RouteProvenance
-  /** Solo cuando un proveedor de rutas por calles la dibujó; si no, líneas rectas. */
-  geometry: RouteGeometry | null
-  sequenceSource: 'OPTIMIZED' | 'MANUAL' | 'DRIVER' | null
-  sequenceChangedAt: string | null
-  reorder: {
-    mode: DriverStopReorderMode
-    allowed: boolean
-    blockers: ReorderBlocker[]
-    requiresApproval: boolean
-    proposal: RouteProposal | null
-  }
-}
+/**
+ * The backend's `PortalRouteView` record, generated from its contract. `geometry` solo viene cuando un proveedor de
+ * rutas por calles la dibujó; si no, líneas rectas.
+ */
+export type PortalRoute = Schemas['PortalRouteView']
 
-export interface PreviewRunStop {
-  stopId: string
-  sequence: number
-  locationName: string | null
-  windowStart: string | null
-  windowEnd: string | null
-  legKm: number | null
-  legMinutes: number | null
-  etaArrivalAt: string | null
-  etaDepartureAt: string | null
-  missesWindow: boolean
-}
+export type PreviewRunStop = Schemas['StopSequencePreviewViewRunStop']
 
-export interface PreviewRun {
-  stopIds: string[]
-  distanceKm: number
-  drivingMinutes: number
-  totalMinutes: number
-  windowViolations: number
-  unscheduledStops: number
-  stops: PreviewRunStop[]
-}
+export type PreviewRun = Schemas['StopSequencePreviewViewRun']
 
-export interface StopSequencePreview {
-  tripId: string
-  tripVersion: number
-  mode: DriverStopReorderMode
-  requiresApproval: boolean
-  changed: boolean
-  provenance: RouteProvenance
-  before: PreviewRun
-  after: PreviewRun
-  deltaKm: number
-  deltaMinutes: number
-  windowsNewlyAtRisk: string[]
-}
+export type StopSequencePreview = Schemas['StopSequencePreviewView']
 
-export interface StopReorderResult {
-  outcome: 'APPLIED' | 'PROPOSED' | 'REPLAYED'
-  proposalId: string | null
-  route: PortalRoute
-}
+export type StopReorderResult = Schemas['StopReorderResultView']
 
 /** `portal.trip:read`. */
 export function fetchPortalRoute(companyId: string, tripId: string, signal?: AbortSignal): Promise<PortalRoute> {
@@ -176,41 +78,12 @@ export function saveStopSequence(
 
 // --- oficina --------------------------------------------------------------------------------
 
-export interface ProposedStop {
-  stopId: string
-  sequence: number
-  locationName: string | null
-}
+export type ProposedStop = Schemas['StopSequenceProposalsViewProposedStop']
 
-export interface StopSequenceProposal {
-  id: string
-  status: StopSequenceProposalStatus
-  proposedByName: string | null
-  createdAt: string
-  tripVersion: number
-  stops: ProposedStop[]
-  distanceKmBefore: number | null
-  distanceKmAfter: number | null
-  windowViolationsBefore: number | null
-  windowViolationsAfter: number | null
-  decidedByName: string | null
-  decidedAt: string | null
-  decisionReason: string | null
-  /** Pendiente, viaje en ruta y las paradas pendientes siguen siendo exactamente estas. */
-  applicable: boolean
-}
+/** `applicable`: pendiente, viaje en ruta y las paradas pendientes siguen siendo exactamente estas. */
+export type StopSequenceProposal = Schemas['StopSequenceProposalsViewProposalView']
 
-export interface StopSequenceProposals {
-  tripId: string
-  shipmentNumber: string
-  tripStatus: string
-  tripVersion: number
-  sequenceSource: 'OPTIMIZED' | 'MANUAL' | 'DRIVER' | null
-  sequenceChangedAt: string | null
-  sequenceBaselineKm: number | null
-  sequenceResultKm: number | null
-  proposals: StopSequenceProposal[]
-}
+export type StopSequenceProposals = Schemas['StopSequenceProposalsView']
 
 export const stopSequenceProposalsKey = (companyId: string, tripId: string) =>
   ['stop-sequence-proposals', companyId, tripId] as const

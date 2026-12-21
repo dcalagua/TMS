@@ -9,35 +9,15 @@ import type { Schemas } from './schemas'
 
 // --- trip chat -------------------------------------------------------------------------------
 
-export type MessageAuthorSide = 'CARRIER' | 'OFFICE'
+export type MessageAuthorSide = TripMessage['authorSide']
 
-export interface TripMessage {
-  id: string
-  authorSide: MessageAuthorSide
-  authorName: string | null
-  body: string | null
-  hasPhoto: boolean
-  sentAt: string
-  readAt: string | null
-  /** Written by the caller. */
-  mine: boolean
-}
+/** One message, the backend's `TripMessageView`. `mine`: written by the caller. */
+export type TripMessage = Schemas['TripMessageServiceTripMessageView']
 
-export interface TripMessageThread {
-  tripId: string
-  shipmentNumber: string
-  messages: TripMessage[]
-  /** The other side's messages the caller has not read. */
-  unreadCount: number
-  photosEnabled: boolean
-}
+/** A trip's chat. `unreadCount`: the other side's messages the caller has not read. */
+export type TripMessageThread = Schemas['TripMessageServiceTripMessageThreadView']
 
-export interface UnreadTrip {
-  tripId: string
-  shipmentNumber: string
-  unreadCount: number
-  lastMessageAt: string
-}
+export type UnreadTrip = Schemas['TripMessageServiceUnreadTripView']
 
 export const MAX_MESSAGE_LENGTH = 1000
 
@@ -112,39 +92,15 @@ export function fetchUnreadTrips(companyId: string, signal?: AbortSignal): Promi
 
 /** El enum `LoadCheckMode` del backend, tal como lo publica la configuración de la app del conductor. */
 export type LoadCheckMode = Schemas['DriverAppSettingsServiceDriverAppSettingsView']['loadCheckMode']
-export type LoadCheckOutcome = 'CONFIRMED' | 'WITH_DISCREPANCIES'
-export type LoadDiscrepancyKind = 'MISSING' | 'EXTRA' | 'DAMAGED'
+export type LoadCheckOutcome = LoadCheck['outcome']
+export type LoadDiscrepancyKind = LoadDiscrepancy['kind']
 export const LOAD_DISCREPANCY_KINDS: LoadDiscrepancyKind[] = ['MISSING', 'EXTRA', 'DAMAGED']
 
-export interface LoadDiscrepancy {
-  orderId: string
-  orderNumber: string
-  orderLineId: string | null
-  materialCode: string | null
-  materialDescription: string | null
-  uom: string | null
-  kind: LoadDiscrepancyKind
-  quantity: number | null
-  reason: string
-}
+export type LoadDiscrepancy = Schemas['TripLoadCheckServiceDiscrepancyView']
 
-export interface LoadCheck {
-  id: string
-  outcome: LoadCheckOutcome
-  notes: string | null
-  hasPhoto: boolean
-  checkedAt: string
-  checkedByName: string | null
-  tripExceptionId: string | null
-  discrepancies: LoadDiscrepancy[]
-}
+export type LoadCheck = Schemas['TripLoadCheckServiceLoadCheckView']
 
-export interface TripLoadCheck {
-  tripId: string
-  mode: LoadCheckMode
-  check: LoadCheck | null
-  photosEnabled: boolean
-}
+export type TripLoadCheck = Schemas['TripLoadCheckServiceTripLoadCheckView']
 
 export interface LoadCheckDiscrepancyInput {
   orderId: string
@@ -219,36 +175,10 @@ export function saveDriverAppSettings(
 
 // --- location proposals ----------------------------------------------------------------------
 
-export type LocationProposalStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
+export type LocationProposalStatus = LocationProposal['status']
 
-export interface LocationProposal {
-  id: string
-  locationId: string
-  locationCode: string
-  locationName: string
-  locationAddress: string | null
-  currentLatitude: number | null
-  currentLongitude: number | null
-  tripId: string
-  shipmentNumber: string
-  tripStopId: string
-  stopSequence: number | null
-  proposedByName: string | null
-  latitude: number
-  longitude: number
-  accuracyM: number | null
-  previousLatitude: number | null
-  previousLongitude: number | null
-  /** Straight-line metres between the location as it is now and the proposal. */
-  distanceFromCurrentM: number | null
-  note: string | null
-  capturedAt: string
-  status: LocationProposalStatus
-  reviewedByName: string | null
-  reviewedAt: string | null
-  reviewNote: string | null
-  createdAt: string
-}
+/** `distanceFromCurrentM`: straight-line metres between the location as it is now and the proposal. */
+export type LocationProposal = Schemas['LocationProposalServiceLocationProposalView']
 
 export interface LocationProposalInput {
   latitude: number

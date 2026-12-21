@@ -12,6 +12,9 @@ import com.ebim.tms.settlement.domain.InvoiceStatus;
 import com.ebim.tms.settlement.domain.MatchStatus;
 import com.ebim.tms.settlement.domain.PayableExport;
 import com.ebim.tms.settlement.domain.SettlementApproval;
+import com.ebim.tms.settlement.domain.tax.WithholdingBase;
+import com.ebim.tms.settlement.domain.tax.WithholdingKind;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import com.ebim.tms.shared.reference.TripCostLookupPort;
 import com.ebim.tms.shared.reference.TripSettlementLookupPort;
 import java.math.BigDecimal;
@@ -21,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One invoice, with everything a freight auditor needs to answer <em>why</em> (migration V46).
@@ -106,14 +110,15 @@ public record CarrierInvoiceView(
      *
      * @param computedAmount what the rules called for; differs from {@code amount} only with an override
      */
-    public record WithholdingView(String kind, String label, String code, String base, BigDecimal baseAmount,
-            BigDecimal rate, BigDecimal computedAmount, BigDecimal amount, String overrideReason,
-            String certificateNumber, LocalDate certificateDate) {
+    @DeclaredNullability
+    public record WithholdingView(WithholdingKind kind, String label, @Nullable String code, WithholdingBase base,
+            BigDecimal baseAmount, BigDecimal rate, BigDecimal computedAmount, BigDecimal amount,
+            @Nullable String overrideReason, @Nullable String certificateNumber, @Nullable LocalDate certificateDate) {
 
         public static List<WithholdingView> of(CarrierInvoice invoice) {
             return invoice.withholdings().stream()
-                    .map(withholding -> new WithholdingView(withholding.kind().name(), withholding.kind().label(),
-                            withholding.code(), withholding.base().name(), withholding.baseAmount(),
+                    .map(withholding -> new WithholdingView(withholding.kind(), withholding.kind().label(),
+                            withholding.code(), withholding.base(), withholding.baseAmount(),
                             withholding.rate(), withholding.computedAmount(), withholding.amount(),
                             withholding.overrideReason(), withholding.certificateNumber(),
                             withholding.certificateDate()))

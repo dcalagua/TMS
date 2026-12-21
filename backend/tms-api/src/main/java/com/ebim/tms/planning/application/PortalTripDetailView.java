@@ -1,8 +1,12 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
+import com.ebim.tms.shared.settings.DispatchConfirmationMode;
+import com.ebim.tms.shared.settings.LoadCheckMode;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One trip in the carrier portal (ADR-018): its stops in sequence and the documents to report at
@@ -20,8 +24,9 @@ import java.util.List;
  * <p>{@code start} (ADR-044) is set only while the trip is upcoming: whether this caller may start it
  * with {@code POST /portal/trips/{id}/start}, and if not, every reason why, so the button can say it.
  */
+@DeclaredNullability
 public record PortalTripDetailView(PortalTripSummaryView trip, boolean evidenceEnabled, List<PortalStopView> stops,
-        List<PortalIncidentView> incidents, RouteChange routeChange, TripStart start) {
+        List<PortalIncidentView> incidents, @Nullable RouteChange routeChange, @Nullable TripStart start) {
 
     public PortalTripDetailView(PortalTripSummaryView trip, boolean evidenceEnabled, List<PortalStopView> stops,
             List<PortalIncidentView> incidents) {
@@ -36,17 +41,20 @@ public record PortalTripDetailView(PortalTripSummaryView trip, boolean evidenceE
     /**
      * Whether the driver may start this upcoming trip (ADR-044).
      *
-     * @param blockers every reason it may not, in a stable order: {@code EXTERNAL_CONFIRMATION_REQUIRED},
-     *     {@code DRIVER_START_DISABLED}, {@code NO_VEHICLE}, {@code NO_DRIVER}, {@code LOAD_CHECK_REQUIRED}.
-     *     Empty when {@code allowed}. The dispatch checks of the office (vehicle operable, licence, compliance,
-     *     availability, holds) are evaluated when the driver taps, and refuse with a 409 then.
+     * @param blockers every reason it may not, in the order of {@link TripStartPolicy.Blocker}. Empty when
+     *     {@code allowed}. The dispatch checks of the office (vehicle operable, licence, compliance, availability,
+     *     holds) are evaluated when the driver taps, and refuse with a 409 then.
      * @param dispatchMode the company's {@code dispatch_confirmation_mode}
      * @param loadCheckMode the company's load check mode
      */
-    public record TripStart(boolean allowed, List<String> blockers, String dispatchMode, String loadCheckMode) {
+    @DeclaredNullability
+    public record TripStart(boolean allowed, List<TripStartPolicy.Blocker> blockers,
+            DispatchConfirmationMode dispatchMode, LoadCheckMode loadCheckMode) {
     }
 
     /** The office's last change to the stop order on the road: when, and how it was chosen. */
-    public record RouteChange(OffsetDateTime changedAt, String source, BigDecimal baselineKm, BigDecimal resultKm) {
+    @DeclaredNullability
+    public record RouteChange(OffsetDateTime changedAt, SequenceOptimizationView.ChangeSource source,
+            BigDecimal baselineKm, BigDecimal resultKm) {
     }
 }

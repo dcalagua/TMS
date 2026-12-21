@@ -125,7 +125,7 @@ export function applyOutboxOverlay(detail: PortalTripDetail, entries: OutboxEntr
   const startQueued = executions.some((entry) => entry.action.type === "START")
     && (detail.trip.status === "CONFIRMED" || detail.trip.status === "READY_FOR_DISPATCH");
   const trip = startQueued
-    ? { ...detail.trip, status: "IN_TRANSIT", phase: "ON_ROAD" as const }
+    ? { ...detail.trip, status: "IN_TRANSIT" as const, phase: "ON_ROAD" as const }
     : detail.trip;
   if (startQueued) {
     stops = stops.map((stop) => stop.stopId === null ? stop : {

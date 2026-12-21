@@ -1,27 +1,31 @@
 package com.ebim.tms.planning.application;
 
+import com.ebim.tms.planning.application.port.StopSequenceProposalStorePort;
 import com.ebim.tms.planning.domain.TripStatus;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The office's view of a trip's stop order and the driver's proposals (ADR-045):
  * {@code GET /planning/trips/{id}/stop-sequence-proposals}.
  *
- * @param sequenceSource who chose the current order (V78): OPTIMIZED, MANUAL, DRIVER or null
+ * @param sequenceSource who chose the current order (V78); null while it is the assignment order
  * @param proposals      newest first
  */
+@DeclaredNullability
 public record StopSequenceProposalsView(
         UUID tripId,
         String shipmentNumber,
         TripStatus tripStatus,
         long tripVersion,
-        String sequenceSource,
-        OffsetDateTime sequenceChangedAt,
-        BigDecimal sequenceBaselineKm,
-        BigDecimal sequenceResultKm,
+        SequenceOptimizationView.@Nullable ChangeSource sequenceSource,
+        @Nullable OffsetDateTime sequenceChangedAt,
+        @Nullable BigDecimal sequenceBaselineKm,
+        @Nullable BigDecimal sequenceResultKm,
         List<ProposalView> proposals) {
 
     /**
@@ -31,13 +35,16 @@ public record StopSequenceProposalsView(
      * @param applicable whether approving it now would apply: pending, the trip on the road and its pending
      *                   stops still exactly these
      */
-    public record ProposalView(UUID id, String status, String proposedByName, OffsetDateTime createdAt,
-            long tripVersion, List<ProposedStop> stops, BigDecimal distanceKmBefore, BigDecimal distanceKmAfter,
-            Integer windowViolationsBefore, Integer windowViolationsAfter, String decidedByName,
-            OffsetDateTime decidedAt, String decisionReason, boolean applicable) {
+    @DeclaredNullability
+    public record ProposalView(UUID id, StopSequenceProposalStorePort.Status status, @Nullable String proposedByName,
+            OffsetDateTime createdAt, long tripVersion, List<ProposedStop> stops, @Nullable BigDecimal distanceKmBefore,
+            @Nullable BigDecimal distanceKmAfter, @Nullable Integer windowViolationsBefore,
+            @Nullable Integer windowViolationsAfter, @Nullable String decidedByName, @Nullable OffsetDateTime decidedAt,
+            @Nullable String decisionReason, boolean applicable) {
     }
 
     /** One stop of a proposal, with the place's name for display. */
-    public record ProposedStop(UUID stopId, int sequence, String locationName) {
+    @DeclaredNullability
+    public record ProposedStop(UUID stopId, int sequence, @Nullable String locationName) {
     }
 }

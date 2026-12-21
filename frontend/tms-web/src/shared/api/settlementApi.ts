@@ -1,5 +1,6 @@
 import { apiRequest } from './httpClient'
 import type { PageResponse } from './pageResponse'
+import type { Schemas } from './schemas'
 
 /**
  * Mirrors `InvoiceStatus` (migración V46), en orden de vida.
@@ -166,34 +167,16 @@ export interface NoteView {
 }
 
 /**
- * Una retención del documento (ADR-027): la detracción o la retención del IGV en Perú, la retención
- * en la fuente o la de IVA en Ecuador. TMS la calcula y la informa; no la paga.
+ * The backend's `CarrierInvoiceView.WithholdingView`: una retención del documento. `label` es el nombre oficial del
+ * país; `computedAmount`, lo que calculó TMS, y `overrideReason`, por qué alguien lo cambió.
  */
-export interface WithholdingView {
-  kind: WithholdingKind
-  /** El nombre oficial del país, del servidor. */
-  label?: string | null
-  code: string | null
-  base: WithholdingBase | null
-  baseAmount: number | null
-  rate: number | null
-  /** Lo que calculó TMS. Null en un servidor que no lo informa (portal). */
-  computedAmount?: number | null
-  amount: number
-  /** Por qué alguien cambió lo calculado. */
-  overrideReason?: string | null
-  /** Constancia de depósito o comprobante de retención. */
-  certificateNumber: string | null
-  certificateDate: string | null
-}
+export type WithholdingView = Schemas['CarrierInvoiceViewWithholdingView']
 
-/** Una retención tal como la informó un pago: lo depositado o retenido y su comprobante. */
-export interface ReportedWithholding {
-  kind: WithholdingKind
-  amount: number | null
-  certificateNumber: string | null
-  certificateDate: string | null
-}
+/**
+ * The backend's `ReportedWithholding`: lo que quien reporta el pago (el ERP o una persona) dice que se retuvo, con su
+ * constancia. `amount` es null si no lo dijo.
+ */
+export type ReportedWithholding = Schemas['ReportedWithholding']
 
 /**
  * La parte fiscal del documento (ADR-027). `electronicValidation` es hoy siempre
