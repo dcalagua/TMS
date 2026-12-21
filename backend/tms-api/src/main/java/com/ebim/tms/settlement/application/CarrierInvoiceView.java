@@ -12,6 +12,8 @@ import com.ebim.tms.settlement.domain.InvoiceStatus;
 import com.ebim.tms.settlement.domain.MatchStatus;
 import com.ebim.tms.settlement.domain.PayableExport;
 import com.ebim.tms.settlement.domain.SettlementApproval;
+import com.ebim.tms.settlement.domain.tax.DocumentKind;
+import com.ebim.tms.settlement.domain.tax.TaxRegimeCode;
 import com.ebim.tms.settlement.domain.tax.WithholdingBase;
 import com.ebim.tms.settlement.domain.tax.WithholdingKind;
 import com.ebim.tms.shared.openapi.DeclaredNullability;
@@ -34,32 +36,33 @@ import org.jspecify.annotations.Nullable;
  * is the work this module exists to remove. So every line carries what TMS expected beside what was
  * billed, and every difference carries the sentence that explains it.
  */
+@DeclaredNullability
 public record CarrierInvoiceView(
         UUID id,
         UUID carrierId,
-        String carrierName,
+        @Nullable String carrierName,
         String invoiceNumber,
         LocalDate invoiceDate,
         String currency,
         BigDecimal totalAmount,
         InvoiceStatus status,
         Set<InvoiceStatus> allowedTransitions,
-        String externalReference,
+        @Nullable String externalReference,
         OffsetDateTime receivedAt,
-        String notes,
+        @Nullable String notes,
         long version,
         List<LineView> lines,
-        MatchView match,
+        @Nullable MatchView match,
         List<FreightDiscrepancyView> discrepancies,
         List<ApprovalView> approvals,
-        PayableExportView export,
+        @Nullable PayableExportView export,
         /** The V66 fiscal part: breakdown, fiscal identity, notes, withholdings (ADR-027). */
         FiscalView fiscal,
         /** V67 (ADR-023 section 2): frozen at approval; null before it and on pre-V67 approvals. */
-        LocalDate dueDate,
+        @Nullable LocalDate dueDate,
         BigDecimal paidAmount,
-        String onHoldReason,
-        LocalDate scheduledPaymentDate) {
+        @Nullable String onHoldReason,
+        @Nullable LocalDate scheduledPaymentDate) {
 
     /**
      * The fiscal part of the document, under the regime it was received with (V66, ADR-024 part 2,
@@ -71,37 +74,37 @@ public record CarrierInvoiceView(
      *                             {@code EXTERNAL_DEPENDENCY} today, never "valid" (ADR-024 part 2,
      *                             item 4); null without a fiscal identity
      */
+    @DeclaredNullability
     public record FiscalView(
-            String fiscalCountry,
-            String regime,
-            String vatLabel,
-            String documentKind,
-            String fiscalDocumentCode,
+            @Nullable String fiscalCountry,
+            @Nullable TaxRegimeCode regime,
+            @Nullable String vatLabel,
+            DocumentKind documentKind,
+            @Nullable String fiscalDocumentCode,
             int effectiveSign,
-            String documentNumber,
-            String issuerTaxId,
-            BigDecimal subtotalAmount,
-            BigDecimal taxRate,
-            BigDecimal taxAmount,
-            UUID referencedInvoiceId,
-            String referencedInvoiceNumber,
-            BigDecimal netAmount,
+            @Nullable String documentNumber,
+            @Nullable String issuerTaxId,
+            @Nullable BigDecimal subtotalAmount,
+            @Nullable BigDecimal taxRate,
+            @Nullable BigDecimal taxAmount,
+            @Nullable UUID referencedInvoiceId,
+            @Nullable String referencedInvoiceNumber,
+            @Nullable BigDecimal netAmount,
             List<NoteView> notes,
             List<WithholdingView> withholdings,
             BigDecimal withholdingTotalAmount,
-            String electronicValidation) {
+            FiscalDocumentValidationPort.@Nullable FiscalDocumentValidationStatus electronicValidation) {
 
         public static FiscalView of(CarrierInvoice invoice, String referencedInvoiceNumber, BigDecimal netAmount,
                 List<NoteView> notes, FiscalDocumentValidationPort.FiscalDocumentValidationStatus validation) {
             com.ebim.tms.settlement.domain.tax.TaxRegime regime = invoice.fiscalCountry() == null ? null
                     : com.ebim.tms.settlement.domain.tax.TaxRegimes.forCountry(invoice.fiscalCountry());
-            return new FiscalView(invoice.fiscalCountry(), regime == null ? null : regime.code().name(),
-                    regime == null ? null : regime.vatLabel(), invoice.documentKind().name(),
+            return new FiscalView(invoice.fiscalCountry(), regime == null ? null : regime.code(),
+                    regime == null ? null : regime.vatLabel(), invoice.documentKind(),
                     invoice.fiscalDocumentCode(), invoice.effectiveSign(), invoice.fiscalDocumentNumber(),
                     invoice.issuerTaxId(), invoice.subtotalAmount(), invoice.taxRate(), invoice.taxAmount(),
                     invoice.referencedInvoiceId(), referencedInvoiceNumber, netAmount, List.copyOf(notes),
-                    WithholdingView.of(invoice), invoice.withholdingTotal(),
-                    validation == null ? null : validation.name());
+                    WithholdingView.of(invoice), invoice.withholdingTotal(), validation);
         }
     }
 
@@ -127,11 +130,12 @@ public record CarrierInvoiceView(
     }
 
     /** A credit or debit note that corrects this invoice, as the invoice lists it. */
-    public record NoteView(UUID id, String documentKind, String fiscalDocumentCode, String invoiceNumber,
-            LocalDate invoiceDate, BigDecimal totalAmount, InvoiceStatus status) {
+    @DeclaredNullability
+    public record NoteView(UUID id, DocumentKind documentKind, @Nullable String fiscalDocumentCode,
+            String invoiceNumber, LocalDate invoiceDate, BigDecimal totalAmount, InvoiceStatus status) {
 
         public static NoteView of(CarrierInvoice note) {
-            return new NoteView(note.id(), note.documentKind().name(), note.fiscalDocumentCode(),
+            return new NoteView(note.id(), note.documentKind(), note.fiscalDocumentCode(),
                     note.invoiceNumber(), note.invoiceDate(), note.totalAmount(), note.status());
         }
     }
@@ -150,24 +154,25 @@ public record CarrierInvoiceView(
      * @param differenceAmount billed minus expected, null when there is no expected figure
      * @param shipmentNumber   null when the line names no shipment, or one this carrier did not run
      */
+    @DeclaredNullability
     public record LineView(
             UUID id,
             int lineNumber,
-            UUID tripId,
-            String shipmentNumber,
+            @Nullable UUID tripId,
+            @Nullable String shipmentNumber,
             ChargeCode chargeCode,
             String description,
-            BigDecimal quantity,
-            BigDecimal unitAmount,
+            @Nullable BigDecimal quantity,
+            @Nullable BigDecimal unitAmount,
             BigDecimal lineAmount,
-            BigDecimal expectedAmount,
-            ExpectedBasis expectedBasis,
-            BigDecimal actualAmount,
-            BigDecimal differenceAmount,
+            @Nullable BigDecimal expectedAmount,
+            @Nullable ExpectedBasis expectedBasis,
+            @Nullable BigDecimal actualAmount,
+            @Nullable BigDecimal differenceAmount,
             /** Why the shipper deducts, on a PENALTY line (V66). */
-            String penaltyReason,
-            com.ebim.tms.settlement.domain.PenaltyReferenceType penaltyReferenceType,
-            UUID penaltyReferenceId) {
+            @Nullable String penaltyReason,
+            com.ebim.tms.settlement.domain.@Nullable PenaltyReferenceType penaltyReferenceType,
+            @Nullable UUID penaltyReferenceId) {
     }
 
     /**
@@ -176,24 +181,26 @@ public record CarrierInvoiceView(
      * @param toleranceAbsolute   what was compared against, snapshotted - a tolerance widened next
      *                            month must not restate why this invoice matched
      */
+    @DeclaredNullability
     public record MatchView(
             MatchStatus status,
-            BigDecimal expectedAmount,
-            BigDecimal actualAmount,
+            @Nullable BigDecimal expectedAmount,
+            @Nullable BigDecimal actualAmount,
             BigDecimal invoicedAmount,
-            BigDecimal differenceAmount,
+            @Nullable BigDecimal differenceAmount,
             /** What {@code expectedAmount} is (V64): ACTUAL, ESTIMATED, MIXED; null before V64. */
-            ExpectedBasis expectedBasis,
-            BigDecimal toleranceAbsolute,
-            BigDecimal tolerancePercentage,
+            @Nullable ExpectedBasis expectedBasis,
+            @Nullable BigDecimal toleranceAbsolute,
+            @Nullable BigDecimal tolerancePercentage,
             int matchedTripCount,
             int unmatchedLineCount,
             OffsetDateTime computedAt) {
     }
 
+    @DeclaredNullability
     public record ApprovalView(
             UUID id, SettlementApproval.Decision decision, UUID decidedBy, OffsetDateTime decidedAt,
-            String comment) {
+            @Nullable String comment) {
     }
 
     public static CarrierInvoiceView of(CarrierInvoice invoice, String carrierName, FreightMatch match,

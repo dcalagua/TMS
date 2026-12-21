@@ -163,7 +163,7 @@ public class DocumentFactCollector {
 
     private static DocumentFacts.Regime regime(TaxRegimeView view) {
         return new DocumentFacts.Regime(view.country(), view.vatLabel(),
-                view.taxId() == null ? null : view.taxId().rule(),
+                view.taxId() == null ? null : view.taxId().rule().name(),
                 view.documentNumber() == null ? null : view.documentNumber().pattern(),
                 view.documentNumber() == null ? null : view.documentNumber().placeholder(),
                 view.allowedVatRates(), view.breakdownTolerance());

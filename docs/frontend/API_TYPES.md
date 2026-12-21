@@ -2,8 +2,9 @@
 
 > **Status (2026-12-21).** Phase 1 of EBIM guideline **F-02** ("types are generated, never written by hand"),
 > decided in [ADR-049](../architecture/ADR-049-frontend-types-generated-from-openapi.md). Done: the contract
-> corrected in the backend, versioned, the generation, both CI checks and **seven slices**: all the responses of
-> fleet, master data, configuration, administration, the read-only reports, orders, planning and the carrier portal.
+> corrected in the backend, versioned, the generation, both CI checks and **eight slices**: all the responses of
+> fleet, master data, configuration, administration, the read-only reports, orders, planning, the carrier portal and
+> settlement.
 > Pending: the rest of the hand-written types (section 5).
 
 ## 1. The pipeline
@@ -35,6 +36,7 @@ Everything was corrected in the backend, in `com.ebim.tms.shared.openapi`, and i
 | `CompanyScope` / integration principal / GPS caller as query parameters; on 25 multipart uploads, as the body (file missing) | `ServerResolvedArgumentsCustomizer`: types supplied by TMS's own argument resolvers are ignored; `X-Company-Id` declared where missing | `serverResolvedArgumentsAreNotParameters` |
 | `JsonNode` published as the Jackson class | "any JSON value" (`OpenApiConfig.anyJson`) | `jsonNodeIsAnyJson` |
 | Every property optional, none nullable | `@DeclaredNullability` + `@Nullable` (opt-in per response record) | `declaredNullability`, `noSchemaIsTypedNull` |
+| A record springdoc cannot introspect is only logged ("Graceful exception occurred") and published as `{}` | the record is fixed; the build fails instead of the type going empty | `noSchemaIsEmpty` |
 
 **Nullability in TMS.** Jackson keeps null keys (default inclusion), so in a record marked
 `@DeclaredNullability`:
@@ -67,6 +69,12 @@ In CI (`.github/workflows/ci.yml`, mirrored by `scripts/ci/local-ci.sh`): `api:s
 job right after `./mvnw verify`; `api:check` runs in the frontend job before the typecheck. Generation is
 deterministic (two runs of the test give the same snapshot byte for byte) and `openapi-typescript` takes under a
 second.
+
+**Generate from a clean compile.** An IDE that compiles into `backend/tms-api/target` writes class files even for a
+source `javac` refuses (`@Nullable java.time.LocalDate` instead of `java.time.@Nullable LocalDate`, a missing import),
+and Maven then finds "nothing to compile": the tests pass and the contract comes out of the wrong classes. Run
+`./mvnw clean test-compile` before generating, with the IDE closed or in a copy of the repository if it keeps
+rewriting `target`. CI always compiles from scratch.
 
 ### When a response record changes
 
@@ -233,10 +241,29 @@ the server and stay optional here because of the copies kept on the phone (rule 
 
 The answer of `POST /portal/devices` is not marked: no screen reads it.
 
+### Eighth slice (2026-12-21): settlement
+
+97 types in 6 modules. No exported name changed. What nobody used was removed: the types `FiscalSettingsView` and
+`LineExpectedBasis`, and three lists of `ratesApi` (`RATE_COMPONENTS`, `COST_QUANTITY_SOURCES`,
+`COST_COMPONENT_REASONS`). The lists the filters use stay as arrays typed with the generated union.
+
+| Module | Types | What really changed |
+|---|---|---|
+| `settlementApi` | the invoice (row and detail), its lines, match, discrepancies, approvals and fiscal block, the tax regime, the tolerance policies | the row claimed an `onHoldReason` only the detail sends; the detail lacked `scheduledPaymentDate`; `fiscal`, `paidAmount`, `documentKind` and the penalty fields of a line are always sent; the total withheld, the regime's default country and its electronic validation are never null; regime, document kind, tax-id rule, withholding kind and base and electronic validation were `String` in the backend |
+| `payablesApi` | the payable, its payments and requests, due dates, aging, summary | the total withheld is never null; the aging sends every bucket (new enum `AgingBucket`) |
+| `accrualApi` | accruals, movements, aging, trips without accrual, the journal, the sweep, the GL accounts | **the journal was published as "any object"**: `GET /settlement/accruals/journal` now declares its JSON and its CSV; `shipmentNumber` of an unaccrued trip is never null, `failed` of a sweep and `withholdingKind` of an account are always sent; status, basis, movement, source, trigger, reason and GL concept were `String` |
+| `claimsApi` | the claim, its draft, the overview, the suggested penalties, the incident centre | the status of the invoice that recovers a claim was a `String` |
+| `ratesApi` | the rate card, the cost of a trip and its lines | nothing |
+| `ownFleetCostingApi` | the cost profile, the quote and its lines | the rate of a line is never null; its status, its unit and the scope of the profile were `String` |
+
+Text on purpose: `type` and `status` of the incident centre (a trip's incident and a claim share the column) and
+`deliveryResult` / `exceptionType` of a claim's draft (planning's, read through a port).
+
 ## 5. Plan for the rest
 
-**Left:** about 340 exported types in 64 modules of `src/shared/api` (not all mirror a record: list parameters,
-helpers and request bodies are among them). The contract has 446 paths, 525 operations and 714 schemas.
+**Left:** about 245 exported types in 64 modules of `src/shared/api` (not all mirror a record: list parameters,
+helpers and request bodies are among them; about 95 are the views of item 8). The contract has 446 paths, 525 operations
+and 716 schemas.
 
 Suggested order - from the most isolated and stable to the most cross-cutting, one module per slice:
 
@@ -250,8 +277,9 @@ Suggested order - from the most isolated and stable to the most cross-cutting, o
    ruta»~~ - done, sixth slice (section 4).
 6. ~~**The carrier portal and the driver app**: `portalApi`, `documentDeliveriesApi`, `driverRouteApi`, the rest of
    `driverAppApi`~~ - done, seventh slice (section 4).
-7. **Settlement**: invoices, payables, accruals, claims, taxes, rates.
-8. **Integration, intelligence and AI** views, and dock appointments.
+7. ~~**Settlement**: invoices, payables, accruals, claims, taxes, rates~~ - done, eighth slice (section 4).
+8. **Intelligence and AI** (`intelligenceApi`, `aiHubApi`, `delayRiskApi`), the smart import (`smartImportApi`) and dock
+   appointments (`appointmentsApi`).
 
 Later phases: request bodies (Bean Validation already marks what is required); the generic `PageResponse<T>`
 helper; a typed client over `paths`; and declaring `produces` on the 508 success responses published as `*/*`.

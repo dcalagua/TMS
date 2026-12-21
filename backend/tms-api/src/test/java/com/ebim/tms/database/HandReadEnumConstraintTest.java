@@ -9,6 +9,7 @@ import com.ebim.tms.planning.application.CollectionTaskViews;
 import com.ebim.tms.planning.application.IncidentEvidenceService;
 import com.ebim.tms.planning.application.SequenceOptimizationView;
 import com.ebim.tms.planning.application.TripWarehouseView;
+import com.ebim.tms.settlement.domain.tax.WithholdingKind;
 import com.ebim.tms.shared.reference.LogisticsDocumentType;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -63,7 +64,8 @@ class HandReadEnumConstraintTest {
                 Arguments.of("ck_logistics_document_type", "document_type", LogisticsDocumentType.class),
                 Arguments.of("ck_order_cash_on_delivery_source", "source",
                         CashOnDeliveryService.Source.class),
-                Arguments.of("ck_tracking_link_issued_for", "issued_for", TrackingLinkView.IssuedFor.class));
+                Arguments.of("ck_tracking_link_issued_for", "issued_for", TrackingLinkView.IssuedFor.class),
+                Arguments.of("ck_company_tax_withholding_setting_kind", "kind", WithholdingKind.class));
     }
 
     @ParameterizedTest(name = "{0}: {2}")

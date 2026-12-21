@@ -183,7 +183,8 @@ public class OwnFleetCostingService {
                 estimate.partialSubtotal(),
                 estimate.isComplete(),
                 profile.id(),
-                profile.isVehicleSpecific() ? "VEHICLE" : "VEHICLE_TYPE",
+                profile.isVehicleSpecific() ? OwnFleetQuoteView.ProfileScope.VEHICLE
+                        : OwnFleetQuoteView.ProfileScope.VEHICLE_TYPE,
                 List.copyOf(estimate.blockingReasons()),
                 null,
                 estimate.lines().stream().map(OwnFleetCostingService::toLine).toList());
@@ -192,10 +193,10 @@ public class OwnFleetCostingService {
     private static OwnFleetQuoteView.Line toLine(OwnFleetCostLine line) {
         return new OwnFleetQuoteView.Line(
                 line.component(),
-                line.status().name(),
+                line.status(),
                 line.rate(),
                 line.quantity(),
-                line.unit() == null ? null : line.unit().name(),
+                line.unit(),
                 line.quantitySource(),
                 line.amount(),
                 line.reason());

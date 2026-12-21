@@ -19537,11 +19537,17 @@
         ],
         "responses": {
           "200": {
-            "description": "OK",
+            "description": "The journal, in the format asked for",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/AccrualJournalView"
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }
@@ -24446,17 +24452,27 @@
               "$ref": "#/components/schemas/AccrualAgingViewRow"
             }
           }
-        }
+        },
+        "required": [
+          "asOf",
+          "rows"
+        ]
       },
       "AccrualAgingViewRow": {
         "type": "object",
         "properties": {
           "carrierId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "carrierName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "currency": {
             "type": "string"
@@ -24480,7 +24496,18 @@
           "total": {
             "type": "number"
           }
-        }
+        },
+        "required": [
+          "accruals",
+          "carrierId",
+          "carrierName",
+          "currency",
+          "days0To30",
+          "days31To60",
+          "days61To90",
+          "over90",
+          "total"
+        ]
       },
       "AccrualEntryView": {
         "type": "object",
@@ -24490,7 +24517,13 @@
             "format": "uuid"
           },
           "entryType": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "ACCRUE",
+              "ADJUST",
+              "CONSUME",
+              "REVERSE"
+            ]
           },
           "amount": {
             "type": "number"
@@ -24500,27 +24533,220 @@
             "format": "date"
           },
           "sourceType": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "TRIP_DISPATCHED",
+              "TRIP_COMPLETED",
+              "TRIP_COST_ACTUAL",
+              "INVOICE_APPROVED",
+              "MANUAL"
+            ]
           },
           "sourceKey": {
             "type": "string"
           },
           "carrierInvoiceId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "reason": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "createdBy": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "createdAt": {
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "amount",
+          "carrierInvoiceId",
+          "createdAt",
+          "createdBy",
+          "entryType",
+          "id",
+          "period",
+          "reason",
+          "sourceKey",
+          "sourceType"
+        ]
+      },
+      "AccrualJournalView": {
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccrualJournalViewRow"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "period",
+          "rows",
+          "warnings"
+        ]
+      },
+      "AccrualJournalViewRow": {
+        "type": "object",
+        "properties": {
+          "entryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "entryDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "entryType": {
+            "type": "string",
+            "enum": [
+              "ACCRUE",
+              "ADJUST",
+              "CONSUME",
+              "REVERSE"
+            ]
+          },
+          "sourceType": {
+            "type": "string",
+            "enum": [
+              "TRIP_DISPATCHED",
+              "TRIP_COMPLETED",
+              "TRIP_COST_ACTUAL",
+              "INVOICE_APPROVED",
+              "MANUAL"
+            ]
+          },
+          "sourceKey": {
+            "type": "string"
+          },
+          "tripId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "shipmentNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "carrierCode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "carrierName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "invoiceNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "currency": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "debitConcept": {
+            "type": "string",
+            "enum": [
+              "FREIGHT_EXPENSE",
+              "FREIGHT_ACCRUAL",
+              "VAT_CREDIT",
+              "WITHHOLDING_PAYABLE",
+              "CARRIER_PAYABLE"
+            ]
+          },
+          "debitAccount": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "debitCostCenter": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "creditConcept": {
+            "type": "string",
+            "enum": [
+              "FREIGHT_EXPENSE",
+              "FREIGHT_ACCRUAL",
+              "VAT_CREDIT",
+              "WITHHOLDING_PAYABLE",
+              "CARRIER_PAYABLE"
+            ]
+          },
+          "creditAccount": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "creditCostCenter": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "amount",
+          "carrierCode",
+          "carrierName",
+          "creditAccount",
+          "creditConcept",
+          "creditCostCenter",
+          "currency",
+          "debitAccount",
+          "debitConcept",
+          "debitCostCenter",
+          "entryDate",
+          "entryId",
+          "entryType",
+          "invoiceNumber",
+          "reason",
+          "shipmentNumber",
+          "sourceKey",
+          "sourceType",
+          "tripId"
+        ]
       },
       "AccrualReverseRequest": {
         "type": "object",
@@ -24547,23 +24773,42 @@
             "format": "uuid"
           },
           "shipmentNumber": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "carrierId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "carrierName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "currency": {
             "type": "string"
           },
           "status": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "PARTIALLY_SETTLED",
+              "SETTLED",
+              "REVERSED"
+            ]
           },
           "basis": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "ESTIMATED",
+              "ACTUAL"
+            ]
           },
           "serviceDate": {
             "type": "string",
@@ -24585,7 +24830,23 @@
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "accruedAmount",
+          "balance",
+          "basis",
+          "carrierId",
+          "carrierName",
+          "consumedAmount",
+          "createdAt",
+          "currency",
+          "id",
+          "reversedAmount",
+          "serviceDate",
+          "shipmentNumber",
+          "status",
+          "tripId"
+        ]
       },
       "AccrualSweepResult": {
         "type": "object",
@@ -24610,7 +24871,14 @@
             "type": "integer",
             "format": "int32"
           }
-        }
+        },
+        "required": [
+          "adjusted",
+          "consumed",
+          "created",
+          "failed",
+          "unaccrued"
+        ]
       },
       "AccrualView": {
         "type": "object",
@@ -24624,7 +24892,11 @@
               "$ref": "#/components/schemas/AccrualEntryView"
             }
           }
-        }
+        },
+        "required": [
+          "entries",
+          "summary"
+        ]
       },
       "ActualCostRequest": {
         "type": "object",
@@ -26974,7 +27246,10 @@
             "format": "uuid"
           },
           "carrierName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "invoiceNumber": {
             "type": "string"
@@ -27007,40 +27282,83 @@
             ]
           },
           "matchStatus": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "MATCHED",
               "DISCREPANCY",
-              "UNMATCHABLE"
+              "UNMATCHABLE",
+              null
             ]
           },
           "expectedAmount": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "differenceAmount": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "openDiscrepancyCount": {
             "type": "integer",
             "format": "int32"
           },
           "documentKind": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "INVOICE",
+              "CREDIT_NOTE",
+              "DEBIT_NOTE"
+            ]
           },
           "fiscalDocumentCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "dueDate": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date"
           },
           "paidAmount": {
             "type": "number"
           },
           "invoicedAmount": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "carrierId",
+          "carrierName",
+          "currency",
+          "differenceAmount",
+          "documentKind",
+          "dueDate",
+          "expectedAmount",
+          "fiscalDocumentCode",
+          "id",
+          "invoiceDate",
+          "invoiceNumber",
+          "invoicedAmount",
+          "matchStatus",
+          "openDiscrepancyCount",
+          "paidAmount",
+          "status",
+          "totalAmount"
+        ]
       },
       "CarrierInvoiceView": {
         "type": "object",
@@ -27054,7 +27372,10 @@
             "format": "uuid"
           },
           "carrierName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "invoiceNumber": {
             "type": "string"
@@ -27108,14 +27429,20 @@
             "uniqueItems": true
           },
           "externalReference": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "receivedAt": {
             "type": "string",
             "format": "date-time"
           },
           "notes": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "version": {
             "type": "integer",
@@ -27128,7 +27455,14 @@
             }
           },
           "match": {
-            "$ref": "#/components/schemas/CarrierInvoiceViewMatchView"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CarrierInvoiceViewMatchView"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "discrepancies": {
             "type": "array",
@@ -27143,26 +27477,67 @@
             }
           },
           "export": {
-            "$ref": "#/components/schemas/PayableExportView"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayableExportView"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "fiscal": {
             "$ref": "#/components/schemas/CarrierInvoiceViewFiscalView"
           },
           "dueDate": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date"
           },
           "paidAmount": {
             "type": "number"
           },
           "onHoldReason": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "scheduledPaymentDate": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date"
           }
-        }
+        },
+        "required": [
+          "allowedTransitions",
+          "approvals",
+          "carrierId",
+          "carrierName",
+          "currency",
+          "discrepancies",
+          "dueDate",
+          "export",
+          "externalReference",
+          "fiscal",
+          "id",
+          "invoiceDate",
+          "invoiceNumber",
+          "lines",
+          "match",
+          "notes",
+          "onHoldReason",
+          "paidAmount",
+          "receivedAt",
+          "scheduledPaymentDate",
+          "status",
+          "totalAmount",
+          "version"
+        ]
       },
       "CarrierInvoiceViewApprovalView": {
         "type": "object",
@@ -27187,56 +27562,113 @@
             "format": "date-time"
           },
           "comment": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "comment",
+          "decidedAt",
+          "decidedBy",
+          "decision",
+          "id"
+        ]
       },
       "CarrierInvoiceViewFiscalView": {
         "type": "object",
         "properties": {
           "fiscalCountry": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "regime": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "PE",
+              "EC",
+              "GENERIC",
+              null
+            ]
           },
           "vatLabel": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "documentKind": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "INVOICE",
+              "CREDIT_NOTE",
+              "DEBIT_NOTE"
+            ]
           },
           "fiscalDocumentCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "effectiveSign": {
             "type": "integer",
             "format": "int32"
           },
           "documentNumber": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "issuerTaxId": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "subtotalAmount": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "taxRate": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "taxAmount": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "referencedInvoiceId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "referencedInvoiceNumber": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "netAmount": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "notes": {
             "type": "array",
@@ -27254,9 +27686,38 @@
             "type": "number"
           },
           "electronicValidation": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "EXTERNAL_DEPENDENCY",
+              "ACCEPTED",
+              "NOT_ACCEPTED",
+              null
+            ]
           }
-        }
+        },
+        "required": [
+          "documentKind",
+          "documentNumber",
+          "effectiveSign",
+          "electronicValidation",
+          "fiscalCountry",
+          "fiscalDocumentCode",
+          "issuerTaxId",
+          "netAmount",
+          "notes",
+          "referencedInvoiceId",
+          "referencedInvoiceNumber",
+          "regime",
+          "subtotalAmount",
+          "taxAmount",
+          "taxRate",
+          "vatLabel",
+          "withholdingTotalAmount",
+          "withholdings"
+        ]
       },
       "CarrierInvoiceViewLineView": {
         "type": "object",
@@ -27270,11 +27731,17 @@
             "format": "int32"
           },
           "tripId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "shipmentNumber": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "chargeCode": {
             "type": "string",
@@ -27298,49 +27765,96 @@
             "type": "string"
           },
           "quantity": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "unitAmount": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "lineAmount": {
             "type": "number"
           },
           "expectedAmount": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "expectedBasis": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "ACTUAL",
               "ESTIMATED",
-              "MIXED"
+              "MIXED",
+              null
             ]
           },
           "actualAmount": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "differenceAmount": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "penaltyReason": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "penaltyReferenceType": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "TRIP_EXCEPTION",
               "DELIVERY_FAILED",
               "LATE_ARRIVAL",
               "OTHER",
-              "FREIGHT_CLAIM"
+              "FREIGHT_CLAIM",
+              null
             ]
           },
           "penaltyReferenceId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           }
-        }
+        },
+        "required": [
+          "actualAmount",
+          "chargeCode",
+          "description",
+          "differenceAmount",
+          "expectedAmount",
+          "expectedBasis",
+          "id",
+          "lineAmount",
+          "lineNumber",
+          "penaltyReason",
+          "penaltyReferenceId",
+          "penaltyReferenceType",
+          "quantity",
+          "shipmentNumber",
+          "tripId",
+          "unitAmount"
+        ]
       },
       "CarrierInvoiceViewMatchView": {
         "type": "object",
@@ -27354,30 +27868,49 @@
             ]
           },
           "expectedAmount": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "actualAmount": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "invoicedAmount": {
             "type": "number"
           },
           "differenceAmount": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "expectedBasis": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "ACTUAL",
               "ESTIMATED",
-              "MIXED"
+              "MIXED",
+              null
             ]
           },
           "toleranceAbsolute": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "tolerancePercentage": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "matchedTripCount": {
             "type": "integer",
@@ -27391,7 +27924,20 @@
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "actualAmount",
+          "computedAt",
+          "differenceAmount",
+          "expectedAmount",
+          "expectedBasis",
+          "invoicedAmount",
+          "matchedTripCount",
+          "status",
+          "toleranceAbsolute",
+          "tolerancePercentage",
+          "unmatchedLineCount"
+        ]
       },
       "CarrierInvoiceViewNoteView": {
         "type": "object",
@@ -27401,10 +27947,18 @@
             "format": "uuid"
           },
           "documentKind": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "INVOICE",
+              "CREDIT_NOTE",
+              "DEBIT_NOTE"
+            ]
           },
           "fiscalDocumentCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "invoiceNumber": {
             "type": "string"
@@ -27433,7 +27987,16 @@
               "ON_HOLD"
             ]
           }
-        }
+        },
+        "required": [
+          "documentKind",
+          "fiscalDocumentCode",
+          "id",
+          "invoiceDate",
+          "invoiceNumber",
+          "status",
+          "totalAmount"
+        ]
       },
       "CarrierInvoiceViewWithholdingView": {
         "type": "object",
@@ -35711,26 +36274,6 @@
           "kind"
         ]
       },
-      "FiscalSettingsWithholdingSetting": {
-        "type": "object",
-        "properties": {
-          "kind": {
-            "type": "string"
-          },
-          "enabled": {
-            "type": "boolean"
-          },
-          "code": {
-            "type": "string"
-          },
-          "rate": {
-            "type": "number"
-          },
-          "thresholdAmount": {
-            "type": "number"
-          }
-        }
-      },
       "FleetComplianceViewsAgeingBucket": {
         "type": "object",
         "properties": {
@@ -36932,7 +37475,13 @@
             "type": "integer",
             "format": "int64"
           }
-        }
+        },
+        "required": [
+          "from31To60",
+          "from8To30",
+          "over60",
+          "upTo7"
+        ]
       },
       "FreightClaimViewsClaimDetail": {
         "type": "object",
@@ -36944,11 +37493,17 @@
             "type": "string"
           },
           "orderDeliveryId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "tripExceptionId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "openedBy": {
@@ -36959,44 +37514,77 @@
             "type": "boolean"
           },
           "submittedBy": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "submittedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "decisionReason": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "decidedBy": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "decidedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "closedBy": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "closedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "closeNotes": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "settlementInvoiceId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "settlementInvoiceNumber": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "cancellationReason": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "lines": {
             "type": "array",
@@ -37036,7 +37624,31 @@
             "type": "integer",
             "format": "int64"
           }
-        }
+        },
+        "required": [
+          "allowedActions",
+          "cancellationReason",
+          "closeNotes",
+          "closedAt",
+          "closedBy",
+          "decidedAt",
+          "decidedBy",
+          "decisionReason",
+          "description",
+          "evidence",
+          "lines",
+          "openedBy",
+          "openedByMe",
+          "orderDeliveryId",
+          "penalties",
+          "settlementInvoiceId",
+          "settlementInvoiceNumber",
+          "submittedAt",
+          "submittedBy",
+          "summary",
+          "tripExceptionId",
+          "version"
+        ]
       },
       "FreightClaimViewsClaimDraft": {
         "type": "object",
@@ -37049,60 +37661,103 @@
             "type": "string"
           },
           "carrierId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "carrierName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "claimable": {
             "type": "boolean"
           },
           "notClaimableReason": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "orderId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "orderNumber": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "orderDeliveryId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "deliveryResult": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "deliveryNotes": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "refusedWeightKg": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "refusedPallets": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "tripExceptionId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "exceptionType": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "exceptionNotes": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "suggestedType": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "DAMAGE",
               "SHORTAGE",
               "LOSS",
               "DELAY",
               "WRONG_DELIVERY",
-              "OTHER"
+              "OTHER",
+              null
             ]
           },
           "incidentDate": {
@@ -37121,7 +37776,29 @@
               "$ref": "#/components/schemas/FreightClaimViewsExistingClaim"
             }
           }
-        }
+        },
+        "required": [
+          "carrierId",
+          "carrierName",
+          "claimable",
+          "deliveryNotes",
+          "deliveryResult",
+          "exceptionNotes",
+          "exceptionType",
+          "existingClaims",
+          "incidentDate",
+          "notClaimableReason",
+          "orderDeliveryId",
+          "orderId",
+          "orderNumber",
+          "refusedLines",
+          "refusedPallets",
+          "refusedWeightKg",
+          "shipmentNumber",
+          "suggestedType",
+          "tripExceptionId",
+          "tripId"
+        ]
       },
       "FreightClaimViewsClaimEvidenceView": {
         "type": "object",
@@ -37138,10 +37815,16 @@
             "format": "int64"
           },
           "originalFilename": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "description": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "uploadedBy": {
             "type": "string",
@@ -37151,7 +37834,16 @@
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "contentType",
+          "createdAt",
+          "description",
+          "id",
+          "originalFilename",
+          "sizeBytes",
+          "uploadedBy"
+        ]
       },
       "FreightClaimViewsClaimLineView": {
         "type": "object",
@@ -37165,29 +37857,55 @@
             "format": "int32"
           },
           "orderLineId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "orderLineNumber": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           },
           "materialCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "description": {
             "type": "string"
           },
           "quantity": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "uom": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "amount": {
             "type": "number"
           }
-        }
+        },
+        "required": [
+          "amount",
+          "description",
+          "id",
+          "lineNumber",
+          "materialCode",
+          "orderLineId",
+          "orderLineNumber",
+          "quantity",
+          "uom"
+        ]
       },
       "FreightClaimViewsClaimSummary": {
         "type": "object",
@@ -37223,11 +37941,15 @@
             ]
           },
           "resolution": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "ACCEPTED",
               "PARTIALLY_ACCEPTED",
-              "REJECTED"
+              "REJECTED",
+              null
             ]
           },
           "carrierId": {
@@ -37235,21 +37957,33 @@
             "format": "uuid"
           },
           "carrierName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "tripId": {
             "type": "string",
             "format": "uuid"
           },
           "shipmentNumber": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "orderId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "orderNumber": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "incidentDate": {
             "type": "string",
@@ -37267,19 +38001,46 @@
             "type": "number"
           },
           "acceptedAmount": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "currency": {
             "type": "string"
           },
           "recoveryMethod": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "PENALTY",
-              "CREDIT_NOTE"
+              "CREDIT_NOTE",
+              null
             ]
           }
-        }
+        },
+        "required": [
+          "acceptedAmount",
+          "ageDays",
+          "carrierId",
+          "carrierName",
+          "claimNumber",
+          "claimType",
+          "claimedAmount",
+          "currency",
+          "id",
+          "incidentDate",
+          "openedAt",
+          "orderId",
+          "orderNumber",
+          "recoveryMethod",
+          "resolution",
+          "shipmentNumber",
+          "status",
+          "tripId"
+        ]
       },
       "FreightClaimViewsClaimsOverview": {
         "type": "object",
@@ -37309,7 +38070,15 @@
           "ageing": {
             "$ref": "#/components/schemas/FreightClaimViewsAgeingBuckets"
           }
-        }
+        },
+        "required": [
+          "activeCount",
+          "ageing",
+          "awaitingRecovery",
+          "currencies",
+          "openCount",
+          "underReviewCount"
+        ]
       },
       "FreightClaimViewsCurrencyTotal": {
         "type": "object",
@@ -37327,7 +38096,13 @@
           "acceptedPending": {
             "type": "number"
           }
-        }
+        },
+        "required": [
+          "acceptedPending",
+          "claimedAmount",
+          "count",
+          "currency"
+        ]
       },
       "FreightClaimViewsDraftLine": {
         "type": "object",
@@ -37337,11 +38112,17 @@
             "format": "uuid"
           },
           "orderLineNumber": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           },
           "materialCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "quantity": {
             "type": "number"
@@ -37350,9 +38131,20 @@
             "type": "string"
           },
           "notes": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "materialCode",
+          "notes",
+          "orderLineId",
+          "orderLineNumber",
+          "quantity",
+          "uom"
+        ]
       },
       "FreightClaimViewsExistingClaim": {
         "type": "object",
@@ -37387,7 +38179,13 @@
               "OTHER"
             ]
           }
-        }
+        },
+        "required": [
+          "claimNumber",
+          "claimType",
+          "id",
+          "status"
+        ]
       },
       "FreightClaimViewsPenaltyLineView": {
         "type": "object",
@@ -37400,7 +38198,21 @@
             "type": "string"
           },
           "invoiceStatus": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "RECEIVED",
+              "MATCHING",
+              "MATCHED",
+              "DISCREPANCY",
+              "UNDER_REVIEW",
+              "APPROVED",
+              "REJECTED",
+              "EXPORTED",
+              "SCHEDULED",
+              "PARTIALLY_PAID",
+              "PAID",
+              "ON_HOLD"
+            ]
           },
           "lineId": {
             "type": "string",
@@ -37409,7 +38221,14 @@
           "amount": {
             "type": "number"
           }
-        }
+        },
+        "required": [
+          "amount",
+          "invoiceId",
+          "invoiceNumber",
+          "invoiceStatus",
+          "lineId"
+        ]
       },
       "FreightClaimViewsPenaltySuggestion": {
         "type": "object",
@@ -37437,7 +38256,10 @@
             "format": "uuid"
           },
           "shipmentNumber": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "acceptedAmount": {
             "type": "number"
@@ -37451,7 +38273,18 @@
           "penaltyReason": {
             "type": "string"
           }
-        }
+        },
+        "required": [
+          "acceptedAmount",
+          "claimId",
+          "claimNumber",
+          "claimType",
+          "currency",
+          "penaltyAmount",
+          "penaltyReason",
+          "shipmentNumber",
+          "tripId"
+        ]
       },
       "FreightDiscrepancyView": {
         "type": "object",
@@ -37461,7 +38294,10 @@
             "format": "uuid"
           },
           "invoiceLineId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "type": {
@@ -37477,13 +38313,22 @@
             ]
           },
           "expectedAmount": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "invoicedAmount": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "differenceAmount": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "detail": {
             "type": "string"
@@ -37497,13 +38342,31 @@
             ]
           },
           "resolutionNotes": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "resolvedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "detail",
+          "differenceAmount",
+          "expectedAmount",
+          "id",
+          "invoiceLineId",
+          "invoicedAmount",
+          "resolutionNotes",
+          "resolvedAt",
+          "status",
+          "type"
+        ]
       },
       "FrequencyExceptionRequest": {
         "type": "object",
@@ -38154,26 +39017,57 @@
             "format": "uuid"
           },
           "concept": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "FREIGHT_EXPENSE",
+              "FREIGHT_ACCRUAL",
+              "VAT_CREDIT",
+              "WITHHOLDING_PAYABLE",
+              "CARRIER_PAYABLE"
+            ]
           },
           "withholdingKind": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "PE_DETRACTION",
+              "PE_RETENTION",
+              "EC_INCOME_TAX_WITHHOLDING",
+              "EC_VAT_WITHHOLDING",
+              null
+            ]
           },
           "scopeType": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "COMPANY",
+              "ORIGIN",
+              "ROUTE"
+            ]
           },
           "scopeId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "scopeName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "accountCode": {
             "type": "string"
           },
           "costCenterCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "active": {
             "type": "boolean"
@@ -38182,7 +39076,19 @@
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "accountCode",
+          "active",
+          "concept",
+          "costCenterCode",
+          "id",
+          "scopeId",
+          "scopeName",
+          "scopeType",
+          "updatedAt",
+          "withholdingKind"
+        ]
       },
       "GpsConnectionRequest": {
         "type": "object",
@@ -39043,7 +39949,13 @@
             "type": "integer",
             "format": "int32"
           }
-        }
+        },
+        "required": [
+          "limit",
+          "rows",
+          "totals",
+          "truncated"
+        ]
       },
       "IncidentCentreServiceIncidentRow": {
         "type": "object",
@@ -39076,21 +39988,33 @@
             "format": "uuid"
           },
           "shipmentNumber": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "carrierId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "carrierName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "occurredAt": {
             "type": "string",
             "format": "date-time"
           },
           "closedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "ageDays": {
@@ -39098,13 +40022,22 @@
             "format": "int64"
           },
           "amount": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "currency": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "summary": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "claims": {
             "type": "array",
@@ -39112,7 +40045,26 @@
               "type": "string"
             }
           }
-        }
+        },
+        "required": [
+          "ageDays",
+          "amount",
+          "carrierId",
+          "carrierName",
+          "claims",
+          "closedAt",
+          "currency",
+          "id",
+          "kind",
+          "occurredAt",
+          "open",
+          "reference",
+          "shipmentNumber",
+          "status",
+          "summary",
+          "tripId",
+          "type"
+        ]
       },
       "IncidentCentreServiceIncidentTotals": {
         "type": "object",
@@ -39128,7 +40080,12 @@
           "ageing": {
             "$ref": "#/components/schemas/FreightClaimViewsAgeingBuckets"
           }
-        }
+        },
+        "required": [
+          "activeClaims",
+          "ageing",
+          "openExceptions"
+        ]
       },
       "IncidentEvidenceServiceIncidentEvidenceView": {
         "type": "object",
@@ -46751,18 +47708,30 @@
             "format": "uuid"
           },
           "vehicleId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "vehicleLabel": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "vehicleTypeId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "vehicleTypeLabel": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "currency": {
             "type": "string"
@@ -46772,7 +47741,10 @@
             "format": "date"
           },
           "effectiveTo": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date"
           },
           "active": {
@@ -46789,25 +47761,46 @@
             ]
           },
           "fixedTripAmount": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "fuelPerKm": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "driverPerHour": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "vehiclePerHour": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "maintenancePerKm": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "depreciationPerKm": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "tollAmount": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "needsDistance": {
             "type": "boolean"
@@ -46816,9 +47809,34 @@
             "type": "boolean"
           },
           "notes": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "active",
+          "currency",
+          "depreciationPerKm",
+          "driverPerHour",
+          "effectiveFrom",
+          "effectiveTo",
+          "fixedTripAmount",
+          "fuelPerKm",
+          "id",
+          "maintenancePerKm",
+          "needsDistance",
+          "needsDuty",
+          "notes",
+          "state",
+          "tollAmount",
+          "vehicleId",
+          "vehicleLabel",
+          "vehiclePerHour",
+          "vehicleTypeId",
+          "vehicleTypeLabel"
+        ]
       },
       "OwnFleetCostingControllerActiveRequest": {
         "type": "object",
@@ -46843,23 +47861,43 @@
             ]
           },
           "currency": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "comparableTotal": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "partialSubtotal": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "complete": {
             "type": "boolean"
           },
           "profileId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "profileScope": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "VEHICLE",
+              "VEHICLE_TYPE",
+              null
+            ]
           },
           "blockingReasons": {
             "type": "array",
@@ -46872,11 +47910,15 @@
             }
           },
           "unavailableReason": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "NO_VEHICLE_ASSIGNED",
               "NOT_OWN_FLEET",
-              "NO_PROFILE_IN_FORCE"
+              "NO_PROFILE_IN_FORCE",
+              null
             ]
           },
           "lines": {
@@ -46885,7 +47927,20 @@
               "$ref": "#/components/schemas/OwnFleetQuoteViewLine"
             }
           }
-        }
+        },
+        "required": [
+          "blockingReasons",
+          "comparableTotal",
+          "complete",
+          "currency",
+          "lines",
+          "nature",
+          "partialSubtotal",
+          "profileId",
+          "profileScope",
+          "tripId",
+          "unavailableReason"
+        ]
       },
       "OwnFleetQuoteViewLine": {
         "type": "object",
@@ -46903,38 +47958,71 @@
             ]
           },
           "status": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "APPLIED",
+              "NOT_CALCULABLE"
+            ]
           },
           "rate": {
             "type": "number"
           },
           "quantity": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "unit": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "KM",
+              "HOUR",
+              null
+            ]
           },
           "quantitySource": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "MEASURED_ROUTE",
               "STRAIGHT_LINE_ESTIMATE",
               "TRIP_EXECUTION_WINDOW",
               "RESOURCE_DUTY_WINDOW",
-              "PROFILE_FLAT"
+              "PROFILE_FLAT",
+              null
             ]
           },
           "amount": {
             "type": "number"
           },
           "reason": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "DISTANCE_UNKNOWN",
-              "DUTY_UNKNOWN"
+              "DUTY_UNKNOWN",
+              null
             ]
           }
-        }
+        },
+        "required": [
+          "amount",
+          "component",
+          "quantity",
+          "quantitySource",
+          "rate",
+          "reason",
+          "status",
+          "unit"
+        ]
       },
       "PageQuery": {
         "type": "object",
@@ -47777,7 +48865,15 @@
           "alreadyExported": {
             "type": "boolean"
           }
-        }
+        },
+        "required": [
+          "alreadyExported",
+          "exportReference",
+          "exportedAt",
+          "format",
+          "id",
+          "payload"
+        ]
       },
       "PayablePaymentResultV1": {
         "type": "object",
@@ -47924,7 +49020,10 @@
             "format": "uuid"
           },
           "carrierName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "currency": {
             "type": "string"
@@ -47942,7 +49041,15 @@
             "type": "integer",
             "format": "int64"
           }
-        }
+        },
+        "required": [
+          "amounts",
+          "carrierId",
+          "carrierName",
+          "count",
+          "currency",
+          "total"
+        ]
       },
       "PayableReportViewsAgingTotal": {
         "type": "object",
@@ -47963,7 +49070,13 @@
             "type": "integer",
             "format": "int64"
           }
-        }
+        },
+        "required": [
+          "amounts",
+          "count",
+          "currency",
+          "total"
+        ]
       },
       "PayableReportViewsAgingView": {
         "type": "object",
@@ -47975,7 +49088,15 @@
           "buckets": {
             "type": "array",
             "items": {
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "NOT_DUE",
+                "DAYS_1_30",
+                "DAYS_31_60",
+                "DAYS_61_90",
+                "DAYS_OVER_90",
+                "NO_DUE_DATE"
+              ]
             }
           },
           "totals": {
@@ -47990,7 +49111,13 @@
               "$ref": "#/components/schemas/PayableReportViewsAgingCarrier"
             }
           }
-        }
+        },
+        "required": [
+          "asOf",
+          "buckets",
+          "carriers",
+          "totals"
+        ]
       },
       "PayableReportViewsCurrencySummary": {
         "type": "object",
@@ -48012,7 +49139,14 @@
           "dueSoonAmount": {
             "type": "number"
           }
-        }
+        },
+        "required": [
+          "currency",
+          "dueSoonAmount",
+          "dueSoonCount",
+          "overdueAmount",
+          "overdueCount"
+        ]
       },
       "PayableReportViewsDuePayableView": {
         "type": "object",
@@ -48029,7 +49163,10 @@
             "format": "uuid"
           },
           "carrierName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "currency": {
             "type": "string"
@@ -48072,7 +49209,21 @@
           "payableAmount": {
             "type": "number"
           }
-        }
+        },
+        "required": [
+          "carrierId",
+          "carrierName",
+          "currency",
+          "daysToDue",
+          "dueDate",
+          "invoiceDate",
+          "invoiceId",
+          "invoiceNumber",
+          "openBalance",
+          "paidAmount",
+          "payableAmount",
+          "status"
+        ]
       },
       "PayableReportViewsPendingPaymentRequestView": {
         "type": "object",
@@ -48089,7 +49240,10 @@
             "type": "string"
           },
           "carrierName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "currency": {
             "type": "string"
@@ -48115,7 +49269,20 @@
           "openBalance": {
             "type": "number"
           }
-        }
+        },
+        "required": [
+          "amount",
+          "carrierName",
+          "currency",
+          "id",
+          "invoiceId",
+          "invoiceNumber",
+          "openBalance",
+          "paidOn",
+          "paymentReference",
+          "requestedAt",
+          "requestedBy"
+        ]
       },
       "PayableReportViewsSummaryView": {
         "type": "object",
@@ -48138,7 +49305,13 @@
               "$ref": "#/components/schemas/PayableReportViewsCurrencySummary"
             }
           }
-        }
+        },
+        "required": [
+          "asOf",
+          "currencies",
+          "dueSoonDays",
+          "pendingPaymentRequests"
+        ]
       },
       "PayableRequestsDecisionRequest": {
         "type": "object",
@@ -48254,17 +49427,28 @@
             "type": "string"
           },
           "documentKind": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "INVOICE",
+              "CREDIT_NOTE",
+              "DEBIT_NOTE"
+            ]
           },
           "fiscalDocumentCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "carrierId": {
             "type": "string",
             "format": "uuid"
           },
           "carrierName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "currency": {
             "type": "string"
@@ -48291,19 +49475,31 @@
             "format": "date"
           },
           "dueDate": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date"
           },
           "paymentTermsDays": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           },
           "scheduledPaymentDate": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date"
           },
           "onHoldReason": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "netAmount": {
             "type": "number"
@@ -48327,7 +49523,10 @@
             "type": "number"
           },
           "daysOverdue": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           },
           "allowedActions": {
@@ -48355,7 +49554,32 @@
               "$ref": "#/components/schemas/PayableViewPaymentRequestView"
             }
           }
-        }
+        },
+        "required": [
+          "allowedActions",
+          "carrierId",
+          "carrierName",
+          "currency",
+          "daysOverdue",
+          "documentKind",
+          "dueDate",
+          "fiscalDocumentCode",
+          "invoiceDate",
+          "invoiceId",
+          "invoiceNumber",
+          "netAmount",
+          "onHoldReason",
+          "openBalance",
+          "paidAmount",
+          "payableAmount",
+          "paymentTermsDays",
+          "payments",
+          "requests",
+          "scheduledPaymentDate",
+          "status",
+          "withholdingTotalAmount",
+          "withholdings"
+        ]
       },
       "PayableViewPaymentRequestView": {
         "type": "object",
@@ -48400,17 +49624,40 @@
             "format": "date-time"
           },
           "decidedBy": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "decidedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "decisionComment": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "amount",
+          "currency",
+          "decidedAt",
+          "decidedBy",
+          "decisionComment",
+          "id",
+          "paidOn",
+          "paymentReference",
+          "requestedAt",
+          "requestedBy",
+          "status",
+          "withholdings"
+        ]
       },
       "PayableViewPaymentView": {
         "type": "object",
@@ -48446,18 +49693,36 @@
             ]
           },
           "recordedBy": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "confirmedBy": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "createdAt": {
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "amount",
+          "confirmedBy",
+          "createdAt",
+          "currency",
+          "id",
+          "paidOn",
+          "paymentReference",
+          "recordedBy",
+          "source",
+          "withholdings"
+        ]
       },
       "PlaceHoldRequest": {
         "type": "object",
@@ -51978,10 +53243,16 @@
             "format": "uuid"
           },
           "carrierCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "carrierName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "scope": {
             "type": "string",
@@ -51993,24 +53264,42 @@
             ]
           },
           "scopeTargetId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "scopeTargetCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "scopeTargetName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "vehicleTypeId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "vehicleTypeCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "vehicleTypeName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "currency": {
             "type": "string"
@@ -52020,60 +53309,114 @@
             "format": "date"
           },
           "validTo": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date"
           },
           "baseAmount": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "amountPerKm": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "amountPerKg": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "amountPerM3": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "amountPerPallet": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "minimumAmount": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "destinationId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "destinationCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "destinationName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "amountPerStop": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "fuelSurchargePercent": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "amountPerWaitingHour": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "tollAmount": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "accessorialAmount": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "accessorialLabel": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "maximumAmount": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "amountPerLoadingMeter": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "active": {
             "type": "boolean"
@@ -52086,7 +53429,45 @@
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "accessorialAmount",
+          "accessorialLabel",
+          "active",
+          "amountPerKg",
+          "amountPerKm",
+          "amountPerLoadingMeter",
+          "amountPerM3",
+          "amountPerPallet",
+          "amountPerStop",
+          "amountPerWaitingHour",
+          "baseAmount",
+          "carrierCode",
+          "carrierId",
+          "carrierName",
+          "code",
+          "createdAt",
+          "currency",
+          "destinationCode",
+          "destinationId",
+          "destinationName",
+          "fuelSurchargePercent",
+          "id",
+          "maximumAmount",
+          "minimumAmount",
+          "name",
+          "scope",
+          "scopeTargetCode",
+          "scopeTargetId",
+          "scopeTargetName",
+          "tollAmount",
+          "updatedAt",
+          "validFrom",
+          "validTo",
+          "vehicleTypeCode",
+          "vehicleTypeId",
+          "vehicleTypeName"
+        ]
       },
       "ReleaseHoldRequest": {
         "type": "object",
@@ -55118,7 +56499,12 @@
         "type": "object",
         "properties": {
           "regime": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "PE",
+              "EC",
+              "GENERIC"
+            ]
           },
           "country": {
             "type": "string"
@@ -55127,16 +56513,25 @@
             "type": "string"
           },
           "fiscalCurrency": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "vatLabel": {
             "type": "string"
           },
           "vatRate": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "freightVatRate": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "allowedVatRates": {
             "type": "array",
@@ -55163,7 +56558,12 @@
             "$ref": "#/components/schemas/TaxRegimeViewTaxIdView"
           },
           "electronicValidation": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "EXTERNAL_DEPENDENCY",
+              "ACCEPTED",
+              "NOT_ACCEPTED"
+            ]
           },
           "withholdings": {
             "type": "array",
@@ -55174,55 +56574,157 @@
           "stored": {
             "$ref": "#/components/schemas/TaxRegimeViewStoredView"
           }
-        }
+        },
+        "required": [
+          "allowedVatRates",
+          "breakdownRequired",
+          "breakdownTolerance",
+          "country",
+          "defaultCountry",
+          "documentKinds",
+          "documentNumber",
+          "electronicValidation",
+          "fiscalCurrency",
+          "freightVatRate",
+          "regime",
+          "stored",
+          "taxId",
+          "vatLabel",
+          "vatRate",
+          "withholdings"
+        ]
       },
       "TaxRegimeViewDocumentKindView": {
         "type": "object",
         "properties": {
           "kind": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "INVOICE",
+              "CREDIT_NOTE",
+              "DEBIT_NOTE"
+            ]
           },
           "code": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "label": {
             "type": "string"
           }
-        }
+        },
+        "required": [
+          "code",
+          "kind",
+          "label"
+        ]
       },
       "TaxRegimeViewDocumentNumberView": {
         "type": "object",
         "properties": {
           "pattern": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "placeholder": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "hint": {
             "type": "string"
           }
-        }
+        },
+        "required": [
+          "hint",
+          "pattern",
+          "placeholder"
+        ]
       },
       "TaxRegimeViewStoredView": {
         "type": "object",
         "properties": {
           "fiscalCountry": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "vatRate": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "freightVatRate": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "withholdings": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/FiscalSettingsWithholdingSetting"
+              "$ref": "#/components/schemas/TaxRegimeViewStoredWithholdingView"
             }
           }
-        }
+        },
+        "required": [
+          "fiscalCountry",
+          "freightVatRate",
+          "vatRate",
+          "withholdings"
+        ]
+      },
+      "TaxRegimeViewStoredWithholdingView": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "PE_DETRACTION",
+              "PE_RETENTION",
+              "EC_INCOME_TAX_WITHHOLDING",
+              "EC_VAT_WITHHOLDING"
+            ]
+          },
+          "enabled": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rate": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "thresholdAmount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "enabled",
+          "kind",
+          "rate",
+          "thresholdAmount"
+        ]
       },
       "TaxRegimeViewTaxIdView": {
         "type": "object",
@@ -55231,25 +56733,49 @@
             "type": "string"
           },
           "rule": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "PE_RUC",
+              "EC_RUC",
+              "FREE_TEXT"
+            ]
           },
           "length": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           },
           "pattern": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "hint": {
             "type": "string"
           }
-        }
+        },
+        "required": [
+          "hint",
+          "label",
+          "length",
+          "pattern",
+          "rule"
+        ]
       },
       "TaxRegimeViewWithholdingRuleView": {
         "type": "object",
         "properties": {
           "kind": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "PE_DETRACTION",
+              "PE_RETENTION",
+              "EC_INCOME_TAX_WITHHOLDING",
+              "EC_VAT_WITHHOLDING"
+            ]
           },
           "label": {
             "type": "string"
@@ -55258,16 +56784,30 @@
             "type": "boolean"
           },
           "code": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "rate": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "base": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "TOTAL",
+              "SUBTOTAL",
+              "VAT"
+            ]
           },
           "thresholdAmount": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "strictlyAboveThreshold": {
             "type": "boolean"
@@ -55282,10 +56822,29 @@
           "requiresNoOther": {
             "type": "array",
             "items": {
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "PE_DETRACTION",
+                "PE_RETENTION",
+                "EC_INCOME_TAX_WITHHOLDING",
+                "EC_VAT_WITHHOLDING"
+              ]
             }
           }
-        }
+        },
+        "required": [
+          "base",
+          "code",
+          "enabled",
+          "kind",
+          "label",
+          "overridable",
+          "rate",
+          "requiresNoOther",
+          "scale",
+          "strictlyAboveThreshold",
+          "thresholdAmount"
+        ]
       },
       "TenderOfferV1": {
         "type": "object",
@@ -55597,20 +57156,35 @@
             "format": "uuid"
           },
           "carrierId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "carrierName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "absoluteAmount": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "percentage": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "currency": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "active": {
             "type": "boolean"
@@ -55619,7 +57193,17 @@
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "absoluteAmount",
+          "active",
+          "carrierId",
+          "carrierName",
+          "currency",
+          "id",
+          "percentage",
+          "updatedAt"
+        ]
       },
       "TrackingBatchRequest": {
         "type": "object",
@@ -56281,13 +57865,22 @@
             ]
           },
           "rate": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "quantity": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "unit": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "KM",
               "KG",
@@ -56296,11 +57889,15 @@
               "LOADING_METER",
               "STOP",
               "HOUR",
-              "PERCENT"
+              "PERCENT",
+              null
             ]
           },
           "quantitySource": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "ROUTE_REFERENCE",
               "ORDER_DECLARED_TOTALS",
@@ -56308,14 +57905,18 @@
               "TRIP_STOPS",
               "LINEHAUL_SUBTOTAL",
               "RECORDED_WAITING",
-              "EFFECTIVE_GEOMETRY"
+              "EFFECTIVE_GEOMETRY",
+              null
             ]
           },
           "amount": {
             "type": "number"
           },
           "reason": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "DISTANCE_UNKNOWN",
               "WEIGHT_UNKNOWN",
@@ -56324,10 +57925,21 @@
               "STOPS_UNKNOWN",
               "WAITING_NOT_RECORDED",
               "FLOOR_AREA_UNKNOWN",
-              "LOAD_WIDTH_UNKNOWN"
+              "LOAD_WIDTH_UNKNOWN",
+              null
             ]
           }
-        }
+        },
+        "required": [
+          "amount",
+          "component",
+          "quantity",
+          "quantitySource",
+          "rate",
+          "reason",
+          "status",
+          "unit"
+        ]
       },
       "TripCostView": {
         "type": "object",
@@ -56340,32 +57952,54 @@
             "type": "boolean"
           },
           "currency": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "estimatedAmount": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "estimatedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "rateCardId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "rateCardCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "rateCardName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "rateCardScope": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "CARRIER",
               "ORIGIN",
               "LANE",
-              "ROUTE"
+              "ROUTE",
+              null
             ]
           },
           "estimateComplete": {
@@ -56378,33 +58012,75 @@
             }
           },
           "actualAmount": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "actualReference": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "actualNotes": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "actualRecordedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "variance": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "closed": {
             "type": "boolean"
           },
           "closedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "updatedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "actualAmount",
+          "actualNotes",
+          "actualRecordedAt",
+          "actualReference",
+          "closed",
+          "closedAt",
+          "components",
+          "currency",
+          "estimateComplete",
+          "estimatedAmount",
+          "estimatedAt",
+          "priced",
+          "rateCardCode",
+          "rateCardId",
+          "rateCardName",
+          "rateCardScope",
+          "tripId",
+          "updatedAt",
+          "variance"
+        ]
       },
       "TripCreateRequest": {
         "type": "object",
@@ -58559,7 +60235,11 @@
             "format": "date"
           },
           "trigger": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "DISPATCHED",
+              "DELIVERED"
+            ]
           },
           "rows": {
             "type": "array",
@@ -58570,7 +60250,14 @@
           "truncated": {
             "type": "boolean"
           }
-        }
+        },
+        "required": [
+          "from",
+          "rows",
+          "to",
+          "trigger",
+          "truncated"
+        ]
       },
       "UnaccruedTripsViewRow": {
         "type": "object",
@@ -58583,20 +60270,40 @@
             "type": "string"
           },
           "carrierId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "carrierName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "executedAt": {
             "type": "string",
             "format": "date-time"
           },
           "reason": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "NO_CARRIER",
+              "NO_TRIP_COST",
+              "NOT_CALCULABLE",
+              "PENDING_SWEEP"
+            ]
           }
-        }
+        },
+        "required": [
+          "carrierId",
+          "carrierName",
+          "executedAt",
+          "reason",
+          "shipmentNumber",
+          "tripId"
+        ]
       },
       "UnavailabilityRequest": {
         "type": "object",

@@ -8036,78 +8036,115 @@ export interface components {
     schemas: {
         AccrualAgingView: {
             /** Format: date */
-            asOf?: string;
-            rows?: components["schemas"]["AccrualAgingViewRow"][];
+            asOf: string;
+            rows: components["schemas"]["AccrualAgingViewRow"][];
         };
         AccrualAgingViewRow: {
             /** Format: uuid */
-            carrierId?: string;
-            carrierName?: string;
-            currency?: string;
+            carrierId: string | null;
+            carrierName: string | null;
+            currency: string;
             /** Format: int64 */
-            accruals?: number;
-            days0To30?: number;
-            days31To60?: number;
-            days61To90?: number;
-            over90?: number;
-            total?: number;
+            accruals: number;
+            days0To30: number;
+            days31To60: number;
+            days61To90: number;
+            over90: number;
+            total: number;
         };
         AccrualEntryView: {
             /** Format: uuid */
-            id?: string;
-            entryType?: string;
-            amount?: number;
+            id: string;
+            /** @enum {string} */
+            entryType: "ACCRUE" | "ADJUST" | "CONSUME" | "REVERSE";
+            amount: number;
             /** Format: date */
-            period?: string;
-            sourceType?: string;
-            sourceKey?: string;
+            period: string;
+            /** @enum {string} */
+            sourceType: "TRIP_DISPATCHED" | "TRIP_COMPLETED" | "TRIP_COST_ACTUAL" | "INVOICE_APPROVED" | "MANUAL";
+            sourceKey: string;
             /** Format: uuid */
-            carrierInvoiceId?: string;
-            reason?: string;
+            carrierInvoiceId: string | null;
+            reason: string | null;
             /** Format: uuid */
-            createdBy?: string;
+            createdBy: string | null;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
+        };
+        AccrualJournalView: {
+            period: string;
+            rows: components["schemas"]["AccrualJournalViewRow"][];
+            warnings: string[];
+        };
+        AccrualJournalViewRow: {
+            /** Format: uuid */
+            entryId: string;
+            /** Format: date */
+            entryDate: string;
+            /** @enum {string} */
+            entryType: "ACCRUE" | "ADJUST" | "CONSUME" | "REVERSE";
+            /** @enum {string} */
+            sourceType: "TRIP_DISPATCHED" | "TRIP_COMPLETED" | "TRIP_COST_ACTUAL" | "INVOICE_APPROVED" | "MANUAL";
+            sourceKey: string;
+            /** Format: uuid */
+            tripId: string;
+            shipmentNumber: string | null;
+            carrierCode: string | null;
+            carrierName: string | null;
+            invoiceNumber: string | null;
+            currency: string;
+            amount: number;
+            /** @enum {string} */
+            debitConcept: "FREIGHT_EXPENSE" | "FREIGHT_ACCRUAL" | "VAT_CREDIT" | "WITHHOLDING_PAYABLE" | "CARRIER_PAYABLE";
+            debitAccount: string | null;
+            debitCostCenter: string | null;
+            /** @enum {string} */
+            creditConcept: "FREIGHT_EXPENSE" | "FREIGHT_ACCRUAL" | "VAT_CREDIT" | "WITHHOLDING_PAYABLE" | "CARRIER_PAYABLE";
+            creditAccount: string | null;
+            creditCostCenter: string | null;
+            reason: string | null;
         };
         AccrualReverseRequest: {
             reason: string;
         };
         AccrualSummaryView: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** Format: uuid */
-            tripId?: string;
-            shipmentNumber?: string;
+            tripId: string;
+            shipmentNumber: string | null;
             /** Format: uuid */
-            carrierId?: string;
-            carrierName?: string;
-            currency?: string;
-            status?: string;
-            basis?: string;
+            carrierId: string | null;
+            carrierName: string | null;
+            currency: string;
+            /** @enum {string} */
+            status: "OPEN" | "PARTIALLY_SETTLED" | "SETTLED" | "REVERSED";
+            /** @enum {string} */
+            basis: "ESTIMATED" | "ACTUAL";
             /** Format: date */
-            serviceDate?: string;
-            accruedAmount?: number;
-            consumedAmount?: number;
-            reversedAmount?: number;
-            balance?: number;
+            serviceDate: string;
+            accruedAmount: number;
+            consumedAmount: number;
+            reversedAmount: number;
+            balance: number;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
         };
         AccrualSweepResult: {
             /** Format: int32 */
-            created?: number;
+            created: number;
             /** Format: int32 */
-            adjusted?: number;
+            adjusted: number;
             /** Format: int32 */
-            consumed?: number;
+            consumed: number;
             /** Format: int32 */
-            unaccrued?: number;
+            unaccrued: number;
             /** Format: int32 */
-            failed?: number;
+            failed: number;
         };
         AccrualView: {
-            summary?: components["schemas"]["AccrualSummaryView"];
-            entries?: components["schemas"]["AccrualEntryView"][];
+            summary: components["schemas"]["AccrualSummaryView"];
+            entries: components["schemas"]["AccrualEntryView"][];
         };
         ActualCostRequest: {
             amount: number;
@@ -8720,150 +8757,155 @@ export interface components {
         };
         CarrierInvoiceSummaryView: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** Format: uuid */
-            carrierId?: string;
-            carrierName?: string;
-            invoiceNumber?: string;
+            carrierId: string;
+            carrierName: string | null;
+            invoiceNumber: string;
             /** Format: date */
-            invoiceDate?: string;
-            currency?: string;
-            totalAmount?: number;
+            invoiceDate: string;
+            currency: string;
+            totalAmount: number;
             /** @enum {string} */
-            status?: "RECEIVED" | "MATCHING" | "MATCHED" | "DISCREPANCY" | "UNDER_REVIEW" | "APPROVED" | "REJECTED" | "EXPORTED" | "SCHEDULED" | "PARTIALLY_PAID" | "PAID" | "ON_HOLD";
-            /** @enum {string} */
-            matchStatus?: "MATCHED" | "DISCREPANCY" | "UNMATCHABLE";
-            expectedAmount?: number;
-            differenceAmount?: number;
+            status: "RECEIVED" | "MATCHING" | "MATCHED" | "DISCREPANCY" | "UNDER_REVIEW" | "APPROVED" | "REJECTED" | "EXPORTED" | "SCHEDULED" | "PARTIALLY_PAID" | "PAID" | "ON_HOLD";
+            /** @enum {string|null} */
+            matchStatus: "MATCHED" | "DISCREPANCY" | "UNMATCHABLE" | null;
+            expectedAmount: number | null;
+            differenceAmount: number | null;
             /** Format: int32 */
-            openDiscrepancyCount?: number;
-            documentKind?: string;
-            fiscalDocumentCode?: string;
+            openDiscrepancyCount: number;
+            /** @enum {string} */
+            documentKind: "INVOICE" | "CREDIT_NOTE" | "DEBIT_NOTE";
+            fiscalDocumentCode: string | null;
             /** Format: date */
-            dueDate?: string;
-            paidAmount?: number;
-            invoicedAmount?: number;
+            dueDate: string | null;
+            paidAmount: number;
+            invoicedAmount: number | null;
         };
         CarrierInvoiceView: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** Format: uuid */
-            carrierId?: string;
-            carrierName?: string;
-            invoiceNumber?: string;
+            carrierId: string;
+            carrierName: string | null;
+            invoiceNumber: string;
             /** Format: date */
-            invoiceDate?: string;
-            currency?: string;
-            totalAmount?: number;
+            invoiceDate: string;
+            currency: string;
+            totalAmount: number;
             /** @enum {string} */
-            status?: "RECEIVED" | "MATCHING" | "MATCHED" | "DISCREPANCY" | "UNDER_REVIEW" | "APPROVED" | "REJECTED" | "EXPORTED" | "SCHEDULED" | "PARTIALLY_PAID" | "PAID" | "ON_HOLD";
-            allowedTransitions?: ("RECEIVED" | "MATCHING" | "MATCHED" | "DISCREPANCY" | "UNDER_REVIEW" | "APPROVED" | "REJECTED" | "EXPORTED" | "SCHEDULED" | "PARTIALLY_PAID" | "PAID" | "ON_HOLD")[];
-            externalReference?: string;
+            status: "RECEIVED" | "MATCHING" | "MATCHED" | "DISCREPANCY" | "UNDER_REVIEW" | "APPROVED" | "REJECTED" | "EXPORTED" | "SCHEDULED" | "PARTIALLY_PAID" | "PAID" | "ON_HOLD";
+            allowedTransitions: ("RECEIVED" | "MATCHING" | "MATCHED" | "DISCREPANCY" | "UNDER_REVIEW" | "APPROVED" | "REJECTED" | "EXPORTED" | "SCHEDULED" | "PARTIALLY_PAID" | "PAID" | "ON_HOLD")[];
+            externalReference: string | null;
             /** Format: date-time */
-            receivedAt?: string;
-            notes?: string;
+            receivedAt: string;
+            notes: string | null;
             /** Format: int64 */
-            version?: number;
-            lines?: components["schemas"]["CarrierInvoiceViewLineView"][];
-            match?: components["schemas"]["CarrierInvoiceViewMatchView"];
-            discrepancies?: components["schemas"]["FreightDiscrepancyView"][];
-            approvals?: components["schemas"]["CarrierInvoiceViewApprovalView"][];
-            export?: components["schemas"]["PayableExportView"];
-            fiscal?: components["schemas"]["CarrierInvoiceViewFiscalView"];
+            version: number;
+            lines: components["schemas"]["CarrierInvoiceViewLineView"][];
+            match: components["schemas"]["CarrierInvoiceViewMatchView"] | null;
+            discrepancies: components["schemas"]["FreightDiscrepancyView"][];
+            approvals: components["schemas"]["CarrierInvoiceViewApprovalView"][];
+            export: components["schemas"]["PayableExportView"] | null;
+            fiscal: components["schemas"]["CarrierInvoiceViewFiscalView"];
             /** Format: date */
-            dueDate?: string;
-            paidAmount?: number;
-            onHoldReason?: string;
+            dueDate: string | null;
+            paidAmount: number;
+            onHoldReason: string | null;
             /** Format: date */
-            scheduledPaymentDate?: string;
+            scheduledPaymentDate: string | null;
         };
         CarrierInvoiceViewApprovalView: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** @enum {string} */
-            decision?: "APPROVED" | "REJECTED";
+            decision: "APPROVED" | "REJECTED";
             /** Format: uuid */
-            decidedBy?: string;
+            decidedBy: string;
             /** Format: date-time */
-            decidedAt?: string;
-            comment?: string;
+            decidedAt: string;
+            comment: string | null;
         };
         CarrierInvoiceViewFiscalView: {
-            fiscalCountry?: string;
-            regime?: string;
-            vatLabel?: string;
-            documentKind?: string;
-            fiscalDocumentCode?: string;
+            fiscalCountry: string | null;
+            /** @enum {string|null} */
+            regime: "PE" | "EC" | "GENERIC" | null;
+            vatLabel: string | null;
+            /** @enum {string} */
+            documentKind: "INVOICE" | "CREDIT_NOTE" | "DEBIT_NOTE";
+            fiscalDocumentCode: string | null;
             /** Format: int32 */
-            effectiveSign?: number;
-            documentNumber?: string;
-            issuerTaxId?: string;
-            subtotalAmount?: number;
-            taxRate?: number;
-            taxAmount?: number;
+            effectiveSign: number;
+            documentNumber: string | null;
+            issuerTaxId: string | null;
+            subtotalAmount: number | null;
+            taxRate: number | null;
+            taxAmount: number | null;
             /** Format: uuid */
-            referencedInvoiceId?: string;
-            referencedInvoiceNumber?: string;
-            netAmount?: number;
-            notes?: components["schemas"]["CarrierInvoiceViewNoteView"][];
-            withholdings?: components["schemas"]["CarrierInvoiceViewWithholdingView"][];
-            withholdingTotalAmount?: number;
-            electronicValidation?: string;
+            referencedInvoiceId: string | null;
+            referencedInvoiceNumber: string | null;
+            netAmount: number | null;
+            notes: components["schemas"]["CarrierInvoiceViewNoteView"][];
+            withholdings: components["schemas"]["CarrierInvoiceViewWithholdingView"][];
+            withholdingTotalAmount: number;
+            /** @enum {string|null} */
+            electronicValidation: "EXTERNAL_DEPENDENCY" | "ACCEPTED" | "NOT_ACCEPTED" | null;
         };
         CarrierInvoiceViewLineView: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** Format: int32 */
-            lineNumber?: number;
+            lineNumber: number;
             /** Format: uuid */
-            tripId?: string;
-            shipmentNumber?: string;
+            tripId: string | null;
+            shipmentNumber: string | null;
             /** @enum {string} */
-            chargeCode?: "FREIGHT" | "BASE" | "DISTANCE" | "WEIGHT" | "VOLUME" | "PALLETS" | "LOADING_METERS" | "STOP_OFF" | "FUEL_SURCHARGE" | "WAITING_TIME" | "TOLL" | "OTHER_ACCESSORIAL" | "PENALTY";
-            description?: string;
-            quantity?: number;
-            unitAmount?: number;
-            lineAmount?: number;
-            expectedAmount?: number;
-            /** @enum {string} */
-            expectedBasis?: "ACTUAL" | "ESTIMATED" | "MIXED";
-            actualAmount?: number;
-            differenceAmount?: number;
-            penaltyReason?: string;
-            /** @enum {string} */
-            penaltyReferenceType?: "TRIP_EXCEPTION" | "DELIVERY_FAILED" | "LATE_ARRIVAL" | "OTHER" | "FREIGHT_CLAIM";
+            chargeCode: "FREIGHT" | "BASE" | "DISTANCE" | "WEIGHT" | "VOLUME" | "PALLETS" | "LOADING_METERS" | "STOP_OFF" | "FUEL_SURCHARGE" | "WAITING_TIME" | "TOLL" | "OTHER_ACCESSORIAL" | "PENALTY";
+            description: string;
+            quantity: number | null;
+            unitAmount: number | null;
+            lineAmount: number;
+            expectedAmount: number | null;
+            /** @enum {string|null} */
+            expectedBasis: "ACTUAL" | "ESTIMATED" | "MIXED" | null;
+            actualAmount: number | null;
+            differenceAmount: number | null;
+            penaltyReason: string | null;
+            /** @enum {string|null} */
+            penaltyReferenceType: "TRIP_EXCEPTION" | "DELIVERY_FAILED" | "LATE_ARRIVAL" | "OTHER" | "FREIGHT_CLAIM" | null;
             /** Format: uuid */
-            penaltyReferenceId?: string;
+            penaltyReferenceId: string | null;
         };
         CarrierInvoiceViewMatchView: {
             /** @enum {string} */
-            status?: "MATCHED" | "DISCREPANCY" | "UNMATCHABLE";
-            expectedAmount?: number;
-            actualAmount?: number;
-            invoicedAmount?: number;
-            differenceAmount?: number;
-            /** @enum {string} */
-            expectedBasis?: "ACTUAL" | "ESTIMATED" | "MIXED";
-            toleranceAbsolute?: number;
-            tolerancePercentage?: number;
+            status: "MATCHED" | "DISCREPANCY" | "UNMATCHABLE";
+            expectedAmount: number | null;
+            actualAmount: number | null;
+            invoicedAmount: number;
+            differenceAmount: number | null;
+            /** @enum {string|null} */
+            expectedBasis: "ACTUAL" | "ESTIMATED" | "MIXED" | null;
+            toleranceAbsolute: number | null;
+            tolerancePercentage: number | null;
             /** Format: int32 */
-            matchedTripCount?: number;
+            matchedTripCount: number;
             /** Format: int32 */
-            unmatchedLineCount?: number;
+            unmatchedLineCount: number;
             /** Format: date-time */
-            computedAt?: string;
+            computedAt: string;
         };
         CarrierInvoiceViewNoteView: {
             /** Format: uuid */
-            id?: string;
-            documentKind?: string;
-            fiscalDocumentCode?: string;
-            invoiceNumber?: string;
-            /** Format: date */
-            invoiceDate?: string;
-            totalAmount?: number;
+            id: string;
             /** @enum {string} */
-            status?: "RECEIVED" | "MATCHING" | "MATCHED" | "DISCREPANCY" | "UNDER_REVIEW" | "APPROVED" | "REJECTED" | "EXPORTED" | "SCHEDULED" | "PARTIALLY_PAID" | "PAID" | "ON_HOLD";
+            documentKind: "INVOICE" | "CREDIT_NOTE" | "DEBIT_NOTE";
+            fiscalDocumentCode: string | null;
+            invoiceNumber: string;
+            /** Format: date */
+            invoiceDate: string;
+            totalAmount: number;
+            /** @enum {string} */
+            status: "RECEIVED" | "MATCHING" | "MATCHED" | "DISCREPANCY" | "UNDER_REVIEW" | "APPROVED" | "REJECTED" | "EXPORTED" | "SCHEDULED" | "PARTIALLY_PAID" | "PAID" | "ON_HOLD";
         };
         CarrierInvoiceViewWithholdingView: {
             /** @enum {string} */
@@ -11013,13 +11055,6 @@ export interface components {
             rate?: number;
             thresholdAmount?: number;
         };
-        FiscalSettingsWithholdingSetting: {
-            kind?: string;
-            enabled?: boolean;
-            code?: string;
-            rate?: number;
-            thresholdAmount?: number;
-        };
         FleetComplianceViewsAgeingBucket: {
             /** @enum {string} */
             bucket: "EXPIRED_OVER_90" | "EXPIRED_31_90" | "EXPIRED_1_30" | "DUE_0_7" | "DUE_8_30" | "DUE_31_90" | "DUE_OVER_90" | "NO_DATE";
@@ -11326,214 +11361,215 @@ export interface components {
         };
         FreightClaimViewsAgeingBuckets: {
             /** Format: int64 */
-            upTo7?: number;
+            upTo7: number;
             /** Format: int64 */
-            from8To30?: number;
+            from8To30: number;
             /** Format: int64 */
-            from31To60?: number;
+            from31To60: number;
             /** Format: int64 */
-            over60?: number;
+            over60: number;
         };
         FreightClaimViewsClaimDetail: {
-            summary?: components["schemas"]["FreightClaimViewsClaimSummary"];
-            description?: string;
+            summary: components["schemas"]["FreightClaimViewsClaimSummary"];
+            description: string;
             /** Format: uuid */
-            orderDeliveryId?: string;
+            orderDeliveryId: string | null;
             /** Format: uuid */
-            tripExceptionId?: string;
+            tripExceptionId: string | null;
             /** Format: uuid */
-            openedBy?: string;
-            openedByMe?: boolean;
+            openedBy: string;
+            openedByMe: boolean;
             /** Format: uuid */
-            submittedBy?: string;
+            submittedBy: string | null;
             /** Format: date-time */
-            submittedAt?: string;
-            decisionReason?: string;
+            submittedAt: string | null;
+            decisionReason: string | null;
             /** Format: uuid */
-            decidedBy?: string;
+            decidedBy: string | null;
             /** Format: date-time */
-            decidedAt?: string;
+            decidedAt: string | null;
             /** Format: uuid */
-            closedBy?: string;
+            closedBy: string | null;
             /** Format: date-time */
-            closedAt?: string;
-            closeNotes?: string;
+            closedAt: string | null;
+            closeNotes: string | null;
             /** Format: uuid */
-            settlementInvoiceId?: string;
-            settlementInvoiceNumber?: string;
-            cancellationReason?: string;
-            lines?: components["schemas"]["FreightClaimViewsClaimLineView"][];
-            evidence?: components["schemas"]["FreightClaimViewsClaimEvidenceView"][];
-            penalties?: components["schemas"]["FreightClaimViewsPenaltyLineView"][];
-            allowedActions?: ("UPDATE" | "SUBMIT" | "ACCEPT" | "PARTIALLY_ACCEPT" | "REJECT" | "CLOSE" | "CANCEL" | "ATTACH_EVIDENCE")[];
+            settlementInvoiceId: string | null;
+            settlementInvoiceNumber: string | null;
+            cancellationReason: string | null;
+            lines: components["schemas"]["FreightClaimViewsClaimLineView"][];
+            evidence: components["schemas"]["FreightClaimViewsClaimEvidenceView"][];
+            penalties: components["schemas"]["FreightClaimViewsPenaltyLineView"][];
+            allowedActions: ("UPDATE" | "SUBMIT" | "ACCEPT" | "PARTIALLY_ACCEPT" | "REJECT" | "CLOSE" | "CANCEL" | "ATTACH_EVIDENCE")[];
             /** Format: int64 */
-            version?: number;
+            version: number;
         };
         FreightClaimViewsClaimDraft: {
             /** Format: uuid */
-            tripId?: string;
-            shipmentNumber?: string;
+            tripId: string;
+            shipmentNumber: string;
             /** Format: uuid */
-            carrierId?: string;
-            carrierName?: string;
-            claimable?: boolean;
-            notClaimableReason?: string;
+            carrierId: string | null;
+            carrierName: string | null;
+            claimable: boolean;
+            notClaimableReason: string | null;
             /** Format: uuid */
-            orderId?: string;
-            orderNumber?: string;
+            orderId: string | null;
+            orderNumber: string | null;
             /** Format: uuid */
-            orderDeliveryId?: string;
-            deliveryResult?: string;
-            deliveryNotes?: string;
-            refusedWeightKg?: number;
-            refusedPallets?: number;
+            orderDeliveryId: string | null;
+            deliveryResult: string | null;
+            deliveryNotes: string | null;
+            refusedWeightKg: number | null;
+            refusedPallets: number | null;
             /** Format: uuid */
-            tripExceptionId?: string;
-            exceptionType?: string;
-            exceptionNotes?: string;
-            /** @enum {string} */
-            suggestedType?: "DAMAGE" | "SHORTAGE" | "LOSS" | "DELAY" | "WRONG_DELIVERY" | "OTHER";
+            tripExceptionId: string | null;
+            exceptionType: string | null;
+            exceptionNotes: string | null;
+            /** @enum {string|null} */
+            suggestedType: "DAMAGE" | "SHORTAGE" | "LOSS" | "DELAY" | "WRONG_DELIVERY" | "OTHER" | null;
             /** Format: date */
-            incidentDate?: string;
-            refusedLines?: components["schemas"]["FreightClaimViewsDraftLine"][];
-            existingClaims?: components["schemas"]["FreightClaimViewsExistingClaim"][];
+            incidentDate: string;
+            refusedLines: components["schemas"]["FreightClaimViewsDraftLine"][];
+            existingClaims: components["schemas"]["FreightClaimViewsExistingClaim"][];
         };
         FreightClaimViewsClaimEvidenceView: {
             /** Format: uuid */
-            id?: string;
-            contentType?: string;
+            id: string;
+            contentType: string;
             /** Format: int64 */
-            sizeBytes?: number;
-            originalFilename?: string;
-            description?: string;
+            sizeBytes: number;
+            originalFilename: string | null;
+            description: string | null;
             /** Format: uuid */
-            uploadedBy?: string;
+            uploadedBy: string;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
         };
         FreightClaimViewsClaimLineView: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** Format: int32 */
-            lineNumber?: number;
+            lineNumber: number;
             /** Format: uuid */
-            orderLineId?: string;
+            orderLineId: string | null;
             /** Format: int32 */
-            orderLineNumber?: number;
-            materialCode?: string;
-            description?: string;
-            quantity?: number;
-            uom?: string;
-            amount?: number;
+            orderLineNumber: number | null;
+            materialCode: string | null;
+            description: string;
+            quantity: number | null;
+            uom: string | null;
+            amount: number;
         };
         FreightClaimViewsClaimSummary: {
             /** Format: uuid */
-            id?: string;
-            claimNumber?: string;
+            id: string;
+            claimNumber: string;
             /** @enum {string} */
-            claimType?: "DAMAGE" | "SHORTAGE" | "LOSS" | "DELAY" | "WRONG_DELIVERY" | "OTHER";
+            claimType: "DAMAGE" | "SHORTAGE" | "LOSS" | "DELAY" | "WRONG_DELIVERY" | "OTHER";
             /** @enum {string} */
-            status?: "OPEN" | "UNDER_REVIEW" | "ACCEPTED" | "PARTIALLY_ACCEPTED" | "REJECTED" | "CLOSED" | "CANCELLED";
-            /** @enum {string} */
-            resolution?: "ACCEPTED" | "PARTIALLY_ACCEPTED" | "REJECTED";
+            status: "OPEN" | "UNDER_REVIEW" | "ACCEPTED" | "PARTIALLY_ACCEPTED" | "REJECTED" | "CLOSED" | "CANCELLED";
+            /** @enum {string|null} */
+            resolution: "ACCEPTED" | "PARTIALLY_ACCEPTED" | "REJECTED" | null;
             /** Format: uuid */
-            carrierId?: string;
-            carrierName?: string;
+            carrierId: string;
+            carrierName: string | null;
             /** Format: uuid */
-            tripId?: string;
-            shipmentNumber?: string;
+            tripId: string;
+            shipmentNumber: string | null;
             /** Format: uuid */
-            orderId?: string;
-            orderNumber?: string;
+            orderId: string | null;
+            orderNumber: string | null;
             /** Format: date */
-            incidentDate?: string;
+            incidentDate: string;
             /** Format: date-time */
-            openedAt?: string;
+            openedAt: string;
             /** Format: int64 */
-            ageDays?: number;
-            claimedAmount?: number;
-            acceptedAmount?: number;
-            currency?: string;
-            /** @enum {string} */
-            recoveryMethod?: "PENALTY" | "CREDIT_NOTE";
+            ageDays: number;
+            claimedAmount: number;
+            acceptedAmount: number | null;
+            currency: string;
+            /** @enum {string|null} */
+            recoveryMethod: "PENALTY" | "CREDIT_NOTE" | null;
         };
         FreightClaimViewsClaimsOverview: {
             /** Format: int64 */
-            activeCount?: number;
+            activeCount: number;
             /** Format: int64 */
-            openCount?: number;
+            openCount: number;
             /** Format: int64 */
-            underReviewCount?: number;
+            underReviewCount: number;
             /** Format: int64 */
-            awaitingRecovery?: number;
-            currencies?: components["schemas"]["FreightClaimViewsCurrencyTotal"][];
-            ageing?: components["schemas"]["FreightClaimViewsAgeingBuckets"];
+            awaitingRecovery: number;
+            currencies: components["schemas"]["FreightClaimViewsCurrencyTotal"][];
+            ageing: components["schemas"]["FreightClaimViewsAgeingBuckets"];
         };
         FreightClaimViewsCurrencyTotal: {
-            currency?: string;
+            currency: string;
             /** Format: int64 */
-            count?: number;
-            claimedAmount?: number;
-            acceptedPending?: number;
+            count: number;
+            claimedAmount: number;
+            acceptedPending: number;
         };
         FreightClaimViewsDraftLine: {
             /** Format: uuid */
-            orderLineId?: string;
+            orderLineId: string;
             /** Format: int32 */
-            orderLineNumber?: number;
-            materialCode?: string;
-            quantity?: number;
-            uom?: string;
-            notes?: string;
+            orderLineNumber: number | null;
+            materialCode: string | null;
+            quantity: number;
+            uom: string;
+            notes: string | null;
         };
         FreightClaimViewsExistingClaim: {
             /** Format: uuid */
-            id?: string;
-            claimNumber?: string;
+            id: string;
+            claimNumber: string;
             /** @enum {string} */
-            status?: "OPEN" | "UNDER_REVIEW" | "ACCEPTED" | "PARTIALLY_ACCEPTED" | "REJECTED" | "CLOSED" | "CANCELLED";
+            status: "OPEN" | "UNDER_REVIEW" | "ACCEPTED" | "PARTIALLY_ACCEPTED" | "REJECTED" | "CLOSED" | "CANCELLED";
             /** @enum {string} */
-            claimType?: "DAMAGE" | "SHORTAGE" | "LOSS" | "DELAY" | "WRONG_DELIVERY" | "OTHER";
+            claimType: "DAMAGE" | "SHORTAGE" | "LOSS" | "DELAY" | "WRONG_DELIVERY" | "OTHER";
         };
         FreightClaimViewsPenaltyLineView: {
             /** Format: uuid */
-            invoiceId?: string;
-            invoiceNumber?: string;
-            invoiceStatus?: string;
+            invoiceId: string;
+            invoiceNumber: string;
+            /** @enum {string} */
+            invoiceStatus: "RECEIVED" | "MATCHING" | "MATCHED" | "DISCREPANCY" | "UNDER_REVIEW" | "APPROVED" | "REJECTED" | "EXPORTED" | "SCHEDULED" | "PARTIALLY_PAID" | "PAID" | "ON_HOLD";
             /** Format: uuid */
-            lineId?: string;
-            amount?: number;
+            lineId: string;
+            amount: number;
         };
         FreightClaimViewsPenaltySuggestion: {
             /** Format: uuid */
-            claimId?: string;
-            claimNumber?: string;
+            claimId: string;
+            claimNumber: string;
             /** @enum {string} */
-            claimType?: "DAMAGE" | "SHORTAGE" | "LOSS" | "DELAY" | "WRONG_DELIVERY" | "OTHER";
+            claimType: "DAMAGE" | "SHORTAGE" | "LOSS" | "DELAY" | "WRONG_DELIVERY" | "OTHER";
             /** Format: uuid */
-            tripId?: string;
-            shipmentNumber?: string;
-            acceptedAmount?: number;
-            currency?: string;
-            penaltyAmount?: number;
-            penaltyReason?: string;
+            tripId: string;
+            shipmentNumber: string | null;
+            acceptedAmount: number;
+            currency: string;
+            penaltyAmount: number;
+            penaltyReason: string;
         };
         FreightDiscrepancyView: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** Format: uuid */
-            invoiceLineId?: string;
+            invoiceLineId: string | null;
             /** @enum {string} */
-            type?: "TOTAL_AMOUNT" | "LINE_AMOUNT" | "UNMATCHED_TRIP" | "DUPLICATE_INVOICE" | "CURRENCY_MISMATCH" | "MISSING_EXPECTED_COST" | "PENALTY";
-            expectedAmount?: number;
-            invoicedAmount?: number;
-            differenceAmount?: number;
-            detail?: string;
+            type: "TOTAL_AMOUNT" | "LINE_AMOUNT" | "UNMATCHED_TRIP" | "DUPLICATE_INVOICE" | "CURRENCY_MISMATCH" | "MISSING_EXPECTED_COST" | "PENALTY";
+            expectedAmount: number | null;
+            invoicedAmount: number | null;
+            differenceAmount: number | null;
+            detail: string;
             /** @enum {string} */
-            status?: "OPEN" | "ACCEPTED" | "REJECTED";
-            resolutionNotes?: string;
+            status: "OPEN" | "ACCEPTED" | "REJECTED";
+            resolutionNotes: string | null;
             /** Format: date-time */
-            resolvedAt?: string;
+            resolvedAt: string | null;
         };
         FrequencyExceptionRequest: {
             /** Format: date */
@@ -11712,18 +11748,21 @@ export interface components {
         };
         GlAccountMappingView: {
             /** Format: uuid */
-            id?: string;
-            concept?: string;
-            withholdingKind?: string;
-            scopeType?: string;
+            id: string;
+            /** @enum {string} */
+            concept: "FREIGHT_EXPENSE" | "FREIGHT_ACCRUAL" | "VAT_CREDIT" | "WITHHOLDING_PAYABLE" | "CARRIER_PAYABLE";
+            /** @enum {string|null} */
+            withholdingKind: "PE_DETRACTION" | "PE_RETENTION" | "EC_INCOME_TAX_WITHHOLDING" | "EC_VAT_WITHHOLDING" | null;
+            /** @enum {string} */
+            scopeType: "COMPANY" | "ORIGIN" | "ROUTE";
             /** Format: uuid */
-            scopeId?: string;
-            scopeName?: string;
-            accountCode?: string;
-            costCenterCode?: string;
-            active?: boolean;
+            scopeId: string | null;
+            scopeName: string | null;
+            accountCode: string;
+            costCenterCode: string | null;
+            active: boolean;
             /** Format: date-time */
-            updatedAt?: string;
+            updatedAt: string;
         };
         GpsConnectionRequest: {
             provider?: string;
@@ -11955,44 +11994,44 @@ export interface components {
             issues: components["schemas"]["ImportIssue"][];
         };
         IncidentCentreServiceIncidentCentreView: {
-            rows?: components["schemas"]["IncidentCentreServiceIncidentRow"][];
-            totals?: components["schemas"]["IncidentCentreServiceIncidentTotals"];
-            truncated?: boolean;
+            rows: components["schemas"]["IncidentCentreServiceIncidentRow"][];
+            totals: components["schemas"]["IncidentCentreServiceIncidentTotals"];
+            truncated: boolean;
             /** Format: int32 */
-            limit?: number;
+            limit: number;
         };
         IncidentCentreServiceIncidentRow: {
             /** @enum {string} */
-            kind?: "EXCEPTION" | "CLAIM";
+            kind: "EXCEPTION" | "CLAIM";
             /** Format: uuid */
-            id?: string;
-            reference?: string;
-            type?: string;
-            status?: string;
-            open?: boolean;
+            id: string;
+            reference: string;
+            type: string;
+            status: string;
+            open: boolean;
             /** Format: uuid */
-            tripId?: string;
-            shipmentNumber?: string;
+            tripId: string;
+            shipmentNumber: string | null;
             /** Format: uuid */
-            carrierId?: string;
-            carrierName?: string;
+            carrierId: string | null;
+            carrierName: string | null;
             /** Format: date-time */
-            occurredAt?: string;
+            occurredAt: string;
             /** Format: date-time */
-            closedAt?: string;
+            closedAt: string | null;
             /** Format: int64 */
-            ageDays?: number;
-            amount?: number;
-            currency?: string;
-            summary?: string;
-            claims?: string[];
+            ageDays: number;
+            amount: number | null;
+            currency: string | null;
+            summary: string | null;
+            claims: string[];
         };
         IncidentCentreServiceIncidentTotals: {
             /** Format: int64 */
-            openExceptions?: number;
+            openExceptions: number;
             /** Format: int64 */
-            activeClaims?: number;
-            ageing?: components["schemas"]["FreightClaimViewsAgeingBuckets"];
+            activeClaims: number;
+            ageing: components["schemas"]["FreightClaimViewsAgeingBuckets"];
         };
         IncidentEvidenceServiceIncidentEvidenceView: {
             /** Format: uuid */
@@ -13879,64 +13918,67 @@ export interface components {
         };
         OwnFleetCostProfileView: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** Format: uuid */
-            vehicleId?: string;
-            vehicleLabel?: string;
+            vehicleId: string | null;
+            vehicleLabel: string | null;
             /** Format: uuid */
-            vehicleTypeId?: string;
-            vehicleTypeLabel?: string;
-            currency?: string;
+            vehicleTypeId: string | null;
+            vehicleTypeLabel: string | null;
+            currency: string;
             /** Format: date */
-            effectiveFrom?: string;
+            effectiveFrom: string;
             /** Format: date */
-            effectiveTo?: string;
-            active?: boolean;
+            effectiveTo: string | null;
+            active: boolean;
             /** @enum {string} */
-            state?: "ACTIVE" | "INCOMPLETE" | "EXPIRED" | "FUTURE" | "INACTIVE";
-            fixedTripAmount?: number;
-            fuelPerKm?: number;
-            driverPerHour?: number;
-            vehiclePerHour?: number;
-            maintenancePerKm?: number;
-            depreciationPerKm?: number;
-            tollAmount?: number;
-            needsDistance?: boolean;
-            needsDuty?: boolean;
-            notes?: string;
+            state: "ACTIVE" | "INCOMPLETE" | "EXPIRED" | "FUTURE" | "INACTIVE";
+            fixedTripAmount: number | null;
+            fuelPerKm: number | null;
+            driverPerHour: number | null;
+            vehiclePerHour: number | null;
+            maintenancePerKm: number | null;
+            depreciationPerKm: number | null;
+            tollAmount: number | null;
+            needsDistance: boolean;
+            needsDuty: boolean;
+            notes: string | null;
         };
         OwnFleetCostingControllerActiveRequest: {
             active?: boolean;
         };
         OwnFleetQuoteView: {
             /** Format: uuid */
-            tripId?: string;
+            tripId: string;
             /** @enum {string} */
-            nature?: "EXTERNAL_CARRIER_PRICE" | "OWN_FLEET_INTERNAL_COST";
-            currency?: string;
-            comparableTotal?: number;
-            partialSubtotal?: number;
-            complete?: boolean;
+            nature: "EXTERNAL_CARRIER_PRICE" | "OWN_FLEET_INTERNAL_COST";
+            currency: string | null;
+            comparableTotal: number | null;
+            partialSubtotal: number | null;
+            complete: boolean;
             /** Format: uuid */
-            profileId?: string;
-            profileScope?: string;
-            blockingReasons?: ("DISTANCE_UNKNOWN" | "DUTY_UNKNOWN")[];
-            /** @enum {string} */
-            unavailableReason?: "NO_VEHICLE_ASSIGNED" | "NOT_OWN_FLEET" | "NO_PROFILE_IN_FORCE";
-            lines?: components["schemas"]["OwnFleetQuoteViewLine"][];
+            profileId: string | null;
+            /** @enum {string|null} */
+            profileScope: "VEHICLE" | "VEHICLE_TYPE" | null;
+            blockingReasons: ("DISTANCE_UNKNOWN" | "DUTY_UNKNOWN")[];
+            /** @enum {string|null} */
+            unavailableReason: "NO_VEHICLE_ASSIGNED" | "NOT_OWN_FLEET" | "NO_PROFILE_IN_FORCE" | null;
+            lines: components["schemas"]["OwnFleetQuoteViewLine"][];
         };
         OwnFleetQuoteViewLine: {
             /** @enum {string} */
-            component?: "FIXED_TRIP" | "FUEL_PER_KM" | "DRIVER_PER_HOUR" | "VEHICLE_PER_HOUR" | "MAINTENANCE_PER_KM" | "DEPRECIATION_PER_KM" | "TOLL";
-            status?: string;
-            rate?: number;
-            quantity?: number;
-            unit?: string;
+            component: "FIXED_TRIP" | "FUEL_PER_KM" | "DRIVER_PER_HOUR" | "VEHICLE_PER_HOUR" | "MAINTENANCE_PER_KM" | "DEPRECIATION_PER_KM" | "TOLL";
             /** @enum {string} */
-            quantitySource?: "MEASURED_ROUTE" | "STRAIGHT_LINE_ESTIMATE" | "TRIP_EXECUTION_WINDOW" | "RESOURCE_DUTY_WINDOW" | "PROFILE_FLAT";
-            amount?: number;
-            /** @enum {string} */
-            reason?: "DISTANCE_UNKNOWN" | "DUTY_UNKNOWN";
+            status: "APPLIED" | "NOT_CALCULABLE";
+            rate: number;
+            quantity: number | null;
+            /** @enum {string|null} */
+            unit: "KM" | "HOUR" | null;
+            /** @enum {string|null} */
+            quantitySource: "MEASURED_ROUTE" | "STRAIGHT_LINE_ESTIMATE" | "TRIP_EXECUTION_WINDOW" | "RESOURCE_DUTY_WINDOW" | "PROFILE_FLAT" | null;
+            amount: number;
+            /** @enum {string|null} */
+            reason: "DISTANCE_UNKNOWN" | "DUTY_UNKNOWN" | null;
         };
         PageQuery: {
             /** Format: int32 */
@@ -14257,14 +14299,14 @@ export interface components {
         };
         PayableExportView: {
             /** Format: uuid */
-            id?: string;
-            exportReference?: string;
+            id: string;
+            exportReference: string;
             /** @enum {string} */
-            format?: "JSON" | "CSV";
-            payload?: string;
+            format: "JSON" | "CSV";
+            payload: string;
             /** Format: date-time */
-            exportedAt?: string;
-            alreadyExported?: boolean;
+            exportedAt: string;
+            alreadyExported: boolean;
         };
         PayablePaymentResultV1: {
             /** Format: uuid */
@@ -14307,87 +14349,87 @@ export interface components {
         };
         PayableReportViewsAgingCarrier: {
             /** Format: uuid */
-            carrierId?: string;
-            carrierName?: string;
-            currency?: string;
-            amounts?: {
+            carrierId: string;
+            carrierName: string | null;
+            currency: string;
+            amounts: {
                 [key: string]: number;
             };
-            total?: number;
+            total: number;
             /** Format: int64 */
-            count?: number;
+            count: number;
         };
         PayableReportViewsAgingTotal: {
-            currency?: string;
-            amounts?: {
+            currency: string;
+            amounts: {
                 [key: string]: number;
             };
-            total?: number;
+            total: number;
             /** Format: int64 */
-            count?: number;
+            count: number;
         };
         PayableReportViewsAgingView: {
             /** Format: date */
-            asOf?: string;
-            buckets?: string[];
-            totals?: components["schemas"]["PayableReportViewsAgingTotal"][];
-            carriers?: components["schemas"]["PayableReportViewsAgingCarrier"][];
+            asOf: string;
+            buckets: ("NOT_DUE" | "DAYS_1_30" | "DAYS_31_60" | "DAYS_61_90" | "DAYS_OVER_90" | "NO_DUE_DATE")[];
+            totals: components["schemas"]["PayableReportViewsAgingTotal"][];
+            carriers: components["schemas"]["PayableReportViewsAgingCarrier"][];
         };
         PayableReportViewsCurrencySummary: {
-            currency?: string;
+            currency: string;
             /** Format: int64 */
-            overdueCount?: number;
-            overdueAmount?: number;
+            overdueCount: number;
+            overdueAmount: number;
             /** Format: int64 */
-            dueSoonCount?: number;
-            dueSoonAmount?: number;
+            dueSoonCount: number;
+            dueSoonAmount: number;
         };
         PayableReportViewsDuePayableView: {
             /** Format: uuid */
-            invoiceId?: string;
-            invoiceNumber?: string;
+            invoiceId: string;
+            invoiceNumber: string;
             /** Format: uuid */
-            carrierId?: string;
-            carrierName?: string;
-            currency?: string;
+            carrierId: string;
+            carrierName: string | null;
+            currency: string;
             /** @enum {string} */
-            status?: "RECEIVED" | "MATCHING" | "MATCHED" | "DISCREPANCY" | "UNDER_REVIEW" | "APPROVED" | "REJECTED" | "EXPORTED" | "SCHEDULED" | "PARTIALLY_PAID" | "PAID" | "ON_HOLD";
+            status: "RECEIVED" | "MATCHING" | "MATCHED" | "DISCREPANCY" | "UNDER_REVIEW" | "APPROVED" | "REJECTED" | "EXPORTED" | "SCHEDULED" | "PARTIALLY_PAID" | "PAID" | "ON_HOLD";
             /** Format: date */
-            invoiceDate?: string;
+            invoiceDate: string;
             /** Format: date */
-            dueDate?: string;
+            dueDate: string;
             /** Format: int64 */
-            daysToDue?: number;
-            openBalance?: number;
-            paidAmount?: number;
-            payableAmount?: number;
+            daysToDue: number;
+            openBalance: number;
+            paidAmount: number;
+            payableAmount: number;
         };
         PayableReportViewsPendingPaymentRequestView: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** Format: uuid */
-            invoiceId?: string;
-            invoiceNumber?: string;
-            carrierName?: string;
-            currency?: string;
-            amount?: number;
-            paymentReference?: string;
+            invoiceId: string;
+            invoiceNumber: string;
+            carrierName: string | null;
+            currency: string;
+            amount: number;
+            paymentReference: string;
             /** Format: date */
-            paidOn?: string;
+            paidOn: string;
             /** Format: uuid */
-            requestedBy?: string;
+            requestedBy: string;
             /** Format: date-time */
-            requestedAt?: string;
-            openBalance?: number;
+            requestedAt: string;
+            openBalance: number;
         };
         PayableReportViewsSummaryView: {
             /** Format: date */
-            asOf?: string;
+            asOf: string;
             /** Format: int32 */
-            dueSoonDays?: number;
+            dueSoonDays: number;
             /** Format: int64 */
-            pendingPaymentRequests?: number;
-            currencies?: components["schemas"]["PayableReportViewsCurrencySummary"][];
+            pendingPaymentRequests: number;
+            currencies: components["schemas"]["PayableReportViewsCurrencySummary"][];
         };
         PayableRequestsDecisionRequest: {
             comment: string;
@@ -14417,75 +14459,76 @@ export interface components {
         };
         PayableView: {
             /** Format: uuid */
-            invoiceId?: string;
-            invoiceNumber?: string;
-            documentKind?: string;
-            fiscalDocumentCode?: string;
-            /** Format: uuid */
-            carrierId?: string;
-            carrierName?: string;
-            currency?: string;
+            invoiceId: string;
+            invoiceNumber: string;
             /** @enum {string} */
-            status?: "RECEIVED" | "MATCHING" | "MATCHED" | "DISCREPANCY" | "UNDER_REVIEW" | "APPROVED" | "REJECTED" | "EXPORTED" | "SCHEDULED" | "PARTIALLY_PAID" | "PAID" | "ON_HOLD";
+            documentKind: "INVOICE" | "CREDIT_NOTE" | "DEBIT_NOTE";
+            fiscalDocumentCode: string | null;
+            /** Format: uuid */
+            carrierId: string;
+            carrierName: string | null;
+            currency: string;
+            /** @enum {string} */
+            status: "RECEIVED" | "MATCHING" | "MATCHED" | "DISCREPANCY" | "UNDER_REVIEW" | "APPROVED" | "REJECTED" | "EXPORTED" | "SCHEDULED" | "PARTIALLY_PAID" | "PAID" | "ON_HOLD";
             /** Format: date */
-            invoiceDate?: string;
+            invoiceDate: string;
             /** Format: date */
-            dueDate?: string;
+            dueDate: string | null;
             /** Format: int32 */
-            paymentTermsDays?: number;
+            paymentTermsDays: number | null;
             /** Format: date */
-            scheduledPaymentDate?: string;
-            onHoldReason?: string;
-            netAmount?: number;
-            withholdings?: components["schemas"]["CarrierInvoiceViewWithholdingView"][];
-            withholdingTotalAmount?: number;
-            payableAmount?: number;
-            paidAmount?: number;
-            openBalance?: number;
+            scheduledPaymentDate: string | null;
+            onHoldReason: string | null;
+            netAmount: number;
+            withholdings: components["schemas"]["CarrierInvoiceViewWithholdingView"][];
+            withholdingTotalAmount: number;
+            payableAmount: number;
+            paidAmount: number;
+            openBalance: number;
             /** Format: int32 */
-            daysOverdue?: number;
-            allowedActions?: ("SCHEDULE" | "HOLD" | "RELEASE" | "REQUEST_PAYMENT")[];
-            payments?: components["schemas"]["PayableViewPaymentView"][];
-            requests?: components["schemas"]["PayableViewPaymentRequestView"][];
+            daysOverdue: number | null;
+            allowedActions: ("SCHEDULE" | "HOLD" | "RELEASE" | "REQUEST_PAYMENT")[];
+            payments: components["schemas"]["PayableViewPaymentView"][];
+            requests: components["schemas"]["PayableViewPaymentRequestView"][];
         };
         PayableViewPaymentRequestView: {
             /** Format: uuid */
-            id?: string;
-            paymentReference?: string;
+            id: string;
+            paymentReference: string;
             /** Format: date */
-            paidOn?: string;
-            amount?: number;
-            currency?: string;
-            withholdings?: components["schemas"]["ReportedWithholding"][];
+            paidOn: string;
+            amount: number;
+            currency: string;
+            withholdings: components["schemas"]["ReportedWithholding"][];
             /** @enum {string} */
-            status?: "PENDING" | "CONFIRMED" | "REJECTED";
+            status: "PENDING" | "CONFIRMED" | "REJECTED";
             /** Format: uuid */
-            requestedBy?: string;
+            requestedBy: string;
             /** Format: date-time */
-            requestedAt?: string;
+            requestedAt: string;
             /** Format: uuid */
-            decidedBy?: string;
+            decidedBy: string | null;
             /** Format: date-time */
-            decidedAt?: string;
-            decisionComment?: string;
+            decidedAt: string | null;
+            decisionComment: string | null;
         };
         PayableViewPaymentView: {
             /** Format: uuid */
-            id?: string;
-            paymentReference?: string;
+            id: string;
+            paymentReference: string;
             /** Format: date */
-            paidOn?: string;
-            amount?: number;
-            currency?: string;
-            withholdings?: components["schemas"]["ReportedWithholding"][];
+            paidOn: string;
+            amount: number;
+            currency: string;
+            withholdings: components["schemas"]["ReportedWithholding"][];
             /** @enum {string} */
-            source?: "INTEGRATION" | "OPERATOR";
+            source: "INTEGRATION" | "OPERATOR";
             /** Format: uuid */
-            recordedBy?: string;
+            recordedBy: string | null;
             /** Format: uuid */
-            confirmedBy?: string;
+            confirmedBy: string | null;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
         };
         PlaceHoldRequest: {
             /** @enum {string} */
@@ -15327,51 +15370,51 @@ export interface components {
         };
         RateCardView: {
             /** Format: uuid */
-            id?: string;
-            code?: string;
-            name?: string;
+            id: string;
+            code: string;
+            name: string;
             /** Format: uuid */
-            carrierId?: string;
-            carrierCode?: string;
-            carrierName?: string;
+            carrierId: string;
+            carrierCode: string | null;
+            carrierName: string | null;
             /** @enum {string} */
-            scope?: "CARRIER" | "ORIGIN" | "LANE" | "ROUTE";
+            scope: "CARRIER" | "ORIGIN" | "LANE" | "ROUTE";
             /** Format: uuid */
-            scopeTargetId?: string;
-            scopeTargetCode?: string;
-            scopeTargetName?: string;
+            scopeTargetId: string | null;
+            scopeTargetCode: string | null;
+            scopeTargetName: string | null;
             /** Format: uuid */
-            vehicleTypeId?: string;
-            vehicleTypeCode?: string;
-            vehicleTypeName?: string;
-            currency?: string;
+            vehicleTypeId: string | null;
+            vehicleTypeCode: string | null;
+            vehicleTypeName: string | null;
+            currency: string;
             /** Format: date */
-            validFrom?: string;
+            validFrom: string;
             /** Format: date */
-            validTo?: string;
-            baseAmount?: number;
-            amountPerKm?: number;
-            amountPerKg?: number;
-            amountPerM3?: number;
-            amountPerPallet?: number;
-            minimumAmount?: number;
+            validTo: string | null;
+            baseAmount: number | null;
+            amountPerKm: number | null;
+            amountPerKg: number | null;
+            amountPerM3: number | null;
+            amountPerPallet: number | null;
+            minimumAmount: number | null;
             /** Format: uuid */
-            destinationId?: string;
-            destinationCode?: string;
-            destinationName?: string;
-            amountPerStop?: number;
-            fuelSurchargePercent?: number;
-            amountPerWaitingHour?: number;
-            tollAmount?: number;
-            accessorialAmount?: number;
-            accessorialLabel?: string;
-            maximumAmount?: number;
-            amountPerLoadingMeter?: number;
-            active?: boolean;
+            destinationId: string | null;
+            destinationCode: string | null;
+            destinationName: string | null;
+            amountPerStop: number | null;
+            fuelSurchargePercent: number | null;
+            amountPerWaitingHour: number | null;
+            tollAmount: number | null;
+            accessorialAmount: number | null;
+            accessorialLabel: string | null;
+            maximumAmount: number | null;
+            amountPerLoadingMeter: number | null;
+            active: boolean;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: date-time */
-            updatedAt?: string;
+            updatedAt: string;
         };
         ReleaseHoldRequest: {
             releaseReason: string;
@@ -16204,60 +16247,74 @@ export interface components {
             hint?: string;
         };
         TaxRegimeView: {
-            regime?: string;
-            country?: string;
-            defaultCountry?: string;
-            fiscalCurrency?: string;
-            vatLabel?: string;
-            vatRate?: number;
-            freightVatRate?: number;
-            allowedVatRates?: number[];
-            breakdownRequired?: boolean;
-            breakdownTolerance?: number;
-            documentKinds?: components["schemas"]["TaxRegimeViewDocumentKindView"][];
-            documentNumber?: components["schemas"]["TaxRegimeViewDocumentNumberView"];
-            taxId?: components["schemas"]["TaxRegimeViewTaxIdView"];
-            electronicValidation?: string;
-            withholdings?: components["schemas"]["TaxRegimeViewWithholdingRuleView"][];
-            stored?: components["schemas"]["TaxRegimeViewStoredView"];
+            /** @enum {string} */
+            regime: "PE" | "EC" | "GENERIC";
+            country: string;
+            defaultCountry: string;
+            fiscalCurrency: string | null;
+            vatLabel: string;
+            vatRate: number | null;
+            freightVatRate: number | null;
+            allowedVatRates: number[];
+            breakdownRequired: boolean;
+            breakdownTolerance: number;
+            documentKinds: components["schemas"]["TaxRegimeViewDocumentKindView"][];
+            documentNumber: components["schemas"]["TaxRegimeViewDocumentNumberView"];
+            taxId: components["schemas"]["TaxRegimeViewTaxIdView"];
+            /** @enum {string} */
+            electronicValidation: "EXTERNAL_DEPENDENCY" | "ACCEPTED" | "NOT_ACCEPTED";
+            withholdings: components["schemas"]["TaxRegimeViewWithholdingRuleView"][];
+            stored: components["schemas"]["TaxRegimeViewStoredView"];
         };
         TaxRegimeViewDocumentKindView: {
-            kind?: string;
-            code?: string;
-            label?: string;
+            /** @enum {string} */
+            kind: "INVOICE" | "CREDIT_NOTE" | "DEBIT_NOTE";
+            code: string | null;
+            label: string;
         };
         TaxRegimeViewDocumentNumberView: {
-            pattern?: string;
-            placeholder?: string;
-            hint?: string;
+            pattern: string | null;
+            placeholder: string | null;
+            hint: string;
         };
         TaxRegimeViewStoredView: {
-            fiscalCountry?: string;
-            vatRate?: number;
-            freightVatRate?: number;
-            withholdings?: components["schemas"]["FiscalSettingsWithholdingSetting"][];
+            fiscalCountry: string | null;
+            vatRate: number | null;
+            freightVatRate: number | null;
+            withholdings: components["schemas"]["TaxRegimeViewStoredWithholdingView"][];
+        };
+        TaxRegimeViewStoredWithholdingView: {
+            /** @enum {string} */
+            kind: "PE_DETRACTION" | "PE_RETENTION" | "EC_INCOME_TAX_WITHHOLDING" | "EC_VAT_WITHHOLDING";
+            enabled: boolean | null;
+            code: string | null;
+            rate: number | null;
+            thresholdAmount: number | null;
         };
         TaxRegimeViewTaxIdView: {
-            label?: string;
-            rule?: string;
+            label: string;
+            /** @enum {string} */
+            rule: "PE_RUC" | "EC_RUC" | "FREE_TEXT";
             /** Format: int32 */
-            length?: number;
-            pattern?: string;
-            hint?: string;
+            length: number | null;
+            pattern: string | null;
+            hint: string;
         };
         TaxRegimeViewWithholdingRuleView: {
-            kind?: string;
-            label?: string;
-            enabled?: boolean;
-            code?: string;
-            rate?: number;
-            base?: string;
-            thresholdAmount?: number;
-            strictlyAboveThreshold?: boolean;
+            /** @enum {string} */
+            kind: "PE_DETRACTION" | "PE_RETENTION" | "EC_INCOME_TAX_WITHHOLDING" | "EC_VAT_WITHHOLDING";
+            label: string;
+            enabled: boolean;
+            code: string | null;
+            rate: number | null;
+            /** @enum {string} */
+            base: "TOTAL" | "SUBTOTAL" | "VAT";
+            thresholdAmount: number | null;
+            strictlyAboveThreshold: boolean;
             /** Format: int32 */
-            scale?: number;
-            overridable?: boolean;
-            requiresNoOther?: string[];
+            scale: number;
+            overridable: boolean;
+            requiresNoOther: ("PE_DETRACTION" | "PE_RETENTION" | "EC_INCOME_TAX_WITHHOLDING" | "EC_VAT_WITHHOLDING")[];
         };
         TenderOfferV1: {
             shipmentNumber?: string;
@@ -16351,16 +16408,16 @@ export interface components {
         };
         TolerancePolicyView: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** Format: uuid */
-            carrierId?: string;
-            carrierName?: string;
-            absoluteAmount?: number;
-            percentage?: number;
-            currency?: string;
-            active?: boolean;
+            carrierId: string | null;
+            carrierName: string | null;
+            absoluteAmount: number | null;
+            percentage: number | null;
+            currency: string | null;
+            active: boolean;
             /** Format: date-time */
-            updatedAt?: string;
+            updatedAt: string;
         };
         TrackingBatchRequest: {
             provider: string;
@@ -16518,46 +16575,46 @@ export interface components {
         };
         TripCostComponentView: {
             /** @enum {string} */
-            component?: "BASE" | "DISTANCE" | "WEIGHT" | "VOLUME" | "PALLETS" | "LOADING_METERS" | "STOP_OFF" | "FUEL_SURCHARGE" | "WAITING_TIME" | "TOLL" | "OTHER_ACCESSORIAL" | "MINIMUM_ADJUSTMENT" | "MAXIMUM_ADJUSTMENT";
+            component: "BASE" | "DISTANCE" | "WEIGHT" | "VOLUME" | "PALLETS" | "LOADING_METERS" | "STOP_OFF" | "FUEL_SURCHARGE" | "WAITING_TIME" | "TOLL" | "OTHER_ACCESSORIAL" | "MINIMUM_ADJUSTMENT" | "MAXIMUM_ADJUSTMENT";
             /** @enum {string} */
-            status?: "APPLIED" | "NOT_CALCULABLE";
-            rate?: number;
-            quantity?: number;
-            /** @enum {string} */
-            unit?: "KM" | "KG" | "M3" | "PALLET" | "LOADING_METER" | "STOP" | "HOUR" | "PERCENT";
-            /** @enum {string} */
-            quantitySource?: "ROUTE_REFERENCE" | "ORDER_DECLARED_TOTALS" | "MEASURED_ROUTE" | "TRIP_STOPS" | "LINEHAUL_SUBTOTAL" | "RECORDED_WAITING" | "EFFECTIVE_GEOMETRY";
-            amount?: number;
-            /** @enum {string} */
-            reason?: "DISTANCE_UNKNOWN" | "WEIGHT_UNKNOWN" | "VOLUME_UNKNOWN" | "PALLETS_UNKNOWN" | "STOPS_UNKNOWN" | "WAITING_NOT_RECORDED" | "FLOOR_AREA_UNKNOWN" | "LOAD_WIDTH_UNKNOWN";
+            status: "APPLIED" | "NOT_CALCULABLE";
+            rate: number | null;
+            quantity: number | null;
+            /** @enum {string|null} */
+            unit: "KM" | "KG" | "M3" | "PALLET" | "LOADING_METER" | "STOP" | "HOUR" | "PERCENT" | null;
+            /** @enum {string|null} */
+            quantitySource: "ROUTE_REFERENCE" | "ORDER_DECLARED_TOTALS" | "MEASURED_ROUTE" | "TRIP_STOPS" | "LINEHAUL_SUBTOTAL" | "RECORDED_WAITING" | "EFFECTIVE_GEOMETRY" | null;
+            amount: number;
+            /** @enum {string|null} */
+            reason: "DISTANCE_UNKNOWN" | "WEIGHT_UNKNOWN" | "VOLUME_UNKNOWN" | "PALLETS_UNKNOWN" | "STOPS_UNKNOWN" | "WAITING_NOT_RECORDED" | "FLOOR_AREA_UNKNOWN" | "LOAD_WIDTH_UNKNOWN" | null;
         };
         TripCostView: {
             /** Format: uuid */
-            tripId?: string;
-            priced?: boolean;
-            currency?: string;
-            estimatedAmount?: number;
+            tripId: string;
+            priced: boolean;
+            currency: string | null;
+            estimatedAmount: number | null;
             /** Format: date-time */
-            estimatedAt?: string;
+            estimatedAt: string | null;
             /** Format: uuid */
-            rateCardId?: string;
-            rateCardCode?: string;
-            rateCardName?: string;
-            /** @enum {string} */
-            rateCardScope?: "CARRIER" | "ORIGIN" | "LANE" | "ROUTE";
-            estimateComplete?: boolean;
-            components?: components["schemas"]["TripCostComponentView"][];
-            actualAmount?: number;
-            actualReference?: string;
-            actualNotes?: string;
+            rateCardId: string | null;
+            rateCardCode: string | null;
+            rateCardName: string | null;
+            /** @enum {string|null} */
+            rateCardScope: "CARRIER" | "ORIGIN" | "LANE" | "ROUTE" | null;
+            estimateComplete: boolean;
+            components: components["schemas"]["TripCostComponentView"][];
+            actualAmount: number | null;
+            actualReference: string | null;
+            actualNotes: string | null;
             /** Format: date-time */
-            actualRecordedAt?: string;
-            variance?: number;
-            closed?: boolean;
+            actualRecordedAt: string | null;
+            variance: number | null;
+            closed: boolean;
             /** Format: date-time */
-            closedAt?: string;
+            closedAt: string | null;
             /** Format: date-time */
-            updatedAt?: string;
+            updatedAt: string | null;
         };
         TripCreateRequest: {
             /** Format: uuid */
@@ -17057,23 +17114,25 @@ export interface components {
         };
         UnaccruedTripsView: {
             /** Format: date */
-            from?: string;
+            from: string;
             /** Format: date */
-            to?: string;
-            trigger?: string;
-            rows?: components["schemas"]["UnaccruedTripsViewRow"][];
-            truncated?: boolean;
+            to: string;
+            /** @enum {string} */
+            trigger: "DISPATCHED" | "DELIVERED";
+            rows: components["schemas"]["UnaccruedTripsViewRow"][];
+            truncated: boolean;
         };
         UnaccruedTripsViewRow: {
             /** Format: uuid */
-            tripId?: string;
-            shipmentNumber?: string;
+            tripId: string;
+            shipmentNumber: string;
             /** Format: uuid */
-            carrierId?: string;
-            carrierName?: string;
+            carrierId: string | null;
+            carrierName: string | null;
             /** Format: date-time */
-            executedAt?: string;
-            reason?: string;
+            executedAt: string;
+            /** @enum {string} */
+            reason: "NO_CARRIER" | "NO_TRIP_COST" | "NOT_CALCULABLE" | "PENDING_SWEEP";
         };
         UnavailabilityRequest: {
             /** @enum {string} */
@@ -28747,13 +28806,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
+            /** @description The journal, in the format asked for */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": Record<string, never>;
+                    "application/json": components["schemas"]["AccrualJournalView"];
+                    "text/csv": string;
                 };
             };
         };

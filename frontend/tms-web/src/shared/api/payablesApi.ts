@@ -1,5 +1,6 @@
 import { apiRequest } from './httpClient'
-import type { DocumentKind, InvoiceStatus, ReportedWithholding, WithholdingView } from './settlementApi'
+import type { Schemas } from './schemas'
+import type { ReportedWithholding } from './settlementApi'
 
 //
 // Cuentas por pagar (fase 65): el estado de pago de cada factura aprobada y exportada. TMS no
@@ -8,76 +9,32 @@ import type { DocumentKind, InvoiceStatus, ReportedWithholding, WithholdingView 
 //
 
 /** Las acciones que el servidor deja hacer sobre la factura. La pantalla las pinta, no las deduce. */
-export type PayableAction = 'SCHEDULE' | 'HOLD' | 'RELEASE' | 'REQUEST_PAYMENT'
+export type PayableAction = PayableView['allowedActions'][number]
 
-export type PaymentSource = 'INTEGRATION' | 'OPERATOR'
+export type PaymentSource = PaymentView['source']
 
-export type PaymentRequestStatus = 'PENDING' | 'CONFIRMED' | 'REJECTED'
+export type PaymentRequestStatus = PaymentRequestView['status']
 
-/** Mirrors the aging buckets, en el orden en que el servidor los devuelve. */
-export const AGING_BUCKETS = ['NOT_DUE', 'DAYS_1_30', 'DAYS_31_60', 'DAYS_61_90', 'DAYS_OVER_90', 'NO_DUE_DATE'] as const
-export type AgingBucket = (typeof AGING_BUCKETS)[number]
-
-/** Un pago aplicado. `recordedBy`/`confirmedBy` son ids de usuario; null cuando lo trajo la integración. */
-export interface PaymentView {
-  id: string
-  paymentReference: string
-  paidOn: string
-  amount: number
-  currency: string
-  /** Lo depositado o retenido aparte, con su comprobante, tal como lo informó el pago. */
-  withholdings: ReportedWithholding[]
-  source: PaymentSource
-  recordedBy: string | null
-  confirmedBy: string | null
-  createdAt: string
-}
-
-/** Un pago manual a la espera del segundo par de ojos, o ya decidido. */
-export interface PaymentRequestView {
-  id: string
-  paymentReference: string
-  paidOn: string
-  amount: number
-  currency: string
-  withholdings: ReportedWithholding[]
-  status: PaymentRequestStatus
-  requestedBy: string
-  requestedAt: string
-  decidedBy: string | null
-  decidedAt: string | null
-  decisionComment: string | null
-}
+/** The backend's `AgingBucket` enum, en el orden en que el servidor los devuelve. */
+export type AgingBucket = PayableAgingView['buckets'][number]
+export const AGING_BUCKETS: readonly AgingBucket[] = [
+  'NOT_DUE', 'DAYS_1_30', 'DAYS_31_60', 'DAYS_61_90', 'DAYS_OVER_90', 'NO_DUE_DATE',
+]
 
 /**
- * Mirrors `PayableView`. `openBalance` es lo que queda por pagar de `payableAmount` (neto menos
- * todas las retenciones, ADR-027). `daysOverdue` null = no vencida o sin vencimiento.
+ * Un pago aplicado. `recordedBy`/`confirmedBy` son ids de usuario; null cuando lo trajo la integración. `withholdings`
+ * es lo depositado o retenido aparte, con su comprobante, tal como lo informó el pago.
  */
-export interface PayableView {
-  invoiceId: string
-  invoiceNumber: string
-  documentKind: DocumentKind
-  fiscalDocumentCode: string | null
-  carrierId: string
-  carrierName: string | null
-  currency: string
-  status: InvoiceStatus
-  invoiceDate: string
-  dueDate: string | null
-  paymentTermsDays: number | null
-  scheduledPaymentDate: string | null
-  onHoldReason: string | null
-  netAmount: number
-  withholdings: WithholdingView[]
-  withholdingTotalAmount: number | null
-  payableAmount: number
-  paidAmount: number
-  openBalance: number
-  daysOverdue: number | null
-  allowedActions: PayableAction[]
-  payments: PaymentView[]
-  requests: PaymentRequestView[]
-}
+export type PaymentView = Schemas['PayableViewPaymentView']
+
+/** Un pago manual a la espera del segundo par de ojos, o ya decidido. */
+export type PaymentRequestView = Schemas['PayableViewPaymentRequestView']
+
+/**
+ * The backend's `PayableView` record, generated from its contract. `openBalance` es lo que queda por pagar de
+ * `payableAmount` (neto menos todas las retenciones, ADR-027). `daysOverdue` null = no vencida o sin vencimiento.
+ */
+export type PayableView = Schemas['PayableView']
 
 /** El cuerpo de una solicitud de pago manual. La moneda es la de la factura. */
 export interface PaymentRequestInput {
@@ -90,73 +47,30 @@ export interface PaymentRequestInput {
 }
 
 /** Una solicitud pendiente en la bandeja de quien confirma. */
-export interface PendingPaymentRequestRow {
-  id: string
-  invoiceId: string
-  invoiceNumber: string
-  carrierName: string | null
-  currency: string
-  amount: number
-  paymentReference: string
-  paidOn: string
-  requestedBy: string
-  requestedAt: string
-  openBalance: number
-}
+export type PendingPaymentRequestRow = Schemas['PayableReportViewsPendingPaymentRequestView']
 
 /** Una fila de vencimientos. `daysToDue` negativo = vencida hace tantos días. */
-export interface DuePayableRow {
-  invoiceId: string
-  invoiceNumber: string
-  carrierId: string
-  carrierName: string | null
-  currency: string
-  status: InvoiceStatus
-  invoiceDate: string
-  dueDate: string
-  daysToDue: number
-  openBalance: number
-  paidAmount: number
-  payableAmount: number
-}
+export type DuePayableRow = Schemas['PayableReportViewsDuePayableView']
 
-export type AgingAmounts = Partial<Record<AgingBucket, number>>
+/** The server fills every bucket. A `Map` is published with free keys: the enum closes them. */
+export type AgingAmounts = Record<AgingBucket, number>
 
-export interface PayableAgingTotal {
-  currency: string
+export type PayableAgingTotal = Omit<Schemas['PayableReportViewsAgingTotal'], 'amounts'> & { amounts: AgingAmounts }
+
+export type PayableAgingCarrierRow = Omit<Schemas['PayableReportViewsAgingCarrier'], 'amounts'> & {
   amounts: AgingAmounts
-  total: number
-  count: number
-}
-
-export interface PayableAgingCarrierRow extends PayableAgingTotal {
-  carrierId: string
-  carrierName: string | null
 }
 
 /** Saldo abierto por tramo de vencimiento. Cada moneda va aparte: TMS no convierte. */
-export interface PayableAgingView {
-  asOf: string
-  buckets: AgingBucket[]
+export type PayableAgingView = Omit<Schemas['PayableReportViewsAgingView'], 'totals' | 'carriers'> & {
   totals: PayableAgingTotal[]
   carriers: PayableAgingCarrierRow[]
 }
 
-export interface PayableSummaryCurrency {
-  currency: string
-  overdueCount: number
-  overdueAmount: number
-  dueSoonCount: number
-  dueSoonAmount: number
-}
+export type PayableSummaryCurrency = Schemas['PayableReportViewsCurrencySummary']
 
 /** Lo que la torre de control pinta: vencido, por vencer en `dueSoonDays` y pagos por confirmar. */
-export interface PayableSummaryView {
-  asOf: string
-  dueSoonDays: number
-  pendingPaymentRequests: number
-  currencies: PayableSummaryCurrency[]
-}
+export type PayableSummaryView = Schemas['PayableReportViewsSummaryView']
 
 const BASE = '/settlement/payables'
 

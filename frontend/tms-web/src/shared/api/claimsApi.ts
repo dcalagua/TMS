@@ -1,5 +1,6 @@
 import { apiRequest, type DownloadedFile } from './httpClient'
 import type { PageResponse } from './pageResponse'
+import type { Schemas } from './schemas'
 
 //
 // Reclamos de carga y centro de incidencias (V71). Un reclamo se abre contra el transportista de un
@@ -8,136 +9,44 @@ import type { PageResponse } from './pageResponse'
 // crédito que él envía. TMS no mueve dinero.
 //
 
-export const CLAIM_TYPES = ['DAMAGE', 'SHORTAGE', 'LOSS', 'DELAY', 'WRONG_DELIVERY', 'OTHER'] as const
-export type ClaimType = (typeof CLAIM_TYPES)[number]
+export type ClaimType = ClaimSummary['claimType']
+export const CLAIM_TYPES: readonly ClaimType[] = ['DAMAGE', 'SHORTAGE', 'LOSS', 'DELAY', 'WRONG_DELIVERY', 'OTHER']
 
-export const CLAIM_STATUSES = [
+export type ClaimStatus = ClaimSummary['status']
+export const CLAIM_STATUSES: readonly ClaimStatus[] = [
   'OPEN', 'UNDER_REVIEW', 'ACCEPTED', 'PARTIALLY_ACCEPTED', 'REJECTED', 'CLOSED', 'CANCELLED',
-] as const
-export type ClaimStatus = (typeof CLAIM_STATUSES)[number]
+]
 
-export type ClaimResolution = 'ACCEPTED' | 'PARTIALLY_ACCEPTED' | 'REJECTED'
-export const RECOVERY_METHODS = ['PENALTY', 'CREDIT_NOTE'] as const
-export type RecoveryMethod = (typeof RECOVERY_METHODS)[number]
+export type ClaimResolution = NonNullable<ClaimSummary['resolution']>
+export type RecoveryMethod = NonNullable<ClaimSummary['recoveryMethod']>
+export const RECOVERY_METHODS: readonly RecoveryMethod[] = ['PENALTY', 'CREDIT_NOTE']
 
 /** Lo que el estado deja hacer. La pantalla lo pinta; el permiso y los cuatro ojos los revisa el servidor. */
-export type ClaimAction =
-  | 'UPDATE' | 'SUBMIT' | 'ACCEPT' | 'PARTIALLY_ACCEPT' | 'REJECT' | 'CLOSE' | 'CANCEL' | 'ATTACH_EVIDENCE'
+export type ClaimAction = ClaimDetail['allowedActions'][number]
 
 /** Los estados que siguen pidiendo que alguien haga algo. */
 export const ACTIVE_CLAIM_STATUSES: ClaimStatus[] = ['OPEN', 'UNDER_REVIEW', 'ACCEPTED', 'PARTIALLY_ACCEPTED', 'REJECTED']
 
-export interface ClaimSummary {
-  id: string
-  claimNumber: string
-  claimType: ClaimType
-  status: ClaimStatus
-  resolution: ClaimResolution | null
-  carrierId: string
-  carrierName: string | null
-  tripId: string
-  shipmentNumber: string | null
-  orderId: string | null
-  orderNumber: string | null
-  incidentDate: string
-  openedAt: string
-  /** Días de calendario de la empresa: hasta hoy si sigue activo, hasta el cierre si no. */
-  ageDays: number
-  claimedAmount: number
-  acceptedAmount: number | null
-  currency: string
-  recoveryMethod: RecoveryMethod | null
-}
+/**
+ * The backend's `ClaimSummary` record, generated from its contract. `ageDays` son días de calendario de la empresa:
+ * hasta hoy si sigue activo, hasta el cierre si no.
+ */
+export type ClaimSummary = Schemas['FreightClaimViewsClaimSummary']
 
-export interface ClaimLineView {
-  id: string
-  lineNumber: number
-  orderLineId: string | null
-  orderLineNumber: number | null
-  materialCode: string | null
-  description: string
-  quantity: number | null
-  uom: string | null
-  amount: number
-}
+export type ClaimLineView = Schemas['FreightClaimViewsClaimLineView']
 
-export interface ClaimEvidenceView {
-  id: string
-  contentType: string
-  sizeBytes: number
-  originalFilename: string | null
-  description: string | null
-  uploadedBy: string
-  createdAt: string
-}
+export type ClaimEvidenceView = Schemas['FreightClaimViewsClaimEvidenceView']
 
 /** Una línea PENALTY de un documento no rechazado que recupera el reclamo. `amount` es negativo. */
-export interface PenaltyLineView {
-  invoiceId: string
-  invoiceNumber: string
-  invoiceStatus: string
-  lineId: string
-  amount: number
-}
+export type PenaltyLineView = Schemas['FreightClaimViewsPenaltyLineView']
 
-export interface ClaimDetail {
-  summary: ClaimSummary
-  description: string
-  orderDeliveryId: string | null
-  tripExceptionId: string | null
-  openedBy: string
-  /** Quien lo abrió no puede aceptarlo: la pantalla lo dice antes de que se pulse el botón. */
-  openedByMe: boolean
-  submittedBy: string | null
-  submittedAt: string | null
-  decisionReason: string | null
-  decidedBy: string | null
-  decidedAt: string | null
-  closedBy: string | null
-  closedAt: string | null
-  closeNotes: string | null
-  settlementInvoiceId: string | null
-  settlementInvoiceNumber: string | null
-  cancellationReason: string | null
-  lines: ClaimLineView[]
-  evidence: ClaimEvidenceView[]
-  penalties: PenaltyLineView[]
-  allowedActions: ClaimAction[]
-  version: number
-}
+/** `openedByMe`: quien lo abrió no puede aceptarlo; la pantalla lo dice antes de que se pulse el botón. */
+export type ClaimDetail = Schemas['FreightClaimViewsClaimDetail']
 
-export interface DraftLine {
-  orderLineId: string
-  orderLineNumber: number | null
-  materialCode: string | null
-  quantity: number
-  uom: string
-  notes: string | null
-}
+export type DraftLine = Schemas['FreightClaimViewsDraftLine']
 
 /** Lo que diría un reclamo nuevo, leído de lo que se registró del viaje. No escribe nada. */
-export interface ClaimDraft {
-  tripId: string
-  shipmentNumber: string
-  carrierId: string | null
-  carrierName: string | null
-  claimable: boolean
-  notClaimableReason: string | null
-  orderId: string | null
-  orderNumber: string | null
-  orderDeliveryId: string | null
-  deliveryResult: string | null
-  deliveryNotes: string | null
-  refusedWeightKg: number | null
-  refusedPallets: number | null
-  tripExceptionId: string | null
-  exceptionType: string | null
-  exceptionNotes: string | null
-  suggestedType: ClaimType | null
-  incidentDate: string
-  refusedLines: DraftLine[]
-  existingClaims: { id: string; claimNumber: string; status: ClaimStatus; claimType: ClaimType }[]
-}
+export type ClaimDraft = Schemas['FreightClaimViewsClaimDraft']
 
 export interface ClaimLineInput {
   orderLineId?: string | null
@@ -170,34 +79,12 @@ export interface DecisionInput {
   reason?: string | null
 }
 
-export interface AgeingBuckets {
-  upTo7: number
-  from8To30: number
-  from31To60: number
-  over60: number
-}
+export type AgeingBuckets = Schemas['FreightClaimViewsAgeingBuckets']
 
-export interface ClaimsOverview {
-  activeCount: number
-  openCount: number
-  underReviewCount: number
-  awaitingRecovery: number
-  currencies: { currency: string; count: number; claimedAmount: number; acceptedPending: number }[]
-  ageing: AgeingBuckets
-}
+export type ClaimsOverview = Schemas['FreightClaimViewsClaimsOverview']
 
 /** Un reclamo aceptado que la factura que se registra podría descontar. `penaltyAmount` es negativo. */
-export interface PenaltySuggestion {
-  claimId: string
-  claimNumber: string
-  claimType: ClaimType
-  tripId: string
-  shipmentNumber: string | null
-  acceptedAmount: number
-  currency: string
-  penaltyAmount: number
-  penaltyReason: string
-}
+export type PenaltySuggestion = Schemas['FreightClaimViewsPenaltySuggestion']
 
 export interface ClaimListQuery {
   status?: ClaimStatus[]
@@ -303,36 +190,16 @@ export function fetchPenaltySuggestions(
 // ── Centro de incidencias ──
 
 export type IncidentStatusGroup = 'OPEN' | 'CLOSED' | 'ALL'
-export type IncidentKind = 'EXCEPTION' | 'CLAIM'
+export type IncidentKind = IncidentRow['kind']
 
-export interface IncidentRow {
-  kind: IncidentKind
-  id: string
-  /** El número del reclamo; para una incidencia, el número del envío. */
-  reference: string
-  type: string
-  status: string
-  open: boolean
-  tripId: string
-  shipmentNumber: string | null
-  carrierId: string | null
-  carrierName: string | null
-  occurredAt: string
-  closedAt: string | null
-  ageDays: number
-  amount: number | null
-  currency: string | null
-  summary: string | null
-  /** De una incidencia: los reclamos abiertos desde ella. */
-  claims: string[]
-}
+/**
+ * The backend's `IncidentRow`. `reference` es el número del reclamo o, para una incidencia, el del envío. `type` y
+ * `status` son texto: juntan los de una incidencia de viaje con los de un reclamo. `claims`, de una incidencia, son los
+ * reclamos abiertos desde ella.
+ */
+export type IncidentRow = Schemas['IncidentCentreServiceIncidentRow']
 
-export interface IncidentCentreView {
-  rows: IncidentRow[]
-  totals: { openExceptions: number; activeClaims: number; ageing: AgeingBuckets }
-  truncated: boolean
-  limit: number
-}
+export type IncidentCentreView = Schemas['IncidentCentreServiceIncidentCentreView']
 
 export interface IncidentQuery {
   status?: IncidentStatusGroup

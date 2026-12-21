@@ -74,13 +74,13 @@ public final class AccrualJournal {
             if (creditAccount.isEmpty()) {
                 unmapped.merge(credit, 1, Integer::sum);
             }
-            rows.add(new AccrualJournalView.Row(movement.entryId(), movement.entryDate(), movement.entryType().name(),
-                    movement.sourceType().name(), movement.sourceKey(), movement.tripId(), movement.shipmentNumber(),
+            rows.add(new AccrualJournalView.Row(movement.entryId(), movement.entryDate(), movement.entryType(),
+                    movement.sourceType(), movement.sourceKey(), movement.tripId(), movement.shipmentNumber(),
                     movement.carrierCode(), movement.carrierName(), movement.invoiceNumber(), movement.currency(),
                     movement.signedAmount().abs(),
-                    debit.name(), debitAccount.map(GlAccountMapping::accountCode).orElse(null),
+                    debit, debitAccount.map(GlAccountMapping::accountCode).orElse(null),
                     debitAccount.map(GlAccountMapping::costCenterCode).orElse(null),
-                    credit.name(), creditAccount.map(GlAccountMapping::accountCode).orElse(null),
+                    credit, creditAccount.map(GlAccountMapping::accountCode).orElse(null),
                     creditAccount.map(GlAccountMapping::costCenterCode).orElse(null),
                     movement.reason()));
         }
@@ -94,11 +94,13 @@ public final class AccrualJournal {
     public static String csv(AccrualJournalView journal) {
         List<List<String>> rows = new ArrayList<>();
         for (AccrualJournalView.Row row : journal.rows()) {
-            rows.add(List.of(journal.period(), row.entryId().toString(), row.entryDate().toString(), row.entryType(),
-                    row.sourceType(), cell(row.sourceKey()), cell(row.shipmentNumber()), cell(row.carrierCode()),
-                    cell(row.carrierName()), cell(row.invoiceNumber()), row.currency(), row.amount().toPlainString(),
-                    row.debitConcept(), cell(row.debitAccount()), cell(row.debitCostCenter()), row.creditConcept(),
-                    cell(row.creditAccount()), cell(row.creditCostCenter()), cell(row.reason())));
+            rows.add(List.of(journal.period(), row.entryId().toString(), row.entryDate().toString(),
+                    row.entryType().name(), row.sourceType().name(), cell(row.sourceKey()),
+                    cell(row.shipmentNumber()), cell(row.carrierCode()), cell(row.carrierName()),
+                    cell(row.invoiceNumber()), row.currency(), row.amount().toPlainString(),
+                    row.debitConcept().name(), cell(row.debitAccount()), cell(row.debitCostCenter()),
+                    row.creditConcept().name(), cell(row.creditAccount()), cell(row.creditCostCenter()),
+                    cell(row.reason())));
         }
         return DelimitedTextWriter.text(CSV_HEADER, rows);
     }

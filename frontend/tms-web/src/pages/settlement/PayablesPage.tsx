@@ -197,7 +197,7 @@ function bucketColumns<T extends PayableAgingTotal>(buckets: readonly AgingBucke
     key: bucket,
     header: enumLabel("agingBucket", bucket),
     numeric: true,
-    render: (row: T) => <Money value={row.amounts[bucket] ?? 0} currency={row.currency} />,
+    render: (row: T) => <Money value={row.amounts[bucket]} currency={row.currency} />,
   }));
 }
 

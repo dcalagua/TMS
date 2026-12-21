@@ -1,9 +1,11 @@
 package com.ebim.tms.settlement.application;
 
 import com.ebim.tms.settlement.domain.TolerancePolicy;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One tolerance policy (V64).
@@ -11,13 +13,14 @@ import java.util.UUID;
  * @param carrierId   null for the company-wide default
  * @param carrierName null for the default, or when the carrier cannot be resolved
  */
+@DeclaredNullability
 public record TolerancePolicyView(
         UUID id,
-        UUID carrierId,
-        String carrierName,
-        BigDecimal absoluteAmount,
-        BigDecimal percentage,
-        String currency,
+        @Nullable UUID carrierId,
+        @Nullable String carrierName,
+        @Nullable BigDecimal absoluteAmount,
+        @Nullable BigDecimal percentage,
+        @Nullable String currency,
         boolean active,
         OffsetDateTime updatedAt) {
 

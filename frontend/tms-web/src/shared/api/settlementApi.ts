@@ -3,113 +3,88 @@ import type { PageResponse } from './pageResponse'
 import type { Schemas } from './schemas'
 
 /**
- * Mirrors `InvoiceStatus` (migración V46), en orden de vida.
+ * The backend's `InvoiceStatus` enum (migración V46), en orden de vida.
  *
  * Fase 65: tras `EXPORTED` vienen los estados de pago - lo que el ERP pagó, registrado en TMS.
  * `EXPORTED` ya no es terminal. `ON_HOLD` es una retención con motivo, no un rechazo.
  */
-export const INVOICE_STATUSES = [
+export type InvoiceStatus = CarrierInvoiceView['status']
+export const INVOICE_STATUSES: readonly InvoiceStatus[] = [
   'RECEIVED', 'MATCHING', 'MATCHED', 'DISCREPANCY', 'UNDER_REVIEW',
   'APPROVED', 'REJECTED', 'EXPORTED', 'SCHEDULED', 'PARTIALLY_PAID', 'PAID', 'ON_HOLD',
-] as const
-export type InvoiceStatus = (typeof INVOICE_STATUSES)[number]
+]
 
 /**
- * Mirrors `MatchStatus`.
+ * The backend's `MatchStatus` enum.
  *
  * `UNMATCHABLE` no es un problema con la factura: es que TMS **no tiene opinión**, porque ningún
  * envío de la factura tiene coste estimado. Decirle a un auditor que una factura correcta está en
  * disputa desperdicia justo la atención que este módulo existe para dirigir.
  */
-export type MatchStatus = 'MATCHED' | 'DISCREPANCY' | 'UNMATCHABLE'
+export type MatchStatus = MatchView['status']
 
-export type DiscrepancyType =
-  | 'TOTAL_AMOUNT' | 'LINE_AMOUNT' | 'UNMATCHED_TRIP'
-  | 'DUPLICATE_INVOICE' | 'CURRENCY_MISMATCH' | 'MISSING_EXPECTED_COST'
-  /** V66: la deducción del cargador; el aprobador la acepta en su propia fila. */
-  | 'PENALTY'
+/** `PENALTY` (V66) es la deducción del cargador; el aprobador la acepta en su propia fila. */
+export type DiscrepancyType = FreightDiscrepancyView['type']
 
 /**
  * La clase interna del comprobante (ADR-027). El código que le pone cada país (01/07/08 en Perú,
  * 01/04/05 en Ecuador, ninguno en el régimen genérico) llega en `TaxRegimeView.documentKinds`.
  */
-export const DOCUMENT_KINDS = ['INVOICE', 'CREDIT_NOTE', 'DEBIT_NOTE'] as const
-export type DocumentKind = (typeof DOCUMENT_KINDS)[number]
+export type DocumentKind = FiscalView['documentKind']
+export const DOCUMENT_KINDS: readonly DocumentKind[] = ['INVOICE', 'CREDIT_NOTE', 'DEBIT_NOTE']
 
 /** El régimen fiscal con que la empresa calcula sus impuestos (ADR-027). */
-export type TaxRegimeCode = 'PE' | 'EC' | 'GENERIC'
+export type TaxRegimeCode = TaxRegimeView['regime']
 
-export const WITHHOLDING_KINDS = [
+export type WithholdingKind = WithholdingView['kind']
+export const WITHHOLDING_KINDS: readonly WithholdingKind[] = [
   'PE_DETRACTION', 'PE_RETENTION', 'EC_INCOME_TAX_WITHHOLDING', 'EC_VAT_WITHHOLDING',
-] as const
-export type WithholdingKind = (typeof WITHHOLDING_KINDS)[number]
+]
 
 /** A qué se aplica la tasa de una retención. */
-export type WithholdingBase = 'TOTAL' | 'SUBTOTAL' | 'VAT'
+export type WithholdingBase = WithholdingRuleView['base']
 
-export type TaxIdRule = 'PE_RUC' | 'EC_RUC' | 'FREE_TEXT'
+export type TaxIdRule = TaxRegimeView['taxId']['rule']
 
-export const PENALTY_REFERENCE_TYPES = ['TRIP_EXCEPTION', 'DELIVERY_FAILED', 'LATE_ARRIVAL', 'OTHER', 'FREIGHT_CLAIM'] as const
-export type PenaltyReferenceType = (typeof PENALTY_REFERENCE_TYPES)[number]
+export type PenaltyReferenceType = NonNullable<InvoiceLineView['penaltyReferenceType']>
+export const PENALTY_REFERENCE_TYPES: readonly PenaltyReferenceType[] = [
+  'TRIP_EXCEPTION', 'DELIVERY_FAILED', 'LATE_ARRIVAL', 'OTHER', 'FREIGHT_CLAIM',
+]
 
-export type DiscrepancyStatus = 'OPEN' | 'ACCEPTED' | 'REJECTED'
+export type DiscrepancyStatus = FreightDiscrepancyView['status']
 
 /**
- * Mirrors `ChargeCode`: de qué componente del flete habla una línea.
+ * The backend's `ChargeCode` enum: de qué componente del flete habla una línea.
  *
  * `FREIGHT` es el flete todo incluido y el valor por defecto - las líneas anteriores a esta fase lo
  * llevan. Una línea con un código de componente se compara con **ese** componente de la estimación,
  * no con el viaje entero. `PENALTY` queda fuera de la comparación: TMS no estima penalidades.
  */
-export const CHARGE_CODES = [
+export type ChargeCode = InvoiceLineView['chargeCode']
+export const CHARGE_CODES: readonly ChargeCode[] = [
   'FREIGHT', 'BASE', 'DISTANCE', 'WEIGHT', 'VOLUME', 'PALLETS', 'LOADING_METERS', 'STOP_OFF',
   'FUEL_SURCHARGE', 'WAITING_TIME', 'TOLL', 'OTHER_ACCESSORIAL', 'PENALTY',
-] as const
-export type ChargeCode = (typeof CHARGE_CODES)[number]
+]
 
 /**
  * Contra qué cifra se comparó: el costo real cerrado del viaje o su estimación (el costo aún no se
  * cerró). `MIXED` sólo existe en la cabecera: unos viajes contra real y otros contra estimado.
  */
-export type LineExpectedBasis = 'ACTUAL' | 'ESTIMATED'
-export type ExpectedBasis = LineExpectedBasis | 'MIXED'
+export type ExpectedBasis = NonNullable<MatchView['expectedBasis']>
 
-export type ExportFormat = 'JSON' | 'CSV'
+export type ExportFormat = PayableExportView['format']
 
 /**
- * Mirrors `CarrierInvoiceSummaryView` - una fila de la cola de auditoría.
+ * The backend's `CarrierInvoiceSummaryView` record, generated from its contract: una fila de la cola de auditoría.
  *
- * `expectedAmount` **null significa que no había nada con qué comparar**, nunca cero. La pantalla
- * pinta un guion: pintar 0,00 reportaría cada envío sin tarificar como un sobrecoste total.
+ * - `expectedAmount` **null significa que no había nada con qué comparar**, nunca cero. La pantalla pinta un guion:
+ *   pintar 0,00 reportaría cada envío sin tarificar como un sobrecoste total.
+ * - `fiscalDocumentCode`: el código del país (01, 04…); null en el régimen genérico.
+ * - `dueDate`: null = sin vencimiento calculable.
+ * - `invoicedAmount`: lo que la comparación enfrentó a `expectedAmount`, el flete **antes de impuestos**, del último
+ *   cotejo; null sin cotejo. `totalAmount` es el total del comprobante CON impuestos y no se compara con lo esperado.
  */
-export interface CarrierInvoiceSummaryView {
-  id: string
-  carrierId: string
-  carrierName: string | null
-  invoiceNumber: string
-  invoiceDate: string
-  currency: string
-  totalAmount: number
-  status: InvoiceStatus
-  matchStatus: MatchStatus | null
-  expectedAmount: number | null
-  differenceAmount: number | null
-  openDiscrepancyCount: number
-  /** ADR-027. Ausente en un servidor anterior: se lee como factura. */
-  documentKind?: DocumentKind
-  /** El código del país (01, 04…); null en el régimen genérico. */
-  fiscalDocumentCode?: string | null
-  /** Fase 65. Ausentes en un servidor anterior; null = sin vencimiento calculable. */
-  dueDate?: string | null
-  paidAmount?: number
-  onHoldReason?: string | null
-  /**
-   * Lo que la comparación enfrentó a `expectedAmount`: el flete **antes de impuestos**, del último cotejo;
-   * null sin cotejo (o en un servidor anterior). `totalAmount` es el total del comprobante CON impuestos y
-   * no se compara con lo esperado.
-   */
-  invoicedAmount?: number | null
-}
+export type CarrierInvoiceSummaryView = Schemas['CarrierInvoiceSummaryView']
 
 /**
  * El «Facturado» que se pone al lado del «Esperado»: el mismo importe que comparó el servidor (antes de
@@ -120,51 +95,24 @@ export function comparableInvoiced(row: Pick<CarrierInvoiceSummaryView, 'totalAm
   amount: number
   withTaxes: number | null
 } {
-  const compared = row.invoicedAmount ?? null
+  const compared = row.invoicedAmount
   if (compared === null) return { amount: row.totalAmount, withTaxes: null }
   return { amount: compared, withTaxes: compared === row.totalAmount ? null : row.totalAmount }
 }
 
-/** Mirrors `CarrierInvoiceView.LineView`. */
-export interface InvoiceLineView {
-  id: string
-  lineNumber: number
-  tripId: string | null
-  shipmentNumber: string | null
-  /** Nunca null en una respuesta: una línea sin código es `FREIGHT`. */
-  chargeCode: ChargeCode
-  description: string
-  quantity: number | null
-  unitAmount: number | null
-  lineAmount: number
-  /**
-   * Con qué se comparó **esta** línea. Para un código de componente, ese componente de la
-   * estimación (BASE incluye los ajustes de mínimo y máximo); para `FREIGHT`, la cifra del viaje
-   * menos lo esperado de las otras líneas de componente del mismo viaje.
-   *
-   * Null cuando el envío nunca se tarificó, no es de este transportista, o la línea es `PENALTY`
-   * (fuera de la comparación). Nunca cero.
-   */
-  expectedAmount: number | null
-  /** Contra qué cifra del viaje: costo real cerrado o estimado. Null cuando no hubo comparación. */
-  expectedBasis: LineExpectedBasis | null
-  actualAmount: number | null
-  differenceAmount: number | null
-  penaltyReason?: string | null
-  penaltyReferenceType?: PenaltyReferenceType | null
-  penaltyReferenceId?: string | null
-}
+/**
+ * The backend's `CarrierInvoiceView.LineView`. `chargeCode` nunca es null: una línea sin código es `FREIGHT`.
+ *
+ * `expectedAmount` es con qué se comparó **esta** línea. Para un código de componente, ese componente de la estimación
+ * (BASE incluye los ajustes de mínimo y máximo); para `FREIGHT`, la cifra del viaje menos lo esperado de las otras
+ * líneas de componente del mismo viaje. Null cuando el envío nunca se tarificó, no es de este transportista, o la línea
+ * es `PENALTY` (fuera de la comparación). Nunca cero. `expectedBasis` dice contra qué cifra: costo real cerrado o
+ * estimado.
+ */
+export type InvoiceLineView = Schemas['CarrierInvoiceViewLineView']
 
 /** Una nota que corrige la factura, tal como la factura la lista. */
-export interface NoteView {
-  id: string
-  documentKind: DocumentKind
-  fiscalDocumentCode: string | null
-  invoiceNumber: string
-  invoiceDate: string
-  totalAmount: number
-  status: InvoiceStatus
-}
+export type NoteView = Schemas['CarrierInvoiceViewNoteView']
 
 /**
  * The backend's `CarrierInvoiceView.WithholdingView`: una retención del documento. `label` es el nombre oficial del
@@ -179,101 +127,34 @@ export type WithholdingView = Schemas['CarrierInvoiceViewWithholdingView']
 export type ReportedWithholding = Schemas['ReportedWithholding']
 
 /**
- * La parte fiscal del documento (ADR-027). `electronicValidation` es hoy siempre
- * `EXTERNAL_DEPENDENCY`: nadie consultó a la autoridad tributaria, y la pantalla no lo presenta
- * como «válido».
+ * La parte fiscal del documento (ADR-027), the backend's `CarrierInvoiceView.FiscalView`. `fiscalCountry` es el país del
+ * régimen con que se recibió: congelado, aunque la empresa cambie después. `electronicValidation` es hoy siempre
+ * `EXTERNAL_DEPENDENCY`: nadie consultó a la autoridad tributaria, y la pantalla no lo presenta como «válido».
  */
-export interface FiscalView {
-  /** El país del régimen con que se recibió: congelado, aunque la empresa cambie después. */
-  fiscalCountry: string | null
-  regime: TaxRegimeCode | null
-  vatLabel: string | null
-  documentKind: DocumentKind
-  fiscalDocumentCode: string | null
-  effectiveSign: number
-  documentNumber: string | null
-  issuerTaxId: string | null
-  subtotalAmount: number | null
-  taxRate: number | null
-  taxAmount: number | null
-  referencedInvoiceId: string | null
-  referencedInvoiceNumber: string | null
-  netAmount: number | null
-  notes: NoteView[]
-  withholdings: WithholdingView[]
-  withholdingTotalAmount: number | null
-  electronicValidation: 'EXTERNAL_DEPENDENCY' | 'ACCEPTED' | 'NOT_ACCEPTED' | null
-}
+export type FiscalView = Schemas['CarrierInvoiceViewFiscalView']
 
-export interface DocumentKindOption {
-  kind: DocumentKind
-  /** El código del país; null en el régimen genérico. */
-  code: string | null
-  label: string
-}
-
-/** Una retención del régimen, con lo que la empresa haya cambiado ya resuelto. */
-export interface WithholdingRuleView {
-  kind: WithholdingKind
-  label: string
-  enabled: boolean
-  code: string | null
-  rate: number | null
-  base: WithholdingBase
-  /** Sólo aplica si el TOTAL supera este importe. Null = sin umbral. */
-  thresholdAmount: number | null
-  strictlyAboveThreshold: boolean
-  /** Decimales del redondeo HALF_UP (0 = unidades enteras, como la detracción). */
-  scale: number
-  overridable: boolean
-  /** No aplica si ya aplicó alguna de éstas (la retención del IGV no va con detracción). */
-  requiresNoOther: WithholdingKind[]
-}
-
-export interface StoredWithholdingSetting {
-  kind: WithholdingKind
-  enabled: boolean | null
-  code: string | null
-  rate: number | null
-  thresholdAmount: number | null
-}
-
-/** Lo que la empresa guardó; null = hereda el valor por defecto. */
-export interface StoredFiscalSettings {
-  fiscalCountry: string | null
-  vatRate: number | null
-  freightVatRate: number | null
-  withholdings: StoredWithholdingSetting[]
-}
+/** `code` es el código del país; null en el régimen genérico. */
+export type DocumentKindOption = Schemas['TaxRegimeViewDocumentKindView']
 
 /**
- * El régimen fiscal de la empresa, con los valores por defecto ya resueltos por el servidor
- * (ADR-027). La pantalla no trae ninguna tasa, código ni formato propio: todo sale de aquí.
+ * Una retención del régimen, con lo que la empresa haya cambiado ya resuelto. `thresholdAmount`: sólo aplica si el
+ * TOTAL supera este importe, null = sin umbral. `scale`: decimales del redondeo HALF_UP (0 = unidades enteras, como la
+ * detracción). `requiresNoOther`: no aplica si ya aplicó alguna de éstas (la retención del IGV no va con detracción).
  */
-export interface TaxRegimeView {
-  regime: TaxRegimeCode
-  country: string
-  /** Null en el régimen genérico: ninguna moneda se impone. */
-  fiscalCurrency: string | null
-  vatLabel: string
-  vatRate: number | null
-  /** La tasa con que se adelanta un flete (Ecuador 0 %, Perú 18 %). */
-  freightVatRate: number | null
-  /** Una tasa declarada debe ser una de éstas; vacío = cualquiera entre 0 y 100. */
-  allowedVatRates: number[]
-  breakdownRequired: boolean
-  breakdownTolerance: number
-  documentKinds: DocumentKindOption[]
-  documentNumber: { pattern: string | null; placeholder: string | null; hint: string | null }
-  taxId: { label: string; rule: TaxIdRule; length: number | null; pattern: string | null; hint: string | null }
-  electronicValidation: string | null
-  withholdings: WithholdingRuleView[]
-  stored: StoredFiscalSettings
-  defaultCountry: string | null
-}
+export type WithholdingRuleView = Schemas['TaxRegimeViewWithholdingRuleView']
 
-/** Compatibilidad de nombre: el régimen es la configuración fiscal. */
-export type FiscalSettingsView = TaxRegimeView
+export type StoredWithholdingSetting = Schemas['TaxRegimeViewStoredWithholdingView']
+
+/** Lo que la empresa guardó; null = hereda el valor por defecto. */
+export type StoredFiscalSettings = Schemas['TaxRegimeViewStoredView']
+
+/**
+ * El régimen fiscal de la empresa, con los valores por defecto ya resueltos por el servidor (ADR-027). La pantalla no
+ * trae ninguna tasa, código ni formato propio: todo sale de aquí. `fiscalCurrency` es null en el régimen genérico:
+ * ninguna moneda se impone. `freightVatRate` es la tasa con que se adelanta un flete (Ecuador 0 %, Perú 18 %). Una tasa
+ * declarada debe ser una de `allowedVatRates`; vacío = cualquiera entre 0 y 100.
+ */
+export type TaxRegimeView = Schemas['TaxRegimeView']
 
 export function fetchFiscalSettings(companyId: string, signal?: AbortSignal): Promise<TaxRegimeView> {
   return apiRequest<TaxRegimeView>('/settlement/fiscal-settings', { companyId, signal })
@@ -291,83 +172,30 @@ export function updateFiscalSettings(companyId: string, request: FiscalSettingsU
   return apiRequest<TaxRegimeView>('/settlement/fiscal-settings', { method: 'PUT', companyId, body: request })
 }
 
-/** Mirrors `CarrierInvoiceView.MatchView`: el veredicto y con qué se comparó. */
-export interface MatchView {
-  status: MatchStatus
-  expectedAmount: number | null
-  /** Contra qué se comparó la factura entera. Null cuando no hubo nada con qué comparar. */
-  expectedBasis: ExpectedBasis | null
-  actualAmount: number | null
-  invoicedAmount: number
-  differenceAmount: number | null
-  /** La tolerancia congelada: ampliarla el mes que viene no reescribe por qué esta factura cuadró. */
-  toleranceAbsolute: number | null
-  tolerancePercentage: number | null
-  matchedTripCount: number
-  unmatchedLineCount: number
-  computedAt: string
-}
+/**
+ * The backend's `CarrierInvoiceView.MatchView`: el veredicto y con qué se comparó. `expectedBasis` es null cuando no
+ * hubo nada con qué comparar. La tolerancia va congelada: ampliarla el mes que viene no reescribe por qué esta factura
+ * cuadró.
+ */
+export type MatchView = Schemas['CarrierInvoiceViewMatchView']
 
-export interface FreightDiscrepancyView {
-  id: string
-  type: DiscrepancyType
-  /** La línea de la que habla. Null = de la cabecera o del viaje entero. */
-  invoiceLineId: string | null
-  expectedAmount: number | null
-  invoicedAmount: number | null
-  differenceAmount: number | null
-  /** La frase que explica la diferencia, compuesta en el servidor a partir de las cifras. */
-  detail: string
-  status: DiscrepancyStatus
-  resolutionNotes: string | null
-  resolvedAt: string | null
-}
+/**
+ * The backend's `FreightDiscrepancyView` record. `invoiceLineId` es la línea de la que habla; null = de la cabecera o
+ * del viaje entero. `detail` es la frase que explica la diferencia, compuesta en el servidor a partir de las cifras.
+ */
+export type FreightDiscrepancyView = Schemas['FreightDiscrepancyView']
 
-export interface SettlementApprovalView {
-  id: string
-  decision: 'APPROVED' | 'REJECTED'
-  decidedBy: string
-  decidedAt: string
-  comment: string | null
-}
+export type SettlementApprovalView = Schemas['CarrierInvoiceViewApprovalView']
 
-export interface PayableExportView {
-  id: string
-  exportReference: string
-  format: ExportFormat
-  payload: string
-  exportedAt: string
-  /** `true` cuando ya existía: dos clics no crean dos obligaciones. */
-  alreadyExported: boolean
-}
+/** `alreadyExported` es `true` cuando ya existía: dos clics no crean dos obligaciones. */
+export type PayableExportView = Schemas['PayableExportView']
 
-export interface CarrierInvoiceView {
-  id: string
-  carrierId: string
-  carrierName: string | null
-  invoiceNumber: string
-  invoiceDate: string
-  currency: string
-  totalAmount: number
-  status: InvoiceStatus
-  /** Los estados a los que el servidor deja moverse. La pantalla los pinta, no los deduce. */
-  allowedTransitions: InvoiceStatus[]
-  externalReference: string | null
-  receivedAt: string
-  notes: string | null
-  version: number
-  lines: InvoiceLineView[]
-  match: MatchView | null
-  discrepancies: FreightDiscrepancyView[]
-  approvals: SettlementApprovalView[]
-  export: PayableExportView | null
-  /** La parte fiscal (ADR-027). Ausente en un servidor anterior. */
-  fiscal?: FiscalView | null
-  /** Fase 65: el estado de pago, tal como el ERP lo informó. Ausentes en un servidor anterior. */
-  dueDate?: string | null
-  paidAmount?: number
-  onHoldReason?: string | null
-}
+/**
+ * The backend's `CarrierInvoiceView` record, generated from its contract. `allowedTransitions` son los estados a los que
+ * el servidor deja moverse: la pantalla los pinta, no los deduce. `dueDate`, `paidAmount`, `onHoldReason` y
+ * `scheduledPaymentDate` (fase 65) son el estado de pago, tal como el ERP lo informó.
+ */
+export type CarrierInvoiceView = Schemas['CarrierInvoiceView']
 
 export interface CarrierInvoiceRequest {
   carrierId: string
@@ -473,22 +301,13 @@ export function exportInvoice(
 // --- políticas de tolerancia -------------------------------------------------------------
 
 /**
- * Mirrors `TolerancePolicyView`.
+ * The backend's `TolerancePolicyView` record.
  *
- * `carrierId` null es la política de **toda la empresa**; la de un transportista la desplaza para
- * sus facturas. Una diferencia se acepta si cabe en el importe absoluto **o** en el porcentaje.
+ * `carrierId` null es la política de **toda la empresa**; la de un transportista la desplaza para sus facturas. Una
+ * diferencia se acepta si cabe en el importe absoluto **o** en el porcentaje. `currency` es obligatoria cuando hay
+ * importe absoluto: 5 USD y 5 EUR no son la misma tolerancia.
  */
-export interface TolerancePolicyView {
-  id: string
-  carrierId: string | null
-  carrierName: string | null
-  absoluteAmount: number | null
-  percentage: number | null
-  /** Obligatoria cuando hay importe absoluto: 5 USD y 5 EUR no son la misma tolerancia. */
-  currency: string | null
-  active: boolean
-  updatedAt: string
-}
+export type TolerancePolicyView = Schemas['TolerancePolicyView']
 
 /** Crear: el ámbito (empresa o transportista) se elige aquí y no cambia después. */
 export interface TolerancePolicyCreateRequest {

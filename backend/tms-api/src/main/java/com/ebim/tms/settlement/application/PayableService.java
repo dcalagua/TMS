@@ -1,5 +1,6 @@
 package com.ebim.tms.settlement.application;
 
+import com.ebim.tms.settlement.application.PayableReportViews.AgingBucket;
 import com.ebim.tms.settlement.application.port.CarrierInvoiceStorePort;
 import com.ebim.tms.settlement.application.port.CarrierPaymentRequestStorePort;
 import com.ebim.tms.settlement.application.port.CarrierPaymentStorePort;
@@ -32,6 +33,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -324,18 +326,18 @@ public class PayableService implements PayablePaymentIntakePort {
         Map<UUID, String> names = carrierNames(scope, rows.stream().map(PayableReportQueriesPort.AgingRow::carrierId)
                 .collect(Collectors.toSet()));
 
-        Map<String, Map<String, BigDecimal>> totals = new TreeMap<>();
+        Map<String, Map<AgingBucket, BigDecimal>> totals = new TreeMap<>();
         Map<String, Long> totalCounts = new TreeMap<>();
         Map<String, PayableReportViews.AgingCarrier> carriers = new LinkedHashMap<>();
-        Map<String, Map<String, BigDecimal>> carrierAmounts = new LinkedHashMap<>();
+        Map<String, Map<AgingBucket, BigDecimal>> carrierAmounts = new LinkedHashMap<>();
         Map<String, Long> carrierCounts = new LinkedHashMap<>();
         for (PayableReportQueriesPort.AgingRow row : rows) {
             totals.computeIfAbsent(row.currency(), currency -> emptyBuckets())
-                    .merge(row.bucket(), row.amount(), BigDecimal::add);
+                    .merge(AgingBucket.valueOf(row.bucket()), row.amount(), BigDecimal::add);
             totalCounts.merge(row.currency(), row.invoices(), Long::sum);
             String key = row.carrierId() + "|" + row.currency();
             carrierAmounts.computeIfAbsent(key, ignored -> emptyBuckets())
-                    .merge(row.bucket(), row.amount(), BigDecimal::add);
+                    .merge(AgingBucket.valueOf(row.bucket()), row.amount(), BigDecimal::add);
             carrierCounts.merge(key, row.invoices(), Long::sum);
             carriers.putIfAbsent(key, null);
         }
@@ -347,13 +349,13 @@ public class PayableService implements PayablePaymentIntakePort {
         for (String key : carriers.keySet()) {
             UUID carrierId = UUID.fromString(key.substring(0, key.indexOf('|')));
             String currency = key.substring(key.indexOf('|') + 1);
-            Map<String, BigDecimal> amounts = carrierAmounts.get(key);
+            Map<AgingBucket, BigDecimal> amounts = carrierAmounts.get(key);
             carrierViews.add(new PayableReportViews.AgingCarrier(carrierId, names.get(carrierId), currency, amounts,
                     sum(amounts), carrierCounts.get(key)));
         }
         carrierViews.sort(java.util.Comparator.comparing(PayableReportViews.AgingCarrier::currency)
                 .thenComparing(PayableReportViews.AgingCarrier::total, java.util.Comparator.reverseOrder()));
-        return new PayableReportViews.AgingView(date, PayableReportViews.BUCKETS, totalViews, carrierViews);
+        return new PayableReportViews.AgingView(date, List.of(AgingBucket.values()), totalViews, carrierViews);
     }
 
     @Transactional(readOnly = true)
@@ -401,10 +403,10 @@ public class PayableService implements PayablePaymentIntakePort {
             CarrierInvoice invoice = invoices.get(request.carrierInvoiceId());
             PaymentDetail detail = request.detail();
             return new PayableReportViews.PendingPaymentRequestView(request.id(), request.carrierInvoiceId(),
-                    invoice == null ? null : invoice.invoiceNumber(), names.get(request.carrierId()),
+                    invoice.invoiceNumber(), names.get(request.carrierId()),
                     detail.currency(), detail.amount(), detail.paymentReference(), detail.paidOn(),
                     request.requestedBy(), request.requestedAt(),
-                    invoice == null ? null : balanceOf(scope, invoice).openBalance());
+                    balanceOf(scope, invoice).openBalance());
         }).toList();
     }
 
@@ -511,7 +513,7 @@ public class PayableService implements PayablePaymentIntakePort {
                 && today.isAfter(invoice.dueDate()) && invoice.status() != InvoiceStatus.PAID
                 ? (int) ChronoUnit.DAYS.between(invoice.dueDate(), today) : null;
         String carrierName = carrierNames(scope, Set.of(invoice.carrierId())).get(invoice.carrierId());
-        return new PayableView(invoice.id(), invoice.invoiceNumber(), invoice.documentKind().name(),
+        return new PayableView(invoice.id(), invoice.invoiceNumber(), invoice.documentKind(),
                 invoice.fiscalDocumentCode(),
                 invoice.carrierId(), carrierName, invoice.currency(), invoice.status(), invoice.invoiceDate(),
                 invoice.dueDate(), invoice.paymentTermsDays(), invoice.scheduledPaymentDate(), invoice.onHoldReason(),
@@ -627,13 +629,15 @@ public class PayableService implements PayablePaymentIntakePort {
         return details;
     }
 
-    private static Map<String, BigDecimal> emptyBuckets() {
-        Map<String, BigDecimal> buckets = new LinkedHashMap<>();
-        PayableReportViews.BUCKETS.forEach(bucket -> buckets.put(bucket, BigDecimal.ZERO.setScale(2)));
+    private static Map<AgingBucket, BigDecimal> emptyBuckets() {
+        Map<AgingBucket, BigDecimal> buckets = new EnumMap<>(AgingBucket.class);
+        for (AgingBucket bucket : AgingBucket.values()) {
+            buckets.put(bucket, BigDecimal.ZERO.setScale(2));
+        }
         return buckets;
     }
 
-    private static BigDecimal sum(Map<String, BigDecimal> amounts) {
+    private static BigDecimal sum(Map<AgingBucket, BigDecimal> amounts) {
         return amounts.values().stream().reduce(BigDecimal.ZERO.setScale(2), BigDecimal::add);
     }
 

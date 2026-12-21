@@ -39,6 +39,7 @@ import com.ebim.tms.settlement.application.CostToServeReportService;
 import com.ebim.tms.settlement.application.CostToServeView;
 import com.ebim.tms.settlement.application.SettlementService;
 import com.ebim.tms.settlement.application.port.CostToServeQueriesPort.GroupBy;
+import com.ebim.tms.settlement.domain.tax.DocumentKind;
 import com.ebim.tms.shared.api.PageQuery;
 import com.ebim.tms.shared.api.PageResponse;
 import com.ebim.tms.shared.reference.FleetDocumentStatus;
@@ -270,7 +271,7 @@ class AskToolsTest {
             SettlementService service = mock(SettlementService.class);
             CarrierInvoiceSummaryView invoice = new CarrierInvoiceSummaryView(UUID.randomUUID(), UUID.randomUUID(),
                     "Transportes Sur", "F001-9", TODAY, "PEN", new BigDecimal("1800"), null, null,
-                    new BigDecimal("1450"), new BigDecimal("350"), 1, "INVOICE", null, null, null,
+                    new BigDecimal("1450"), new BigDecimal("350"), 1, DocumentKind.INVOICE, null, null, null,
                     new BigDecimal("1525.42"));
             when(service.list(eq(SCOPE), isNull(), eq(InvoiceDiscrepanciesTool.OPEN), any()))
                     .thenReturn(new PageResponse<>(List.of(invoice), 0, 10, 1));

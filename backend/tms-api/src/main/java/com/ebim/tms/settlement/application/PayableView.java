@@ -5,12 +5,15 @@ import com.ebim.tms.settlement.domain.CarrierPaymentRequest;
 import com.ebim.tms.settlement.domain.InvoiceStatus;
 import com.ebim.tms.settlement.domain.PaymentRequestStatus;
 import com.ebim.tms.settlement.domain.PaymentSource;
+import com.ebim.tms.settlement.domain.tax.DocumentKind;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One invoice as a payable (V67, ADR-023 section 2): what is owed, when, what was paid and what is
@@ -21,20 +24,21 @@ import java.util.UUID;
  * @param daysOverdue    days past the due date while something is still owed; null otherwise
  * @param allowedActions what a person may do now, so the screen renders what the server allows
  */
+@DeclaredNullability
 public record PayableView(
         UUID invoiceId,
         String invoiceNumber,
-        String documentKind,
-        String fiscalDocumentCode,
+        DocumentKind documentKind,
+        @Nullable String fiscalDocumentCode,
         UUID carrierId,
-        String carrierName,
+        @Nullable String carrierName,
         String currency,
         InvoiceStatus status,
         LocalDate invoiceDate,
-        LocalDate dueDate,
-        Integer paymentTermsDays,
-        LocalDate scheduledPaymentDate,
-        String onHoldReason,
+        @Nullable LocalDate dueDate,
+        @Nullable Integer paymentTermsDays,
+        @Nullable LocalDate scheduledPaymentDate,
+        @Nullable String onHoldReason,
         BigDecimal netAmount,
         /** One per kind (ADR-027): Peru's detraction or retention, Ecuador's income-tax and VAT withholdings. */
         List<CarrierInvoiceView.WithholdingView> withholdings,
@@ -42,7 +46,7 @@ public record PayableView(
         BigDecimal payableAmount,
         BigDecimal paidAmount,
         BigDecimal openBalance,
-        Integer daysOverdue,
+        @Nullable Integer daysOverdue,
         Set<Action> allowedActions,
         List<PaymentView> payments,
         List<PaymentRequestView> requests) {
@@ -50,9 +54,10 @@ public record PayableView(
     /** The office's moves on a payable. Recording a payment is always the two-step request/confirm. */
     public enum Action { SCHEDULE, HOLD, RELEASE, REQUEST_PAYMENT }
 
+    @DeclaredNullability
     public record PaymentView(UUID id, String paymentReference, LocalDate paidOn, BigDecimal amount, String currency,
             List<com.ebim.tms.settlement.domain.ReportedWithholding> withholdings, PaymentSource source,
-            UUID recordedBy, UUID confirmedBy, OffsetDateTime createdAt) {
+            @Nullable UUID recordedBy, @Nullable UUID confirmedBy, OffsetDateTime createdAt) {
 
         static PaymentView of(CarrierPayment payment) {
             return new PaymentView(payment.id(), payment.paymentReference(), payment.paidOn(), payment.amount(),
@@ -61,10 +66,12 @@ public record PayableView(
         }
     }
 
+    @DeclaredNullability
     public record PaymentRequestView(UUID id, String paymentReference, LocalDate paidOn, BigDecimal amount,
             String currency, List<com.ebim.tms.settlement.domain.ReportedWithholding> withholdings,
             PaymentRequestStatus status, UUID requestedBy,
-            OffsetDateTime requestedAt, UUID decidedBy, OffsetDateTime decidedAt, String decisionComment) {
+            OffsetDateTime requestedAt, @Nullable UUID decidedBy, @Nullable OffsetDateTime decidedAt,
+            @Nullable String decisionComment) {
 
         static PaymentRequestView of(CarrierPaymentRequest request) {
             var detail = request.detail();

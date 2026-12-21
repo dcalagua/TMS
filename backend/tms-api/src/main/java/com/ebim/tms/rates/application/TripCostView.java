@@ -3,10 +3,12 @@ package com.ebim.tms.rates.application;
 import com.ebim.tms.rates.domain.RateCardScope;
 import com.ebim.tms.rates.domain.TripCost;
 import com.ebim.tms.rates.domain.TripCostComponent;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The estimated and actual cost of one trip, with the lines that explain the estimate.
@@ -24,26 +26,27 @@ import java.util.UUID;
  * @param variance          {@code actual - estimated}, or null while either is missing. Positive
  *                          means the shipment cost more than the agreement said it would.
  */
+@DeclaredNullability
 public record TripCostView(
         UUID tripId,
         boolean priced,
-        String currency,
-        BigDecimal estimatedAmount,
-        OffsetDateTime estimatedAt,
-        UUID rateCardId,
-        String rateCardCode,
-        String rateCardName,
-        RateCardScope rateCardScope,
+        @Nullable String currency,
+        @Nullable BigDecimal estimatedAmount,
+        @Nullable OffsetDateTime estimatedAt,
+        @Nullable UUID rateCardId,
+        @Nullable String rateCardCode,
+        @Nullable String rateCardName,
+        @Nullable RateCardScope rateCardScope,
         boolean estimateComplete,
         List<TripCostComponentView> components,
-        BigDecimal actualAmount,
-        String actualReference,
-        String actualNotes,
-        OffsetDateTime actualRecordedAt,
-        BigDecimal variance,
+        @Nullable BigDecimal actualAmount,
+        @Nullable String actualReference,
+        @Nullable String actualNotes,
+        @Nullable OffsetDateTime actualRecordedAt,
+        @Nullable BigDecimal variance,
         boolean closed,
-        OffsetDateTime closedAt,
-        OffsetDateTime updatedAt) {
+        @Nullable OffsetDateTime closedAt,
+        @Nullable OffsetDateTime updatedAt) {
 
     public TripCostView {
         components = List.copyOf(components);

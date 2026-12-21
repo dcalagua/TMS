@@ -21,6 +21,9 @@ import com.ebim.tms.shared.settings.CompanySettingsPort;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.nio.charset.StandardCharsets;
@@ -121,6 +124,10 @@ public class AccrualController {
     @GetMapping("/journal")
     @PreAuthorize("hasAuthority('settlement.accrual:export')")
     @Operation(summary = "The accrual journal of a period (YYYY-MM) with the mapped GL accounts, as JSON or CSV")
+    @ApiResponse(responseCode = "200", description = "The journal, in the format asked for", content = {
+        @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                schema = @Schema(implementation = AccrualJournalView.class)),
+        @Content(mediaType = "text/csv", schema = @Schema(type = "string", format = "binary"))})
     @Parameter(name = "X-Company-Id", in = ParameterIn.HEADER, required = true,
             description = "Id of a company the caller is a member of")
     public ResponseEntity<?> journal(CompanyScope scope, @RequestParam String period,

@@ -622,7 +622,8 @@ public class FreightClaimService {
                 .toList();
         List<PenaltyLineView> penalties = queries.penaltyApplications(scope.companyId(), List.of(claim.id())).stream()
                 .map(application -> new PenaltyLineView(application.invoiceId(), application.invoiceNumber(),
-                        application.invoiceStatus(), application.lineId(), application.lineAmount()))
+                        InvoiceStatus.valueOf(application.invoiceStatus()), application.lineId(),
+                        application.lineAmount()))
                 .toList();
         String settlementNumber = claim.settlementInvoiceId() == null ? null
                 : invoiceStore.findByIdAndCompanyId(claim.settlementInvoiceId(), scope.companyId())

@@ -195,6 +195,19 @@ class OpenApiContractIntegrationTest {
         assertThat(typedNull).isEmpty();
     }
 
+    /** springdoc only logs a record it cannot introspect, and publishes it as {@code {}}: a type with no fields. */
+    @Test
+    @DisplayName("no schema of the contract is empty")
+    void noSchemaIsEmpty() throws Exception {
+        List<String> empty = new ArrayList<>();
+        document().path("components").path("schemas").properties().forEach(schema -> {
+            if (schema.getValue().isEmpty()) {
+                empty.add(schema.getKey());
+            }
+        });
+        assertThat(empty).isEmpty();
+    }
+
     private String body() throws Exception {
         return mockMvc.perform(get(DOCUMENT)).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();

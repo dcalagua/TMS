@@ -58,7 +58,8 @@ public class DiscrepancyContextQuery {
         DiscrepancyContextView.InvoiceFacts facts = new DiscrepancyContextView.InvoiceFacts(
                 invoice.id(), invoice.invoiceNumber(), invoice.currency(), invoice.totalAmount(),
                 invoice.status() == null ? null : invoice.status().name(), invoice.lines().size(),
-                fiscal == null ? null : fiscal.fiscalCountry(), fiscal == null ? null : fiscal.regime(),
+                fiscal == null ? null : fiscal.fiscalCountry(),
+                fiscal == null || fiscal.regime() == null ? null : fiscal.regime().name(),
                 fiscal == null ? null : fiscal.vatLabel(), fiscal == null ? null : fiscal.subtotalAmount(),
                 fiscal == null ? null : fiscal.taxRate(), fiscal == null ? null : fiscal.taxAmount(),
                 fiscal == null ? null : fiscal.withholdingTotalAmount());

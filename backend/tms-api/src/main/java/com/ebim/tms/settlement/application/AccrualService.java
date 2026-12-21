@@ -384,9 +384,9 @@ public class AccrualService {
                 .filter(Objects::nonNull).collect(Collectors.toSet()));
         for (AccruableTrip trip : pending.values()) {
             rows.add(new UnaccruedTripsView.Row(trip.tripId(), trip.shipmentNumber(), trip.carrierId(),
-                    carriers.get(trip.carrierId()), trip.factAt(trigger), reasons.get(trip.tripId()).name()));
+                    carriers.get(trip.carrierId()), trip.factAt(trigger), reasons.get(trip.tripId())));
         }
-        return new UnaccruedTripsView(from, to, trigger.name(), rows, truncated);
+        return new UnaccruedTripsView(from, to, trigger, rows, truncated);
     }
 
     // ------------------------------------------------------------------ internals
