@@ -27,12 +27,15 @@ export const RESCHEDULE_NOTE_MAX = 500
 /** Como mucho, los pedidos de una reprogramación en bloque. */
 export const BULK_RESCHEDULE_MAX = 200
 
-export interface RescheduleRequest {
-  /** `YYYY-MM-DD`, desde hoy (zona de la empresa) y distinta de la actual. */
-  serviceDate: string
+/**
+ * El `RescheduleRequest` del backend, generado desde su contrato.
+ *
+ * - `serviceDate`: `YYYY-MM-DD`, desde hoy (zona de la empresa) y distinta de la actual.
+ * - `note`: Obligatoria con `OTHER`.
+ */
+export type RescheduleRequest = Omit<Schemas['RescheduleRequestsRescheduleRequest'], 'reasonCode'> & {
+  /** Texto en el backend, que lo valida contra su catálogo; aquí, el catálogo que publica. */
   reasonCode: RescheduleReasonCode
-  /** Obligatoria con `OTHER`. */
-  note?: string
 }
 
 /** `orders.order:manage`. Devuelve el pedido reprogramado. */
@@ -56,7 +59,8 @@ export function bulkRescheduleOrders(
   companyId: string, orderIds: string[], request: RescheduleRequest,
 ): Promise<BulkRescheduleResult> {
   return apiRequest<BulkRescheduleResult>('/orders/reschedule', {
-    method: 'POST', companyId, body: { orderIds, ...compact(request) },
+    method: 'POST', companyId,
+    body: { orderIds, ...compact(request) } satisfies Schemas['RescheduleRequestsBulkRescheduleRequest'],
   })
 }
 
@@ -86,9 +90,11 @@ export function fetchRedeliveryPreview(companyId: string, orderId: string, signa
   return apiRequest<RedeliveryPreview>(`/orders/${orderId}/redelivery-preview`, { companyId, signal })
 }
 
-export interface RedeliveryRequest extends RescheduleRequest {
-  /** Otro origen para la reedición; sin él, el del pedido. */
-  originId?: string
+/**
+ * - `originId`: Otro origen para la reedición; sin él, el del pedido.
+ */
+export type RedeliveryRequest = Omit<Schemas['RescheduleRequestsRedeliveryRequest'], 'reasonCode'> & {
+  reasonCode: RescheduleReasonCode
 }
 
 /** `orders.order:manage`. 201 con el pedido NUEVO (la reedición). */
@@ -98,25 +104,32 @@ export function createRedeliveryOrder(companyId: string, orderId: string, reques
   })
 }
 
+/** The backend's `OrderRedeliveryService.RedeliveryModeView` record, generated from its contract. */
+export type RedeliveryModeView = Schemas['OrderRedeliveryServiceRedeliveryModeView']
+
+/** The backend's `OrderRedeliverySettingsService.OrderRedeliverySettingsView` record: read, and sent back to save it. */
+export type OrderRedeliverySettings = Schemas['OrderRedeliverySettingsServiceOrderRedeliverySettingsView']
+
 /** `orders.order:read`: cómo trata la empresa un pedido que volvió corto. */
-export function fetchRedeliveryMode(companyId: string, signal?: AbortSignal): Promise<{ redeliveryMode: RedeliveryMode }> {
-  return apiRequest<{ redeliveryMode: RedeliveryMode }>('/orders/redelivery-mode', { companyId, signal })
+export function fetchRedeliveryMode(companyId: string, signal?: AbortSignal): Promise<RedeliveryModeView> {
+  return apiRequest<RedeliveryModeView>('/orders/redelivery-mode', { companyId, signal })
 }
 
 /** `iam.company:read`. */
-export function fetchOrderRedeliverySettings(companyId: string, signal?: AbortSignal): Promise<{ redeliveryMode: RedeliveryMode }> {
-  return apiRequest<{ redeliveryMode: RedeliveryMode }>('/admin/companies/current/order-redelivery', { companyId, signal })
+export function fetchOrderRedeliverySettings(companyId: string, signal?: AbortSignal): Promise<OrderRedeliverySettings> {
+  return apiRequest<OrderRedeliverySettings>('/admin/companies/current/order-redelivery', { companyId, signal })
 }
 
 /** `iam.company:manage`. */
-export function saveOrderRedeliverySettings(companyId: string, redeliveryMode: RedeliveryMode): Promise<{ redeliveryMode: RedeliveryMode }> {
-  return apiRequest<{ redeliveryMode: RedeliveryMode }>('/admin/companies/current/order-redelivery', {
-    method: 'PUT', companyId, body: { redeliveryMode },
+export function saveOrderRedeliverySettings(companyId: string, redeliveryMode: RedeliveryMode): Promise<OrderRedeliverySettings> {
+  return apiRequest<OrderRedeliverySettings>('/admin/companies/current/order-redelivery', {
+    method: 'PUT', companyId,
+    body: { redeliveryMode } satisfies OrderRedeliverySettings,
   })
 }
 
 /** Una nota en blanco no viaja; un origen vacío tampoco. */
-function compact<T extends RescheduleRequest & { originId?: string }>(request: T): T {
+function compact<T extends RescheduleRequest & { originId?: string | null }>(request: T): T {
   const out = { ...request }
   const note = out.note?.trim()
   if (note) out.note = note

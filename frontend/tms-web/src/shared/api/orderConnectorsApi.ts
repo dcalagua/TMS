@@ -46,35 +46,16 @@ export const CONNECTOR_EVENT_STATUSES: readonly ConnectorEventStatus[] = [
  */
 export type OrderConnectorView = Schemas['OrderConnectorView']
 
-export interface OrderConnectorRequest {
-  type?: OrderConnectorType
-  name: string
-  originId: string
-  defaultPriority?: string
-  serviceDateOffsetDays?: number
-  markReadyForPlanning?: boolean
-  defaultCountry?: string | null
-  geocodeDestinations?: boolean
-  acceptStatuses?: string
-  cancelStatuses?: string
-  odooBaseUrl?: string | null
-  odooDatabase?: string | null
-  odooUsername?: string | null
-  odooWriteBack?: boolean
-  /** Sólo de escritura: vacío en una edición conserva el guardado. */
-  secret?: string | null
-  enabled?: boolean
-  version?: number | null
-  storeId?: string | null
-  /** Tiendanube, sólo de escritura como `secret`. */
-  apiToken?: string | null
-  sapb1BaseUrl?: string | null
-  sapb1CompanyDb?: string | null
-  sapb1Username?: string | null
+/**
+ * The backend's `OrderConnectorRequest` record, generated from its contract. `type` and `sapb1Document` reach it
+ * as text, which it validates; here they are narrowed to the enums it publishes.
+ *
+ * - `secret`: Sólo de escritura: vacío en una edición conserva el guardado.
+ * - `apiToken`: Tiendanube, sólo de escritura como `secret`.
+ */
+export type OrderConnectorRequest = Omit<Schemas['OrderConnectorRequest'], 'type' | 'sapb1Document'> & {
+  type?: OrderConnectorType | null
   sapb1Document?: SapB1Document | null
-  sapb1WriteBack?: boolean
-  sapb1WriteBackField?: string | null
-  sapb1TlsSha256?: string | null
 }
 
 /** The backend's `OrderConnectorEventView` record. `retryable`: FALLIDO y con su contenido guardado. */

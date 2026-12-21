@@ -1,6 +1,6 @@
 import { apiRequest } from './httpClient'
 import type { PageResponse } from './pageResponse'
-import type { Schemas } from './schemas'
+import type { Query, Schemas } from './schemas'
 
 /** The backend's `RouteView` record, generated from its contract - the list-row shape (a stop count, not the
  * stops themselves; see `RouteView.java`'s class comment for why list and detail differ). */
@@ -18,40 +18,17 @@ export type RouteStopView = Schemas['RouteDetailViewRouteStopView']
  * get/create/update/activate/deactivate. */
 export type RouteDetailView = Schemas['RouteDetailView']
 
-/** Mirrors the backend's `RouteRequest.RouteStopRequest` record. Omit
+/** The backend's `RouteRequest.RouteStopRequest` record, generated from its contract. Omit
  * `serviceTimeOverrideMinutes` to inherit the destination location's service time; `0` is a real
  * override (a drop-and-go stop), not a synonym for omitting it. */
-export interface RouteStopRequest {
-  destinationId: string
-  serviceTimeOverrideMinutes?: number | null
-}
+export type RouteStopRequest = Schemas['RouteRequestRouteStopRequest']
 
-/** Mirrors the backend's `RouteRequest` record - shared shape for create and update.
+/** The backend's `RouteRequest` record, generated from its contract - shared shape for create and update.
  * `stops` order IS the stop sequence; the server assigns 1..N from array order. The whole list is
  * sent every time, not a delta, so a stop re-sent without an override loses the one it had. */
-export interface RouteRequest {
-  code: string
-  name: string
-  originId: string
-  zoneId?: string | null
-  frequencyId?: string | null
-  referenceDistanceKm?: number | null
-  referenceDurationMinutes?: number | null
-  stops: RouteStopRequest[]
-}
+export type RouteRequest = Schemas['RouteRequest']
 
-export interface RouteListParams {
-  companyId: string
-  page?: number
-  size?: number
-  sort?: string
-  code?: string
-  name?: string
-  originId?: string
-  zoneId?: string
-  active?: boolean
-  signal?: AbortSignal
-}
+export type RouteListParams = Query<'/masterdata/routes'> & { companyId: string; signal?: AbortSignal }
 
 export function fetchRoutes(params: RouteListParams): Promise<PageResponse<RouteView>> {
   const { companyId, signal, ...query } = params
@@ -70,11 +47,11 @@ export function updateRoute(companyId: string, id: string, request: RouteRequest
   return apiRequest<RouteDetailView>(`/masterdata/routes/${id}`, { method: 'PUT', companyId, body: request })
 }
 
-/** Mirrors `RouteStopOptimizationRequest`: el origen y las paradas tal como están ahora en el formulario. */
-export interface RouteStopOptimizationRequest {
-  originId: string
-  destinationIds: string[]
-}
+/**
+ * The backend's `RouteStopOptimizationRequest`, generated from its contract: el origen y las paradas tal como están
+ * ahora en el formulario.
+ */
+export type RouteStopOptimizationRequest = Schemas['RouteStopOptimizationRequest']
 
 /**
  * The backend's `RouteStopOptimizationView` record (ADR-030), generated from its contract: el orden que propone

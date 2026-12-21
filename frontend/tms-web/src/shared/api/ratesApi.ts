@@ -1,6 +1,6 @@
 import { apiRequest } from './httpClient'
 import type { PageResponse } from './pageResponse'
-import type { Schemas } from './schemas'
+import type { Query, Schemas } from './schemas'
 
 /** The backend's `RateCardScope` enum, as `RateCardView` publishes it. */
 export type RateCardScope = RateCardView['scope']
@@ -28,55 +28,18 @@ export type CostComponentReason = NonNullable<TripCostComponentView['reason']>
  * - `destinationId` y su código y nombre: el extremo lejano del carril. Solo para scope LANE (V39).
  * - `fuelSurchargePercent`: porcentaje del flete base, nunca de los accesorios.
  * - `accessorialLabel`: el nombre bajo el que aparece el accesorio. Viaja con el importe o no viaja.
- * - `amountPerLoadingMeter`: por metro lineal de plataforma (V63), piso de las pilas / (ancho de carga x factor de piso).
+ * - `amountPerLoadingMeter`: por metro lineal de plataforma (V63), piso de las pilas / (ancho de carga x factor de
+ *   piso).
  */
 export type RateCardView = Schemas['RateCardView']
 
-/** Mirrors the backend's `RateCardRequest` record - shared shape for create and update. */
-export interface RateCardRequest {
-  code: string
-  name: string
-  carrierId: string
-  scope: RateCardScope
-  originId?: string | null
-  routeId?: string | null
-  vehicleTypeId?: string | null
-  currency: string
-  validFrom: string
-  validTo?: string | null
-  baseAmount?: number | null
-  amountPerKm?: number | null
-  amountPerKg?: number | null
-  amountPerM3?: number | null
-  amountPerPallet?: number | null
-  minimumAmount?: number | null
-  destinationId?: string | null
-  amountPerStop?: number | null
-  fuelSurchargePercent?: number | null
-  amountPerWaitingHour?: number | null
-  tollAmount?: number | null
-  accessorialAmount?: number | null
-  accessorialLabel?: string | null
-  maximumAmount?: number | null
-  amountPerLoadingMeter?: number | null
-}
+/** The backend's `RateCardRequest` record, generated from its contract - shared shape for create and update. */
+export type RateCardRequest = Schemas['RateCardRequest']
 
-export interface RateCardListParams {
-  companyId: string
-  page?: number
-  size?: number
-  sort?: string
-  code?: string
-  name?: string
-  carrierId?: string
-  scope?: RateCardScope
-  vehicleTypeId?: string
-  currency?: string
-  /** ISO date; keeps only the cards in force that day. */
-  onDate?: string
-  active?: boolean
-  signal?: AbortSignal
-}
+/**
+ * - `onDate`: ISO date; keeps only the cards in force that day.
+ */
+export type RateCardListParams = Query<'/rates/rate-cards'> & { companyId: string; signal?: AbortSignal }
 
 export function fetchRateCards(params: RateCardListParams): Promise<PageResponse<RateCardView>> {
   const { companyId, signal, ...query } = params
@@ -112,14 +75,12 @@ export type TripCostComponentView = Schemas['TripCostComponentView']
  */
 export type TripCostView = Schemas['TripCostView']
 
-/** Mirrors the backend's `ActualCostRequest` record. */
-export interface ActualCostRequest {
-  amount: number
-  /** Required only when the trip has no estimate to inherit a currency from. */
-  currency?: string | null
-  reference?: string | null
-  notes?: string | null
-}
+/**
+ * The backend's `ActualCostRequest` record, generated from its contract.
+ *
+ * - `currency`: Required only when the trip has no estimate to inherit a currency from.
+ */
+export type ActualCostRequest = Schemas['ActualCostRequest']
 
 export function fetchTripCost(companyId: string, tripId: string, signal?: AbortSignal): Promise<TripCostView> {
   return apiRequest<TripCostView>(`/rates/trips/${tripId}/cost`, { companyId, signal })

@@ -37,17 +37,10 @@ export type LocationResourceView = Schemas['LocationResourceView']
  */
 export type AppointmentView = Schemas['AppointmentView']
 
-export interface AppointmentRequest {
-  resourceId: string
-  purpose: AppointmentPurpose
-  windowStart: string
-  /** Omitirlo usa el `defaultSlotMinutes` de la puerta. */
-  windowEnd?: string | null
-  tripId?: string | null
-  tripStopId?: string | null
-  reference?: string | null
-  notes?: string | null
-}
+/**
+ * - `windowEnd`: Omitirlo usa el `defaultSlotMinutes` de la puerta.
+ */
+export type AppointmentRequest = Schemas['AppointmentRequest']
 
 /** El tablero de muelles: todo lo reservado en un sitio entre dos instantes. */
 export function fetchAppointments(
@@ -109,13 +102,7 @@ export function fetchLocationResources(
   })
 }
 
-export interface LocationResourceRequest {
-  locationId: string
-  code: string
-  name: string
-  resourceType: ResourceType
-  defaultSlotMinutes: number
-}
+export type LocationResourceRequest = Schemas['LocationResourceRequest']
 
 export function createLocationResource(
   companyId: string, request: LocationResourceRequest,
@@ -143,11 +130,7 @@ export function activateLocationResource(companyId: string, id: string): Promise
 }
 
 /** Un día de la semana en el horario de una puerta: horas **locales del sitio**, `HH:mm`. */
-export interface DayHoursRequest {
-  day: DayHoursView['day']
-  opensAt: string
-  closesAt: string
-}
+export type DayHoursRequest = Schemas['ResourceCalendarRequestDayHours']
 
 /**
  * Reemplaza la semana entera de una puerta. Una lista vacía deja la puerta **sin horario**, y sin
@@ -157,7 +140,7 @@ export function replaceResourceCalendar(
   companyId: string, id: string, days: DayHoursRequest[],
 ): Promise<LocationResourceView> {
   return apiRequest<LocationResourceView>(`/appointments/resources/${id}/calendar`, {
-    method: 'PUT', companyId, body: { days },
+    method: 'PUT', companyId, body: { days } satisfies Schemas['ResourceCalendarRequest'],
   })
 }
 

@@ -1,5 +1,5 @@
 import { apiDownload, apiRequest, type DownloadedFile } from './httpClient'
-import type { Schemas } from './schemas'
+import type { Query, Schemas } from './schemas'
 
 //
 // Costo para servir (migración V68, ADR-026): el costo de cada viaje repartido entre sus pedidos
@@ -28,11 +28,7 @@ export type CostToServeTotals = Schemas['CostToServeViewTotals']
 /** El `CostToServeView` del backend. `marginAvailable` es siempre false: no hay tarifa de venta. */
 export type CostToServeView = Schemas['CostToServeView']
 
-export interface CostToServeQuery {
-  from: string
-  to: string
-  groupBy: CostToServeGroupBy
-}
+export type CostToServeQuery = Query<'/settlement/cost-to-serve'>
 
 export function fetchCostToServe(companyId: string, query: CostToServeQuery, signal?: AbortSignal): Promise<CostToServeView> {
   return apiRequest<CostToServeView>('/settlement/cost-to-serve', {

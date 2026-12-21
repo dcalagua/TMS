@@ -41,21 +41,7 @@ export type OwnFleetQuoteLine = Schemas['OwnFleetQuoteViewLine']
  */
 export type OwnFleetQuoteView = Schemas['OwnFleetQuoteView']
 
-export interface OwnFleetCostProfileRequest {
-  vehicleId?: string | null
-  vehicleTypeId?: string | null
-  currency: string
-  effectiveFrom: string
-  effectiveTo?: string | null
-  fixedTripAmount?: number | null
-  fuelPerKm?: number | null
-  driverPerHour?: number | null
-  vehiclePerHour?: number | null
-  maintenancePerKm?: number | null
-  depreciationPerKm?: number | null
-  tollAmount?: number | null
-  notes?: string | null
-}
+export type OwnFleetCostProfileRequest = Schemas['OwnFleetCostProfileRequest']
 
 const BASE = '/costing/own-fleet'
 
@@ -83,7 +69,7 @@ export function setOwnFleetProfileActive(
   companyId: string, id: string, active: boolean,
 ): Promise<OwnFleetCostProfileView> {
   return apiRequest<OwnFleetCostProfileView>(`${BASE}/profiles/${id}/active`, {
-    method: 'PUT', companyId, body: { active },
+    method: 'PUT', companyId, body: { active } satisfies Schemas['OwnFleetCostingControllerActiveRequest'],
   })
 }
 

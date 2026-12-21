@@ -1,6 +1,6 @@
 import { apiRequest } from './httpClient'
 import type { PageResponse } from './pageResponse'
-import type { Schemas } from './schemas'
+import type { Query, Schemas } from './schemas'
 
 /** The backend's `VehicleAvailabilityStatus` enum, as `VehicleView` publishes it. */
 export type VehicleAvailabilityStatus = Schemas['VehicleView']['availabilityStatus']
@@ -16,32 +16,10 @@ export const VEHICLE_AVAILABILITY_STATUSES: VehicleAvailabilityStatus[] = [
  */
 export type VehicleView = Schemas['VehicleView']
 
-/** Mirrors the backend's `VehicleRequest` record - shared shape for create and update. */
-export interface VehicleRequest {
-  code: string
-  licensePlate: string
-  carrierId?: string | null
-  vehicleTypeId: string
-  maxWeightOverrideKg?: number | null
-  maxVolumeOverrideM3?: number | null
-  maxPalletsOverride?: number | null
-  availabilityStatus: VehicleAvailabilityStatus
-  externalReference?: string | null
-}
+/** The backend's `VehicleRequest` record, generated from its contract - shared shape for create and update. */
+export type VehicleRequest = Schemas['VehicleRequest']
 
-export interface VehicleListParams {
-  companyId: string
-  page?: number
-  size?: number
-  sort?: string
-  code?: string
-  licensePlate?: string
-  carrierId?: string
-  vehicleTypeId?: string
-  availabilityStatus?: VehicleAvailabilityStatus
-  active?: boolean
-  signal?: AbortSignal
-}
+export type VehicleListParams = Query<'/fleet/vehicles'> & { companyId: string; signal?: AbortSignal }
 
 export function fetchVehicles(params: VehicleListParams): Promise<PageResponse<VehicleView>> {
   const { companyId, signal, ...query } = params

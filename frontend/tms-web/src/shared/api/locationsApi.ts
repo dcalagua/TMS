@@ -1,7 +1,6 @@
 import { apiRequest } from './httpClient'
 import type { PageResponse } from './pageResponse'
-import type { GeoPrecision, GeoSource } from './geocodingApi'
-import type { Schemas } from './schemas'
+import type { Query, Schemas } from './schemas'
 
 /** The backend's `LocationType` enum, as `LocationView` publishes it. */
 export type LocationType = Schemas['LocationView']['type']
@@ -37,47 +36,18 @@ export const LOCATION_ROLES: LocationRole[] = ['ORIGIN', 'DESTINATION']
  */
 export type LocationView = Schemas['LocationView']
 
-/** Mirrors the backend's `LocationRequest` record - shared shape for create and update. */
-export interface LocationRequest {
-  code: string
-  name: string
-  type: LocationType
-  roles: LocationRole[]
-  address?: string | null
-  addressReference?: string | null
-  district?: string | null
-  province?: string | null
-  department?: string | null
-  country: string
-  timeZone: string
-  latitude?: number | null
-  longitude?: number | null
-  zoneId?: string | null
-  serviceTimeMinutes: number
-  externalSystem?: string | null
-  externalReference?: string | null
-  contactName?: string | null
-  contactPhone?: string | null
-  deliveryInstructions?: string | null
-  contactEmail?: string | null
-  /** V79: cómo se obtuvieron las coordenadas de esta petición. Omitido, un punto que cambió queda MANUAL. */
-  geoSource?: GeoSource | null
-  geoPrecision?: GeoPrecision | null
-}
+/**
+ * The backend's `LocationRequest` record, generated from its contract - shared shape for create and update.
+ *
+ * - `geoSource`: V79: cómo se obtuvieron las coordenadas de esta petición. Omitido, un punto que cambió queda
+ *   MANUAL.
+ */
+export type LocationRequest = Schemas['LocationRequest']
 
-export interface LocationListParams {
-  companyId: string
-  page?: number
-  size?: number
-  sort?: string
-  /** One box over code, name and external reference - the backend searches all three. */
-  search?: string
-  type?: LocationType
-  role?: LocationRole
-  zoneId?: string
-  active?: boolean
-  signal?: AbortSignal
-}
+/**
+ * - `search`: One box over code, name and external reference - the backend searches all three.
+ */
+export type LocationListParams = Query<'/masterdata/locations'> & { companyId: string; signal?: AbortSignal }
 
 export function fetchLocations(params: LocationListParams): Promise<PageResponse<LocationView>> {
   const { companyId, signal, ...query } = params
@@ -125,6 +95,6 @@ export function setLocationGeofence(
   companyId: string, id: string, radiusMetres: number | null,
 ): Promise<LocationView> {
   return apiRequest<LocationView>(`/masterdata/locations/${id}/geofence`, {
-    method: 'PUT', companyId, body: { radiusMetres },
+    method: 'PUT', companyId, body: { radiusMetres } satisfies Schemas['GeofenceRequest'],
   })
 }

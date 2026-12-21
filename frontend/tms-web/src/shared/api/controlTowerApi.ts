@@ -1,7 +1,6 @@
 import { apiRequest } from './httpClient'
 import type { PageResponse } from './pageResponse'
-import type { TripStatus } from './planningApi'
-import type { Schemas } from './schemas'
+import type { Query, Schemas } from './schemas'
 
 //
 // The control tower (`docs/domain/CONTROL_TOWER_V1.md`): one operating day of transport, read-only.
@@ -156,26 +155,20 @@ export type ControlTowerAdvisoryView = Omit<Schemas['ControlTowerAdvisoryView'],
  */
 export type ControlTowerTripView = Schemas['ControlTowerTripView']
 
-export interface ControlTowerParams {
-  companyId: string
-  /** Omitted means today *in the company's time zone*, decided by the server - never by the
-   * browser, whose idea of today can be a day out. */
-  date?: string
-  originId?: string
-  carrierId?: string
-  signal?: AbortSignal
-}
+/**
+ * - `date`: Omitted means today *in the company's time zone*, decided by the server - never by the browser, whose
+ *   idea of today can be a day out.
+ */
+export type ControlTowerParams = Query<'/monitoring/control-tower'> & { companyId: string; signal?: AbortSignal }
 
 export function fetchControlTower(params: ControlTowerParams): Promise<ControlTowerView> {
   const { companyId, signal, ...query } = params
   return apiRequest<ControlTowerView>('/monitoring/control-tower', { companyId, signal, query })
 }
 
-export interface ControlTowerBoardParams extends ControlTowerParams {
-  page?: number
-  size?: number
-  sort?: string
-  status?: TripStatus
+export type ControlTowerBoardParams = Query<'/monitoring/control-tower/trips'> & {
+  companyId: string
+  signal?: AbortSignal
 }
 
 export function fetchControlTowerTrips(

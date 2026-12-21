@@ -15,18 +15,15 @@ export type GpsPollStatus = NonNullable<Schemas["GpsConnectionView"]["lastPollSt
 /** El `GpsConnectionView` del backend, generado desde su contrato. */
 export type GpsConnection = Schemas["GpsConnectionView"];
 
-export interface GpsConnectionRequest {
-  provider?: GpsProvider;
-  displayName: string;
-  enabled?: boolean;
-  sourceSlug?: string | null;
-  endpointUrl?: string | null;
-  accountLabel?: string | null;
-  pollIntervalSeconds?: number;
-  fieldMapping?: Record<string, string> | null;
-  /** Solo de ida. Geotab: database, userName, password. Wialon: token. Vacío = conservar lo guardado. */
-  credentials?: Record<string, string>;
-}
+/**
+ * El `GpsConnectionRequest` del backend, generado desde su contrato. `provider` llega como texto y lo valida él;
+ * aquí se acota a los proveedores que publica.
+ *
+ * - `credentials`: Solo de ida. Geotab: database, userName, password. Wialon: token. Vacío = conservar lo guardado.
+ */
+export type GpsConnectionRequest = Omit<Schemas["GpsConnectionRequest"], "provider"> & {
+  provider?: GpsProvider | null;
+};
 
 /** `webhookSecret`: solo para el webhook genérico, solo al crearlo o rotarlo. Nunca vuelve a mostrarse. */
 export type GpsConnectionSecret = Schemas["GpsConnectionSecretView"];
@@ -74,6 +71,6 @@ export function saveGpsDevices(
   devices: { externalDeviceId: string; externalDeviceName: string | null; vehicleId: string | null }[],
 ): Promise<GpsDevices> {
   return apiRequest<GpsDevices>(`${BASE}/${encodeURIComponent(id)}/devices`, {
-    method: "PUT", companyId, body: { devices },
+    method: "PUT", companyId, body: { devices } satisfies Schemas["GpsDeviceMappingRequest"],
   });
 }

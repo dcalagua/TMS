@@ -1,7 +1,7 @@
 import { ApiError, apiRequest } from './httpClient'
 import type { PageResponse } from './pageResponse'
-import type { OrderDetailView, OrderPriority, OrderStatus } from './ordersApi'
-import type { Schemas } from './schemas'
+import type { OrderDetailView } from './ordersApi'
+import type { Query, Schemas } from './schemas'
 
 /**
  * Programación y liberación (ADR-014). Todo lo que devuelve este módulo se **deriva al leer** en el
@@ -41,29 +41,12 @@ export type SchedulingSummary = Schemas['SchedulingSummaryView']
 /** El seudocódigo de ruta para "sin ruta resuelta" (`SchedulingFilter.NO_ROUTE`). */
 export const NO_ROUTE = 'NONE'
 
-export interface SchedulingFilterParams {
-  originId?: string
-  routeCode?: string
-  serviceDateFrom?: string
-  serviceDateTo?: string
-  customer?: string
-  priority?: OrderPriority
-  eligibility?: Eligibility
-  hasHold?: boolean
-  status?: OrderStatus
-  frequency?: string
-  orderNumber?: string
-  /** Solo pedidos reprogramados al menos una vez. */
-  rescheduled?: boolean
-}
+/**
+ * - `rescheduled`: Solo pedidos reprogramados al menos una vez.
+ */
+export type SchedulingFilterParams = Query<'/orders/scheduling/summary'>
 
-export interface SchedulingListParams extends SchedulingFilterParams {
-  companyId: string
-  page?: number
-  size?: number
-  sort?: string
-  signal?: AbortSignal
-}
+export type SchedulingListParams = Query<'/orders/scheduling'> & { companyId: string; signal?: AbortSignal }
 
 export function fetchSchedulingBoard(params: SchedulingListParams): Promise<PageResponse<SchedulingRow>> {
   const { companyId, signal, ...query } = params
@@ -87,7 +70,8 @@ export function fetchOrderScheduling(companyId: string, orderId: string, signal?
  */
 export function releaseOrder(companyId: string, orderId: string, overrideReason?: string): Promise<OrderDetailView> {
   return apiRequest<OrderDetailView>(`/orders/${orderId}/mark-ready`, {
-    method: 'POST', companyId, body: overrideReason ? { overrideReason } : undefined,
+    method: 'POST', companyId,
+    body: (overrideReason ? { overrideReason } : undefined) satisfies Schemas['ReleaseRequest'] | undefined,
   })
 }
 
@@ -101,7 +85,8 @@ export function bulkReleaseOrders(
   companyId: string, orderIds: string[], overrideReason?: string,
 ): Promise<BulkReleaseResult> {
   return apiRequest<BulkReleaseResult>('/orders/release', {
-    method: 'POST', companyId, body: { orderIds, overrideReason: overrideReason || undefined },
+    method: 'POST', companyId,
+    body: { orderIds, overrideReason: overrideReason || undefined } satisfies Schemas['BulkReleaseRequest'],
   })
 }
 
@@ -117,12 +102,7 @@ export const HOLD_TYPES: HoldType[] = [
 /** El `OrderHoldView` del backend. */
 export type OrderHold = Schemas['OrderHoldView']
 
-export interface PlaceHoldRequest {
-  holdType: HoldType
-  reasonCode?: string | null
-  reason: string
-  blocking?: boolean
-}
+export type PlaceHoldRequest = Schemas['PlaceHoldRequest']
 
 export function fetchOrderHolds(companyId: string, orderId: string, signal?: AbortSignal): Promise<OrderHold[]> {
   return apiRequest<OrderHold[]>(`/orders/${orderId}/holds`, { companyId, signal })
@@ -136,7 +116,7 @@ export function releaseOrderHold(
   companyId: string, orderId: string, holdId: string, releaseReason: string, version?: number,
 ): Promise<OrderHold> {
   return apiRequest<OrderHold>(`/orders/${orderId}/holds/${holdId}/release`, {
-    method: 'POST', companyId, body: { releaseReason, version },
+    method: 'POST', companyId, body: { releaseReason, version } satisfies Schemas['ReleaseHoldRequest'],
   })
 }
 

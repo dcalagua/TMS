@@ -1,6 +1,6 @@
 import { apiRequest, type DownloadedFile } from './httpClient'
 import type { PageResponse } from './pageResponse'
-import type { Schemas } from './schemas'
+import type { Query, Schemas } from './schemas'
 
 //
 // Reclamos de carga y centro de incidencias (V71). Un reclamo se abre contra el transportista de un
@@ -48,36 +48,16 @@ export type DraftLine = Schemas['FreightClaimViewsDraftLine']
 /** Lo que diría un reclamo nuevo, leído de lo que se registró del viaje. No escribe nada. */
 export type ClaimDraft = Schemas['FreightClaimViewsClaimDraft']
 
-export interface ClaimLineInput {
-  orderLineId?: string | null
-  description: string
-  quantity?: number | null
-  uom?: string | null
-  amount: number
-}
+export type ClaimLineInput = Schemas['FreightClaimRequestsClaimLine']
 
-export interface OpenClaimInput {
-  tripId: string
-  orderId?: string | null
-  orderDeliveryId?: string | null
-  tripExceptionId?: string | null
-  claimType: ClaimType
-  incidentDate: string
-  description: string
-  /** Con líneas, puede omitirse: es su suma. */
-  claimedAmount?: number | null
-  currency: string
-  lines: ClaimLineInput[]
-}
+/**
+ * - `claimedAmount`: Con líneas, puede omitirse: es su suma.
+ */
+export type OpenClaimInput = Schemas['FreightClaimRequestsOpenClaim']
 
-export type UpdateClaimInput = Omit<OpenClaimInput, 'tripId' | 'orderId' | 'orderDeliveryId' | 'tripExceptionId'>
+export type UpdateClaimInput = Schemas['FreightClaimRequestsUpdateClaim']
 
-export interface DecisionInput {
-  decision: ClaimResolution
-  acceptedAmount?: number | null
-  recoveryMethod?: RecoveryMethod | null
-  reason?: string | null
-}
+export type DecisionInput = Schemas['FreightClaimRequestsDecide']
 
 export type AgeingBuckets = Schemas['FreightClaimViewsAgeingBuckets']
 
@@ -86,17 +66,7 @@ export type ClaimsOverview = Schemas['FreightClaimViewsClaimsOverview']
 /** Un reclamo aceptado que la factura que se registra podría descontar. `penaltyAmount` es negativo. */
 export type PenaltySuggestion = Schemas['FreightClaimViewsPenaltySuggestion']
 
-export interface ClaimListQuery {
-  status?: ClaimStatus[]
-  carrierId?: string
-  claimType?: ClaimType
-  tripId?: string
-  from?: string
-  to?: string
-  search?: string
-  page?: number
-  size?: number
-}
+export type ClaimListQuery = Query<'/settlement/claims'>
 
 const BASE = '/settlement/claims'
 
@@ -155,13 +125,15 @@ export function decideClaim(companyId: string, claimId: string, input: DecisionI
 }
 
 export function closeClaim(
-  companyId: string, claimId: string, input: { settlementInvoiceId?: string | null; notes?: string | null },
+  companyId: string, claimId: string, input: Schemas['FreightClaimRequestsClose'],
 ): Promise<ClaimDetail> {
   return apiRequest<ClaimDetail>(`${BASE}/${claimId}/close`, { method: 'POST', companyId, body: input })
 }
 
 export function cancelClaim(companyId: string, claimId: string, reason: string): Promise<ClaimDetail> {
-  return apiRequest<ClaimDetail>(`${BASE}/${claimId}/cancel`, { method: 'POST', companyId, body: { reason } })
+  return apiRequest<ClaimDetail>(`${BASE}/${claimId}/cancel`, {
+    method: 'POST', companyId, body: { reason } satisfies Schemas['FreightClaimRequestsCancel'],
+  })
 }
 
 /** Necesita el almacén de evidencias configurado; si no, 503 `storage-unavailable`. */
@@ -189,7 +161,8 @@ export function fetchPenaltySuggestions(
 
 // ── Centro de incidencias ──
 
-export type IncidentStatusGroup = 'OPEN' | 'CLOSED' | 'ALL'
+/** `OPEN` (default), `CLOSED` or `ALL`: the incident centre's status filter, as the contract publishes it. */
+export type IncidentStatusGroup = NonNullable<Query<'/incidents'>['status']>
 export type IncidentKind = IncidentRow['kind']
 
 /**
@@ -201,14 +174,7 @@ export type IncidentRow = Schemas['IncidentCentreServiceIncidentRow']
 
 export type IncidentCentreView = Schemas['IncidentCentreServiceIncidentCentreView']
 
-export interface IncidentQuery {
-  status?: IncidentStatusGroup
-  kind?: IncidentKind | ''
-  carrierId?: string
-  type?: string
-  from?: string
-  to?: string
-}
+export type IncidentQuery = Omit<Query<'/incidents'>, 'kind'> & { kind?: IncidentKind | '' }
 
 /** `settlement.claim:read` + `planning.trip:read`. */
 export function fetchIncidents(companyId: string, query: IncidentQuery, signal?: AbortSignal): Promise<IncidentCentreView> {

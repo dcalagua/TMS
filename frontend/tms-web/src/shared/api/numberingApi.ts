@@ -4,13 +4,8 @@ import type { Schemas } from './schemas'
 /** The backend's `OrderTypeView` record (V94, ADR-042), generated from its contract. */
 export type OrderTypeView = Schemas['OrderTypeView']
 
-/** Mirrors `OrderTypeRequest`: one shape for create and update. */
-export interface OrderTypeRequest {
-  code: string
-  name: string
-  numberPrefix: string
-  active?: boolean
-}
+/** The backend's `OrderTypeRequest`, generated from its contract: one shape for create and update. */
+export type OrderTypeRequest = Schemas['OrderTypeRequest']
 
 export function fetchOrderTypes(companyId: string, signal?: AbortSignal): Promise<OrderTypeView[]> {
   return apiRequest<OrderTypeView[]>('/masterdata/order-types', { companyId, signal })
@@ -33,7 +28,8 @@ export function fetchOriginShipmentNumbering(companyId: string, signal?: AbortSi
 
 export function setOriginShipmentPrefix(companyId: string, originId: string, prefix: string): Promise<OriginShipmentNumberingView> {
   return apiRequest<OriginShipmentNumberingView>(`/planning/origin-shipment-numbering/${originId}`, {
-    method: 'PUT', companyId, body: { prefix },
+    method: 'PUT', companyId,
+    body: { prefix } satisfies Schemas['OriginShipmentNumberingServiceOriginShipmentNumberingRequest'],
   })
 }
 

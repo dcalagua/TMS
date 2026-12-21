@@ -90,7 +90,7 @@ export function CashOnDeliveryPage() {
     try {
       const file = await downloadCodExport({
         companyId, from: applied.from, to: applied.to,
-        carrierId: carrierId === "" || carrierId === "OWN" ? null : carrierId, driverId: driverId || null,
+        carrierId: carrierId === "" || carrierId === "OWN" ? undefined : carrierId, driverId: driverId || undefined,
       });
       await saveCsvAsExcel(file, "cobranza.csv", t("Cobranza en ruta"));
     } catch (error) {

@@ -56,7 +56,7 @@ export function previewStopSequence(companyId: string, tripId: string, stopIds: 
   return apiRequest<StopSequencePreview>(`/portal/trips/${tripId}/stop-sequence/preview`, {
     method: 'POST',
     companyId,
-    body: { stopIds },
+    body: { stopIds } satisfies Schemas['StopSequenceRequest'],
   })
 }
 
@@ -72,7 +72,7 @@ export function saveStopSequence(
     method: 'PUT',
     companyId,
     headers: { 'Idempotency-Key': idempotencyKey },
-    body: { stopIds, tripVersion },
+    body: { stopIds, tripVersion } satisfies Schemas['StopSequenceRequest'],
   })
 }
 
@@ -107,7 +107,7 @@ export function approveStopSequenceProposal(
   return apiRequest<StopSequenceProposals>(`/planning/trips/${tripId}/stop-sequence-proposals/${proposalId}/approve`, {
     method: 'POST',
     companyId,
-    body: version == null ? {} : { version },
+    body: (version == null ? {} : { version }) satisfies Schemas['StopSequenceDecisionRequest'],
   })
 }
 
@@ -121,7 +121,7 @@ export function rejectStopSequenceProposal(
   return apiRequest<StopSequenceProposals>(`/planning/trips/${tripId}/stop-sequence-proposals/${proposalId}/reject`, {
     method: 'POST',
     companyId,
-    body: { reason },
+    body: { reason } satisfies Schemas['StopSequenceDecisionRequest'],
   })
 }
 

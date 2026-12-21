@@ -1,5 +1,6 @@
 import { appEnv } from "../config/env";
 import { ApiError, type ProblemDetails } from "./httpClient";
+import type { Schemas } from "./schemas";
 
 /**
  * «¿Olvidaste tu contraseña?» (ADR-031): el backend busca a la persona, pide a Supabase el enlace de
@@ -13,7 +14,7 @@ export async function requestPasswordReset(email: string): Promise<void> {
   const response = await fetch(`${appEnv.apiBaseUrl}/auth/password-reset`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json, application/problem+json" },
-    body: JSON.stringify({ email: email.trim() }),
+    body: JSON.stringify({ email: email.trim() } satisfies Schemas["PasswordResetControllerPasswordResetRequest"]),
     credentials: "omit",
     referrerPolicy: "no-referrer",
     cache: "no-store",

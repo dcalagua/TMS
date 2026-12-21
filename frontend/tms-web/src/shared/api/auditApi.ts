@@ -1,6 +1,6 @@
 import { apiRequest } from './httpClient'
 import type { PageResponse } from './pageResponse'
-import type { Schemas } from './schemas'
+import type { Query, Schemas } from './schemas'
 
 /**
  * The audit trail, read-only.
@@ -30,20 +30,15 @@ export type AuditAction = AuditEventView['action']
  */
 export type AuditEventView = Schemas['AuditEventView']
 
-export interface AuditQuery {
+/**
+ * - `from`: ISO instants. The backend refuses a window that ends before it starts.
+ */
+export type AuditQuery = Omit<Query<'/audit-events'>, 'aggregateType' | 'action'> & {
   companyId: string
-  page?: number
-  size?: number
-  sort?: string
-  actorAppUserId?: string
-  aggregateType?: AuditAggregateType | ''
-  aggregateId?: string
-  action?: AuditAction | ''
-  /** ISO instants. The backend refuses a window that ends before it starts. */
-  from?: string
-  to?: string
-  correlationId?: string
   signal?: AbortSignal
+  /** `''`: todos. */
+  aggregateType?: AuditAggregateType | ''
+  action?: AuditAction | ''
 }
 
 export function fetchAuditEvents({

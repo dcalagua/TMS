@@ -375,7 +375,7 @@ export function InvoiceFormDrawer({ companyId, onClose, onSaved }: InvoiceFormDr
           <AiDocumentReader
             companyId={companyId}
             documentType="INVOICE"
-            context={{ carrierId: carrierId || null }}
+            context={{ carrierId: carrierId || undefined }}
             onApply={applyAiReading}
           />
           <Typography variant="caption" color="text.secondary">

@@ -1,27 +1,14 @@
 import { apiRequest } from './httpClient'
 import type { PageResponse } from './pageResponse'
-import type { Schemas } from './schemas'
+import type { Query, Schemas } from './schemas'
 
 /** The backend's `ZoneView` record, generated from its contract. */
 export type ZoneView = Schemas['ZoneView']
 
-/** Mirrors the backend's `ZoneRequest` record - shared shape for create and update. */
-export interface ZoneRequest {
-  code: string
-  name: string
-  description?: string | null
-}
+/** The backend's `ZoneRequest` record, generated from its contract - shared shape for create and update. */
+export type ZoneRequest = Schemas['ZoneRequest']
 
-export interface ZoneListParams {
-  companyId: string
-  page?: number
-  size?: number
-  sort?: string
-  code?: string
-  name?: string
-  active?: boolean
-  signal?: AbortSignal
-}
+export type ZoneListParams = Query<'/masterdata/zones'> & { companyId: string; signal?: AbortSignal }
 
 export function fetchZones(params: ZoneListParams): Promise<PageResponse<ZoneView>> {
   const { companyId, signal, ...query } = params

@@ -31,7 +31,7 @@ export function proposeEnRoute(companyId: string, tripId: string, signal?: Abort
 
 export function applyEnRoute(
   companyId: string, tripId: string,
-  request: { pendingDestinationIds: string[]; version: number; source: SequenceSource },
+  request: Omit<Schemas['EnRouteApplyRequest'], 'source'> & { source: SequenceSource },
 ): Promise<TripDetailView> {
   return apiRequest<TripDetailView>(`/planning/trips/${tripId}/en-route-optimization/apply`, {
     method: 'POST', companyId, body: request,
@@ -63,7 +63,7 @@ export function fetchInsertionOptions(companyId: string, orderId: string, signal
 
 export function applyInsertion(
   companyId: string, orderId: string,
-  request: { tripId: string; version: number; position: number; goodsOnBoard: boolean },
+  request: Schemas['InsertionApplyRequest'],
 ): Promise<TripDetailView> {
   return apiRequest<TripDetailView>(`/planning/orders/${orderId}/insertion-options/apply`, {
     method: 'POST', companyId, body: request,

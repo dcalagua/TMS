@@ -1,11 +1,11 @@
 # Frontend API types generated from the OpenAPI contract
 
-> **Status (2026-12-21).** Phase 1 of EBIM guideline **F-02** ("types are generated, never written by hand"),
-> decided in [ADR-049](../architecture/ADR-049-frontend-types-generated-from-openapi.md). Done: the contract
-> corrected in the backend, versioned, the generation, both CI checks and **nine slices**: every response of
-> `src/shared/api` - fleet, master data, configuration, administration, the read-only reports, orders, planning, the
-> carrier portal, settlement, intelligence and AI, the smart import and dock appointments - except `/system/info`.
-> Pending: request bodies and the rest of the hand-written types (section 5).
+> **Status (2026-12-21): complete.** EBIM guideline **F-02** ("types are generated, never written by hand"), decided
+> in [ADR-049](../architecture/ADR-049-frontend-types-generated-from-openapi.md) and its addendum. Done: the contract
+> corrected in the backend, versioned, the generation, both CI checks and **ten slices** - every response, request
+> body, list parameter, the page envelope and the error document of `src/shared/api`. A vitest guard
+> (`generatedTypes.test.ts`) keeps it that way: what is left by hand is client-side and named there with its reason
+> (section 5).
 
 ## 1. The pipeline
 
@@ -37,6 +37,10 @@ Everything was corrected in the backend, in `com.ebim.tms.shared.openapi`, and i
 | `JsonNode` published as the Jackson class | "any JSON value" (`OpenApiConfig.anyJson`) | `jsonNodeIsAnyJson` |
 | Every property optional, none nullable | `@DeclaredNullability` + `@Nullable` (opt-in per response record) | `declaredNullability`, `noSchemaIsTypedNull` |
 | A record springdoc cannot introspect is only logged ("Graceful exception occurred") and published as `{}` | the record is fixed; the build fails instead of the type going empty | `noSchemaIsEmpty` |
+| A request record: every component optional and none nullable, so a client could not write `"carrierId": null`; a primitive optional although Jackson 3 refuses it absent | an unmarked record is published by Bean Validation: what it demands is required, the rest `[T, "null"]`, a primitive required (`DeclaredNullabilityModelConverter.admitNulls`) | `optionalRequestPropertiesAcceptNull` |
+| A list's filters and page published as two object parameters (`filter`, `pageQuery`) no client can send | `QueryObjectsCustomizer` spreads each into its query parameters (springdoc's `default-flat-param-object` also flattened `GET /me`'s principal and dropped 22 uploads' file) | `queryObjectsAreFlattened` |
+| No error declared; the frontend's list of codes three behind `ProblemType` | `ProblemResponsesCustomizer`: schema `ApiProblem` (`code` = `ProblemType`), response `Problem`, the `default` of every operation | `errorsAreProblemDocuments` |
+| The page envelope's fields optional | `PageResponse` (and `SystemInfoResponse`) marked `@DeclaredNullability` | `pageEnvelopeIsDeclared` |
 
 **Nullability in TMS.** Jackson keeps null keys (default inclusion), so in a record marked
 `@DeclaredNullability`:
@@ -50,8 +54,11 @@ Everything was corrected in the backend, in `com.ebim.tms.shared.openapi`, and i
 A figure the record derives in a `getX()` or `isX()` of its own (`TripRouteMetrics.isComplete()` -> `complete`) is
 serialised too, so it follows the same table: the `@Nullable` goes on the method.
 
-Responses only. `BigDecimal` is a JSON number in TMS and is published as `number` (unlike WMS, which sends it as
-a decimal string).
+A record without the mark - a request body, above all - is published by Bean Validation: what `@NotNull`,
+`@NotBlank` or `@NotEmpty` demands is required, every other component is optional **and** `T | null` (Jackson binds an
+absent component and a null one alike), and a primitive is required, since Jackson 3 refuses it null or absent.
+
+`BigDecimal` is a JSON number in TMS and is published as `number` (unlike WMS, which sends it as a decimal string).
 
 ## 3. Commands and checks
 
@@ -76,9 +83,10 @@ and Maven then finds "nothing to compile": the tests pass and the contract comes
 `./mvnw clean test-compile` before generating, with the IDE closed or in a copy of the repository if it keeps
 rewriting `target`. CI always compiles from scratch.
 
-### When a response record changes
+### When a record changes
 
-1. Change the Java record. If it is marked `@DeclaredNullability`, decide the `@Nullable` of a new component.
+1. Change the Java record. If it is marked `@DeclaredNullability`, decide the `@Nullable` of a new component; if it
+   is a request, decide its Bean Validation (`@NotNull`...): that is what the contract publishes as required.
 2. Run the integration test (table above), then `npm run api:spec` and `npm run api:types`.
 3. `npm run typecheck`: what breaks is what the screens must look at.
 4. Commit the three together: the record, `openapi/tms-api.json` and `api.gen.ts`.
@@ -282,14 +290,76 @@ the driver assistant's `category` and `allowed` (the portal's own catalogues); t
 `executionStatus` (planning's, read through a port). The copilot keeps its fallback for a finding code it does not know
 yet: a page loaded before a deploy can meet one.
 
-## 5. Plan for the rest
+### Tenth slice (2026-12-21): requests, list parameters, errors and the page
 
-**Left:** about 160 exported types in 63 modules of `src/shared/api`, nearly all request bodies and list parameters;
-the rest are client-side helpers (`PageResponse<T>`, `ProblemDetails`, the connectivity snapshot), the extension of a
-409 (`ReleaseRefusal`) and one response, `SystemInfo` of `/system/info`. The contract has 446 paths, 525 operations and
-717 schemas.
+130 declarations in 56 modules, after the three corrections of the contract in section 2. No exported name was
+removed or renamed; four are new (`Query` and `ApiPath` in `schemas.ts`, `RedeliveryModeView` and
+`OrderRedeliverySettings` in `rescheduleApi.ts`).
 
-Suggested order - from the most isolated and stable to the most cross-cutting, one module per slice:
+**How each is typed:**
+
+```ts
+// a request record: an alias, like a response
+export type VehicleRequest = Schemas['VehicleRequest']
+
+// a String the service checks against a catalogue: text in the contract, narrowed to the enum published elsewhere
+export type RescheduleRequest = Omit<Schemas['RescheduleRequestsRescheduleRequest'], 'reasonCode'> & {
+  reasonCode: RescheduleReasonCode
+}
+
+// a body built in the call: checked where it is written
+body: { releaseReason, version } satisfies Schemas['ReleaseHoldRequest'],
+
+// a list's parameters: the operation's query, by the path the client calls, plus what only the client carries
+export type VehicleListParams = Query<'/fleet/vehicles'> & { companyId: string; signal?: AbortSignal }
+
+// a subset of an enum the client offers: the list is checked against the contract
+export const DRIVER_UNAVAILABILITY_REASONS = [
+  'ABSENCE', 'HOLIDAY', 'TRAINING', 'MEDICAL', 'OTHER',
+] as const satisfies readonly UnavailabilityReason[]
+```
+
+`Query<P, M = 'get'>` (`schemas.ts`) reads `paths['/api/v1' + P][M]`'s query parameters; it is `never` for an
+operation with none, so a mistyped path does not pass for an empty query. The operation ids are not used: springdoc
+numbers them (`list_20`) and they move when a controller is added. A form state that needs every field present gets a
+type of its own over the request (`PolicyDraft` in `CustomerNotificationPolicyDrawer`), not a looser request.
+
+| What | Types | What really changed |
+|---|---|---|
+| request bodies | 76 aliases (62 bodies a client function takes, 14 nested records: an order's lines, a route's stops, a claim's lines...), 14 body parameters typed inline before, 41 bodies built inline now `satisfies` | the field notes moved into the type's comment; eight fields the backend takes as text (`reasonCode`, `acceptedMethods`, `documentType`, `provider`, `type`, `sapb1Document`, an AI turn's `role`, `source` of a sequence) are narrowed in the alias; the redelivery mode's two answers (`{ redeliveryMode }` written inline) are aliases now |
+| list parameters | 38 aliases over `Query<...>`, and the two inline ones of the integration inbox and the webhook deliveries | none of them had a filter the contract lacks. A filter the screens hold as `''` («todos») keeps it in the alias; a value sent as `null` is now `undefined` (both were left out of the URL) |
+| errors | `ProblemCode`, `ProblemFieldError`, `ProblemDetails` (`httpClient.ts`) | three codes were missing: `issuer-tax-id-mismatch`, `payment-exceeds-balance`, `payment-currency-mismatch` - their message was the generic one. `problemMessages.ts` maps every code (`Record<ProblemCode, string>`), so a new one does not compile without its text. `ProblemDetails` stays `Partial` with an open `code`: a proxy or another version of the server may answer |
+| the rest | `PageResponse<T>`, `SystemInfo` (`commit` was missing), `IncidentStatusGroup`, `ShipmentDocumentsFilter`, `FleetScenarioKind`, `SequenceSource`, `PortalPositionInput`, `DocumentExtractionContext`, three lists checked with `satisfies` | nothing |
+
+## 5. What stays by hand, and what is still open
+
+`src/shared/api/generatedTypes.test.ts` reads every exported type of `src/shared/api` and fails on one that does not
+come from the contract - an alias of `Schemas[...]` or `Query<...>`, or a type built on one that does
+(`OrderView['status']`, `Omit<...> & { ... }`, a list `as const satisfies readonly X[]`) - unless it is named in its
+`CLIENT_ONLY` list with the reason. Today that list holds:
+
+- the client's own: `RequestOptions`, `DownloadedFile`, `ConnectivitySnapshot`, `DispatchAction`, `ApiPath`, and
+  `PortalStopTransition` (a segment of the path, not a body);
+- texts the contract does not close: `PlanningEngineName`, `ExecutionSummaryGroupBy`, `DiscrepancySeverity`,
+  `MaterialProfileSortKey`;
+- the multipart forms that carry files and are kept in the offline queue (`MessageInput`, `LoadCheckInput`,
+  `LoadCheckDiscrepancyInput`, `PortalReportInput`, `PortalDeliveryInput`, `PortalCollectionInput`) and the options
+  of two uploads (`AnalyzeOptions`, `DrivinComparisonOptions`): springdoc publishes a multipart operation's text parts
+  as query parameters (Spring binds an `@RequestParam` from either), and their names are pinned by each builder's
+  test;
+- `ReleaseRefusal`: the extension members of the release gate's 409, which the contract does not describe.
+
+A new type of the API is an alias; a new client-side type goes into `CLIENT_ONLY` with its reason, and the list
+fails when a name in it no longer exists or has become generated.
+
+Still open, none of them a hand-written type: a typed client over `paths` (an `apiRequest` that takes the path and
+infers the body and the answer); declaring `produces` on the 507 success responses published as `*/*`; typing the
+multipart text parts from `Query<P, 'post'>`; and publishing the release gate's 409 as `allOf` of `ApiProblem` and its
+extension. The contract has 446 paths, 525 operations and 697 schemas.
+
+### How the work was sliced
+
+From the most isolated and stable to the most cross-cutting, one module per slice:
 
 1. ~~**Rest of fleet and master data**~~ - done, second slice (section 4).
 2. ~~**Configuration and administration**~~ - done, third slice (section 4).
@@ -304,6 +374,4 @@ Suggested order - from the most isolated and stable to the most cross-cutting, o
 7. ~~**Settlement**: invoices, payables, accruals, claims, taxes, rates~~ - done, eighth slice (section 4).
 8. ~~**Intelligence and AI** (`intelligenceApi`, `aiHubApi`, `delayRiskApi`), the smart import (`smartImportApi`) and
    dock appointments (`appointmentsApi`)~~ - done, ninth slice (section 4).
-
-Later phases: request bodies (Bean Validation already marks what is required); the generic `PageResponse<T>`
-helper; a typed client over `paths`; and declaring `produces` on the 507 success responses published as `*/*`.
+9. ~~**Requests, list parameters, errors and the page**~~ - done, tenth slice (section 4).

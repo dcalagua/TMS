@@ -1,7 +1,6 @@
 import { apiRequest } from './httpClient'
-import type { FuelType } from './emissionsApi'
 import type { PageResponse } from './pageResponse'
-import type { Schemas } from './schemas'
+import type { Query, Schemas } from './schemas'
 
 /** The backend's `VehicleBodyType` enum, as `VehicleTypeView` publishes it. */
 export type VehicleBodyType = NonNullable<Schemas['VehicleTypeView']['bodyType']>
@@ -18,39 +17,15 @@ export const VEHICLE_BODY_TYPES: VehicleBodyType[] = [
  */
 export type VehicleTypeView = Schemas['VehicleTypeView']
 
-/** Mirrors the backend's `VehicleTypeRequest` record - shared shape for create and update. */
-export interface VehicleTypeRequest {
-  code: string
-  name: string
-  maxWeightKg: number
-  maxVolumeM3: number
-  maxPallets: number
-  lengthM?: number | null
-  widthM?: number | null
-  heightM?: number | null
-  bodyType?: VehicleBodyType | null
-  temperatureControlled: boolean
-  minTemperatureCelsius?: number | null
-  maxTemperatureCelsius?: number | null
-  axles?: number | null
-  /** 0 < x ≤ 1. Null: el de la empresa. Enviarlo siempre: un PUT que lo omite lo borra. */
-  loadFloorFillFactor?: number | null
-  /** V73. Enviarlos siempre: un PUT que los omite los borra. */
-  fuelType?: FuelType | null
-  emissionFactorKgCo2ePerKm?: number | null
-}
+/**
+ * The backend's `VehicleTypeRequest` record, generated from its contract - shared shape for create and update.
+ *
+ * - `loadFloorFillFactor`: 0 < x ≤ 1. Null: el de la empresa. Enviarlo siempre: un PUT que lo omite lo borra.
+ * - `fuelType`: V73. Enviarlos siempre: un PUT que los omite los borra.
+ */
+export type VehicleTypeRequest = Schemas['VehicleTypeRequest']
 
-export interface VehicleTypeListParams {
-  companyId: string
-  page?: number
-  size?: number
-  sort?: string
-  code?: string
-  name?: string
-  bodyType?: VehicleBodyType
-  active?: boolean
-  signal?: AbortSignal
-}
+export type VehicleTypeListParams = Query<'/fleet/vehicle-types'> & { companyId: string; signal?: AbortSignal }
 
 export function fetchVehicleTypes(params: VehicleTypeListParams): Promise<PageResponse<VehicleTypeView>> {
   const { companyId, signal, ...query } = params

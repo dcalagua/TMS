@@ -10,6 +10,7 @@ import com.ebim.tms.shared.security.TestJwts;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
@@ -130,6 +131,8 @@ class OpenApiContractIntegrationTest {
         // One of the operations that took a CompanyScope and never declared the header it comes from.
         JsonNode shifts = document.path("paths").path("/api/v1/fleet/drivers/{driverId}/shifts").path("get");
         assertThat(parameterNames(shifts)).contains(ApiHeaders.COMPANY_ID).doesNotContain("scope");
+        // The authenticated principal is the server's too: loose query parameters spread it into five.
+        assertThat(parameterNames(document.path("paths").path("/api/v1/me").path("get"))).isEmpty();
 
         // A multipart upload published the CompanyScope as its body and left the file out of the contract.
         JsonNode upload = document.path("paths").path("/api/v1/settlement/claims/{id}/evidence").path("post")
@@ -206,6 +209,78 @@ class OpenApiContractIntegrationTest {
             }
         });
         assertThat(empty).isEmpty();
+    }
+
+    /** A list's filter and page records bind from loose query parameters, and are published that way. */
+    @Test
+    @DisplayName("a list's filter and page are loose query parameters, not one object each")
+    void queryObjectsAreFlattened() throws Exception {
+        JsonNode document = document();
+        List<String> objects = new ArrayList<>();
+        document.path("paths").properties().forEach(path -> path.getValue().properties().forEach(operation ->
+                operation.getValue().path("parameters").forEach(parameter -> {
+                    JsonNode schema = parameter.path("schema");
+                    if ("query".equals(parameter.path("in").asString())
+                            && (schema.has("$ref") || "object".equals(schema.path("type").asString()))) {
+                        objects.add(operation.getKey() + " " + path.getKey() + " " + parameter.path("name"));
+                    }
+                })));
+        assertThat(objects).isEmpty();
+
+        JsonNode vehicles = document.path("paths").path("/api/v1/fleet/vehicles").path("get");
+        assertThat(parameterNames(vehicles)).contains("page", "size", "sort", "code", "availabilityStatus")
+                .doesNotContain("filter", "pageQuery", "scope");
+    }
+
+    /**
+     * A request record is published by Bean Validation: what it demands is required, the rest accepts null - the
+     * office sends {@code "carrierId": null} - except a primitive, which Jackson 3 refuses null or absent: required.
+     */
+    @Test
+    @DisplayName("an optional property of a request accepts null; a primitive is required")
+    void optionalRequestPropertiesAcceptNull() throws Exception {
+        JsonNode schemas = document().path("components").path("schemas");
+        JsonNode vehicle = schemas.path("VehicleRequest");
+        List<String> required = new ArrayList<>();
+        vehicle.path("required").forEach(name -> required.add(name.asString()));
+
+        assertThat(required).contains("code", "licensePlate", "vehicleTypeId").doesNotContain("carrierId");
+        assertThat(vehicle.path("properties").path("carrierId").path("type").toString()).contains("\"null\"");
+        assertThat(vehicle.path("properties").path("code").path("type").toString()).doesNotContain("null");
+        JsonNode row = schemas.path("SmartImportCommitRequestRow");
+        assertThat(row.path("properties").path("rowNumber").path("type").toString()).doesNotContain("null");
+        assertThat(row.path("required").toString()).contains("\"rowNumber\"");
+    }
+
+    @Test
+    @DisplayName("every page of a list declares its envelope")
+    void pageEnvelopeIsDeclared() throws Exception {
+        JsonNode page = document().path("components").path("schemas").path("PageResponseZoneView");
+        List<String> required = new ArrayList<>();
+        page.path("required").forEach(name -> required.add(name.asString()));
+
+        assertThat(required).containsExactlyInAnyOrder("content", "page", "size", "totalElements");
+    }
+
+    /** No error was in the contract, and the frontend's hand-written list of codes had fallen behind the enum. */
+    @Test
+    @DisplayName("every operation may answer the problem document, whose code is one of ProblemType")
+    void errorsAreProblemDocuments() throws Exception {
+        JsonNode document = document();
+        List<String> codes = new ArrayList<>();
+        document.path("components").path("schemas").path("ApiProblem").path("properties").path("code")
+                .path("enum").forEach(code -> codes.add(code.asString()));
+        assertThat(codes).containsExactly(Arrays.stream(ProblemType.values()).map(ProblemType::code)
+                .toArray(String[]::new));
+
+        List<String> without = new ArrayList<>();
+        document.path("paths").properties().forEach(path -> path.getValue().properties().forEach(operation -> {
+            if (!operation.getValue().path("responses").path("default").path("$ref").asString()
+                    .equals("#/components/responses/Problem")) {
+                without.add(operation.getKey() + " " + path.getKey());
+            }
+        }));
+        assertThat(without).isEmpty();
     }
 
     private String body() throws Exception {

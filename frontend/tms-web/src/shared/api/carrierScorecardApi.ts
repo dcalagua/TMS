@@ -1,5 +1,5 @@
 import { apiDownload, apiRequest, type DownloadedFile } from './httpClient'
-import type { Schemas } from './schemas'
+import type { Query, Schemas } from './schemas'
 
 //
 // Scorecard de transportistas (`docs/domain/CARRIER_SCORECARD_V1.md`): por transportista —y la
@@ -38,12 +38,7 @@ export type CarrierScorecardTripRow = Schemas['CarrierScorecardQueriesPortTripRo
 /** `truncated`: la lista se cortó antes de `total`; el backend lo dice en vez de callarlo. */
 export type CarrierScorecardTripsView = Schemas['CarrierScorecardTripsView']
 
-export interface CarrierScorecardParams {
-  companyId: string
-  from?: string
-  to?: string
-  signal?: AbortSignal
-}
+export type CarrierScorecardParams = Query<'/reporting/carrier-scorecard'> & { companyId: string; signal?: AbortSignal }
 
 export function fetchCarrierScorecard(params: CarrierScorecardParams): Promise<CarrierScorecardView> {
   const { companyId, signal, ...query } = params

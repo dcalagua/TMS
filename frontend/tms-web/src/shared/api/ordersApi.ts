@@ -1,6 +1,6 @@
 import { apiDownload, apiRequest, apiUpload, type DownloadedFile } from './httpClient'
 import type { PageResponse } from './pageResponse'
-import type { Schemas } from './schemas'
+import type { Query, Schemas } from './schemas'
 
 /** The backend's `OrderStatus` enum, generated from its contract. See `docs/domain/ORDER_LIFECYCLE_V2.md`
  * for the full lifecycle, planning and execution. */
@@ -108,55 +108,19 @@ export type OrderLineView = Schemas['OrderDetailViewOrderLineView']
 /** The backend's `OrderDetailView` record - returned by get/create/update/mark-ready/cancel. */
 export type OrderDetailView = Schemas['OrderDetailView']
 
-/** Mirrors the backend's `OrderRequest.OrderLineRequest` record. */
-export interface OrderLineRequest {
-  materialCode: string
-  materialDescription: string
-  quantity: number
-  uom: string
-  unitWeightKg?: number | null
-  unitVolumeM3?: number | null
-  palletQuantity?: number | null
-}
+/** The backend's `OrderRequest.OrderLineRequest` record, generated from its contract. */
+export type OrderLineRequest = Schemas['OrderRequestOrderLineRequest']
 
-/** Mirrors the backend's `OrderRequest` record - shared shape for create and update.
- * `version` is ignored by create and required by update (`OrderService.requireCurrentVersion`). */
-export interface OrderRequest {
-  /** V94 (ADR-042): the order type code; its prefix formats the order number. */
-  orderType?: string | null
-  externalSource?: string | null
-  externalReference?: string | null
-  originId: string
-  destinationId: string
-  customerName?: string | null
-  customerReference?: string | null
-  serviceDate: string
-  priority: OrderPriority
-  requestedWindowStart?: string | null
-  requestedWindowEnd?: string | null
-  /** What the operator asserts the order weighs/occupies, independent of the lines. Where the
-   * lines also state a measure the two must agree within 1% or the backend answers 400. */
-  declaredWeightKg?: number | null
-  declaredVolumeM3?: number | null
-  declaredPallets?: number | null
-  version?: number | null
-  lines: OrderLineRequest[]
-}
+/** The backend's `OrderRequest` record, generated from its contract - shared shape for create and update.
+ * `version` is ignored by create and required by update (`OrderService.requireCurrentVersion`).
+ *
+ * - `orderType`: V94 (ADR-042): the order type code; its prefix formats the order number.
+ * - `declaredWeightKg`: What the operator asserts the order weighs/occupies, independent of the lines. Where the
+ *   lines also state a measure the two must agree within 1% or the backend answers 400.
+ */
+export type OrderRequest = Schemas['OrderRequest']
 
-export interface OrderListParams {
-  companyId: string
-  page?: number
-  size?: number
-  sort?: string
-  orderNumber?: string
-  originId?: string
-  destinationId?: string
-  serviceDateFrom?: string
-  serviceDateTo?: string
-  status?: OrderStatus
-  priority?: OrderPriority
-  signal?: AbortSignal
-}
+export type OrderListParams = Query<'/orders'> & { companyId: string; signal?: AbortSignal }
 
 export function fetchOrders(params: OrderListParams): Promise<PageResponse<OrderView>> {
   const { companyId, signal, ...query } = params

@@ -1,5 +1,5 @@
 import { apiRequest } from './httpClient'
-import type { Schemas } from './schemas'
+import type { Query, Schemas } from './schemas'
 
 //
 // Scorecard de conductores (ADR-041 §2): por conductor —y su transportista— cómo atendió sus paradas
@@ -24,13 +24,7 @@ export type DriverScorecardTrip = Schemas['DriverScorecardViewTripRow']
 
 export type DriverScorecardTripsView = Schemas['DriverScorecardViewTripsView']
 
-export interface DriverScorecardParams {
-  companyId: string
-  from?: string
-  to?: string
-  carrierId?: string | null
-  signal?: AbortSignal
-}
+export type DriverScorecardParams = Query<'/reporting/driver-scorecard'> & { companyId: string; signal?: AbortSignal }
 
 /** `monitoring.transport:read`. */
 export function fetchDriverScorecard(params: DriverScorecardParams): Promise<DriverScorecardView> {

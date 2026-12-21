@@ -4,18 +4,14 @@ import type { Schemas } from './schemas'
 /** The backend's `LocationFrequencyView` record, generated from its contract. */
 export type LocationFrequencyView = Schemas['LocationFrequencyView']
 
-/** Mirrors the backend's `LocationFrequencyRequest` record. */
-export interface LocationFrequencyRequest {
-  frequencyId: string
-  effectiveFrom?: string | null
-  effectiveTo?: string | null
-}
+/** The backend's `LocationFrequencyRequest` record, generated from its contract. */
+export type LocationFrequencyRequest = Schemas['LocationFrequencyRequest']
 
-/** Mirrors the backend's `LocationFrequencyDateRangeRequest` record - `frequencyId` cannot be changed once created. */
-export interface LocationFrequencyDateRangeRequest {
-  effectiveFrom?: string | null
-  effectiveTo?: string | null
-}
+/**
+ * The backend's `LocationFrequencyDateRangeRequest` record, generated from its contract - `frequencyId` cannot be
+ * changed once created.
+ */
+export type LocationFrequencyDateRangeRequest = Schemas['LocationFrequencyDateRangeRequest']
 
 /** The backend's `EligibilityView` record, generated from its contract. */
 export type EligibilityView = Schemas['EligibilityView']

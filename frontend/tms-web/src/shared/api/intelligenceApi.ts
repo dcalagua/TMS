@@ -1,6 +1,6 @@
 import { apiRequest, apiUpload } from './httpClient'
 import type { GeocodePreviewRequest } from './geocodingApi'
-import type { Schemas } from './schemas'
+import type { Query, Schemas } from './schemas'
 
 //
 // Asistencia IA (ADR-035). Toda respuesta trae primero lo determinista (hallazgos, cifras, una
@@ -24,7 +24,9 @@ export function fetchAiSettings(companyId: string, signal?: AbortSignal): Promis
 }
 
 export function updateAiSettings(companyId: string, aiEnabled: boolean): Promise<AiSettingsView> {
-  return apiRequest<AiSettingsView>(`${BASE}/settings`, { method: 'PUT', companyId, body: { aiEnabled } })
+  return apiRequest<AiSettingsView>(`${BASE}/settings`, {
+    method: 'PUT', companyId, body: { aiEnabled } satisfies Schemas['AiSettingsRequest'],
+  })
 }
 
 // --- IA-1: copiloto de la torre de control ---------------------------------------------------
@@ -59,11 +61,10 @@ export type DiscrepancyExplanationView = Schemas['DiscrepancyExplanationView']
 
 // --- «Pregúntale al TMS»: preguntas con herramientas de solo lectura (ADR-035, adenda) ----------
 
-/** Un turno anterior de la conversación. La conversación vive solo en el cliente. */
-export interface AskTurn {
-  role: 'user' | 'assistant'
-  content: string
-}
+/**
+ * Un turno anterior de la conversación. La conversación vive solo en el cliente. `role` es un patrón en el contrato.
+ */
+export type AskTurn = Omit<Schemas['AskRequestTurn'], 'role'> & { role: 'user' | 'assistant' }
 
 /**
  * `name` es el nombre técnico de la herramienta (`trips_status`, `carrier_scorecard`...); `params`, los
@@ -84,7 +85,8 @@ export const ASK_MAX_HISTORY = 12
 /** POST porque gasta tokens. Solo lee; 429 si se agotó el cupo diario de IA de la empresa. */
 export function askTms(companyId: string, question: string, history: AskTurn[]): Promise<AskView> {
   return apiRequest<AskView>(`${BASE}/ask`, {
-    method: 'POST', companyId, body: { question, history: history.slice(-ASK_MAX_HISTORY) },
+    method: 'POST', companyId,
+    body: { question, history: history.slice(-ASK_MAX_HISTORY) } satisfies Schemas['AskRequest'],
   })
 }
 
@@ -122,12 +124,12 @@ export type ExtractionWarning = Schemas['DocumentExtractionViewWarning']
  */
 export type DocumentExtractionView = Schemas['DocumentExtractionView']
 
-export interface DocumentExtractionContext {
-  tripId?: string | null
-  orderId?: string | null
-  documentDeliveryId?: string | null
-  carrierId?: string | null
-}
+/**
+ * The ids that tie a read document to its trip, order, delivery or carrier, each sent as a part of the same name: the
+ * text parts of `POST /intelligence/documents/extract` but `documentType`, as the contract publishes them (springdoc
+ * lists a multipart operation's text parts as its query parameters).
+ */
+export type DocumentExtractionContext = Omit<Query<'/intelligence/documents/extract', 'post'>, 'documentType'>
 
 /** POST multipart; 429 si se agotó el cupo, 413 sobre 10 MB, 404 si el contexto no es de la empresa. */
 export function extractDocument(
@@ -194,7 +196,7 @@ export type OrderIntakeView = Schemas['OrderIntakeView']
 
 /** Lee borradores de pedido de un texto pegado. No crea nada; 429 si se agotó el cupo del día. */
 export function readOrdersFromText(
-  companyId: string, request: { text: string; source: OrderIntakeSource; fileName?: string | null },
+  companyId: string, request: Schemas['OrderIntakeRequest'],
 ): Promise<OrderIntakeView> {
   return apiRequest<OrderIntakeView>(`${BASE}/orders/intake`, { method: 'POST', companyId, body: request })
 }
@@ -219,7 +221,7 @@ export type ProblemClassificationView = Schemas['ProblemClassificationView']
 /** Sugiere categoría, descripción y urgencia. No registra nada: el conductor confirma y envía. */
 export function classifyPortalProblem(
   companyId: string, tripId: string,
-  request: { context: ProblemContext; text: string; stopId?: string | null },
+  request: Schemas['ProblemClassificationRequest'],
   signal?: AbortSignal,
 ): Promise<ProblemClassificationView> {
   return apiRequest<ProblemClassificationView>(

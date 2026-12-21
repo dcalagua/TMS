@@ -415,7 +415,8 @@ export function sendPortalExecution(
           ...(action.transition === 'arrive' && action.latitude != null && action.longitude != null
             ? { latitude: action.latitude, longitude: action.longitude }
             : {}),
-        },
+        } satisfies Schemas['PortalArrivalRequest']
+          | Schemas['TripStopExecutionRequest'] | Schemas['TripStopFailureRequest'],
       })
     case 'DELIVERY':
       return apiUpload<PortalTripDetail>(
@@ -443,7 +444,7 @@ export function sendPortalExecution(
             ? { latitude: action.latitude, longitude: action.longitude }
             : {}),
           ...(action.odometerKm != null ? { odometerKm: action.odometerKm } : {}),
-        },
+        } satisfies Schemas['PortalTripStartRequest'],
       })
     case 'INCIDENT':
       if (action.video) {
@@ -464,7 +465,7 @@ export function sendPortalExecution(
           exceptionType: action.exceptionType,
           occurredAt: action.occurredAt,
           notes: action.notes ?? null,
-        },
+        } satisfies Schemas['TripExceptionRequest'],
       })
   }
 }
@@ -515,16 +516,11 @@ export function fetchPortalInvoice(companyId: string, invoiceId: string, signal?
 
 // --- ubicación compartida (ADR-033) ----------------------------------------------------------
 
-/** Una ubicación del teléfono, tal como la midió `watchPosition`. */
-export interface PortalPositionInput {
-  /** ISO-8601: cuándo la midió el teléfono, no cuándo se envía. */
-  recordedAt: string
-  latitude: number
-  longitude: number
-  accuracyM?: number | null
-  speedKph?: number | null
-  headingDegrees?: number | null
-}
+/**
+ * Una ubicación del teléfono, tal como la midió `watchPosition`: el `PortalPositionRequest.Point` del backend,
+ * generado desde su contrato. `recordedAt` (ISO-8601) es cuándo la midió el teléfono, no cuándo se envía.
+ */
+export type PortalPositionInput = Schemas['PortalPositionRequestPoint']
 
 /** The backend's `PortalPositionResult`: guardadas, omitidas (repetidas, muy seguidas o imprecisas) y rechazadas. */
 export type PortalPositionResult = Schemas['PortalPositionResult']
@@ -543,7 +539,7 @@ export function reportPortalPositions(
     method: 'POST',
     companyId,
     headers: { [IDEMPOTENCY_KEY_HEADER]: idempotencyKey },
-    body: { source: 'PORTAL_WEB', positions },
+    body: { source: 'PORTAL_WEB', positions } satisfies Schemas['PortalPositionRequest'],
   })
 }
 

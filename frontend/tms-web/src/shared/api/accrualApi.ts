@@ -1,7 +1,6 @@
 import { apiDownload, apiRequest, type DownloadedFile } from './httpClient'
 import type { PageResponse } from './pageResponse'
-import type { WithholdingKind } from './settlementApi'
-import type { Schemas } from './schemas'
+import type { Query, Schemas } from './schemas'
 
 //
 // Provisiones de flete (migración V65, ADR-023 §1): la obligación con el transportista entre el
@@ -57,24 +56,12 @@ export type AccrualSweepResult = Schemas['AccrualSweepResult']
 /** `withholdingKind` sólo en `WITHHOLDING_PAYABLE`; null = toda retención sin cuenta propia. */
 export type GlAccountMappingView = Schemas['GlAccountMappingView']
 
-export interface GlAccountMappingRequest {
-  concept: GlConcept
-  withholdingKind?: WithholdingKind | null
-  scopeType?: GlScopeType
-  scopeId?: string | null
-  accountCode: string
-  costCenterCode?: string | null
-}
+export type GlAccountMappingRequest = Schemas['GlAccountMappingRequest']
 
-export interface AccrualListParams {
-  page?: number
-  size?: number
-  /** Mes del servicio, `YYYY-MM`. */
-  period?: string
-  carrierId?: string
-  currency?: string
-  status?: AccrualStatus
-}
+/**
+ * - `period`: Mes del servicio, `YYYY-MM`.
+ */
+export type AccrualListParams = Query<'/settlement/accruals'>
 
 export function fetchAccruals(
   companyId: string, params: AccrualListParams = {}, signal?: AbortSignal,
@@ -99,7 +86,7 @@ export function fetchAccrual(companyId: string, id: string, signal?: AbortSignal
 
 export function reverseAccrual(companyId: string, id: string, reason: string): Promise<AccrualView> {
   return apiRequest<AccrualView>(`/settlement/accruals/${id}/reverse`, {
-    method: 'POST', companyId, body: { reason },
+    method: 'POST', companyId, body: { reason } satisfies Schemas['AccrualReverseRequest'],
   })
 }
 

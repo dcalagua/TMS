@@ -1,6 +1,6 @@
 import { apiDownload, apiRequest, type DownloadedFile } from './httpClient'
 import type { PageResponse } from './pageResponse'
-import type { Schemas } from './schemas'
+import type { Query, Schemas } from './schemas'
 
 //
 // Entrega de documentos (ADR-018 §4 y §6): qué pasó con cada factura, guía o GRE que viajó en un
@@ -44,19 +44,10 @@ export type DocumentEvidence = Schemas['DocumentEvidenceView']
 
 export type DocumentDeliveryDetail = Schemas['DocumentDeliveryDetailView']
 
-export interface DocumentDeliveryListParams {
-  companyId: string
-  /** `yyyy-mm-dd`, on the dispatch date. */
-  dateFrom?: string
-  dateTo?: string
-  carrierId?: string
-  status?: DocumentDeliveryStatus
-  returned?: boolean
-  q?: string
-  page?: number
-  size?: number
-  signal?: AbortSignal
-}
+/**
+ * - `dateFrom`: `yyyy-mm-dd`, on the dispatch date.
+ */
+export type DocumentDeliveryListParams = Query<'/document-deliveries'> & { companyId: string; signal?: AbortSignal }
 
 /** A return can be confirmed once the document was reported and only once. Mirrors the server rule. */
 export function canConfirmReturn(row: Pick<DocumentDeliveryRow, 'status' | 'returnedAt'>): boolean {
@@ -87,7 +78,7 @@ export function confirmDocumentReturn(companyId: string, id: string, remark?: st
   return apiRequest<DocumentDeliveryDetail>(`/document-deliveries/${id}/return`, {
     method: 'POST',
     companyId,
-    body: remark ? { remark } : {},
+    body: (remark ? { remark } : {}) satisfies Schemas['DocumentReturnRequest'],
   })
 }
 

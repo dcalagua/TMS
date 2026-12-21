@@ -34,7 +34,7 @@ export type SequenceProvenance = SequenceOptimizationView['provenance']
 export type SequenceOptimizationView = Schemas['SequenceOptimizationView']
 
 /** What the office declares when it applies an order. Never `DRIVER`: that one is written by the driver's app. */
-export type SequenceSource = 'OPTIMIZED' | 'MANUAL'
+export type SequenceSource = Exclude<NonNullable<SequenceOptimizationView['lastChange']>['source'], 'DRIVER'>
 
 export function proposeSequence(companyId: string, tripId: string, signal?: AbortSignal): Promise<SequenceOptimizationView> {
   return apiRequest<SequenceOptimizationView>(`/planning/trips/${tripId}/sequence-optimization`, {
@@ -46,12 +46,13 @@ export function previewSequence(
   companyId: string, tripId: string, destinationIds: string[], signal?: AbortSignal,
 ): Promise<SequenceOptimizationView> {
   return apiRequest<SequenceOptimizationView>(`/planning/trips/${tripId}/sequence-optimization/preview`, {
-    method: 'POST', companyId, signal, body: { destinationIds },
+    method: 'POST', companyId, signal, body: { destinationIds } satisfies Schemas['SequencePreviewRequest'],
   })
 }
 
 export function applySequence(
-  companyId: string, tripId: string, request: { destinationIds: string[]; version: number; source: SequenceSource },
+  companyId: string, tripId: string,
+  request: Omit<Schemas['SequenceApplyRequest'], 'source'> & { source: SequenceSource },
 ): Promise<TripDetailView> {
   return apiRequest<TripDetailView>(`/planning/trips/${tripId}/sequence-optimization/apply`, {
     method: 'POST', companyId, body: request,

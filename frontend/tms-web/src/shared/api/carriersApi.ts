@@ -1,6 +1,6 @@
 import { apiRequest } from './httpClient'
 import type { PageResponse } from './pageResponse'
-import type { Schemas } from './schemas'
+import type { Query, Schemas } from './schemas'
 
 /**
  * The backend's `CarrierView` record, generated from its contract. `paymentTermsDays` (Fase 65): plazo de pago
@@ -8,31 +8,14 @@ import type { Schemas } from './schemas'
  */
 export type CarrierView = Schemas['CarrierView']
 
-/** Mirrors the backend's `CarrierRequest` record - shared shape for create and update. */
-export interface CarrierRequest {
-  code: string
-  businessName: string
-  taxIdType: string
-  taxIdValue: string
-  contactName?: string | null
-  phone?: string | null
-  email?: string | null
-  externalReference?: string | null
-  /** Null = el plazo por defecto de la empresa. */
-  paymentTermsDays?: number | null
-}
+/**
+ * The backend's `CarrierRequest` record, generated from its contract - shared shape for create and update.
+ *
+ * - `paymentTermsDays`: Null = el plazo por defecto de la empresa.
+ */
+export type CarrierRequest = Schemas['CarrierRequest']
 
-export interface CarrierListParams {
-  companyId: string
-  page?: number
-  size?: number
-  sort?: string
-  code?: string
-  businessName?: string
-  taxIdValue?: string
-  active?: boolean
-  signal?: AbortSignal
-}
+export type CarrierListParams = Query<'/fleet/carriers'> & { companyId: string; signal?: AbortSignal }
 
 export function fetchCarriers(params: CarrierListParams): Promise<PageResponse<CarrierView>> {
   const { companyId, signal, ...query } = params

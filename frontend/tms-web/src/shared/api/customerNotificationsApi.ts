@@ -1,6 +1,6 @@
 import { apiRequest } from "./httpClient";
 import type { PageResponse } from "./pageResponse";
-import type { Schemas } from "./schemas";
+import type { Query, Schemas } from "./schemas";
 
 /**
  * Avisos al cliente (ADR-032, V80): las políticas por evento, el historial de lo que se envió y el
@@ -57,18 +57,10 @@ export type CustomerNotificationPolicy = Schemas["CustomerNotificationViewsPolic
  */
 export type CustomerNotificationSettings = Schemas["CustomerNotificationViewsSettingsView"];
 
-export interface CustomerNotificationPolicyRequest {
-  enabled: boolean;
-  /** El primero de `channels`, para un backend que aún lea un solo canal. */
-  channel: CustomerNotificationChannel;
-  channels: CustomerNotificationChannel[];
-  recipientRule: CustomerNotificationRecipientRule;
-  templateBody: string;
-  templateKey: string | null;
-  includeTrackingLink: boolean;
-  etaThresholdMinutes: number | null;
-  version: number | null;
-}
+/**
+ * - `channel`: El primero de `channels`, para un backend que aún lea un solo canal.
+ */
+export type CustomerNotificationPolicyRequest = Schemas["CustomerNotificationViewsPolicyRequest"];
 
 /**
  * El `CustomerNotificationViews.NotificationView` del backend. `body` es el texto tal como salió, con el enlace de
@@ -76,15 +68,11 @@ export interface CustomerNotificationPolicyRequest {
  */
 export type CustomerNotificationView = Schemas["CustomerNotificationViewsNotificationView"];
 
-export interface CustomerNotificationQuery {
+export type CustomerNotificationQuery = Omit<Query<"/customer-notifications">, "status" | "eventType"> & {
+  /** `""`: todos. */
   status?: CustomerNotificationStatus | "";
   eventType?: CustomerNotificationEvent | "";
-  orderId?: string;
-  from?: string;
-  to?: string;
-  page?: number;
-  size?: number;
-}
+};
 
 export type CustomerNotificationSummary = Schemas["CustomerNotificationViewsSummaryView"];
 
@@ -143,7 +131,7 @@ export function fetchOrderNotificationContact(
 
 export function saveOrderNotificationContact(
   companyId: string, orderId: string,
-  body: { phone: string | null; contactEmail: string | null; optedOut: boolean; version: number | null },
+  body: Schemas["CustomerNotificationViewsContactRequest"],
 ): Promise<OrderNotificationContact> {
   return apiRequest<OrderNotificationContact>(`${BASE}/orders/${encodeURIComponent(orderId)}/contact`, {
     method: "PUT", companyId, body,

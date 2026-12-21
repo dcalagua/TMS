@@ -42,7 +42,7 @@ export function revokeTrackingLink(
 ): Promise<TrackingLinkView> {
   return apiRequest<TrackingLinkView>(
     `/orders/${encodeURIComponent(orderId)}/tracking-links/${encodeURIComponent(linkId)}/revoke`,
-    { method: "POST", companyId, body: { reason, version } },
+    { method: "POST", companyId, body: { reason, version } satisfies Schemas["RevokeTrackingLinkRequest"] },
   );
 }
 
@@ -75,10 +75,7 @@ export type PublicTrackingView = Schemas["PublicTrackingView"];
 
 export type PublicTrackingSurvey = Schemas["PublicTrackingViewSurvey"];
 
-export interface DeliverySurveyRequest {
-  rating: number;
-  comment?: string;
-}
+export type DeliverySurveyRequest = Schemas["PublicSurveyRequest"];
 
 export type DeliverySurveyResult = Schemas["PublicSurveyView"];
 

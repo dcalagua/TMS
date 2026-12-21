@@ -1,6 +1,6 @@
 import { apiDownload, apiRequest, type DownloadedFile } from './httpClient'
 import type { PageResponse } from './pageResponse'
-import type { Schemas } from './schemas'
+import type { Query, Schemas } from './schemas'
 
 //
 // Retroalimentación de viajes (fase 1): lo que el GPS y los horarios dicen de cómo se ejecutó un viaje
@@ -51,13 +51,11 @@ export type ExecutionSummaryGroupBy = 'CARRIER' | 'DRIVER'
 /** Con `suggestedLatitude`, la ubicación registrada parece estar mal: es la posición típica real de las llegadas. */
 export type ExecutionLocationRow = Schemas['ExecutionReviewViewsLocationRow']
 
-export interface ExecutionFindingFilters {
-  dateFrom?: string
-  dateTo?: string
+export type ExecutionFindingFilters = Omit<
+  Query<'/planning/execution-review/findings'>, 'page' | 'size' | 'sort' | 'type'
+> & {
+  /** `''`: todos. */
   type?: ExecutionFindingType | ''
-  carrierId?: string
-  driverId?: string
-  locationId?: string
 }
 
 /** Quita los filtros vacíos: el servidor lee «sin valor» como «sin filtro». */

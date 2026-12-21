@@ -38,8 +38,11 @@ import java.lang.annotation.Target;
  * "everything optional", and a record is marked <em>when somebody has checked its nulls</em> against the
  * entity, the column and the mapper that builds it. See {@code docs/frontend/API_TYPES.md}.
  *
- * <p>Responses only: in a request body a missing or null value means something, and what is mandatory is
- * already declared by Bean Validation.
+ * <p>Responses only. A record without the mark - a request body, above all - is published by Bean Validation:
+ * what {@code @NotNull}, {@code @NotBlank} or {@code @NotEmpty} demands is required, and the rest is optional and
+ * accepts {@code null}, since Jackson binds an absent component and a null one alike. A primitive is the exception:
+ * Jackson 3 refuses it absent as it refuses it null, so it is required. See
+ * {@link DeclaredNullabilityModelConverter}.
  */
 @Documented
 @Retention(RetentionPolicy.RUNTIME)

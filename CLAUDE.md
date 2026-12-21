@@ -405,13 +405,15 @@ Authoritative documents live under `docs/architecture/`:
   in `shared.openapi`: unique schema names (`springdoc.use-fqn` + `UniqueSchemaNamesCustomizer`, 55 schemas had been
   overwritten), arguments TMS's own resolvers supply (`CompanyScope`...) kept out of parameters and multipart bodies
   with `X-Company-Id` declared, `JsonNode` as any JSON, and opt-in `@DeclaredNullability` on response records (all
-  components required; `@Nullable` ones `T | null`, since TMS serialises nulls). Migrated by slices; done:
-  every response of `src/shared/api` but `/system/info` - fleet, master data, configuration, administration, the
-  read-only reports, orders, planning, the carrier portal, settlement, intelligence and AI, the smart import and dock
-  appointments; request bodies stay hand-written for now and are next. A field added to a portal trip record is
-  also named in `AbsentInOldCopies` (`portalApi.ts`): the copies kept on the phone may lack it. Generate from a
-  clean compile: an IDE writing into `target/` can hide a source `javac` refuses, and publish its record as `{}`
-  (`noSchemaIsEmpty`).
+  components required; `@Nullable` ones `T | null`, since TMS serialises nulls). Migration complete (ten slices):
+  responses, request bodies (an unmarked record is published by Bean Validation - the rest accepts `null`, a
+  primitive is required - and an inline body says `satisfies Schemas['X']`), list parameters (`Query<'/path'>`; a
+  filter record is spread into query parameters by `QueryObjectsCustomizer`), the page envelope and the errors
+  (`ApiProblem`, the `default` response of every operation, by `ProblemResponsesCustomizer`). The vitest guard
+  `src/shared/api/generatedTypes.test.ts` fails on a new hand-written API type; the client-side ones are listed there
+  with their reason. A field added to a portal trip record is also named in `AbsentInOldCopies` (`portalApi.ts`):
+  the copies kept on the phone may lack it. Generate from a clean compile: an IDE writing into `target/` can hide a
+  source `javac` refuses, and publish its record as `{}` (`noSchemaIsEmpty`).
   Guide: `docs/frontend/API_TYPES.md`.
 - `ADR-033-live-fleet-map.md` - the live fleet map (V81) lifted from "Deferred" for a prospect migrating
   from Drivin: `GET /api/v1/monitoring/live-fleet[/{tripId}]` (`monitoring.transport:read`) lists the

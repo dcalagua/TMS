@@ -161,12 +161,7 @@ export function fetchFiscalSettings(companyId: string, signal?: AbortSignal): Pr
 }
 
 /** Reemplaza lo guardado por la empresa (`settlement.tax:manage`); los null heredan. */
-export interface FiscalSettingsUpdateRequest {
-  fiscalCountry: string | null
-  vatRate: number | null
-  freightVatRate: number | null
-  withholdings: StoredWithholdingSetting[]
-}
+export type FiscalSettingsUpdateRequest = Schemas['FiscalSettingsRequest']
 
 export function updateFiscalSettings(companyId: string, request: FiscalSettingsUpdateRequest): Promise<TaxRegimeView> {
   return apiRequest<TaxRegimeView>('/settlement/fiscal-settings', { method: 'PUT', companyId, body: request })
@@ -197,39 +192,13 @@ export type PayableExportView = Schemas['PayableExportView']
  */
 export type CarrierInvoiceView = Schemas['CarrierInvoiceView']
 
-export interface CarrierInvoiceRequest {
-  carrierId: string
-  /** Opcional con el número fiscal (ADR-027): el servidor lo compone. */
-  invoiceNumber?: string | null
-  invoiceDate: string
-  currency: string
-  totalAmount: number
-  externalReference?: string | null
-  notes?: string | null
-  lines: {
-    tripId?: string | null
-    /** Null o ausente = `FREIGHT`. */
-    chargeCode?: ChargeCode | null
-    description: string
-    quantity?: number | null
-    unitAmount?: number | null
-    /** Negativo sólo en una línea `PENALTY`, que dice por qué. */
-    lineAmount: number
-    penaltyReason?: string | null
-    penaltyReferenceType?: PenaltyReferenceType | null
-    penaltyReferenceId?: string | null
-  }[]
-  documentKind?: DocumentKind | null
-  /** El número fiscal en el formato del régimen; con `issuerTaxId`, o ninguno. */
-  documentNumber?: string | null
-  issuerTaxId?: string | null
-  subtotalAmount?: number | null
-  taxRate?: number | null
-  taxAmount?: number | null
-  referencedInvoiceId?: string | null
-  withholdingCertificates?: { kind: WithholdingKind; certificateNumber: string; certificateDate?: string | null }[]
-  withholdingOverrides?: { kind: WithholdingKind; amount: number; reason: string }[]
-}
+/**
+ * - `invoiceNumber`: Opcional con el número fiscal (ADR-027): el servidor lo compone.
+ * - `lines[].chargeCode`: Null o ausente = `FREIGHT`.
+ * - `lines[].lineAmount`: Negativo sólo en una línea `PENALTY`, que dice por qué.
+ * - `documentNumber`: El número fiscal en el formato del régimen; con `issuerTaxId`, o ninguno.
+ */
+export type CarrierInvoiceRequest = Schemas['CarrierInvoiceRequest']
 
 export function fetchInvoices(
   companyId: string,
@@ -270,19 +239,22 @@ export function resolveDiscrepancy(
 ): Promise<FreightDiscrepancyView> {
   return apiRequest<FreightDiscrepancyView>(
     `/settlement/invoices/${id}/discrepancies/${discrepancyId}/resolve`,
-    { method: 'POST', companyId, body: { decision, notes } },
+    {
+      method: 'POST', companyId,
+      body: { decision, notes } satisfies Schemas['SettlementControllerDiscrepancyDecisionRequest'],
+    },
   )
 }
 
 export function approveInvoice(companyId: string, id: string, comment?: string | null): Promise<CarrierInvoiceView> {
   return apiRequest<CarrierInvoiceView>(`/settlement/invoices/${id}/approve`, {
-    method: 'POST', companyId, body: { comment },
+    method: 'POST', companyId, body: { comment } satisfies Schemas['SettlementControllerSettlementDecisionRequest'],
   })
 }
 
 export function rejectInvoice(companyId: string, id: string, comment: string): Promise<CarrierInvoiceView> {
   return apiRequest<CarrierInvoiceView>(`/settlement/invoices/${id}/reject`, {
-    method: 'POST', companyId, body: { comment },
+    method: 'POST', companyId, body: { comment } satisfies Schemas['SettlementControllerSettlementDecisionRequest'],
   })
 }
 
@@ -310,19 +282,10 @@ export function exportInvoice(
 export type TolerancePolicyView = Schemas['TolerancePolicyView']
 
 /** Crear: el ámbito (empresa o transportista) se elige aquí y no cambia después. */
-export interface TolerancePolicyCreateRequest {
-  carrierId?: string | null
-  absoluteAmount?: number | null
-  percentage?: number | null
-  currency?: string | null
-}
+export type TolerancePolicyCreateRequest = Schemas['TolerancePolicyRequest']
 
-/** Editar: sólo los límites. */
-export interface TolerancePolicyUpdateRequest {
-  absoluteAmount: number | null
-  percentage: number | null
-  currency: string | null
-}
+/** Editar: sólo los límites. El ámbito (empresa o transportista) se eligió al crear y no cambia. */
+export type TolerancePolicyUpdateRequest = Omit<Schemas['TolerancePolicyRequest'], 'carrierId'>
 
 export function fetchTolerancePolicies(
   companyId: string, includeInactive = false, signal?: AbortSignal,

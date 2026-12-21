@@ -1,12 +1,12 @@
-/** Refleja el sobre `PageResponse<T>` del backend (API_CONVENTIONS §5). `totalPages`,
- * `hasNext` y `hasPrevious` se derivan en cliente igual que los deriva el backend, de modo
- * que una página que solo mande los cuatro campos crudos sigue funcionando. */
-export interface PageResponse<T> {
-  content: T[];
-  page: number;
-  size: number;
-  totalElements: number;
-}
+import type { Schemas } from "./schemas";
+
+/**
+ * El sobre `PageResponse<T>` del backend (API_CONVENTIONS §5), generado desde su contrato. El contrato publica uno
+ * por tipo de fila (`PageResponseZoneView`, `PageResponseVehicleView`...), todos el mismo record con los mismos
+ * cuatro campos; aquí se toma esa forma una vez y la fila es el parámetro. `totalPages`, `hasNext` y `hasPrevious`
+ * se derivan en cliente igual que los deriva el backend.
+ */
+export type PageResponse<T> = Omit<Schemas["PageResponseZoneView"], "content"> & { content: T[] };
 
 export function totalPages(response: Pick<PageResponse<unknown>, "size" | "totalElements">): number {
   return response.size <= 0 ? 0 : Math.ceil(response.totalElements / response.size);

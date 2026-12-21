@@ -1,6 +1,6 @@
 import { apiRequest } from './httpClient'
 import type { PageResponse } from './pageResponse'
-import type { Schemas } from './schemas'
+import type { Query, Schemas } from './schemas'
 
 /**
  * The Integration Hub's two halves.
@@ -45,27 +45,13 @@ export function fetchIntegrationScopes(companyId: string, signal?: AbortSignal):
   return apiRequest<IntegrationScopeView[]>('/integration-clients/scopes', { companyId, signal })
 }
 
-export interface IntegrationClientRequest {
-  name: string
-  description?: string | null
-  scopes: string[]
-  carrierId?: string | null
-}
+export type IntegrationClientRequest = Schemas['IntegrationClientRequest']
 
 /** The backend's `IntegrationRequestView` record, generated from its contract: one row of the inbound inbox. */
 export type IntegrationRequestView = Schemas['IntegrationRequestView']
 
-/**
- * A type alias and not an `interface`, deliberately. `apiRequest` takes its query as a
- * `Record<string, …>`, and TypeScript gives an object type alias an implicit index signature but
- * never gives one to an interface - so declaring this as an interface makes every call that
- * passes it as a query a compile error, which is what it was doing.
- */
-export type PageParams = {
-  page?: number
-  size?: number
-  sort?: string
-}
+/** A list's page, as the contract publishes it for the integration clients and the webhook subscriptions. */
+export type PageParams = Pick<Query<'/integration-clients'>, 'page' | 'size' | 'sort'>
 
 export function fetchIntegrationClients(
   companyId: string,
@@ -124,7 +110,7 @@ export function revokeIntegrationClient(companyId: string, id: string): Promise<
 
 export function fetchIntegrationRequests(
   companyId: string,
-  params: PageParams & { clientId?: string } = {},
+  params: Query<'/integration-clients/requests'> = {},
   signal?: AbortSignal,
 ): Promise<PageResponse<IntegrationRequestView>> {
   return apiRequest<PageResponse<IntegrationRequestView>>('/integration-clients/requests', {
@@ -150,12 +136,7 @@ export type WebhookSubscriptionView = Schemas['WebhookSubscriptionView']
 /** The backend's `WebhookSubscriptionSecretView` record. Shown once and never recoverable. */
 export type WebhookSubscriptionSecretView = Schemas['WebhookSubscriptionSecretView']
 
-export interface WebhookSubscriptionRequest {
-  name: string
-  description?: string | null
-  targetUrl: string
-  eventTypes: string[]
-}
+export type WebhookSubscriptionRequest = Schemas['WebhookSubscriptionRequest']
 
 export type WebhookDeliveryStatus = Schemas['WebhookDeliveryView']['status']
 
@@ -243,7 +224,7 @@ export function fetchIntegrationHealth(
 
 export function fetchWebhookDeliveries(
   companyId: string,
-  params: PageParams & { subscriptionId?: string; status?: WebhookDeliveryStatus } = {},
+  params: Query<'/webhooks/deliveries'> = {},
   signal?: AbortSignal,
 ): Promise<PageResponse<WebhookDeliveryView>> {
   return apiRequest<PageResponse<WebhookDeliveryView>>('/webhooks/deliveries', {

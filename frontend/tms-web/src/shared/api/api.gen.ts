@@ -8148,9 +8148,9 @@ export interface components {
         };
         ActualCostRequest: {
             amount: number;
-            currency?: string;
-            reference?: string;
-            notes?: string;
+            currency?: string | null;
+            reference?: string | null;
+            notes?: string | null;
         };
         AddressNormalizationView: {
             /** @enum {string} */
@@ -8168,10 +8168,6 @@ export interface components {
             normalizedLine: string | null;
             /** Format: double */
             confidence: number | null;
-        };
-        AdministeredUserFilter: {
-            search?: string;
-            active?: boolean;
         };
         AdministeredUserView: {
             /** Format: uuid */
@@ -8210,8 +8206,8 @@ export interface components {
             reason: "MATCHED" | "PROVIDER_UNAVAILABLE" | "NOT_FOUND" | "NO_ADDRESS" | "LOW_PRECISION" | "MULTIPLE_MATCHES";
         };
         AiHubSettingsRequest: {
-            proactiveAlerts?: boolean;
-            assumptions?: components["schemas"]["AiValueAssumptions"];
+            proactiveAlerts?: boolean | null;
+            assumptions?: components["schemas"]["AiValueAssumptions"] | null;
         };
         AiHubSettingsView: {
             proactiveAlerts: boolean;
@@ -8330,18 +8326,18 @@ export interface components {
             tokensUsedToday: number;
         };
         AiValueAssumptions: {
-            costPerKm?: number;
-            currency?: string;
+            costPerKm?: number | null;
+            currency?: string | null;
             /** Format: int32 */
-            planningMinutesPerOptimizedTrip?: number;
+            planningMinutesPerOptimizedTrip?: number | null;
             /** Format: int32 */
-            minutesPerDocumentRead?: number;
+            minutesPerDocumentRead?: number | null;
             /** Format: int32 */
-            minutesPerOrderIntake?: number;
-            hourlyLaborCost?: number;
-            fallbackEmissionFactorKgPerKm?: number;
-            aiCostPerMillionTokens?: number;
-            aiCostCurrency?: string;
+            minutesPerOrderIntake?: number | null;
+            hourlyLaborCost?: number | null;
+            fallbackEmissionFactorKgPerKm?: number | null;
+            aiCostPerMillionTokens?: number | null;
+            aiCostCurrency?: string | null;
         };
         AiValueAssumptionsView: {
             costPerKm: number | null;
@@ -8419,6 +8415,31 @@ export interface components {
             trend: components["schemas"]["AiValueViewsTrendPoint"][];
             omitted: components["schemas"]["AiValueViewsOmittedMetric"][];
         };
+        /** @description An RFC 9457 problem document, as ApiProblems builds it for every error. */
+        ApiProblem: {
+            /** Format: uri */
+            type: string;
+            title: string;
+            /** Format: int32 */
+            status: number;
+            detail?: string;
+            /** Format: uri */
+            instance?: string;
+            /**
+             * @description The stable machine code: what a client branches on.
+             * @enum {string}
+             */
+            code: "unauthenticated" | "invalid-token" | "principal-not-provisioned" | "company-scope-required" | "company-scope-invalid" | "company-scope-forbidden" | "commercial-access-suspended" | "tenant-suspended" | "access-denied" | "validation-failed" | "malformed-request" | "resource-not-found" | "conflict" | "idempotency-key-reused" | "dispatch-requires-external-confirmation" | "driver-start-disabled" | "stop-reorder-disabled" | "stop-reorder-not-on-road" | "stop-sequence-changed" | "stop-reorder-proposal-closed" | "cod-feature-disabled" | "issuer-tax-id-mismatch" | "payment-exceeds-balance" | "payment-currency-mismatch" | "storage-unavailable" | "feature-not-configured" | "payload-too-large" | "rate-limited" | "missing-coordinates" | "ai-unavailable" | "internal-error";
+            /** Format: date-time */
+            timestamp: string;
+            correlationId?: string;
+            /** @description A validation failure's rejected fields. */
+            errors?: components["schemas"]["ApiProblemFieldError"][];
+        };
+        ApiProblemFieldError: {
+            field: string;
+            message: string;
+        };
         AppointmentRequest: {
             /** Format: uuid */
             resourceId: string;
@@ -8427,13 +8448,13 @@ export interface components {
             /** Format: date-time */
             windowStart: string;
             /** Format: date-time */
-            windowEnd?: string;
+            windowEnd?: string | null;
             /** Format: uuid */
-            tripId?: string;
+            tripId?: string | null;
             /** Format: uuid */
-            tripStopId?: string;
-            reference?: string;
-            notes?: string;
+            tripStopId?: string | null;
+            reference?: string | null;
+            notes?: string | null;
         };
         AppointmentView: {
             /** Format: uuid */
@@ -8481,7 +8502,7 @@ export interface components {
         };
         AskRequest: {
             question: string;
-            history?: components["schemas"]["AskRequestTurn"][];
+            history?: components["schemas"]["AskRequestTurn"][] | null;
         };
         AskRequestTurn: {
             role: string;
@@ -8513,10 +8534,10 @@ export interface components {
         AssignOrderRequest: {
             /** Format: uuid */
             orderId: string;
-            weightKg?: number;
-            volumeM3?: number;
-            pallets?: number;
-            floorAreaM2?: number;
+            weightKg?: number | null;
+            volumeM3?: number | null;
+            pallets?: number | null;
+            floorAreaM2?: number | null;
             partial?: boolean;
         };
         AuditEventView: {
@@ -8538,21 +8559,6 @@ export interface components {
             metadata: {
                 [key: string]: string;
             };
-        };
-        AuditFilter: {
-            /** Format: uuid */
-            actorAppUserId?: string;
-            /** @enum {string} */
-            aggregateType?: "LOCATION" | "CARRIER" | "VEHICLE" | "DRIVER" | "TRANSPORT_ORDER" | "TRIP" | "PLANNING_RUN" | "INTEGRATION_CLIENT" | "MASTER_DATA_IMPORT_BATCH" | "ORDER_IMPORT_BATCH" | "SHIPMENT" | "RATE_CARD" | "TRIP_COST" | "COMPANY" | "APP_USER" | "MEMBERSHIP" | "WEBHOOK_SUBSCRIPTION" | "LOCATION_RESOURCE" | "APPOINTMENT" | "CARRIER_INVOICE" | "OWN_FLEET_COST_PROFILE" | "MATERIAL_PROFILE" | "TOLERANCE_POLICY" | "FREIGHT_ACCRUAL" | "GL_ACCOUNT_MAPPING" | "FREIGHT_CLAIM" | "FLEET_DOCUMENT" | "FLEET_DOCUMENT_POLICY" | "GPS_PROVIDER_CONNECTION" | "COD_HANDOVER" | "COLLECTION_TASK";
-            /** Format: uuid */
-            aggregateId?: string;
-            /** @enum {string} */
-            action?: "CREATE" | "UPDATE" | "ACTIVATE" | "DEACTIVATE" | "ASSIGN_ORDER" | "REMOVE_ORDER" | "MOVE_ORDER" | "VEHICLE_CHANGE" | "DRIVER_CHANGE" | "CONFIRM" | "CANCEL" | "CREDENTIAL_CREATE" | "CREDENTIAL_ROTATE" | "CREDENTIAL_REVOKE" | "AUTO_PLAN" | "IMPORT_EXECUTED" | "SHIPMENT_CONFIRMED" | "SHIPMENT_READY" | "SHIPMENT_DISPATCHED" | "SHIPMENT_COMPLETED" | "SHIPMENT_CANCELLED" | "DELIVERY_RESULT_RECORDED" | "COST_ESTIMATED" | "COST_ACTUAL_RECORDED" | "COST_CLOSED" | "COST_REOPENED" | "TENDER_SENT" | "TENDER_ACCEPTED" | "TENDER_REJECTED" | "TENDER_EXPIRED" | "TENDER_CANCELLED" | "ROLES_CHANGED" | "ORDER_REOPENED" | "DISPATCH_OVERRIDDEN" | "ORDER_RELEASED" | "ORDER_HOLD_PLACED" | "ORDER_HOLD_RELEASED" | "WATERFALL_STARTED" | "WATERFALL_ENDED" | "APPOINTMENT_BOOKED" | "APPOINTMENT_RESCHEDULED" | "APPOINTMENT_CANCELLED" | "APPOINTMENT_NO_SHOW" | "RESOURCE_BLOCKED" | "RESOURCE_RELEASED" | "INVOICE_RECEIVED" | "INVOICE_MATCHED" | "INVOICE_APPROVED" | "INVOICE_REJECTED" | "INVOICE_EXPORTED" | "MATERIAL_PROFILE_CREATED" | "MATERIAL_PROFILE_UPDATED" | "TOLERANCE_POLICY_CHANGED" | "ACCRUAL_CREATED" | "ACCRUAL_ADJUSTED" | "ACCRUAL_CONSUMED" | "ACCRUAL_REVERSED" | "ACCRUAL_JOURNAL_EXPORTED" | "GL_MAPPING_CHANGED" | "CREDIT_NOTE_RECEIVED" | "DEBIT_NOTE_RECEIVED" | "PENALTY_ACCEPTED" | "RETENTION_OVERRIDDEN" | "PAYABLE_SCHEDULED" | "PAYABLE_HOLD_PLACED" | "PAYABLE_HOLD_RELEASED" | "PAYMENT_REQUESTED" | "PAYMENT_REQUEST_REJECTED" | "PAYMENT_RECORDED" | "COST_ALLOCATED" | "TRACKING_LINK_CREATED" | "TRACKING_LINK_REVOKED" | "CLAIM_OPENED" | "CLAIM_UPDATED" | "CLAIM_SUBMITTED" | "CLAIM_ACCEPTED" | "CLAIM_PARTIALLY_ACCEPTED" | "CLAIM_REJECTED" | "CLAIM_CLOSED" | "CLAIM_CANCELLED" | "CLAIM_EVIDENCE_ADDED" | "COD_EXPECTATION_SET" | "COD_EXPECTATION_REMOVED" | "COD_COLLECTED" | "COD_ADJUSTED" | "COD_HANDOVER_RECORDED" | "COD_HANDOVER_CONFIRMED" | "COD_HANDOVER_REJECTED" | "ORDER_RESCHEDULED" | "ORDER_REDELIVERY_CREATED" | "COLLECTION_TASK_ASSIGNED" | "COLLECTION_TASK_UNASSIGNED";
-            /** Format: date-time */
-            from?: string;
-            /** Format: date-time */
-            to?: string;
-            correlationId?: string;
         };
         AutoPlanComparisonView: {
             baselineEngine: string | null;
@@ -8650,7 +8656,7 @@ export interface components {
         };
         BulkReleaseRequest: {
             orderIds: string[];
-            overrideReason?: string;
+            overrideReason?: string | null;
         };
         BulkReleaseResult: {
             /** Format: int32 */
@@ -8701,12 +8707,6 @@ export interface components {
             /** Format: int64 */
             awaitingReturn: number;
         };
-        CarrierFilter: {
-            code?: string;
-            businessName?: string;
-            taxIdValue?: string;
-            active?: boolean;
-        };
         CarrierImportPreview: {
             code: string | null;
             /** @enum {string} */
@@ -8724,47 +8724,47 @@ export interface components {
         CarrierInvoiceRequest: {
             /** Format: uuid */
             carrierId: string;
-            invoiceNumber?: string;
+            invoiceNumber?: string | null;
             /** Format: date */
             invoiceDate: string;
             currency: string;
             totalAmount: number;
-            externalReference?: string;
-            notes?: string;
+            externalReference?: string | null;
+            notes?: string | null;
             lines: components["schemas"]["CarrierInvoiceRequestLineRequest"][];
-            /** @enum {string} */
-            documentKind?: "INVOICE" | "CREDIT_NOTE" | "DEBIT_NOTE";
-            documentNumber?: string;
-            issuerTaxId?: string;
-            subtotalAmount?: number;
-            taxRate?: number;
-            taxAmount?: number;
+            /** @enum {string|null} */
+            documentKind?: "INVOICE" | "CREDIT_NOTE" | "DEBIT_NOTE" | null;
+            documentNumber?: string | null;
+            issuerTaxId?: string | null;
+            subtotalAmount?: number | null;
+            taxRate?: number | null;
+            taxAmount?: number | null;
             /** Format: uuid */
-            referencedInvoiceId?: string;
-            withholdingCertificates?: components["schemas"]["CarrierInvoiceRequestWithholdingCertificate"][];
-            withholdingOverrides?: components["schemas"]["CarrierInvoiceRequestWithholdingOverride"][];
+            referencedInvoiceId?: string | null;
+            withholdingCertificates?: components["schemas"]["CarrierInvoiceRequestWithholdingCertificate"][] | null;
+            withholdingOverrides?: components["schemas"]["CarrierInvoiceRequestWithholdingOverride"][] | null;
         };
         CarrierInvoiceRequestLineRequest: {
             /** Format: uuid */
-            tripId?: string;
+            tripId?: string | null;
             description: string;
-            quantity?: number;
-            unitAmount?: number;
+            quantity?: number | null;
+            unitAmount?: number | null;
             lineAmount: number;
-            /** @enum {string} */
-            chargeCode?: "FREIGHT" | "BASE" | "DISTANCE" | "WEIGHT" | "VOLUME" | "PALLETS" | "LOADING_METERS" | "STOP_OFF" | "FUEL_SURCHARGE" | "WAITING_TIME" | "TOLL" | "OTHER_ACCESSORIAL" | "PENALTY";
-            penaltyReason?: string;
-            /** @enum {string} */
-            penaltyReferenceType?: "TRIP_EXCEPTION" | "DELIVERY_FAILED" | "LATE_ARRIVAL" | "OTHER" | "FREIGHT_CLAIM";
+            /** @enum {string|null} */
+            chargeCode?: "FREIGHT" | "BASE" | "DISTANCE" | "WEIGHT" | "VOLUME" | "PALLETS" | "LOADING_METERS" | "STOP_OFF" | "FUEL_SURCHARGE" | "WAITING_TIME" | "TOLL" | "OTHER_ACCESSORIAL" | "PENALTY" | null;
+            penaltyReason?: string | null;
+            /** @enum {string|null} */
+            penaltyReferenceType?: "TRIP_EXCEPTION" | "DELIVERY_FAILED" | "LATE_ARRIVAL" | "OTHER" | "FREIGHT_CLAIM" | null;
             /** Format: uuid */
-            penaltyReferenceId?: string;
+            penaltyReferenceId?: string | null;
         };
         CarrierInvoiceRequestWithholdingCertificate: {
             /** @enum {string} */
             kind: "PE_DETRACTION" | "PE_RETENTION" | "EC_INCOME_TAX_WITHHOLDING" | "EC_VAT_WITHHOLDING";
             certificateNumber: string;
             /** Format: date */
-            certificateDate?: string;
+            certificateDate?: string | null;
         };
         CarrierInvoiceRequestWithholdingOverride: {
             /** @enum {string} */
@@ -8945,12 +8945,12 @@ export interface components {
             businessName: string;
             taxIdType: string;
             taxIdValue: string;
-            contactName?: string;
-            phone?: string;
-            email?: string;
-            externalReference?: string;
+            contactName?: string | null;
+            phone?: string | null;
+            email?: string | null;
+            externalReference?: string | null;
             /** Format: int32 */
-            paymentTermsDays?: number;
+            paymentTermsDays?: number | null;
         };
         CarrierScorecardQueriesPortTripRow: {
             /** Format: uuid */
@@ -9124,20 +9124,20 @@ export interface components {
             paymentTermsDays: number | null;
         };
         CashOnDeliveryControllerOfficeCollectionRequest: {
-            /** @enum {string} */
-            method?: "CASH" | "TRANSFER" | "YAPE_PLIN" | "CHECK" | "CREDIT";
-            amount?: number;
-            currency?: string;
-            reference?: string;
-            notes?: string;
+            /** @enum {string|null} */
+            method?: "CASH" | "TRANSFER" | "YAPE_PLIN" | "CHECK" | "CREDIT" | null;
+            amount?: number | null;
+            currency?: string | null;
+            reference?: string | null;
+            notes?: string | null;
             /** Format: date-time */
-            collectedAt?: string;
+            collectedAt?: string | null;
         };
         CashOnDeliveryServiceCashOnDeliveryRequest: {
-            currency?: string;
-            amount?: number;
-            acceptedMethods?: string[];
-            notes?: string;
+            currency?: string | null;
+            amount?: number | null;
+            acceptedMethods?: string[] | null;
+            notes?: string | null;
         };
         CashOnDeliveryServiceCashOnDeliveryView: {
             /** Format: uuid */
@@ -9158,21 +9158,21 @@ export interface components {
             collectWithoutDelivery: boolean;
         };
         CodCollectionServiceAdjustmentCommand: {
-            /** @enum {string} */
-            method?: "CASH" | "TRANSFER" | "YAPE_PLIN" | "CHECK" | "CREDIT";
-            amount?: number;
-            reason?: string;
-            notes?: string;
+            /** @enum {string|null} */
+            method?: "CASH" | "TRANSFER" | "YAPE_PLIN" | "CHECK" | "CREDIT" | null;
+            amount?: number | null;
+            reason?: string | null;
+            notes?: string | null;
         };
         CodCollectionServiceHandoverCommand: {
-            currency?: string;
-            handedAmount?: number;
-            notes?: string;
+            currency?: string | null;
+            handedAmount?: number | null;
+            notes?: string | null;
         };
         CodCollectionServiceHandoverDecision: {
             /** Format: int64 */
-            version?: number;
-            reason?: string;
+            version?: number | null;
+            reason?: string | null;
         };
         CodViewsCollectionView: {
             /** Format: uuid */
@@ -9369,57 +9369,57 @@ export interface components {
         };
         CollectionTaskResultV1: {
             /** Format: uuid */
-            id?: string;
-            outcome?: string;
-            status?: string;
+            id?: string | null;
+            outcome?: string | null;
+            status?: string | null;
             /** Format: uuid */
-            tripId?: string;
+            tripId?: string | null;
         };
         CollectionTaskServiceAssignRequest: {
             /** Format: uuid */
-            tripId?: string;
+            tripId?: string | null;
             /** Format: int64 */
-            version?: number;
+            version?: number | null;
         };
         CollectionTaskServiceCancelRequest: {
-            reason?: string;
+            reason?: string | null;
             /** Format: int64 */
-            version?: number;
+            version?: number | null;
         };
         CollectionTaskServiceTaskRequest: {
             /** Format: uuid */
-            destinationId?: string;
-            customerName?: string;
-            documentType?: string;
-            documentNumber?: string;
-            currency?: string;
-            amount?: number;
-            acceptedMethods?: string[];
+            destinationId?: string | null;
+            customerName?: string | null;
+            documentType?: string | null;
+            documentNumber?: string | null;
+            currency?: string | null;
+            amount?: number | null;
+            acceptedMethods?: string[] | null;
             /** Format: date */
-            dueDate?: string;
+            dueDate?: string | null;
             /** Format: date */
-            collectFrom?: string;
-            notes?: string;
+            collectFrom?: string | null;
+            notes?: string | null;
             /** Format: int64 */
-            version?: number;
+            version?: number | null;
         };
         CollectionTaskV1: {
             externalSource: string;
             externalReference: string;
-            destinationCode?: string;
-            customerName?: string;
-            documentType?: string;
-            documentNumber?: string;
-            currency?: string;
-            amount?: number;
-            acceptedMethods?: string[];
+            destinationCode?: string | null;
+            customerName?: string | null;
+            documentType?: string | null;
+            documentNumber?: string | null;
+            currency?: string | null;
+            amount?: number | null;
+            acceptedMethods?: string[] | null;
             /** Format: date */
-            dueDate?: string;
+            dueDate?: string | null;
             /** Format: date */
-            collectFrom?: string;
-            notes?: string;
-            cancelled?: boolean;
-            cancelReason?: string;
+            collectFrom?: string | null;
+            notes?: string | null;
+            cancelled?: boolean | null;
+            cancelReason?: string | null;
         };
         CollectionTaskViewsTaskCollectionView: {
             /** Format: uuid */
@@ -9558,7 +9558,7 @@ export interface components {
         CompanyCreateRequest: {
             code: string;
             name: string;
-            taxIdentifier?: string;
+            taxIdentifier?: string | null;
             timeZone: string;
         };
         CompanyLoadGeometryView: {
@@ -9571,19 +9571,19 @@ export interface components {
         };
         CompanyProfileRequest: {
             name: string;
-            taxIdentifier?: string;
+            taxIdentifier?: string | null;
             timeZone: string;
             defaultCountry: string;
             orderNumberPrefix: string;
             shipmentNumberPrefix: string;
-            /** @enum {string} */
-            dispatchConfirmationMode?: "MANUAL" | "EXTERNAL_REQUIRED" | "HYBRID";
-            /** @enum {string} */
-            accrualTrigger?: "DISPATCHED" | "DELIVERED";
-            /** @enum {string} */
-            costAllocationBasis?: "WEIGHT" | "EFFECTIVE_VOLUME" | "FLOOR_AREA" | "PALLETS" | "STOPS" | "EQUAL";
-            /** @enum {string} */
-            trackingPlateDisplay?: "MASKED" | "HIDDEN";
+            /** @enum {string|null} */
+            dispatchConfirmationMode?: "MANUAL" | "EXTERNAL_REQUIRED" | "HYBRID" | null;
+            /** @enum {string|null} */
+            accrualTrigger?: "DISPATCHED" | "DELIVERED" | null;
+            /** @enum {string|null} */
+            costAllocationBasis?: "WEIGHT" | "EFFECTIVE_VOLUME" | "FLOOR_AREA" | "PALLETS" | "STOPS" | "EQUAL" | null;
+            /** @enum {string|null} */
+            trackingPlateDisplay?: "MASKED" | "HIDDEN" | null;
         };
         CompanyProfileView: {
             /** Format: uuid */
@@ -9692,16 +9692,6 @@ export interface components {
             /** Format: date-time */
             reportedAt: string;
             notes: string | null;
-        };
-        ControlTowerFilter: {
-            /** Format: date */
-            date?: string;
-            /** Format: uuid */
-            originId?: string;
-            /** Format: uuid */
-            carrierId?: string;
-            /** @enum {string} */
-            status?: "DRAFT" | "CONFIRMED" | "READY_FOR_DISPATCH" | "IN_TRANSIT" | "COMPLETED" | "CANCELLED";
         };
         ControlTowerStopView: {
             /** Format: uuid */
@@ -9905,11 +9895,11 @@ export interface components {
             problem: boolean;
         };
         CustomerNotificationViewsContactRequest: {
-            phone?: string;
-            optedOut?: boolean;
+            phone?: string | null;
+            optedOut?: boolean | null;
             /** Format: int64 */
-            version?: number;
-            contactEmail?: string;
+            version?: number | null;
+            contactEmail?: string | null;
         };
         CustomerNotificationViewsContactView: {
             /** Format: uuid */
@@ -9922,18 +9912,6 @@ export interface components {
             destinationContactPhone: string | null;
             contactEmail: string | null;
             destinationContactEmail: string | null;
-        };
-        CustomerNotificationViewsNotificationFilter: {
-            /** @enum {string} */
-            status?: "QUEUED" | "SENT" | "FAILED" | "SKIPPED";
-            /** @enum {string} */
-            eventType?: "TRIP_DISPATCHED" | "ETA_UPDATED" | "DRIVER_NEARBY" | "DRIVER_ARRIVED" | "DELIVERED" | "PARTIALLY_DELIVERED" | "DELIVERY_FAILED";
-            /** Format: uuid */
-            orderId?: string;
-            /** Format: date */
-            from?: string;
-            /** Format: date */
-            to?: string;
         };
         CustomerNotificationViewsNotificationView: {
             /** Format: uuid */
@@ -9977,18 +9955,18 @@ export interface components {
         };
         CustomerNotificationViewsPolicyRequest: {
             enabled: boolean;
-            /** @enum {string} */
-            channel?: "WHATSAPP" | "SMS" | "EMAIL";
+            /** @enum {string|null} */
+            channel?: "WHATSAPP" | "SMS" | "EMAIL" | null;
             /** @enum {string} */
             recipientRule: "DESTINATION_CONTACT" | "ORDER_CONTACT" | "ORDER_THEN_DESTINATION";
             templateBody: string;
-            templateKey?: string;
-            includeTrackingLink?: boolean;
+            templateKey?: string | null;
+            includeTrackingLink?: boolean | null;
             /** Format: int32 */
-            etaThresholdMinutes?: number;
+            etaThresholdMinutes?: number | null;
             /** Format: int64 */
-            version?: number;
-            channels?: ("WHATSAPP" | "SMS" | "EMAIL")[];
+            version?: number | null;
+            channels?: ("WHATSAPP" | "SMS" | "EMAIL")[] | null;
         };
         CustomerNotificationViewsPolicyView: {
             /** @enum {string} */
@@ -10213,12 +10191,12 @@ export interface components {
             /** @enum {string} */
             result: "DELIVERED" | "PARTIAL" | "REJECTED" | "FAILED" | "NOT_ATTEMPTED";
             /** Format: date-time */
-            deliveredAt?: string;
-            receiverName?: string;
-            receiverDocument?: string;
-            notes?: string;
-            quantities?: components["schemas"]["DeliveryResultRequestDeliveryQuantitiesRequest"];
-            refusedLines?: components["schemas"]["DeliveryResultRequestRefusedLineRequest"][];
+            deliveredAt?: string | null;
+            receiverName?: string | null;
+            receiverDocument?: string | null;
+            notes?: string | null;
+            quantities?: components["schemas"]["DeliveryResultRequestDeliveryQuantitiesRequest"] | null;
+            refusedLines?: components["schemas"]["DeliveryResultRequestRefusedLineRequest"][] | null;
         };
         DeliveryResultRequestDeliveryQuantitiesRequest: {
             attemptedWeightKg: number;
@@ -10235,7 +10213,7 @@ export interface components {
             /** Format: uuid */
             orderLineId: string;
             quantity: number;
-            notes?: string;
+            notes?: string | null;
         };
         DeliverySurveySummaryView: {
             /** Format: int64 */
@@ -10293,25 +10271,25 @@ export interface components {
         };
         DispatchConfirmationResponseV1: {
             /** Format: uuid */
-            id?: string;
-            dispatchReference?: string;
+            id?: string | null;
+            dispatchReference?: string | null;
             /** Format: int32 */
-            revision?: number;
-            outcome?: string;
-            transportReference?: string;
-            verificationStatus?: string;
-            discrepancies?: components["schemas"]["DispatchConfirmationResponseV1Discrepancy"][];
+            revision: number;
+            outcome?: string | null;
+            transportReference?: string | null;
+            verificationStatus?: string | null;
+            discrepancies?: components["schemas"]["DispatchConfirmationResponseV1Discrepancy"][] | null;
         };
         DispatchConfirmationResponseV1Discrepancy: {
-            code?: string;
-            severity?: string;
-            orderReference?: string;
+            code?: string | null;
+            severity?: string | null;
+            orderReference?: string | null;
             /** Format: int32 */
-            lineNumber?: number;
-            planned?: number;
-            dispatched?: number;
-            uom?: string;
-            detail?: string;
+            lineNumber?: number | null;
+            planned?: number | null;
+            dispatched?: number | null;
+            uom?: string | null;
+            detail?: string | null;
         };
         DispatchConfirmationResultDiscrepancy: {
             code: string;
@@ -10467,14 +10445,14 @@ export interface components {
             field: string | null;
         };
         DocumentReturnRequest: {
-            remark?: string;
+            remark?: string | null;
         };
         DriverAppSettingsServiceDriverAppSettingsRequest: {
-            /** @enum {string} */
-            loadCheckMode?: "OFF" | "OPTIONAL" | "REQUIRED";
-            driverCanStartTrip?: boolean;
-            /** @enum {string} */
-            driverStopReorder?: "FREE" | "APPROVAL" | "DISABLED";
+            /** @enum {string|null} */
+            loadCheckMode?: "OFF" | "OPTIONAL" | "REQUIRED" | null;
+            driverCanStartTrip?: boolean | null;
+            /** @enum {string|null} */
+            driverStopReorder?: "FREE" | "APPROVAL" | "DISABLED" | null;
         };
         DriverAppSettingsServiceDriverAppSettingsView: {
             /** @enum {string} */
@@ -10482,15 +10460,6 @@ export interface components {
             driverCanStartTrip: boolean;
             /** @enum {string} */
             driverStopReorder: "FREE" | "APPROVAL" | "DISABLED";
-        };
-        DriverFilter: {
-            code?: string;
-            name?: string;
-            /** Format: uuid */
-            carrierId?: string;
-            /** @enum {string} */
-            licenseStatus?: "UNRECORDED" | "VALID" | "EXPIRING_SOON" | "EXPIRED";
-            active?: boolean;
         };
         DriverLoginPortDriverLogin: {
             /** Format: uuid */
@@ -10507,13 +10476,13 @@ export interface components {
             lastName: string;
             documentType: string;
             documentNumber: string;
-            phone?: string;
+            phone?: string | null;
             licenseNumber: string;
-            licenseCategory?: string;
+            licenseCategory?: string | null;
             /** Format: date */
-            licenseExpiresOn?: string;
+            licenseExpiresOn?: string | null;
             /** Format: uuid */
-            carrierId?: string;
+            carrierId?: string | null;
         };
         DriverScorecardView: {
             /** Format: date */
@@ -10803,15 +10772,6 @@ export interface components {
             /** Format: int32 */
             leadTimeDays: number | null;
         };
-        EligibleOrderFilter: {
-            /** Format: uuid */
-            originId?: string;
-            /** Format: uuid */
-            destinationId?: string;
-            /** Format: date */
-            serviceDate?: string;
-            orderNumber?: string;
-        };
         EligibleOrderView: {
             /** Format: uuid */
             id: string;
@@ -10887,7 +10847,7 @@ export interface components {
             pendingDestinationIds: string[];
             /** Format: int64 */
             version: number;
-            source?: string;
+            source?: string | null;
         };
         EnRouteOptimizationView: {
             comparison: components["schemas"]["SequenceOptimizationView"];
@@ -11061,18 +11021,18 @@ export interface components {
             factors: string[];
         };
         FiscalSettingsRequest: {
-            fiscalCountry?: string;
-            vatRate?: number;
-            freightVatRate?: number;
-            withholdings?: components["schemas"]["FiscalSettingsRequestWithholding"][];
+            fiscalCountry?: string | null;
+            vatRate?: number | null;
+            freightVatRate?: number | null;
+            withholdings?: components["schemas"]["FiscalSettingsRequestWithholding"][] | null;
         };
         FiscalSettingsRequestWithholding: {
             /** @enum {string} */
             kind: "PE_DETRACTION" | "PE_RETENTION" | "EC_INCOME_TAX_WITHHOLDING" | "EC_VAT_WITHHOLDING";
-            enabled?: boolean;
-            code?: string;
-            rate?: number;
-            thresholdAmount?: number;
+            enabled?: boolean | null;
+            code?: string | null;
+            rate?: number | null;
+            thresholdAmount?: number | null;
         };
         FleetComplianceViewsAgeingBucket: {
             /** @enum {string} */
@@ -11149,22 +11109,9 @@ export interface components {
         FleetComplianceViewsTypePolicyRequest: {
             /** @enum {string} */
             documentType: "REGISTRATION" | "TECHNICAL_INSPECTION" | "MANDATORY_INSURANCE" | "OPERATING_PERMIT" | "CARGO_INSURANCE" | "VEHICLE_OTHER" | "MEDICAL_CERTIFICATE" | "DEFENSIVE_DRIVING_COURSE" | "DRIVER_OTHER";
-            mandatory?: boolean;
+            mandatory: boolean;
             /** @enum {string} */
             enforcement: "BLOCK" | "WARN";
-        };
-        FleetDocumentFilter: {
-            /** @enum {string} */
-            subjectType?: "VEHICLE" | "DRIVER";
-            /** Format: uuid */
-            vehicleId?: string;
-            /** Format: uuid */
-            driverId?: string;
-            /** @enum {string} */
-            documentType?: "REGISTRATION" | "TECHNICAL_INSPECTION" | "MANDATORY_INSURANCE" | "OPERATING_PERMIT" | "CARGO_INSURANCE" | "VEHICLE_OTHER" | "MEDICAL_CERTIFICATE" | "DEFENSIVE_DRIVING_COURSE" | "DRIVER_OTHER";
-            /** @enum {string} */
-            status?: "UNRECORDED" | "VALID" | "EXPIRING_SOON" | "EXPIRED";
-            active?: boolean;
         };
         FleetDocumentRequest: {
             /** @enum {string} */
@@ -11173,13 +11120,13 @@ export interface components {
             subjectId: string;
             /** @enum {string} */
             documentType: "REGISTRATION" | "TECHNICAL_INSPECTION" | "MANDATORY_INSURANCE" | "OPERATING_PERMIT" | "CARGO_INSURANCE" | "VEHICLE_OTHER" | "MEDICAL_CERTIFICATE" | "DEFENSIVE_DRIVING_COURSE" | "DRIVER_OTHER";
-            documentNumber?: string;
-            issuer?: string;
+            documentNumber?: string | null;
+            issuer?: string | null;
             /** Format: date */
-            issuedOn?: string;
+            issuedOn?: string | null;
             /** Format: date */
-            expiresOn?: string;
-            notes?: string;
+            expiresOn?: string | null;
+            notes?: string | null;
         };
         FleetDocumentView: {
             /** Format: uuid */
@@ -11221,22 +11168,22 @@ export interface components {
             /** Format: uuid */
             vehicleTypeId: string;
             /** Format: int32 */
-            count?: number;
+            count: number;
         };
         FleetSimulationRequestScenario: {
             /** @enum {string} */
             kind: "CURRENT_FLEET" | "FLEET_SIZE" | "VEHICLE_MIX" | "WIDER_WINDOWS" | "SECOND_DEPOT";
             /** Format: int32 */
-            vehicles?: number;
+            vehicles?: number | null;
             /** Format: uuid */
-            vehicleTypeId?: string;
-            mix?: components["schemas"]["FleetSimulationRequestMixEntry"][];
+            vehicleTypeId?: string | null;
+            mix?: components["schemas"]["FleetSimulationRequestMixEntry"][] | null;
             /** Format: int32 */
-            windowMinutes?: number;
+            windowMinutes?: number | null;
             /** Format: uuid */
-            depotId?: string;
+            depotId?: string | null;
             /** Format: int32 */
-            vehiclesAtDepot?: number;
+            vehiclesAtDepot?: number | null;
         };
         FleetSimulationView: {
             /** Format: uuid */
@@ -11327,56 +11274,56 @@ export interface components {
             solveMillis: number;
         };
         FreightClaimRequestsCancel: {
-            reason?: string;
+            reason?: string | null;
         };
         FreightClaimRequestsClaimLine: {
             /** Format: uuid */
-            orderLineId?: string;
-            description?: string;
-            quantity?: number;
-            uom?: string;
+            orderLineId?: string | null;
+            description?: string | null;
+            quantity?: number | null;
+            uom?: string | null;
             amount: number;
         };
         FreightClaimRequestsClose: {
             /** Format: uuid */
-            settlementInvoiceId?: string;
-            notes?: string;
+            settlementInvoiceId?: string | null;
+            notes?: string | null;
         };
         FreightClaimRequestsDecide: {
             /** @enum {string} */
             decision: "ACCEPTED" | "PARTIALLY_ACCEPTED" | "REJECTED";
-            acceptedAmount?: number;
-            /** @enum {string} */
-            recoveryMethod?: "PENALTY" | "CREDIT_NOTE";
-            reason?: string;
+            acceptedAmount?: number | null;
+            /** @enum {string|null} */
+            recoveryMethod?: "PENALTY" | "CREDIT_NOTE" | null;
+            reason?: string | null;
         };
         FreightClaimRequestsOpenClaim: {
             /** Format: uuid */
             tripId: string;
             /** Format: uuid */
-            orderId?: string;
+            orderId?: string | null;
             /** Format: uuid */
-            orderDeliveryId?: string;
+            orderDeliveryId?: string | null;
             /** Format: uuid */
-            tripExceptionId?: string;
+            tripExceptionId?: string | null;
             /** @enum {string} */
             claimType: "DAMAGE" | "SHORTAGE" | "LOSS" | "DELAY" | "WRONG_DELIVERY" | "OTHER";
             /** Format: date */
             incidentDate: string;
-            description?: string;
-            claimedAmount?: number;
-            currency?: string;
-            lines?: components["schemas"]["FreightClaimRequestsClaimLine"][];
+            description?: string | null;
+            claimedAmount?: number | null;
+            currency?: string | null;
+            lines?: components["schemas"]["FreightClaimRequestsClaimLine"][] | null;
         };
         FreightClaimRequestsUpdateClaim: {
             /** @enum {string} */
             claimType: "DAMAGE" | "SHORTAGE" | "LOSS" | "DELAY" | "WRONG_DELIVERY" | "OTHER";
             /** Format: date */
             incidentDate: string;
-            description?: string;
-            claimedAmount?: number;
-            currency?: string;
-            lines?: components["schemas"]["FreightClaimRequestsClaimLine"][];
+            description?: string | null;
+            claimedAmount?: number | null;
+            currency?: string | null;
+            lines?: components["schemas"]["FreightClaimRequestsClaimLine"][] | null;
         };
         FreightClaimViewsAgeingBuckets: {
             /** Format: int64 */
@@ -11594,8 +11541,8 @@ export interface components {
             /** Format: date */
             exceptionDate: string;
             serviceOverride: boolean;
-            cutoffTimeOverride?: string;
-            note?: string;
+            cutoffTimeOverride?: string | null;
+            note?: string | null;
         };
         FrequencyExceptionView: {
             /** Format: uuid */
@@ -11608,24 +11555,19 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
-        FrequencyFilter: {
-            code?: string;
-            name?: string;
-            active?: boolean;
-        };
         FrequencyRequest: {
             code: string;
             name: string;
-            description?: string;
+            description?: string | null;
             weeklyRules: components["schemas"]["FrequencyRequestWeeklyRuleRequest"][];
         };
         FrequencyRequestWeeklyRuleRequest: {
             /** Format: int32 */
             dayOfWeek: number;
-            enabled?: boolean;
-            cutoffTime?: string;
+            enabled: boolean;
+            cutoffTime?: string | null;
             /** Format: int32 */
-            leadTimeDays?: number;
+            leadTimeDays?: number | null;
         };
         FrequencyView: {
             /** Format: uuid */
@@ -11649,41 +11591,41 @@ export interface components {
             leadTimeDays: number | null;
         };
         GenericProvisioningRequest: {
-            tenantCode?: string;
-            tenantName?: string;
-            adminEmail?: string;
-            tenantType?: string;
-            environment?: string;
-            deploymentMode?: string;
-            organization?: components["schemas"]["GenericProvisioningRequestOrganization"];
-            company?: components["schemas"]["GenericProvisioningRequestCompany"];
-            plan?: components["schemas"]["GenericProvisioningRequestPlan"];
-            masterAdmin?: components["schemas"]["GenericProvisioningRequestMasterAdmin"];
+            tenantCode?: string | null;
+            tenantName?: string | null;
+            adminEmail?: string | null;
+            tenantType?: string | null;
+            environment?: string | null;
+            deploymentMode?: string | null;
+            organization?: components["schemas"]["GenericProvisioningRequestOrganization"] | null;
+            company?: components["schemas"]["GenericProvisioningRequestCompany"] | null;
+            plan?: components["schemas"]["GenericProvisioningRequestPlan"] | null;
+            masterAdmin?: components["schemas"]["GenericProvisioningRequestMasterAdmin"] | null;
         };
         GenericProvisioningRequestCompany: {
-            code?: string;
-            name?: string;
-            countryCode?: string;
-            currency?: string;
-            taxId?: string;
+            code?: string | null;
+            name?: string | null;
+            countryCode?: string | null;
+            currency?: string | null;
+            taxId?: string | null;
         };
         GenericProvisioningRequestMasterAdmin: {
-            tenantId?: string;
-            productCode?: string;
-            requestId?: string;
-            correlationId?: string;
-            contractVersion?: string;
+            tenantId?: string | null;
+            productCode?: string | null;
+            requestId?: string | null;
+            correlationId?: string | null;
+            contractVersion?: string | null;
         };
         GenericProvisioningRequestOrganization: {
-            code?: string;
-            legalName?: string;
-            displayName?: string;
-            countryCode?: string;
-            taxId?: string;
+            code?: string | null;
+            legalName?: string | null;
+            displayName?: string | null;
+            countryCode?: string | null;
+            taxId?: string | null;
         };
         GenericProvisioningRequestPlan: {
-            code?: string;
-            name?: string;
+            code?: string | null;
+            name?: string | null;
         };
         GeocodeApplyRequest: {
             latitude: number;
@@ -11731,15 +11673,15 @@ export interface components {
         };
         GeocodeMissingRequest: {
             /** Format: int32 */
-            limit?: number;
-            afterCode?: string;
+            limit?: number | null;
+            afterCode?: string | null;
         };
         GeocodePreviewRequest: {
-            address?: string;
-            district?: string;
-            province?: string;
-            department?: string;
-            country?: string;
+            address?: string | null;
+            district?: string | null;
+            province?: string | null;
+            department?: string | null;
+            country?: string | null;
         };
         GeocodePreviewView: {
             provider: string;
@@ -11751,19 +11693,19 @@ export interface components {
         };
         GeofenceRequest: {
             /** Format: int32 */
-            radiusMetres?: number;
+            radiusMetres?: number | null;
         };
         GlAccountMappingRequest: {
             /** @enum {string} */
             concept: "FREIGHT_EXPENSE" | "FREIGHT_ACCRUAL" | "VAT_CREDIT" | "WITHHOLDING_PAYABLE" | "CARRIER_PAYABLE";
-            /** @enum {string} */
-            withholdingKind?: "PE_DETRACTION" | "PE_RETENTION" | "EC_INCOME_TAX_WITHHOLDING" | "EC_VAT_WITHHOLDING";
-            /** @enum {string} */
-            scopeType?: "COMPANY" | "ORIGIN" | "ROUTE";
+            /** @enum {string|null} */
+            withholdingKind?: "PE_DETRACTION" | "PE_RETENTION" | "EC_INCOME_TAX_WITHHOLDING" | "EC_VAT_WITHHOLDING" | null;
+            /** @enum {string|null} */
+            scopeType?: "COMPANY" | "ORIGIN" | "ROUTE" | null;
             /** Format: uuid */
-            scopeId?: string;
+            scopeId?: string | null;
             accountCode: string;
-            costCenterCode?: string;
+            costCenterCode?: string | null;
         };
         GlAccountMappingView: {
             /** Format: uuid */
@@ -11784,20 +11726,20 @@ export interface components {
             updatedAt: string;
         };
         GpsConnectionRequest: {
-            provider?: string;
+            provider?: string | null;
             displayName: string;
-            enabled?: boolean;
-            sourceSlug?: string;
-            endpointUrl?: string;
-            accountLabel?: string;
+            enabled?: boolean | null;
+            sourceSlug?: string | null;
+            endpointUrl?: string | null;
+            accountLabel?: string | null;
             /** Format: int32 */
-            pollIntervalSeconds?: number;
+            pollIntervalSeconds?: number | null;
             fieldMapping?: {
                 [key: string]: string;
-            };
+            } | null;
             credentials?: {
                 [key: string]: string;
-            };
+            } | null;
         };
         GpsConnectionSecretView: {
             connection: components["schemas"]["GpsConnectionView"];
@@ -11855,9 +11797,9 @@ export interface components {
         };
         GpsDeviceMappingRequestItem: {
             externalDeviceId: string;
-            externalDeviceName?: string;
+            externalDeviceName?: string | null;
             /** Format: uuid */
-            vehicleId?: string;
+            vehicleId?: string | null;
         };
         GpsDevicesView: {
             ok: boolean;
@@ -11885,29 +11827,29 @@ export interface components {
         };
         GpsRelayResult: {
             /** Format: int32 */
-            received?: number;
+            received: number;
             /** Format: int32 */
-            recorded?: number;
+            recorded: number;
             /** Format: int32 */
-            duplicates?: number;
+            duplicates: number;
             /** Format: int32 */
-            thinned?: number;
+            thinned: number;
             /** Format: int32 */
-            stale?: number;
+            stale: number;
             /** Format: int32 */
-            invalid?: number;
+            invalid: number;
             /** Format: int32 */
-            unknownDevices?: number;
+            unknownDevices: number;
             /** Format: int32 */
-            unmappedDevices?: number;
+            unmappedDevices: number;
             /** Format: int32 */
-            notOnRoad?: number;
-            errors?: components["schemas"]["GpsRelayResultItemError"][];
+            notOnRoad: number;
+            errors?: components["schemas"]["GpsRelayResultItemError"][] | null;
         };
         GpsRelayResultItemError: {
             /** Format: int32 */
-            index?: number;
-            reason?: string;
+            index: number;
+            reason?: string | null;
         };
         ImportIssue: {
             /** Format: int32 */
@@ -12071,8 +12013,8 @@ export interface components {
             /** Format: int64 */
             version: number;
             /** Format: int32 */
-            position?: number;
-            goodsOnBoard?: boolean;
+            position?: number | null;
+            goodsOnBoard?: boolean | null;
         };
         InsertionOptionsView: {
             /** Format: uuid */
@@ -12140,10 +12082,10 @@ export interface components {
         };
         IntegrationClientRequest: {
             name: string;
-            description?: string;
+            description?: string | null;
             scopes: string[];
             /** Format: uuid */
-            carrierId?: string;
+            carrierId?: string | null;
         };
         IntegrationClientSecretView: {
             client: components["schemas"]["IntegrationClientView"];
@@ -12200,19 +12142,19 @@ export interface components {
             requestsFailed: number;
         };
         IntegrationIdentityControllerIntegrationIdentity: {
-            clientId?: string;
-            name?: string;
-            companyCode?: string;
-            companyName?: string;
-            companyTimeZone?: string;
-            scopes?: string[];
+            clientId?: string | null;
+            name?: string | null;
+            companyCode?: string | null;
+            companyName?: string | null;
+            companyTimeZone?: string | null;
+            scopes?: string[] | null;
         };
         IntegrationItemError: {
-            code?: string;
-            message?: string;
+            code?: string | null;
+            message?: string | null;
             fields?: {
                 [key: string]: string;
-            }[];
+            }[] | null;
         };
         IntegrationRequestView: {
             /** Format: uuid */
@@ -12301,12 +12243,6 @@ export interface components {
             /** Format: int64 */
             resolved: number;
             per100Trips: number | null;
-        };
-        KpiFilter: {
-            /** Format: date */
-            from?: string;
-            /** Format: date */
-            to?: string;
         };
         KpiFinanceView: {
             byCurrency: components["schemas"]["KpiFinanceViewCurrencyRow"][];
@@ -12608,43 +12544,33 @@ export interface components {
         };
         LocationBatchResult: {
             /** Format: int32 */
-            submitted?: number;
+            submitted: number;
             /** Format: int32 */
-            succeeded?: number;
+            succeeded: number;
             /** Format: int32 */
-            failed?: number;
-            results?: components["schemas"]["LocationBatchResultItem"][];
+            failed: number;
+            results?: components["schemas"]["LocationBatchResultItem"][] | null;
         };
         LocationBatchResultItem: {
             /** Format: int32 */
-            index?: number;
-            reference?: string;
-            result?: components["schemas"]["LocationUpsertResult"];
-            error?: components["schemas"]["IntegrationItemError"];
-        };
-        LocationFilter: {
-            search?: string;
-            /** @enum {string} */
-            type?: "WAREHOUSE" | "DISTRIBUTION_CENTER" | "PLANT" | "HUB" | "OTHER" | "CUSTOMER" | "STORE" | "BRANCH" | "DELIVERY_POINT";
-            /** @enum {string} */
-            role?: "ORIGIN" | "DESTINATION";
-            /** Format: uuid */
-            zoneId?: string;
-            active?: boolean;
+            index: number;
+            reference?: string | null;
+            result?: components["schemas"]["LocationUpsertResult"] | null;
+            error?: components["schemas"]["IntegrationItemError"] | null;
         };
         LocationFrequencyDateRangeRequest: {
             /** Format: date */
-            effectiveFrom?: string;
+            effectiveFrom?: string | null;
             /** Format: date */
-            effectiveTo?: string;
+            effectiveTo?: string | null;
         };
         LocationFrequencyRequest: {
             /** Format: uuid */
             frequencyId: string;
             /** Format: date */
-            effectiveFrom?: string;
+            effectiveFrom?: string | null;
             /** Format: date */
-            effectiveTo?: string;
+            effectiveTo?: string | null;
         };
         LocationFrequencyView: {
             /** Format: uuid */
@@ -12724,29 +12650,29 @@ export interface components {
             /** @enum {string} */
             type: "WAREHOUSE" | "DISTRIBUTION_CENTER" | "PLANT" | "HUB" | "OTHER" | "CUSTOMER" | "STORE" | "BRANCH" | "DELIVERY_POINT";
             roles: ("ORIGIN" | "DESTINATION")[];
-            address?: string;
-            addressReference?: string;
-            district?: string;
-            province?: string;
-            department?: string;
+            address?: string | null;
+            addressReference?: string | null;
+            district?: string | null;
+            province?: string | null;
+            department?: string | null;
             country: string;
             timeZone: string;
-            latitude?: number;
-            longitude?: number;
+            latitude?: number | null;
+            longitude?: number | null;
             /** Format: uuid */
-            zoneId?: string;
+            zoneId?: string | null;
             /** Format: int32 */
             serviceTimeMinutes: number;
-            externalSystem?: string;
-            externalReference?: string;
-            contactName?: string;
-            contactPhone?: string;
-            deliveryInstructions?: string;
-            /** @enum {string} */
-            geoSource?: "MANUAL" | "GEOCODED" | "FIELD_CAPTURED";
-            /** @enum {string} */
-            geoPrecision?: "ADDRESS" | "STREET" | "LOCALITY" | "REGION";
-            contactEmail?: string;
+            externalSystem?: string | null;
+            externalReference?: string | null;
+            contactName?: string | null;
+            contactPhone?: string | null;
+            deliveryInstructions?: string | null;
+            /** @enum {string|null} */
+            geoSource?: "MANUAL" | "GEOCODED" | "FIELD_CAPTURED" | null;
+            /** @enum {string|null} */
+            geoPrecision?: "ADDRESS" | "STREET" | "LOCALITY" | "REGION" | null;
+            contactEmail?: string | null;
         };
         LocationResourceRequest: {
             /** Format: uuid */
@@ -12756,7 +12682,7 @@ export interface components {
             /** @enum {string} */
             resourceType: "DOCK" | "DOOR" | "BAY" | "YARD";
             /** Format: int32 */
-            defaultSlotMinutes?: number;
+            defaultSlotMinutes: number;
         };
         LocationResourceView: {
             /** Format: uuid */
@@ -12787,28 +12713,28 @@ export interface components {
             name: string;
             type: string;
             roles: string[];
-            address?: string;
-            addressReference?: string;
-            district?: string;
-            province?: string;
-            department?: string;
+            address?: string | null;
+            addressReference?: string | null;
+            district?: string | null;
+            province?: string | null;
+            department?: string | null;
             country: string;
             timeZone: string;
-            latitude?: number;
-            longitude?: number;
-            zoneCode?: string;
+            latitude?: number | null;
+            longitude?: number | null;
+            zoneCode?: string | null;
             /** Format: int32 */
-            serviceTimeMinutes?: number;
-            externalSystem?: string;
-            externalReference?: string;
-            active?: boolean;
+            serviceTimeMinutes?: number | null;
+            externalSystem?: string | null;
+            externalReference?: string | null;
+            active?: boolean | null;
         };
         LocationUpsertResult: {
             /** Format: uuid */
-            id?: string;
-            code?: string;
-            /** @enum {string} */
-            outcome?: "CREATED" | "UPDATED" | "UNCHANGED";
+            id?: string | null;
+            code?: string | null;
+            /** @enum {string|null} */
+            outcome?: "CREATED" | "UPDATED" | "UNCHANGED" | null;
         };
         LocationView: {
             /** Format: uuid */
@@ -12915,24 +12841,24 @@ export interface components {
         };
         LogisticsDocumentResultV1: {
             /** Format: uuid */
-            id?: string;
-            outcome?: string;
+            id?: string | null;
+            outcome?: string | null;
             /** Format: int32 */
-            linkedOrders?: number;
-            unknownOrders?: string[];
+            linkedOrders: number;
+            unknownOrders?: string[] | null;
         };
         LogisticsDocumentV1: {
             sourceSystem: string;
             documentType: string;
             documentNumber: string;
             /** Format: date */
-            issueDate?: string;
-            issuerTaxId?: string;
-            recipientTaxId?: string;
-            recipientName?: string;
-            amount?: number;
-            currency?: string;
-            status?: string;
+            issueDate?: string | null;
+            issuerTaxId?: string | null;
+            recipientTaxId?: string | null;
+            recipientName?: string | null;
+            amount?: number | null;
+            currency?: string | null;
+            status?: string | null;
             orders: components["schemas"]["LogisticsDocumentV1OrderKey"][];
             fiscalCountry?: string;
             fiscalDocumentCode?: string;
@@ -12949,29 +12875,29 @@ export interface components {
             recipients?: components["schemas"]["LogisticsDocumentV1Recipient"][];
         };
         LogisticsDocumentV1Item: {
-            code?: string;
-            additionalCode?: string;
+            code?: string | null;
+            additionalCode?: string | null;
             description: string;
-            quantity?: number;
-            unit?: string;
+            quantity?: number | null;
+            unit?: string | null;
         };
         LogisticsDocumentV1OrderKey: {
             externalSource: string;
             externalReference: string;
         };
         LogisticsDocumentV1Recipient: {
-            taxId?: string;
-            name?: string;
-            destinationAddress?: string;
-            transferReason?: string;
-            destinationEstablishmentCode?: string;
-            route?: string;
-            relatedDocumentCode?: string;
-            relatedDocumentNumber?: string;
-            relatedDocumentAuthorizationNumber?: string;
+            taxId?: string | null;
+            name?: string | null;
+            destinationAddress?: string | null;
+            transferReason?: string | null;
+            destinationEstablishmentCode?: string | null;
+            route?: string | null;
+            relatedDocumentCode?: string | null;
+            relatedDocumentNumber?: string | null;
+            relatedDocumentAuthorizationNumber?: string | null;
             /** Format: date */
-            relatedDocumentDate?: string;
-            items?: components["schemas"]["LogisticsDocumentV1Item"][];
+            relatedDocumentDate?: string | null;
+            items?: components["schemas"]["LogisticsDocumentV1Item"][] | null;
         };
         MappingIssue: {
             field: string | null;
@@ -13006,30 +12932,27 @@ export interface components {
         };
         MaterialProfileBatchResultV1: {
             /** Format: int32 */
-            received?: number;
+            received: number;
             /** Format: int32 */
-            applied?: number;
+            applied: number;
             /** Format: int32 */
-            refused?: number;
-            results?: components["schemas"]["MaterialProfileBatchResultV1Item"][];
+            refused: number;
+            results?: components["schemas"]["MaterialProfileBatchResultV1Item"][] | null;
         };
         MaterialProfileBatchResultV1Item: {
             /** Format: int32 */
-            index?: number;
-            materialCode?: string;
-            outcome?: string;
-            message?: string;
-        };
-        MaterialProfileFilter: {
-            search?: string;
+            index: number;
+            materialCode?: string | null;
+            outcome?: string | null;
+            message?: string | null;
         };
         MaterialProfileResultV1: {
-            materialCode?: string;
-            outcome?: string;
+            materialCode?: string | null;
+            outcome?: string | null;
             /** Format: int64 */
-            version?: number;
+            version: number;
             /** Format: date-time */
-            sourceUpdatedAt?: string;
+            sourceUpdatedAt?: string | null;
         };
         MaterialProfileView: {
             /** Format: uuid */
@@ -13134,19 +13057,19 @@ export interface components {
         };
         OrderBatchResult: {
             /** Format: int32 */
-            submitted?: number;
+            submitted: number;
             /** Format: int32 */
-            succeeded?: number;
+            succeeded: number;
             /** Format: int32 */
-            failed?: number;
-            results?: components["schemas"]["OrderBatchResultItem"][];
+            failed: number;
+            results?: components["schemas"]["OrderBatchResultItem"][] | null;
         };
         OrderBatchResultItem: {
             /** Format: int32 */
-            index?: number;
-            reference?: string;
-            result?: components["schemas"]["OrderUpsertResult"];
-            error?: components["schemas"]["IntegrationItemError"];
+            index: number;
+            reference?: string | null;
+            result?: components["schemas"]["OrderUpsertResult"] | null;
+            error?: components["schemas"]["IntegrationItemError"] | null;
         };
         OrderBulkRescheduleServiceBulkRescheduleResult: {
             /** Format: int32 */
@@ -13200,35 +13123,35 @@ export interface components {
             retryable: boolean;
         };
         OrderConnectorRequest: {
-            type?: string;
+            type?: string | null;
             name: string;
             /** Format: uuid */
             originId: string;
-            defaultPriority?: string;
+            defaultPriority?: string | null;
             /** Format: int32 */
-            serviceDateOffsetDays?: number;
-            markReadyForPlanning?: boolean;
-            defaultCountry?: string;
-            geocodeDestinations?: boolean;
-            acceptStatuses?: string;
-            cancelStatuses?: string;
-            odooBaseUrl?: string;
-            odooDatabase?: string;
-            odooUsername?: string;
-            odooWriteBack?: boolean;
-            secret?: string;
-            enabled?: boolean;
+            serviceDateOffsetDays?: number | null;
+            markReadyForPlanning?: boolean | null;
+            defaultCountry?: string | null;
+            geocodeDestinations?: boolean | null;
+            acceptStatuses?: string | null;
+            cancelStatuses?: string | null;
+            odooBaseUrl?: string | null;
+            odooDatabase?: string | null;
+            odooUsername?: string | null;
+            odooWriteBack?: boolean | null;
+            secret?: string | null;
+            enabled?: boolean | null;
             /** Format: int64 */
-            version?: number;
-            storeId?: string;
-            apiToken?: string;
-            sapb1BaseUrl?: string;
-            sapb1CompanyDb?: string;
-            sapb1Username?: string;
-            sapb1Document?: string;
-            sapb1WriteBack?: boolean;
-            sapb1WriteBackField?: string;
-            sapb1TlsSha256?: string;
+            version?: number | null;
+            storeId?: string | null;
+            apiToken?: string | null;
+            sapb1BaseUrl?: string | null;
+            sapb1CompanyDb?: string | null;
+            sapb1Username?: string | null;
+            sapb1Document?: string | null;
+            sapb1WriteBack?: boolean | null;
+            sapb1WriteBackField?: string | null;
+            sapb1TlsSha256?: string | null;
         };
         OrderConnectorView: {
             /** Format: uuid */
@@ -13479,21 +13402,6 @@ export interface components {
             /** @enum {string} */
             confidence: "HIGH" | "MEDIUM" | "LOW";
         };
-        OrderFilter: {
-            orderNumber?: string;
-            /** Format: uuid */
-            originId?: string;
-            /** Format: uuid */
-            destinationId?: string;
-            /** Format: date */
-            serviceDateFrom?: string;
-            /** Format: date */
-            serviceDateTo?: string;
-            /** @enum {string} */
-            status?: "NOT_READY" | "READY_FOR_PLANNING" | "PLANNED" | "IN_EXECUTION" | "DELIVERED" | "PARTIALLY_DELIVERED" | "DELIVERY_FAILED" | "CANCELLED";
-            /** @enum {string} */
-            priority?: "LOW" | "NORMAL" | "HIGH" | "URGENT";
-        };
         OrderHoldView: {
             /** Format: uuid */
             id: string;
@@ -13581,9 +13489,9 @@ export interface components {
         };
         OrderIntakeRequest: {
             text: string;
-            /** @enum {string} */
-            source?: "EMAIL" | "WHATSAPP" | "SPREADSHEET" | "TEXT";
-            fileName?: string;
+            /** @enum {string|null} */
+            source?: "EMAIL" | "WHATSAPP" | "SPREADSHEET" | "TEXT" | null;
+            fileName?: string | null;
         };
         OrderIntakeView: {
             /** @enum {string} */
@@ -13646,46 +13554,46 @@ export interface components {
             redeliveryMode: "REOPEN" | "REDELIVERY_ORDER";
         };
         OrderRequest: {
-            externalSource?: string;
-            externalReference?: string;
+            externalSource?: string | null;
+            externalReference?: string | null;
             /** Format: uuid */
             originId: string;
             /** Format: uuid */
             destinationId: string;
-            customerName?: string;
-            customerReference?: string;
+            customerName?: string | null;
+            customerReference?: string | null;
             /** Format: date */
             serviceDate: string;
             /** @enum {string} */
             priority: "LOW" | "NORMAL" | "HIGH" | "URGENT";
-            requestedWindowStart?: string;
-            requestedWindowEnd?: string;
-            declaredWeightKg?: number;
-            declaredVolumeM3?: number;
-            declaredPallets?: number;
+            requestedWindowStart?: string | null;
+            requestedWindowEnd?: string | null;
+            declaredWeightKg?: number | null;
+            declaredVolumeM3?: number | null;
+            declaredPallets?: number | null;
             /** Format: int64 */
-            version?: number;
+            version?: number | null;
             lines: components["schemas"]["OrderRequestOrderLineRequest"][];
-            orderType?: string;
+            orderType?: string | null;
         };
         OrderRequestOrderLineRequest: {
             materialCode: string;
             materialDescription: string;
             quantity: number;
             uom: string;
-            unitWeightKg?: number;
-            unitVolumeM3?: number;
-            palletQuantity?: number;
-            lengthM?: number;
-            widthM?: number;
-            heightM?: number;
-            /** @enum {string} */
-            stackMode?: "NONE" | "STACKABLE" | "NESTABLE";
+            unitWeightKg?: number | null;
+            unitVolumeM3?: number | null;
+            palletQuantity?: number | null;
+            lengthM?: number | null;
+            widthM?: number | null;
+            heightM?: number | null;
+            /** @enum {string|null} */
+            stackMode?: "NONE" | "STACKABLE" | "NESTABLE" | null;
             /** Format: int32 */
-            stackMaxQuantity?: number;
-            nestIncrementM?: number;
-            maxTopLoadKg?: number;
-            orientationLocked?: boolean;
+            stackMaxQuantity?: number | null;
+            nestIncrementM?: number | null;
+            maxTopLoadKg?: number | null;
+            orientationLocked?: boolean | null;
         };
         OrderRescheduleServiceOrderRescheduleView: {
             /** Format: uuid */
@@ -13726,40 +13634,40 @@ export interface components {
             total: number;
         };
         OrderStatusV1: {
-            orderNumber?: string;
-            externalSource?: string;
-            externalReference?: string;
-            status?: string;
+            orderNumber?: string | null;
+            externalSource?: string | null;
+            externalReference?: string | null;
+            status?: string | null;
             /** Format: date-time */
-            cancelledAt?: string;
-            cancelReason?: string;
+            cancelledAt?: string | null;
+            cancelReason?: string | null;
             /** Format: date-time */
-            updatedAt?: string;
-            redelivery?: components["schemas"]["OrderStatusV1RedeliveryV1"];
+            updatedAt?: string | null;
+            redelivery?: components["schemas"]["OrderStatusV1RedeliveryV1"] | null;
         };
         OrderStatusV1LineV1: {
             /** Format: int32 */
-            lineNumber?: number;
-            materialCode?: string;
-            materialDescription?: string;
-            quantity?: number;
-            uom?: string;
+            lineNumber: number;
+            materialCode?: string | null;
+            materialDescription?: string | null;
+            quantity?: number | null;
+            uom?: string | null;
         };
         OrderStatusV1RedeliveryV1: {
-            originalOrderNumber?: string;
-            originalExternalSource?: string;
-            originalExternalReference?: string;
-            rootOrderNumber?: string;
+            originalOrderNumber?: string | null;
+            originalExternalSource?: string | null;
+            originalExternalReference?: string | null;
+            rootOrderNumber?: string | null;
             /** Format: int32 */
-            attempt?: number;
-            reasonCode?: string;
-            lines?: components["schemas"]["OrderStatusV1LineV1"][];
+            attempt: number;
+            reasonCode?: string | null;
+            lines?: components["schemas"]["OrderStatusV1LineV1"][] | null;
         };
         OrderTypeRequest: {
             code: string;
             name: string;
             numberPrefix: string;
-            active?: boolean;
+            active?: boolean | null;
         };
         OrderTypeView: {
             /** Format: uuid */
@@ -13780,53 +13688,53 @@ export interface components {
             externalReference: string;
             originCode: string;
             destinationCode: string;
-            customerName?: string;
-            customerReference?: string;
+            customerName?: string | null;
+            customerReference?: string | null;
             /** Format: date */
             serviceDate: string;
             priority: string;
-            requestedWindowStart?: string;
-            requestedWindowEnd?: string;
-            declaredWeightKg?: number;
-            declaredVolumeM3?: number;
-            declaredPallets?: number;
-            lines?: components["schemas"]["OrderUpsertRequestLineRequest"][];
-            markReadyForPlanning?: boolean;
-            cashOnDelivery?: components["schemas"]["OrderUpsertRequestCashOnDeliveryRequest"];
-            orderType?: string;
+            requestedWindowStart?: string | null;
+            requestedWindowEnd?: string | null;
+            declaredWeightKg?: number | null;
+            declaredVolumeM3?: number | null;
+            declaredPallets?: number | null;
+            lines?: components["schemas"]["OrderUpsertRequestLineRequest"][] | null;
+            markReadyForPlanning?: boolean | null;
+            cashOnDelivery?: components["schemas"]["OrderUpsertRequestCashOnDeliveryRequest"] | null;
+            orderType?: string | null;
         };
         OrderUpsertRequestCashOnDeliveryRequest: {
             currency: string;
             amount: number;
             acceptedMethods: string[];
-            notes?: string;
+            notes?: string | null;
         };
         OrderUpsertRequestLineRequest: {
             materialCode: string;
             materialDescription: string;
             quantity: number;
             uom: string;
-            unitWeightKg?: number;
-            unitVolumeM3?: number;
-            palletQuantity?: number;
-            lengthM?: number;
-            widthM?: number;
-            heightM?: number;
-            stackMode?: string;
+            unitWeightKg?: number | null;
+            unitVolumeM3?: number | null;
+            palletQuantity?: number | null;
+            lengthM?: number | null;
+            widthM?: number | null;
+            heightM?: number | null;
+            stackMode?: string | null;
             /** Format: int32 */
-            stackMaxQuantity?: number;
-            nestIncrementM?: number;
-            maxTopLoadKg?: number;
-            orientationLocked?: boolean;
+            stackMaxQuantity?: number | null;
+            nestIncrementM?: number | null;
+            maxTopLoadKg?: number | null;
+            orientationLocked?: boolean | null;
         };
         OrderUpsertResult: {
             /** Format: uuid */
-            id?: string;
-            orderNumber?: string;
-            status?: string;
-            /** @enum {string} */
-            outcome?: "CREATED" | "UPDATED" | "UNCHANGED";
-            releaseRefusedBy?: string[];
+            id?: string | null;
+            orderNumber?: string | null;
+            status?: string | null;
+            /** @enum {string|null} */
+            outcome?: "CREATED" | "UPDATED" | "UNCHANGED" | null;
+            releaseRefusedBy?: string[] | null;
         };
         OrderView: {
             /** Format: uuid */
@@ -13920,22 +13828,22 @@ export interface components {
         };
         OwnFleetCostProfileRequest: {
             /** Format: uuid */
-            vehicleId?: string;
+            vehicleId?: string | null;
             /** Format: uuid */
-            vehicleTypeId?: string;
+            vehicleTypeId?: string | null;
             currency: string;
             /** Format: date */
             effectiveFrom: string;
             /** Format: date */
-            effectiveTo?: string;
-            fixedTripAmount?: number;
-            fuelPerKm?: number;
-            driverPerHour?: number;
-            vehiclePerHour?: number;
-            maintenancePerKm?: number;
-            depreciationPerKm?: number;
-            tollAmount?: number;
-            notes?: string;
+            effectiveTo?: string | null;
+            fixedTripAmount?: number | null;
+            fuelPerKm?: number | null;
+            driverPerHour?: number | null;
+            vehiclePerHour?: number | null;
+            maintenancePerKm?: number | null;
+            depreciationPerKm?: number | null;
+            tollAmount?: number | null;
+            notes?: string | null;
         };
         OwnFleetCostProfileView: {
             /** Format: uuid */
@@ -13966,7 +13874,7 @@ export interface components {
             notes: string | null;
         };
         OwnFleetCostingControllerActiveRequest: {
-            active?: boolean;
+            active: boolean;
         };
         OwnFleetQuoteView: {
             /** Format: uuid */
@@ -14001,318 +13909,311 @@ export interface components {
             /** @enum {string|null} */
             reason: "DISTANCE_UNKNOWN" | "DUTY_UNKNOWN" | null;
         };
-        PageQuery: {
-            /** Format: int32 */
-            page?: number;
-            /** Format: int32 */
-            size?: number;
-            sort?: string;
-        };
         PageResponseAccrualSummaryView: {
-            content?: components["schemas"]["AccrualSummaryView"][];
+            content: components["schemas"]["AccrualSummaryView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
         };
         PageResponseAdministeredUserView: {
-            content?: components["schemas"]["AdministeredUserView"][];
+            content: components["schemas"]["AdministeredUserView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
         };
         PageResponseAuditEventView: {
-            content?: components["schemas"]["AuditEventView"][];
+            content: components["schemas"]["AuditEventView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
         };
         PageResponseCarrierInvoiceSummaryView: {
-            content?: components["schemas"]["CarrierInvoiceSummaryView"][];
+            content: components["schemas"]["CarrierInvoiceSummaryView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
         };
         PageResponseCarrierView: {
-            content?: components["schemas"]["CarrierView"][];
+            content: components["schemas"]["CarrierView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
         };
         PageResponseControlTowerTripView: {
-            content?: components["schemas"]["ControlTowerTripView"][];
+            content: components["schemas"]["ControlTowerTripView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
         };
         PageResponseCustomerNotificationViewsNotificationView: {
-            content?: components["schemas"]["CustomerNotificationViewsNotificationView"][];
+            content: components["schemas"]["CustomerNotificationViewsNotificationView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
         };
         PageResponseDocumentDeliveryRowView: {
-            content?: components["schemas"]["DocumentDeliveryRowView"][];
+            content: components["schemas"]["DocumentDeliveryRowView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
         };
         PageResponseDriverView: {
-            content?: components["schemas"]["DriverView"][];
+            content: components["schemas"]["DriverView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
         };
         PageResponseEligibleOrderView: {
-            content?: components["schemas"]["EligibleOrderView"][];
+            content: components["schemas"]["EligibleOrderView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
         };
         PageResponseExecutionReviewViewsFindingRow: {
-            content?: components["schemas"]["ExecutionReviewViewsFindingRow"][];
+            content: components["schemas"]["ExecutionReviewViewsFindingRow"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
         };
         PageResponseFleetDocumentView: {
-            content?: components["schemas"]["FleetDocumentView"][];
+            content: components["schemas"]["FleetDocumentView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
         };
         PageResponseFreightClaimViewsClaimSummary: {
-            content?: components["schemas"]["FreightClaimViewsClaimSummary"][];
+            content: components["schemas"]["FreightClaimViewsClaimSummary"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
         };
         PageResponseFrequencyView: {
-            content?: components["schemas"]["FrequencyView"][];
+            content: components["schemas"]["FrequencyView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
         };
         PageResponseIntegrationClientView: {
-            content?: components["schemas"]["IntegrationClientView"][];
+            content: components["schemas"]["IntegrationClientView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
         };
         PageResponseIntegrationRequestView: {
-            content?: components["schemas"]["IntegrationRequestView"][];
+            content: components["schemas"]["IntegrationRequestView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
         };
         PageResponseLocationView: {
-            content?: components["schemas"]["LocationView"][];
+            content: components["schemas"]["LocationView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
         };
         PageResponseMaterialProfileView: {
-            content?: components["schemas"]["MaterialProfileView"][];
+            content: components["schemas"]["MaterialProfileView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
         };
         PageResponseOrderConnectorEventView: {
-            content?: components["schemas"]["OrderConnectorEventView"][];
+            content: components["schemas"]["OrderConnectorEventView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
         };
         PageResponseOrderStatusV1: {
-            content?: components["schemas"]["OrderStatusV1"][];
+            content: components["schemas"]["OrderStatusV1"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
         };
         PageResponseOrderView: {
-            content?: components["schemas"]["OrderView"][];
+            content: components["schemas"]["OrderView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
         };
         PageResponsePlanningRunView: {
-            content?: components["schemas"]["PlanningRunView"][];
+            content: components["schemas"]["PlanningRunView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
         };
         PageResponseRateCardView: {
-            content?: components["schemas"]["RateCardView"][];
+            content: components["schemas"]["RateCardView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
         };
         PageResponseRouteView: {
-            content?: components["schemas"]["RouteView"][];
+            content: components["schemas"]["RouteView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
         };
         PageResponseSchedulingRowView: {
-            content?: components["schemas"]["SchedulingRowView"][];
+            content: components["schemas"]["SchedulingRowView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
         };
         PageResponseShipmentEventV1: {
-            content?: components["schemas"]["ShipmentEventV1"][];
+            content: components["schemas"]["ShipmentEventV1"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
         };
         PageResponseShipmentPlanHeaderV1: {
-            content?: components["schemas"]["ShipmentPlanHeaderV1"][];
+            content: components["schemas"]["ShipmentPlanHeaderV1"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
         };
         PageResponseShipmentTrackingRowView: {
-            content?: components["schemas"]["ShipmentTrackingRowView"][];
+            content: components["schemas"]["ShipmentTrackingRowView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
         };
         PageResponseTripView: {
-            content?: components["schemas"]["TripView"][];
+            content: components["schemas"]["TripView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
         };
         PageResponseVehicleTypeView: {
-            content?: components["schemas"]["VehicleTypeView"][];
+            content: components["schemas"]["VehicleTypeView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
         };
         PageResponseVehicleView: {
-            content?: components["schemas"]["VehicleView"][];
+            content: components["schemas"]["VehicleView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
         };
         PageResponseWebhookDeliveryView: {
-            content?: components["schemas"]["WebhookDeliveryView"][];
+            content: components["schemas"]["WebhookDeliveryView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
         };
         PageResponseWebhookSubscriptionView: {
-            content?: components["schemas"]["WebhookSubscriptionView"][];
+            content: components["schemas"]["WebhookSubscriptionView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
         };
         PageResponseZoneView: {
-            content?: components["schemas"]["ZoneView"][];
+            content: components["schemas"]["ZoneView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
         };
         PasswordResetControllerPasswordResetRequest: {
             /** Format: email */
@@ -14331,16 +14232,16 @@ export interface components {
         };
         PayablePaymentResultV1: {
             /** Format: uuid */
-            invoiceId?: string;
-            invoiceNumber?: string;
+            invoiceId?: string | null;
+            invoiceNumber?: string | null;
             /** Format: uuid */
-            paymentId?: string;
-            outcome?: string;
-            status?: string;
-            paidAmount?: number;
-            openBalance?: number;
+            paymentId?: string | null;
+            outcome?: string | null;
+            status?: string | null;
+            paidAmount?: number | null;
+            openBalance?: number | null;
             /** Format: date */
-            dueDate?: string;
+            dueDate?: string | null;
         };
         PayablePaymentV1: {
             invoice: components["schemas"]["PayablePaymentV1InvoiceRef"];
@@ -14349,24 +14250,24 @@ export interface components {
             paidOn: string;
             amount: number;
             currency: string;
-            withholdings?: components["schemas"]["PayablePaymentV1Withholding"][];
-            sourceSystem?: string;
+            withholdings?: components["schemas"]["PayablePaymentV1Withholding"][] | null;
+            sourceSystem?: string | null;
         };
         PayablePaymentV1InvoiceRef: {
             /** Format: uuid */
-            invoiceId?: string;
-            carrierTaxId?: string;
-            documentType?: string;
-            documentNumber?: string;
-            carrierCode?: string;
-            invoiceNumber?: string;
+            invoiceId?: string | null;
+            carrierTaxId?: string | null;
+            documentType?: string | null;
+            documentNumber?: string | null;
+            carrierCode?: string | null;
+            invoiceNumber?: string | null;
         };
         PayablePaymentV1Withholding: {
             kind: string;
-            amount?: number;
-            certificateNumber?: string;
+            amount?: number | null;
+            certificateNumber?: string | null;
             /** Format: date */
-            certificateDate?: string;
+            certificateDate?: string | null;
         };
         PayableReportViewsAgingCarrier: {
             /** Format: uuid */
@@ -14461,7 +14362,7 @@ export interface components {
             paidOn: string;
             amount: number;
             currency: string;
-            withholdings?: components["schemas"]["PayableRequestsReportedWithholdingRequest"][];
+            withholdings?: components["schemas"]["PayableRequestsReportedWithholdingRequest"][] | null;
         };
         PayableRequestsReasonRequest: {
             reason: string;
@@ -14469,10 +14370,10 @@ export interface components {
         PayableRequestsReportedWithholdingRequest: {
             /** @enum {string} */
             kind: "PE_DETRACTION" | "PE_RETENTION" | "EC_INCOME_TAX_WITHHOLDING" | "EC_VAT_WITHHOLDING";
-            amount?: number;
-            certificateNumber?: string;
+            amount?: number | null;
+            certificateNumber?: string | null;
             /** Format: date */
-            certificateDate?: string;
+            certificateDate?: string | null;
         };
         PayableRequestsScheduleRequest: {
             /** Format: date */
@@ -14554,15 +14455,15 @@ export interface components {
         PlaceHoldRequest: {
             /** @enum {string} */
             holdType: "COMMERCIAL" | "INVENTORY" | "ADDRESS" | "CUSTOMER" | "TRANSPORT" | "INTEGRATION" | "MANUAL" | "OTHER";
-            reasonCode?: string;
+            reasonCode?: string | null;
             reason: string;
-            blocking?: boolean;
+            blocking?: boolean | null;
         };
         PlanningActionRequest: {
             /** Format: int64 */
             version: number;
-            reason?: string;
-            engine?: string;
+            reason?: string | null;
+            engine?: string | null;
         };
         PlanningKpis: {
             /** Format: int32 */
@@ -14591,23 +14492,12 @@ export interface components {
             run: components["schemas"]["PlanningRunView"];
             trips: components["schemas"]["TripView"][];
         };
-        PlanningRunFilter: {
-            planNumber?: string;
-            /** Format: uuid */
-            originId?: string;
-            /** Format: date */
-            planningDateFrom?: string;
-            /** Format: date */
-            planningDateTo?: string;
-            /** @enum {string} */
-            status?: "DRAFT" | "CONFIRMED" | "CANCELLED";
-        };
         PlanningRunRequest: {
             /** Format: uuid */
             originId: string;
             /** Format: date */
             planningDate: string;
-            notes?: string;
+            notes?: string | null;
         };
         PlanningRunView: {
             /** Format: uuid */
@@ -14642,10 +14532,10 @@ export interface components {
         };
         PortalArrivalRequest: {
             /** Format: date-time */
-            occurredAt?: string;
-            notes?: string;
-            latitude?: number;
-            longitude?: number;
+            occurredAt?: string | null;
+            notes?: string | null;
+            latitude?: number | null;
+            longitude?: number | null;
         };
         PortalCashSummaryView: {
             /** Format: date */
@@ -14761,9 +14651,9 @@ export interface components {
             notes: string | null;
         };
         PortalDeviceControllerDeviceRegistrationRequest: {
-            platform?: string;
-            registrationToken?: string;
-            appVersion?: string;
+            platform?: string | null;
+            registrationToken?: string | null;
+            appVersion?: string | null;
         };
         PortalDocumentView: {
             /** Format: uuid */
@@ -14791,12 +14681,12 @@ export interface components {
             fiscal: components["schemas"]["LogisticsDocumentPortFiscalIdentity"] | null;
         };
         PortalDriverAppControllerProposalRequest: {
-            latitude?: number;
-            longitude?: number;
-            accuracyM?: number;
-            note?: string;
+            latitude?: number | null;
+            longitude?: number | null;
+            accuracyM?: number | null;
+            note?: string | null;
             /** Format: date-time */
-            capturedAt?: string;
+            capturedAt?: string | null;
         };
         PortalIncidentView: {
             /** Format: uuid */
@@ -14878,7 +14768,7 @@ export interface components {
             withholdingTotalAmount: number | null;
         };
         PortalPositionRequest: {
-            source?: string;
+            source?: string | null;
             positions: components["schemas"]["PortalPositionRequestPoint"][];
         };
         PortalPositionRequestPoint: {
@@ -14886,10 +14776,10 @@ export interface components {
             recordedAt: string;
             latitude: number;
             longitude: number;
-            accuracyM?: number;
-            speedKph?: number;
-            headingDegrees?: number;
-            batteryPercent?: number;
+            accuracyM?: number | null;
+            speedKph?: number | null;
+            headingDegrees?: number | null;
+            batteryPercent?: number | null;
         };
         PortalPositionResult: {
             /** Format: int32 */
@@ -15130,10 +15020,10 @@ export interface components {
         };
         PortalTripStartRequest: {
             /** Format: date-time */
-            startedAt?: string;
-            latitude?: number;
-            longitude?: number;
-            odometerKm?: number;
+            startedAt?: string | null;
+            latitude?: number | null;
+            longitude?: number | null;
+            odometerKm?: number | null;
         };
         PortalTripSummaryView: {
             /** Format: uuid */
@@ -15218,7 +15108,7 @@ export interface components {
             context: "INCIDENT" | "STOP_FAILURE" | "DELIVERY";
             text: string;
             /** Format: uuid */
-            stopId?: string;
+            stopId?: string | null;
         };
         ProblemClassificationView: {
             /** @enum {string} */
@@ -15267,7 +15157,7 @@ export interface components {
         PublicSurveyRequest: {
             /** Format: int32 */
             rating: number;
-            comment?: string;
+            comment?: string | null;
         };
         PublicSurveyView: {
             /** Format: int32 */
@@ -15326,9 +15216,9 @@ export interface components {
             rating: number | null;
         };
         PublicWidgetLookupRequest: {
-            orderNumber?: string;
-            verification?: string;
-            embedOrigin?: string;
+            orderNumber?: string | null;
+            verification?: string | null;
+            embedOrigin?: string | null;
         };
         PublicWidgetLookupView: {
             trackingToken: string;
@@ -15337,27 +15227,13 @@ export interface components {
         };
         PushDeviceServicePushDeviceView: {
             /** Format: uuid */
-            id?: string;
-            platform?: string;
-            appVersion?: string;
+            id?: string | null;
+            platform?: string | null;
+            appVersion?: string | null;
             /** Format: date-time */
-            lastSeenAt?: string;
+            lastSeenAt?: string | null;
             /** Format: date-time */
-            createdAt?: string;
-        };
-        RateCardFilter: {
-            code?: string;
-            name?: string;
-            /** Format: uuid */
-            carrierId?: string;
-            /** @enum {string} */
-            scope?: "CARRIER" | "ORIGIN" | "LANE" | "ROUTE";
-            /** Format: uuid */
-            vehicleTypeId?: string;
-            currency?: string;
-            /** Format: date */
-            onDate?: string;
-            active?: boolean;
+            createdAt?: string | null;
         };
         RateCardRequest: {
             code: string;
@@ -15367,32 +15243,32 @@ export interface components {
             /** @enum {string} */
             scope: "CARRIER" | "ORIGIN" | "LANE" | "ROUTE";
             /** Format: uuid */
-            originId?: string;
+            originId?: string | null;
             /** Format: uuid */
-            destinationId?: string;
+            destinationId?: string | null;
             /** Format: uuid */
-            routeId?: string;
+            routeId?: string | null;
             /** Format: uuid */
-            vehicleTypeId?: string;
+            vehicleTypeId?: string | null;
             currency: string;
             /** Format: date */
             validFrom: string;
             /** Format: date */
-            validTo?: string;
-            baseAmount?: number;
-            amountPerKm?: number;
-            amountPerKg?: number;
-            amountPerM3?: number;
-            amountPerPallet?: number;
-            minimumAmount?: number;
-            amountPerStop?: number;
-            fuelSurchargePercent?: number;
-            amountPerWaitingHour?: number;
-            tollAmount?: number;
-            accessorialAmount?: number;
-            accessorialLabel?: string;
-            maximumAmount?: number;
-            amountPerLoadingMeter?: number;
+            validTo?: string | null;
+            baseAmount?: number | null;
+            amountPerKm?: number | null;
+            amountPerKg?: number | null;
+            amountPerM3?: number | null;
+            amountPerPallet?: number | null;
+            minimumAmount?: number | null;
+            amountPerStop?: number | null;
+            fuelSurchargePercent?: number | null;
+            amountPerWaitingHour?: number | null;
+            tollAmount?: number | null;
+            accessorialAmount?: number | null;
+            accessorialLabel?: string | null;
+            maximumAmount?: number | null;
+            amountPerLoadingMeter?: number | null;
         };
         RateCardView: {
             /** Format: uuid */
@@ -15445,10 +15321,10 @@ export interface components {
         ReleaseHoldRequest: {
             releaseReason: string;
             /** Format: int64 */
-            version?: number;
+            version?: number | null;
         };
         ReleaseRequest: {
-            overrideReason?: string;
+            overrideReason?: string | null;
         };
         ReportedWithholding: {
             /** @enum {string} */
@@ -15463,21 +15339,21 @@ export interface components {
             /** Format: date */
             serviceDate: string;
             reasonCode: string;
-            note?: string;
+            note?: string | null;
         };
         RescheduleRequestsRedeliveryRequest: {
             /** Format: date */
             serviceDate: string;
             reasonCode: string;
-            note?: string;
+            note?: string | null;
             /** Format: uuid */
-            originId?: string;
+            originId?: string | null;
         };
         RescheduleRequestsRescheduleRequest: {
             /** Format: date */
             serviceDate: string;
             reasonCode: string;
-            note?: string;
+            note?: string | null;
         };
         ResourceBlockView: {
             /** Format: uuid */
@@ -15502,7 +15378,7 @@ export interface components {
         RevokeTrackingLinkRequest: {
             reason: string;
             /** Format: int64 */
-            version?: number;
+            version?: number | null;
         };
         RoleView: {
             code: string;
@@ -15554,34 +15430,25 @@ export interface components {
             /** Format: int32 */
             effectiveServiceTimeMinutes: number | null;
         };
-        RouteFilter: {
-            code?: string;
-            name?: string;
-            /** Format: uuid */
-            originId?: string;
-            /** Format: uuid */
-            zoneId?: string;
-            active?: boolean;
-        };
         RouteRequest: {
             code: string;
             name: string;
             /** Format: uuid */
             originId: string;
             /** Format: uuid */
-            zoneId?: string;
+            zoneId?: string | null;
             /** Format: uuid */
-            frequencyId?: string;
-            referenceDistanceKm?: number;
+            frequencyId?: string | null;
+            referenceDistanceKm?: number | null;
             /** Format: int32 */
-            referenceDurationMinutes?: number;
+            referenceDurationMinutes?: number | null;
             stops: components["schemas"]["RouteRequestRouteStopRequest"][];
         };
         RouteRequestRouteStopRequest: {
             /** Format: uuid */
             destinationId: string;
             /** Format: int32 */
-            serviceTimeOverrideMinutes?: number;
+            serviceTimeOverrideMinutes?: number | null;
         };
         RouteStopOptimizationRequest: {
             /** Format: uuid */
@@ -15631,26 +15498,6 @@ export interface components {
             severity: "ERROR" | "WARNING" | "INFO";
             code: string;
             message: string | null;
-        };
-        SchedulingFilter: {
-            /** Format: uuid */
-            originId?: string;
-            routeCode?: string;
-            /** Format: date */
-            serviceDateFrom?: string;
-            /** Format: date */
-            serviceDateTo?: string;
-            customer?: string;
-            /** @enum {string} */
-            priority?: "LOW" | "NORMAL" | "HIGH" | "URGENT";
-            /** @enum {string} */
-            eligibility?: "ELIGIBLE" | "WARNING" | "BLOCKED";
-            hasHold?: boolean;
-            /** @enum {string} */
-            status?: "NOT_READY" | "READY_FOR_PLANNING" | "PLANNED" | "IN_EXECUTION" | "DELIVERED" | "PARTIALLY_DELIVERED" | "DELIVERY_FAILED" | "CANCELLED";
-            frequency?: string;
-            orderNumber?: string;
-            rescheduled?: boolean;
         };
         SchedulingReason: {
             /** @enum {string} */
@@ -15739,7 +15586,7 @@ export interface components {
             destinationIds: string[];
             /** Format: int64 */
             version: number;
-            source?: string;
+            source?: string | null;
         };
         SequenceOptimizationView: {
             /** Format: uuid */
@@ -15827,138 +15674,138 @@ export interface components {
         SettlementControllerDiscrepancyDecisionRequest: {
             /** @enum {string} */
             decision: "OPEN" | "ACCEPTED" | "REJECTED";
-            notes?: string;
+            notes?: string | null;
         };
         SettlementControllerSettlementDecisionRequest: {
-            comment?: string;
+            comment?: string | null;
         };
         ShipmentEventV1: {
             /** Format: uuid */
-            id?: string;
-            eventType?: string;
-            shipmentNumber?: string;
+            id?: string | null;
+            eventType?: string | null;
+            shipmentNumber?: string | null;
             /** Format: date-time */
-            occurredAt?: string;
+            occurredAt?: string | null;
         };
         ShipmentPlanDeliveryV1: {
-            result?: string;
+            result?: string | null;
             /** Format: date-time */
-            deliveredAt?: string;
-            receiverName?: string;
+            deliveredAt?: string | null;
+            receiverName?: string | null;
             /** Format: int32 */
-            evidenceCount?: number;
-            attempted?: components["schemas"]["ShipmentPlanDeliveryV1Amounts"];
-            delivered?: components["schemas"]["ShipmentPlanDeliveryV1Amounts"];
-            refused?: components["schemas"]["ShipmentPlanDeliveryV1Amounts"];
-            lines?: components["schemas"]["ShipmentPlanDeliveryV1Line"][];
+            evidenceCount: number;
+            attempted?: components["schemas"]["ShipmentPlanDeliveryV1Amounts"] | null;
+            delivered?: components["schemas"]["ShipmentPlanDeliveryV1Amounts"] | null;
+            refused?: components["schemas"]["ShipmentPlanDeliveryV1Amounts"] | null;
+            lines?: components["schemas"]["ShipmentPlanDeliveryV1Line"][] | null;
         };
         ShipmentPlanDeliveryV1Amounts: {
-            weightKg?: number;
-            volumeM3?: number;
-            pallets?: number;
+            weightKg?: number | null;
+            volumeM3?: number | null;
+            pallets?: number | null;
         };
         ShipmentPlanDeliveryV1Line: {
             /** Format: int32 */
-            lineNumber?: number;
-            materialCode?: string;
-            uom?: string;
-            quantityAttempted?: number;
-            quantityDelivered?: number;
-            quantityRefused?: number;
+            lineNumber?: number | null;
+            materialCode?: string | null;
+            uom?: string | null;
+            quantityAttempted?: number | null;
+            quantityDelivered?: number | null;
+            quantityRefused?: number | null;
         };
         ShipmentPlanDriverV1: {
-            code?: string;
-            name?: string;
-            documentNumber?: string;
+            code?: string | null;
+            name?: string | null;
+            documentNumber?: string | null;
         };
         ShipmentPlanHeaderV1: {
             /** Format: uuid */
-            id?: string;
-            companyCode?: string;
-            companyName?: string;
-            shipmentNumber?: string;
-            planNumber?: string;
+            id?: string | null;
+            companyCode?: string | null;
+            companyName?: string | null;
+            shipmentNumber?: string | null;
+            planNumber?: string | null;
             /** Format: date */
-            planningDate?: string;
-            status?: string;
-            originCode?: string;
-            originName?: string;
-            originLatitude?: number;
-            originLongitude?: number;
+            planningDate?: string | null;
+            status?: string | null;
+            originCode?: string | null;
+            originName?: string | null;
+            originLatitude?: number | null;
+            originLongitude?: number | null;
             /** Format: date-time */
-            plannedDepartureAt?: string;
+            plannedDepartureAt?: string | null;
             /** Format: date-time */
-            readyAt?: string;
+            readyAt?: string | null;
             /** Format: date-time */
-            actualDepartureAt?: string;
+            actualDepartureAt?: string | null;
             /** Format: date-time */
-            actualCompletionAt?: string;
-            carrierCode?: string;
-            carrierName?: string;
-            vehicleCode?: string;
-            vehicleLicensePlate?: string;
-            vehicleTypeCode?: string;
-            capacitySource?: string;
-            maxWeightKg?: number;
-            maxVolumeM3?: number;
-            maxPallets?: number;
-            usedWeightKg?: number;
-            usedVolumeM3?: number;
-            usedPallets?: number;
-            weightUtilizationPct?: number;
-            volumeUtilizationPct?: number;
-            palletsUtilizationPct?: number;
+            actualCompletionAt?: string | null;
+            carrierCode?: string | null;
+            carrierName?: string | null;
+            vehicleCode?: string | null;
+            vehicleLicensePlate?: string | null;
+            vehicleTypeCode?: string | null;
+            capacitySource?: string | null;
+            maxWeightKg?: number | null;
+            maxVolumeM3?: number | null;
+            maxPallets?: number | null;
+            usedWeightKg?: number | null;
+            usedVolumeM3?: number | null;
+            usedPallets?: number | null;
+            weightUtilizationPct?: number | null;
+            volumeUtilizationPct?: number | null;
+            palletsUtilizationPct?: number | null;
             /** Format: int32 */
-            stopCount?: number;
+            stopCount: number;
             /** Format: int64 */
-            orderCount?: number;
+            orderCount: number;
             /** Format: int64 */
-            version?: number;
+            version: number;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt?: string | null;
             /** Format: date-time */
-            updatedAt?: string;
-            originExternalReference?: string;
-            routeCode?: string;
-            driver?: components["schemas"]["ShipmentPlanDriverV1"];
+            updatedAt?: string | null;
+            originExternalReference?: string | null;
+            routeCode?: string | null;
+            driver?: components["schemas"]["ShipmentPlanDriverV1"] | null;
         };
         ShipmentPlanOrderV1: {
             /** Format: uuid */
-            orderId?: string;
-            orderNumber?: string;
-            externalSource?: string;
-            externalReference?: string;
-            destinationCode?: string;
-            weightKg?: number;
-            volumeM3?: number;
-            pallets?: number;
-            deliveryResult?: string;
+            orderId?: string | null;
+            orderNumber?: string | null;
+            externalSource?: string | null;
+            externalReference?: string | null;
+            destinationCode?: string | null;
+            weightKg?: number | null;
+            volumeM3?: number | null;
+            pallets?: number | null;
+            deliveryResult?: string | null;
             /** Format: date-time */
-            deliveredAt?: string;
-            deliveryReceiverName?: string;
-            deliveryNotes?: string;
+            deliveredAt?: string | null;
+            deliveryReceiverName?: string | null;
+            deliveryNotes?: string | null;
             /** Format: int32 */
-            evidenceCount?: number;
+            evidenceCount: number;
             /** Format: int32 */
-            stopSequence?: number;
-            delivery?: components["schemas"]["ShipmentPlanDeliveryV1"];
+            stopSequence?: number | null;
+            delivery?: components["schemas"]["ShipmentPlanDeliveryV1"] | null;
         };
         ShipmentPlanStopV1: {
             /** Format: uuid */
-            locationId?: string;
+            locationId?: string | null;
             /** Format: int32 */
-            sequence?: number;
-            locationCode?: string;
-            locationName?: string;
-            latitude?: number;
-            longitude?: number;
-            serviceWindowStart?: string;
-            serviceWindowEnd?: string;
+            sequence: number;
+            locationCode?: string | null;
+            locationName?: string | null;
+            latitude?: number | null;
+            longitude?: number | null;
+            serviceWindowStart?: string | null;
+            serviceWindowEnd?: string | null;
         };
         ShipmentPlanV1: {
-            shipment?: components["schemas"]["ShipmentPlanHeaderV1"];
-            stops?: components["schemas"]["ShipmentPlanStopV1"][];
-            orders?: components["schemas"]["ShipmentPlanOrderV1"][];
+            shipment?: components["schemas"]["ShipmentPlanHeaderV1"] | null;
+            stops?: components["schemas"]["ShipmentPlanStopV1"][] | null;
+            orders?: components["schemas"]["ShipmentPlanOrderV1"][] | null;
         };
         ShipmentTrackingRowView: {
             /** Format: uuid */
@@ -16130,13 +15977,13 @@ export interface components {
             /** @enum {string} */
             target: "LOCATIONS" | "CUSTOMERS" | "VEHICLES" | "DRIVERS" | "ORDERS";
             fileHash: string;
-            /** @enum {string} */
-            preset?: "AUTO" | "DRIVIN";
+            /** @enum {string|null} */
+            preset?: "AUTO" | "DRIVIN" | null;
             rows: components["schemas"]["SmartImportCommitRequestRow"][];
         };
         SmartImportCommitRequestRow: {
             /** Format: int32 */
-            rowNumber?: number;
+            rowNumber: number;
             values: {
                 [key: string]: string;
             };
@@ -16150,8 +15997,8 @@ export interface components {
         };
         StopSequenceDecisionRequest: {
             /** Format: int64 */
-            version?: number;
-            reason?: string;
+            version?: number | null;
+            reason?: string | null;
         };
         StopSequencePreviewView: {
             /** Format: uuid */
@@ -16251,16 +16098,16 @@ export interface components {
         StopSequenceRequest: {
             stopIds: string[];
             /** Format: int64 */
-            tripVersion?: number;
+            tripVersion?: number | null;
         };
         SystemInfoResponse: {
-            application?: string;
-            version?: string;
-            commit?: string;
-            status?: string;
-            profiles?: string[];
+            application: string;
+            version: string;
+            commit: string | null;
+            status: string;
+            profiles: string[];
             /** Format: date-time */
-            timestamp?: string;
+            timestamp: string;
         };
         TargetField: {
             key: string;
@@ -16346,44 +16193,44 @@ export interface components {
             requiresNoOther: ("PE_DETRACTION" | "PE_RETENTION" | "EC_INCOME_TAX_WITHHOLDING" | "EC_VAT_WITHHOLDING")[];
         };
         TenderOfferV1: {
-            shipmentNumber?: string;
+            shipmentNumber?: string | null;
             /** Format: int32 */
-            attempt?: number;
-            status?: string;
+            attempt: number;
+            status?: string | null;
             /** Format: date */
-            planningDate?: string;
+            planningDate?: string | null;
             /** Format: date-time */
-            plannedDepartureAt?: string;
-            originCode?: string;
-            originName?: string;
+            plannedDepartureAt?: string | null;
+            originCode?: string | null;
+            originName?: string | null;
             /** Format: int32 */
-            stopCount?: number;
-            offeredAmount?: number;
-            currency?: string;
-            notes?: string;
+            stopCount: number;
+            offeredAmount?: number | null;
+            currency?: string | null;
+            notes?: string | null;
             /** Format: date-time */
-            sentAt?: string;
+            sentAt?: string | null;
             /** Format: date-time */
-            expiresAt?: string;
+            expiresAt?: string | null;
             /** Format: date-time */
-            respondedAt?: string;
-            responseNotes?: string;
+            respondedAt?: string | null;
+            responseNotes?: string | null;
         };
         TenderRequest: {
-            offeredAmount?: number;
-            currency?: string;
-            notes?: string;
+            offeredAmount?: number | null;
+            currency?: string | null;
+            notes?: string | null;
             /** Format: date-time */
-            expiresAt?: string;
+            expiresAt?: string | null;
         };
         TenderResponseRequest: {
-            notes?: string;
+            notes?: string | null;
         };
         TenderResponseV1: {
             decision: string;
-            reason?: string;
+            reason?: string | null;
             /** Format: int32 */
-            attempt?: number;
+            attempt?: number | null;
         };
         TenderWaterfallView: {
             /** Format: uuid */
@@ -16430,10 +16277,10 @@ export interface components {
         };
         TolerancePolicyRequest: {
             /** Format: uuid */
-            carrierId?: string;
-            absoluteAmount?: number;
-            percentage?: number;
-            currency?: string;
+            carrierId?: string | null;
+            absoluteAmount?: number | null;
+            percentage?: number | null;
+            currency?: string | null;
         };
         TolerancePolicyView: {
             /** Format: uuid */
@@ -16454,22 +16301,22 @@ export interface components {
         };
         TrackingBatchResult: {
             /** Format: int32 */
-            submitted?: number;
+            submitted: number;
             /** Format: int32 */
-            accepted?: number;
+            accepted: number;
             /** Format: int32 */
-            stored?: number;
+            stored: number;
             /** Format: int32 */
-            refused?: number;
-            results?: components["schemas"]["TrackingBatchResultItem"][];
+            refused: number;
+            results?: components["schemas"]["TrackingBatchResultItem"][] | null;
         };
         TrackingBatchResultItem: {
             /** Format: int32 */
-            index?: number;
-            shipmentNumber?: string;
-            /** @enum {string} */
-            outcome?: "RECORDED" | "DUPLICATE" | "THINNED" | "STALE" | "UNKNOWN_SHIPMENT" | "NOT_TRACKABLE" | "INVALID";
-            error?: components["schemas"]["IntegrationItemError"];
+            index: number;
+            shipmentNumber?: string | null;
+            /** @enum {string|null} */
+            outcome?: "RECORDED" | "DUPLICATE" | "THINNED" | "STALE" | "UNKNOWN_SHIPMENT" | "NOT_TRACKABLE" | "INVALID" | null;
+            error?: components["schemas"]["IntegrationItemError"] | null;
         };
         TrackingLinkView: {
             /** Format: uuid */
@@ -16500,10 +16347,10 @@ export interface components {
             occurredAt: string;
             latitude: number;
             longitude: number;
-            speedKph?: number;
-            headingDegrees?: number;
-            externalVehicleReference?: string;
-            correlationReference?: string;
+            speedKph?: number | null;
+            headingDegrees?: number | null;
+            externalVehicleReference?: string | null;
+            correlationReference?: string | null;
         };
         TrackingPositionView: {
             /** Format: uuid */
@@ -16521,10 +16368,10 @@ export interface components {
         };
         TrackingWidgetServiceTrackingWidgetRequest: {
             enabled: boolean;
-            allowedOrigins?: string[];
-            themeColor?: string;
+            allowedOrigins?: string[] | null;
+            themeColor?: string | null;
             /** Format: int64 */
-            version?: number;
+            version?: number | null;
         };
         TrackingWidgetServiceTrackingWidgetView: {
             configured: boolean;
@@ -16647,9 +16494,9 @@ export interface components {
         };
         TripCreateRequest: {
             /** Format: uuid */
-            vehicleId?: string;
+            vehicleId?: string | null;
             /** Format: date-time */
-            plannedDepartureAt?: string;
+            plannedDepartureAt?: string | null;
             /** Format: int64 */
             version: number;
         };
@@ -16668,11 +16515,11 @@ export interface components {
             documents: components["schemas"]["LogisticsDocumentPortDocument"][];
         };
         TripDriverAppControllerReviewRequest: {
-            note?: string;
+            note?: string | null;
         };
         TripDriverRequest: {
             /** Format: uuid */
-            driverId?: string;
+            driverId?: string | null;
             /** Format: int64 */
             version: number;
         };
@@ -16722,16 +16569,16 @@ export interface components {
         };
         TripExceptionRequest: {
             /** Format: uuid */
-            tripStopId?: string;
+            tripStopId?: string | null;
             /** @enum {string} */
             exceptionType: "TRAFFIC_DELAY" | "VEHICLE_BREAKDOWN" | "CUSTOMER_CLOSED" | "DELIVERY_REJECTED" | "ADDRESS_NOT_FOUND" | "DELIVERY_FAILED" | "OTHER" | "LOAD_DISCREPANCY";
             /** Format: date-time */
-            occurredAt?: string;
-            notes?: string;
+            occurredAt?: string | null;
+            notes?: string | null;
         };
         TripExceptionResolutionRequest: {
             /** Format: date-time */
-            occurredAt?: string;
+            occurredAt?: string | null;
             notes: string;
         };
         TripExceptionView: {
@@ -16762,25 +16609,8 @@ export interface components {
             /** Format: int64 */
             version: number;
             /** Format: date-time */
-            occurredAt?: string;
-            overrideReason?: string;
-        };
-        TripFilter: {
-            shipmentNumber?: string;
-            /** @enum {string} */
-            status?: "DRAFT" | "CONFIRMED" | "READY_FOR_DISPATCH" | "IN_TRANSIT" | "COMPLETED" | "CANCELLED";
-            /** Format: uuid */
-            originId?: string;
-            /** Format: uuid */
-            carrierId?: string;
-            /** Format: uuid */
-            vehicleId?: string;
-            /** Format: uuid */
-            driverId?: string;
-            /** Format: date */
-            planningDateFrom?: string;
-            /** Format: date */
-            planningDateTo?: string;
+            occurredAt?: string | null;
+            overrideReason?: string | null;
         };
         TripLoadCheckServiceDiscrepancyView: {
             /** Format: uuid */
@@ -16874,22 +16704,22 @@ export interface components {
         };
         TripRouteRequest: {
             /** Format: uuid */
-            routeId?: string;
-            applySequence?: boolean;
+            routeId?: string | null;
+            applySequence: boolean;
             /** Format: int64 */
             version: number;
         };
         TripStopExecutionRequest: {
             /** Format: date-time */
-            occurredAt?: string;
-            notes?: string;
+            occurredAt?: string | null;
+            notes?: string | null;
         };
         TripStopFailureRequest: {
             /** Format: date-time */
-            occurredAt?: string;
+            occurredAt?: string | null;
             /** @enum {string} */
             exceptionType: "TRAFFIC_DELAY" | "VEHICLE_BREAKDOWN" | "CUSTOMER_CLOSED" | "DELIVERY_REJECTED" | "ADDRESS_NOT_FOUND" | "DELIVERY_FAILED" | "OTHER" | "LOAD_DISCREPANCY";
-            notes?: string;
+            notes?: string | null;
         };
         TripStopOrderRequest: {
             destinationIds: string[];
@@ -16988,7 +16818,7 @@ export interface components {
             /** Format: uuid */
             vehicleId: string;
             /** Format: date-time */
-            plannedDepartureAt?: string;
+            plannedDepartureAt?: string | null;
             /** Format: int64 */
             version: number;
         };
@@ -17170,7 +17000,7 @@ export interface components {
             startsAt: string;
             /** Format: date-time */
             endsAt: string;
-            notes?: string;
+            notes?: string | null;
         };
         UnavailabilityView: {
             /** Format: uuid */
@@ -17193,9 +17023,9 @@ export interface components {
             fullName: string;
             roleCodes: string[];
             /** Format: uuid */
-            carrierId?: string;
+            carrierId?: string | null;
             /** Format: uuid */
-            driverId?: string;
+            driverId?: string | null;
         };
         UserProfileRequest: {
             fullName: string;
@@ -17203,24 +17033,13 @@ export interface components {
         UserRolesRequest: {
             roleCodes: string[];
             /** Format: uuid */
-            driverId?: string;
+            driverId?: string | null;
         };
         UserView: {
             /** Format: uuid */
             id: string;
             email: string;
             fullName: string;
-        };
-        VehicleFilter: {
-            code?: string;
-            licensePlate?: string;
-            /** Format: uuid */
-            carrierId?: string;
-            /** Format: uuid */
-            vehicleTypeId?: string;
-            /** @enum {string} */
-            availabilityStatus?: "AVAILABLE" | "IN_MAINTENANCE" | "OUT_OF_SERVICE";
-            active?: boolean;
         };
         VehicleImportPreview: {
             code: string | null;
@@ -17243,23 +17062,16 @@ export interface components {
             code: string;
             licensePlate: string;
             /** Format: uuid */
-            carrierId?: string;
+            carrierId?: string | null;
             /** Format: uuid */
             vehicleTypeId: string;
-            maxWeightOverrideKg?: number;
-            maxVolumeOverrideM3?: number;
+            maxWeightOverrideKg?: number | null;
+            maxVolumeOverrideM3?: number | null;
             /** Format: int32 */
-            maxPalletsOverride?: number;
+            maxPalletsOverride?: number | null;
             /** @enum {string} */
             availabilityStatus: "AVAILABLE" | "IN_MAINTENANCE" | "OUT_OF_SERVICE";
-            externalReference?: string;
-        };
-        VehicleTypeFilter: {
-            code?: string;
-            name?: string;
-            /** @enum {string} */
-            bodyType?: "DRY_VAN" | "REFRIGERATED" | "FLATBED" | "TANKER" | "CONTAINER" | "CURTAIN_SIDER" | "OTHER";
-            active?: boolean;
+            externalReference?: string | null;
         };
         VehicleTypeImportPreview: {
             code: string | null;
@@ -17290,20 +17102,20 @@ export interface components {
             maxVolumeM3: number;
             /** Format: int32 */
             maxPallets: number;
-            lengthM?: number;
-            widthM?: number;
-            heightM?: number;
-            /** @enum {string} */
-            bodyType?: "DRY_VAN" | "REFRIGERATED" | "FLATBED" | "TANKER" | "CONTAINER" | "CURTAIN_SIDER" | "OTHER";
-            temperatureControlled?: boolean;
-            minTemperatureCelsius?: number;
-            maxTemperatureCelsius?: number;
+            lengthM?: number | null;
+            widthM?: number | null;
+            heightM?: number | null;
+            /** @enum {string|null} */
+            bodyType?: "DRY_VAN" | "REFRIGERATED" | "FLATBED" | "TANKER" | "CONTAINER" | "CURTAIN_SIDER" | "OTHER" | null;
+            temperatureControlled: boolean;
+            minTemperatureCelsius?: number | null;
+            maxTemperatureCelsius?: number | null;
             /** Format: int32 */
-            axles?: number;
-            loadFloorFillFactor?: number;
-            /** @enum {string} */
-            fuelType?: "DIESEL" | "GASOLINE" | "LPG" | "CNG" | "ELECTRIC" | "HYBRID" | "OTHER";
-            emissionFactorKgCo2ePerKm?: number;
+            axles?: number | null;
+            loadFloorFillFactor?: number | null;
+            /** @enum {string|null} */
+            fuelType?: "DIESEL" | "GASOLINE" | "LPG" | "CNG" | "ELECTRIC" | "HYBRID" | "OTHER" | null;
+            emissionFactorKgCo2ePerKm?: number | null;
         };
         VehicleTypeView: {
             /** Format: uuid */
@@ -17366,74 +17178,74 @@ export interface components {
         };
         WarehouseMilestoneBatchResultV1: {
             /** Format: int32 */
-            received?: number;
+            received: number;
             /** Format: int32 */
-            recorded?: number;
+            recorded: number;
             /** Format: int32 */
-            refused?: number;
-            results?: components["schemas"]["WarehouseMilestoneBatchResultV1Item"][];
+            refused: number;
+            results?: components["schemas"]["WarehouseMilestoneBatchResultV1Item"][] | null;
         };
         WarehouseMilestoneBatchResultV1Item: {
             /** Format: int32 */
-            index?: number;
-            eventId?: string;
-            result?: string;
-            message?: string;
+            index: number;
+            eventId?: string | null;
+            result?: string | null;
+            message?: string | null;
         };
         WarehouseMilestoneBatchV1: {
             sourceSystem: string;
             milestones: components["schemas"]["WarehouseMilestoneBatchV1Milestone"][];
         };
         WarehouseMilestoneBatchV1Milestone: {
-            eventId?: string;
-            type?: string;
-            transportReference?: string;
-            loadReference?: string;
-            warehouseCode?: string;
+            eventId?: string | null;
+            type?: string | null;
+            transportReference?: string | null;
+            loadReference?: string | null;
+            warehouseCode?: string | null;
             /** Format: date-time */
-            occurredAt?: string;
+            occurredAt?: string | null;
         };
         WarehouseOrderEventBatchResultV1: {
             /** Format: int32 */
-            received?: number;
+            received: number;
             /** Format: int32 */
-            recorded?: number;
+            recorded: number;
             /** Format: int32 */
-            refused?: number;
-            results?: components["schemas"]["WarehouseOrderEventBatchResultV1Item"][];
+            refused: number;
+            results?: components["schemas"]["WarehouseOrderEventBatchResultV1Item"][] | null;
         };
         WarehouseOrderEventBatchResultV1Item: {
             /** Format: int32 */
-            index?: number;
-            eventId?: string;
-            result?: string;
-            orderNumber?: string;
-            message?: string;
+            index: number;
+            eventId?: string | null;
+            result?: string | null;
+            orderNumber?: string | null;
+            message?: string | null;
         };
         WarehouseOrderEventBatchV1: {
             sourceSystem: string;
             events: components["schemas"]["WarehouseOrderEventBatchV1Event"][];
         };
         WarehouseOrderEventBatchV1Event: {
-            eventId?: string;
-            type?: string;
-            externalSource?: string;
-            externalReference?: string;
-            warehouseOrderNumber?: string;
-            warehouseCode?: string;
+            eventId?: string | null;
+            type?: string | null;
+            externalSource?: string | null;
+            externalReference?: string | null;
+            warehouseOrderNumber?: string | null;
+            warehouseCode?: string | null;
             /** Format: date-time */
-            occurredAt?: string;
-            reason?: string;
-            lines?: components["schemas"]["WarehouseOrderEventBatchV1Line"][];
+            occurredAt?: string | null;
+            reason?: string | null;
+            lines?: components["schemas"]["WarehouseOrderEventBatchV1Line"][] | null;
         };
         WarehouseOrderEventBatchV1Line: {
             /** Format: int32 */
-            lineNumber?: number;
-            materialCode?: string;
-            uom?: string;
-            requested?: number;
-            shipped?: number;
-            cancelled?: number;
+            lineNumber?: number | null;
+            materialCode?: string | null;
+            uom?: string | null;
+            requested?: number | null;
+            shipped?: number | null;
+            cancelled?: number | null;
         };
         WebhookDeliveryDetailView: {
             delivery: components["schemas"]["WebhookDeliveryView"];
@@ -17484,7 +17296,7 @@ export interface components {
         };
         WebhookSubscriptionRequest: {
             name: string;
-            description?: string;
+            description?: string | null;
             targetUrl: string;
             eventTypes: string[];
         };
@@ -17524,9 +17336,9 @@ export interface components {
             /** Format: uuid */
             vehicleId: string;
             /** Format: uuid */
-            driverId?: string;
-            notes?: string;
-            tripIds?: string[];
+            driverId?: string | null;
+            notes?: string | null;
+            tripIds?: string[] | null;
         };
         WorkAssignmentView: {
             /** Format: uuid */
@@ -17571,15 +17383,10 @@ export interface components {
             /** Format: int32 */
             repositionMinutes: number | null;
         };
-        ZoneFilter: {
-            code?: string;
-            name?: string;
-            active?: boolean;
-        };
         ZoneRequest: {
             code: string;
             name: string;
-            description?: string;
+            description?: string | null;
         };
         ZoneView: {
             /** Format: uuid */
@@ -17594,7 +17401,17 @@ export interface components {
             updatedAt: string;
         };
     };
-    responses: never;
+    responses: {
+        /** @description The request was refused: a problem document. Branch on its code, never on its detail. */
+        Problem: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ApiProblem"];
+            };
+        };
+    };
     parameters: never;
     requestBodies: never;
     headers: never;
@@ -17627,6 +17444,7 @@ export interface operations {
                     "*/*": components["schemas"]["CompanyProfileView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     current: {
@@ -17650,6 +17468,7 @@ export interface operations {
                     "*/*": components["schemas"]["CompanyProfileView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     update_23: {
@@ -17677,6 +17496,7 @@ export interface operations {
                     "*/*": components["schemas"]["CompanyProfileView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     current_3: {
@@ -17700,6 +17520,7 @@ export interface operations {
                     "*/*": components["schemas"]["CashOnDeliverySettingsServiceCashOnDeliverySettingsView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     update_26: {
@@ -17727,6 +17548,7 @@ export interface operations {
                     "*/*": components["schemas"]["CashOnDeliverySettingsServiceCashOnDeliverySettingsView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     current_2: {
@@ -17750,6 +17572,7 @@ export interface operations {
                     "*/*": components["schemas"]["DriverAppSettingsServiceDriverAppSettingsView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     update_25: {
@@ -17777,6 +17600,7 @@ export interface operations {
                     "*/*": components["schemas"]["DriverAppSettingsServiceDriverAppSettingsView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     loadGeometry: {
@@ -17800,6 +17624,7 @@ export interface operations {
                     "*/*": components["schemas"]["CompanyLoadGeometryView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     current_1: {
@@ -17823,6 +17648,7 @@ export interface operations {
                     "*/*": components["schemas"]["OrderRedeliverySettingsServiceOrderRedeliverySettingsView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     update_24: {
@@ -17850,13 +17676,17 @@ export interface operations {
                     "*/*": components["schemas"]["OrderRedeliverySettingsServiceOrderRedeliverySettingsView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     list_28: {
         parameters: {
-            query: {
-                filter: components["schemas"]["AdministeredUserFilter"];
-                pageQuery: components["schemas"]["PageQuery"];
+            query?: {
+                search?: string;
+                active?: boolean;
+                page?: number;
+                size?: number;
+                sort?: string;
             };
             header: {
                 /** @description Id of a company the caller is a member of */
@@ -17876,6 +17706,7 @@ export interface operations {
                     "*/*": components["schemas"]["PageResponseAdministeredUserView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     invite: {
@@ -17903,6 +17734,7 @@ export interface operations {
                     "*/*": components["schemas"]["AdministeredUserView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     roles: {
@@ -17926,6 +17758,7 @@ export interface operations {
                     "*/*": components["schemas"]["RoleView"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     get_21: {
@@ -17951,6 +17784,7 @@ export interface operations {
                     "*/*": components["schemas"]["AdministeredUserView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     updateProfile: {
@@ -17980,6 +17814,7 @@ export interface operations {
                     "*/*": components["schemas"]["AdministeredUserView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     resendInvitation: {
@@ -18003,6 +17838,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            default: components["responses"]["Problem"];
         };
     };
     restore: {
@@ -18028,6 +17864,7 @@ export interface operations {
                     "*/*": components["schemas"]["AdministeredUserView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     revoke_2: {
@@ -18053,6 +17890,7 @@ export interface operations {
                     "*/*": components["schemas"]["AdministeredUserView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     changeRoles: {
@@ -18082,6 +17920,7 @@ export interface operations {
                     "*/*": components["schemas"]["AdministeredUserView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     forLocation: {
@@ -18109,6 +17948,7 @@ export interface operations {
                     "*/*": components["schemas"]["AppointmentView"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     book: {
@@ -18136,6 +17976,7 @@ export interface operations {
                     "*/*": components["schemas"]["AppointmentView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     forTrip: {
@@ -18161,6 +18002,7 @@ export interface operations {
                     "*/*": components["schemas"]["AppointmentView"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     list_27: {
@@ -18186,6 +18028,7 @@ export interface operations {
                     "*/*": components["schemas"]["LocationResourceView"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     create_24: {
@@ -18213,6 +18056,7 @@ export interface operations {
                     "*/*": components["schemas"]["LocationResourceView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     update_22: {
@@ -18242,6 +18086,7 @@ export interface operations {
                     "*/*": components["schemas"]["LocationResourceView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     activate_11: {
@@ -18267,6 +18112,7 @@ export interface operations {
                     "*/*": components["schemas"]["LocationResourceView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     block: {
@@ -18294,6 +18140,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            default: components["responses"]["Problem"];
         };
     };
     blocks: {
@@ -18319,6 +18166,7 @@ export interface operations {
                     "*/*": components["schemas"]["ResourceBlockView"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     liftBlock: {
@@ -18343,6 +18191,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            default: components["responses"]["Problem"];
         };
     };
     replaceCalendar: {
@@ -18372,6 +18221,7 @@ export interface operations {
                     "*/*": components["schemas"]["LocationResourceView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     deactivate_13: {
@@ -18397,6 +18247,7 @@ export interface operations {
                     "*/*": components["schemas"]["LocationResourceView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     get_32: {
@@ -18422,6 +18273,7 @@ export interface operations {
                     "*/*": components["schemas"]["AppointmentView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     arrive_1: {
@@ -18449,6 +18301,7 @@ export interface operations {
                     "*/*": components["schemas"]["AppointmentView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     cancel_6: {
@@ -18476,6 +18329,7 @@ export interface operations {
                     "*/*": components["schemas"]["AppointmentView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     complete_2: {
@@ -18503,6 +18357,7 @@ export interface operations {
                     "*/*": components["schemas"]["AppointmentView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     confirm_4: {
@@ -18528,6 +18383,7 @@ export interface operations {
                     "*/*": components["schemas"]["AppointmentView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     markNoShow: {
@@ -18553,6 +18409,7 @@ export interface operations {
                     "*/*": components["schemas"]["AppointmentView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     reschedule_1: {
@@ -18581,13 +18438,22 @@ export interface operations {
                     "*/*": components["schemas"]["AppointmentView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     list_43: {
         parameters: {
-            query: {
-                filter: components["schemas"]["AuditFilter"];
-                pageQuery: components["schemas"]["PageQuery"];
+            query?: {
+                actorAppUserId?: string;
+                aggregateType?: "LOCATION" | "CARRIER" | "VEHICLE" | "DRIVER" | "TRANSPORT_ORDER" | "TRIP" | "PLANNING_RUN" | "INTEGRATION_CLIENT" | "MASTER_DATA_IMPORT_BATCH" | "ORDER_IMPORT_BATCH" | "SHIPMENT" | "RATE_CARD" | "TRIP_COST" | "COMPANY" | "APP_USER" | "MEMBERSHIP" | "WEBHOOK_SUBSCRIPTION" | "LOCATION_RESOURCE" | "APPOINTMENT" | "CARRIER_INVOICE" | "OWN_FLEET_COST_PROFILE" | "MATERIAL_PROFILE" | "TOLERANCE_POLICY" | "FREIGHT_ACCRUAL" | "GL_ACCOUNT_MAPPING" | "FREIGHT_CLAIM" | "FLEET_DOCUMENT" | "FLEET_DOCUMENT_POLICY" | "GPS_PROVIDER_CONNECTION" | "COD_HANDOVER" | "COLLECTION_TASK";
+                aggregateId?: string;
+                action?: "CREATE" | "UPDATE" | "ACTIVATE" | "DEACTIVATE" | "ASSIGN_ORDER" | "REMOVE_ORDER" | "MOVE_ORDER" | "VEHICLE_CHANGE" | "DRIVER_CHANGE" | "CONFIRM" | "CANCEL" | "CREDENTIAL_CREATE" | "CREDENTIAL_ROTATE" | "CREDENTIAL_REVOKE" | "AUTO_PLAN" | "IMPORT_EXECUTED" | "SHIPMENT_CONFIRMED" | "SHIPMENT_READY" | "SHIPMENT_DISPATCHED" | "SHIPMENT_COMPLETED" | "SHIPMENT_CANCELLED" | "DELIVERY_RESULT_RECORDED" | "COST_ESTIMATED" | "COST_ACTUAL_RECORDED" | "COST_CLOSED" | "COST_REOPENED" | "TENDER_SENT" | "TENDER_ACCEPTED" | "TENDER_REJECTED" | "TENDER_EXPIRED" | "TENDER_CANCELLED" | "ROLES_CHANGED" | "ORDER_REOPENED" | "DISPATCH_OVERRIDDEN" | "ORDER_RELEASED" | "ORDER_HOLD_PLACED" | "ORDER_HOLD_RELEASED" | "WATERFALL_STARTED" | "WATERFALL_ENDED" | "APPOINTMENT_BOOKED" | "APPOINTMENT_RESCHEDULED" | "APPOINTMENT_CANCELLED" | "APPOINTMENT_NO_SHOW" | "RESOURCE_BLOCKED" | "RESOURCE_RELEASED" | "INVOICE_RECEIVED" | "INVOICE_MATCHED" | "INVOICE_APPROVED" | "INVOICE_REJECTED" | "INVOICE_EXPORTED" | "MATERIAL_PROFILE_CREATED" | "MATERIAL_PROFILE_UPDATED" | "TOLERANCE_POLICY_CHANGED" | "ACCRUAL_CREATED" | "ACCRUAL_ADJUSTED" | "ACCRUAL_CONSUMED" | "ACCRUAL_REVERSED" | "ACCRUAL_JOURNAL_EXPORTED" | "GL_MAPPING_CHANGED" | "CREDIT_NOTE_RECEIVED" | "DEBIT_NOTE_RECEIVED" | "PENALTY_ACCEPTED" | "RETENTION_OVERRIDDEN" | "PAYABLE_SCHEDULED" | "PAYABLE_HOLD_PLACED" | "PAYABLE_HOLD_RELEASED" | "PAYMENT_REQUESTED" | "PAYMENT_REQUEST_REJECTED" | "PAYMENT_RECORDED" | "COST_ALLOCATED" | "TRACKING_LINK_CREATED" | "TRACKING_LINK_REVOKED" | "CLAIM_OPENED" | "CLAIM_UPDATED" | "CLAIM_SUBMITTED" | "CLAIM_ACCEPTED" | "CLAIM_PARTIALLY_ACCEPTED" | "CLAIM_REJECTED" | "CLAIM_CLOSED" | "CLAIM_CANCELLED" | "CLAIM_EVIDENCE_ADDED" | "COD_EXPECTATION_SET" | "COD_EXPECTATION_REMOVED" | "COD_COLLECTED" | "COD_ADJUSTED" | "COD_HANDOVER_RECORDED" | "COD_HANDOVER_CONFIRMED" | "COD_HANDOVER_REJECTED" | "ORDER_RESCHEDULED" | "ORDER_REDELIVERY_CREATED" | "COLLECTION_TASK_ASSIGNED" | "COLLECTION_TASK_UNASSIGNED";
+                from?: string;
+                to?: string;
+                correlationId?: string;
+                page?: number;
+                size?: number;
+                sort?: string;
             };
             header: {
                 /** @description Id of a company the caller is a member of */
@@ -18607,6 +18473,7 @@ export interface operations {
                     "*/*": components["schemas"]["PageResponseAuditEventView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     request: {
@@ -18629,12 +18496,14 @@ export interface operations {
                 };
                 content?: never;
             };
+            default: components["responses"]["Problem"];
         };
     };
     report_6: {
         parameters: {
-            query: {
-                filter: components["schemas"]["KpiFilter"];
+            query?: {
+                from?: string;
+                to?: string;
                 carrierId?: string;
                 driverId?: string;
             };
@@ -18656,12 +18525,14 @@ export interface operations {
                     "*/*": components["schemas"]["CodViewsReportView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     export_6: {
         parameters: {
-            query: {
-                filter: components["schemas"]["KpiFilter"];
+            query?: {
+                from?: string;
+                to?: string;
                 carrierId?: string;
                 driverId?: string;
             };
@@ -18683,6 +18554,7 @@ export interface operations {
                     "*/*": string;
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     confirm_3: {
@@ -18712,6 +18584,7 @@ export interface operations {
                     "*/*": components["schemas"]["CodViewsTripDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     reject_5: {
@@ -18741,6 +18614,7 @@ export interface operations {
                     "*/*": components["schemas"]["CodViewsTripDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     trip_3: {
@@ -18766,6 +18640,7 @@ export interface operations {
                     "*/*": components["schemas"]["CodViewsTripDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     adjustTask: {
@@ -18796,6 +18671,7 @@ export interface operations {
                     "*/*": components["schemas"]["CodViewsTripDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     collectTask_1: {
@@ -18826,6 +18702,7 @@ export interface operations {
                     "*/*": components["schemas"]["CodViewsTripDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     voucher: {
@@ -18852,6 +18729,7 @@ export interface operations {
                     "*/*": string;
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     recordHandover: {
@@ -18881,6 +18759,7 @@ export interface operations {
                     "*/*": components["schemas"]["CodViewsTripDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     adjust: {
@@ -18911,6 +18790,7 @@ export interface operations {
                     "*/*": components["schemas"]["CodViewsTripDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     collect_1: {
@@ -18942,6 +18822,7 @@ export interface operations {
                     "*/*": components["schemas"]["CodViewsTripDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     list_26: {
@@ -18971,6 +18852,7 @@ export interface operations {
                     "*/*": components["schemas"]["CollectionTaskViewsTaskListView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     create_23: {
@@ -18998,6 +18880,7 @@ export interface operations {
                     "*/*": components["schemas"]["CollectionTaskViewsTaskView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     get_20: {
@@ -19023,6 +18906,7 @@ export interface operations {
                     "*/*": components["schemas"]["CollectionTaskViewsTaskView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     update_21: {
@@ -19052,6 +18936,7 @@ export interface operations {
                     "*/*": components["schemas"]["CollectionTaskViewsTaskView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     assign: {
@@ -19081,6 +18966,7 @@ export interface operations {
                     "*/*": components["schemas"]["CollectionTaskViewsTaskView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     unassign: {
@@ -19108,6 +18994,7 @@ export interface operations {
                     "*/*": components["schemas"]["CollectionTaskViewsTaskView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     cancel_5: {
@@ -19137,6 +19024,7 @@ export interface operations {
                     "*/*": components["schemas"]["CollectionTaskViewsTaskView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     candidates: {
@@ -19162,6 +19050,7 @@ export interface operations {
                     "*/*": components["schemas"]["CollectionTaskViewsTripCandidateView"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     current_4: {
@@ -19185,6 +19074,7 @@ export interface operations {
                     "*/*": components["schemas"]["CompanyAccessView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     list_25: {
@@ -19208,6 +19098,7 @@ export interface operations {
                     "*/*": components["schemas"]["OwnFleetCostProfileView"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     create_22: {
@@ -19235,6 +19126,7 @@ export interface operations {
                     "*/*": components["schemas"]["OwnFleetCostProfileView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     get_19: {
@@ -19260,6 +19152,7 @@ export interface operations {
                     "*/*": components["schemas"]["OwnFleetCostProfileView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     update_20: {
@@ -19289,6 +19182,7 @@ export interface operations {
                     "*/*": components["schemas"]["OwnFleetCostProfileView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     setActive: {
@@ -19318,6 +19212,7 @@ export interface operations {
                     "*/*": components["schemas"]["OwnFleetCostProfileView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     quote: {
@@ -19343,13 +19238,20 @@ export interface operations {
                     "*/*": components["schemas"]["OwnFleetQuoteView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     list_42: {
         parameters: {
-            query: {
-                filter: components["schemas"]["CustomerNotificationViewsNotificationFilter"];
-                pageQuery: components["schemas"]["PageQuery"];
+            query?: {
+                status?: "QUEUED" | "SENT" | "FAILED" | "SKIPPED";
+                eventType?: "TRIP_DISPATCHED" | "ETA_UPDATED" | "DRIVER_NEARBY" | "DRIVER_ARRIVED" | "DELIVERED" | "PARTIALLY_DELIVERED" | "DELIVERY_FAILED";
+                orderId?: string;
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+                sort?: string;
             };
             header: {
                 /** @description Id of a company the caller is a member of */
@@ -19369,6 +19271,7 @@ export interface operations {
                     "*/*": components["schemas"]["PageResponseCustomerNotificationViewsNotificationView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     contact: {
@@ -19394,6 +19297,7 @@ export interface operations {
                     "*/*": components["schemas"]["CustomerNotificationViewsContactView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     saveContact: {
@@ -19423,6 +19327,7 @@ export interface operations {
                     "*/*": components["schemas"]["CustomerNotificationViewsContactView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     savePolicy: {
@@ -19452,6 +19357,7 @@ export interface operations {
                     "*/*": components["schemas"]["CustomerNotificationViewsPolicyView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     settings_2: {
@@ -19475,6 +19381,7 @@ export interface operations {
                     "*/*": components["schemas"]["CustomerNotificationViewsSettingsView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     summary_8: {
@@ -19500,6 +19407,7 @@ export interface operations {
                     "*/*": components["schemas"]["CustomerNotificationViewsSummaryView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     retry_2: {
@@ -19525,6 +19433,7 @@ export interface operations {
                     "*/*": components["schemas"]["CustomerNotificationViewsNotificationView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     summary_7: {
@@ -19551,18 +19460,21 @@ export interface operations {
                     "*/*": components["schemas"]["DeliverySurveySummaryView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     list_41: {
         parameters: {
-            query: {
+            query?: {
                 dateFrom?: string;
                 dateTo?: string;
                 carrierId?: string;
                 status?: "PENDING" | "DELIVERED" | "REJECTED" | "NOT_DELIVERED";
                 returned?: boolean;
                 q?: string;
-                pageQuery: components["schemas"]["PageQuery"];
+                page?: number;
+                size?: number;
+                sort?: string;
             };
             header: {
                 /** @description Id of a company the caller is a member of */
@@ -19582,6 +19494,7 @@ export interface operations {
                     "*/*": components["schemas"]["PageResponseDocumentDeliveryRowView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     summary_6: {
@@ -19610,6 +19523,7 @@ export interface operations {
                     "*/*": components["schemas"]["DocumentDeliverySummaryView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     detail_2: {
@@ -19635,6 +19549,7 @@ export interface operations {
                     "*/*": components["schemas"]["DocumentDeliveryDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     evidence_1: {
@@ -19661,6 +19576,7 @@ export interface operations {
                     "*/*": string;
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     confirmReturn: {
@@ -19690,13 +19606,19 @@ export interface operations {
                     "*/*": components["schemas"]["DocumentDeliveryDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     list_24: {
         parameters: {
-            query: {
-                filter: components["schemas"]["CarrierFilter"];
-                pageQuery: components["schemas"]["PageQuery"];
+            query?: {
+                code?: string;
+                businessName?: string;
+                taxIdValue?: string;
+                active?: boolean;
+                page?: number;
+                size?: number;
+                sort?: string;
             };
             header: {
                 /** @description Id of a company the caller is a member of */
@@ -19716,6 +19638,7 @@ export interface operations {
                     "*/*": components["schemas"]["PageResponseCarrierView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     create_21: {
@@ -19743,6 +19666,7 @@ export interface operations {
                     "*/*": components["schemas"]["CarrierView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     apply_7: {
@@ -19773,6 +19697,7 @@ export interface operations {
                     "*/*": components["schemas"]["ImportReportCarrierImportPreview"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     preview_6: {
@@ -19803,6 +19728,7 @@ export interface operations {
                     "*/*": components["schemas"]["ImportReportCarrierImportPreview"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     template_4: {
@@ -19828,6 +19754,7 @@ export interface operations {
                     "*/*": string;
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     get_18: {
@@ -19853,6 +19780,7 @@ export interface operations {
                     "*/*": components["schemas"]["CarrierView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     update_19: {
@@ -19882,6 +19810,7 @@ export interface operations {
                     "*/*": components["schemas"]["CarrierView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     activate_10: {
@@ -19907,6 +19836,7 @@ export interface operations {
                     "*/*": components["schemas"]["CarrierView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     deactivate_12: {
@@ -19932,6 +19862,7 @@ export interface operations {
                     "*/*": components["schemas"]["CarrierView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     policy: {
@@ -19955,6 +19886,7 @@ export interface operations {
                     "*/*": components["schemas"]["FleetComplianceViewsPolicy"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     updatePolicy: {
@@ -19982,13 +19914,21 @@ export interface operations {
                     "*/*": components["schemas"]["FleetComplianceViewsPolicy"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     list_23: {
         parameters: {
-            query: {
-                filter: components["schemas"]["FleetDocumentFilter"];
-                pageQuery: components["schemas"]["PageQuery"];
+            query?: {
+                subjectType?: "VEHICLE" | "DRIVER";
+                vehicleId?: string;
+                driverId?: string;
+                documentType?: "REGISTRATION" | "TECHNICAL_INSPECTION" | "MANDATORY_INSURANCE" | "OPERATING_PERMIT" | "CARGO_INSURANCE" | "VEHICLE_OTHER" | "MEDICAL_CERTIFICATE" | "DEFENSIVE_DRIVING_COURSE" | "DRIVER_OTHER";
+                status?: "UNRECORDED" | "VALID" | "EXPIRING_SOON" | "EXPIRED";
+                active?: boolean;
+                page?: number;
+                size?: number;
+                sort?: string;
             };
             header: {
                 /** @description Id of a company the caller is a member of */
@@ -20008,6 +19948,7 @@ export interface operations {
                     "*/*": components["schemas"]["PageResponseFleetDocumentView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     create_20: {
@@ -20035,6 +19976,7 @@ export interface operations {
                     "*/*": components["schemas"]["FleetDocumentView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     missing: {
@@ -20058,6 +20000,7 @@ export interface operations {
                     "*/*": components["schemas"]["FleetComplianceViewsMissingDocument"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     subject: {
@@ -20084,6 +20027,7 @@ export interface operations {
                     "*/*": components["schemas"]["FleetComplianceViewsSubjectCompliance"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     summary_5: {
@@ -20107,6 +20051,7 @@ export interface operations {
                     "*/*": components["schemas"]["FleetComplianceViewsSummary"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     get_17: {
@@ -20132,6 +20077,7 @@ export interface operations {
                     "*/*": components["schemas"]["FleetDocumentView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     update_18: {
@@ -20161,6 +20107,7 @@ export interface operations {
                     "*/*": components["schemas"]["FleetDocumentView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     activate_9: {
@@ -20186,6 +20133,7 @@ export interface operations {
                     "*/*": components["schemas"]["FleetDocumentView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     deactivate_11: {
@@ -20211,13 +20159,20 @@ export interface operations {
                     "*/*": components["schemas"]["FleetDocumentView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     list_22: {
         parameters: {
-            query: {
-                filter: components["schemas"]["DriverFilter"];
-                pageQuery: components["schemas"]["PageQuery"];
+            query?: {
+                code?: string;
+                name?: string;
+                carrierId?: string;
+                licenseStatus?: "UNRECORDED" | "VALID" | "EXPIRING_SOON" | "EXPIRED";
+                active?: boolean;
+                page?: number;
+                size?: number;
+                sort?: string;
             };
             header: {
                 /** @description Id of a company the caller is a member of */
@@ -20237,6 +20192,7 @@ export interface operations {
                     "*/*": components["schemas"]["PageResponseDriverView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     create_19: {
@@ -20264,6 +20220,7 @@ export interface operations {
                     "*/*": components["schemas"]["DriverView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     shifts: {
@@ -20289,6 +20246,7 @@ export interface operations {
                     "*/*": components["schemas"]["DriverShiftView"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     setShift: {
@@ -20318,6 +20276,7 @@ export interface operations {
                     "*/*": components["schemas"]["DriverShiftView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     clearShift: {
@@ -20342,6 +20301,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            default: components["responses"]["Problem"];
         };
     };
     driverBlocks: {
@@ -20367,6 +20327,7 @@ export interface operations {
                     "*/*": components["schemas"]["UnavailabilityView"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     blockDriver: {
@@ -20396,6 +20357,7 @@ export interface operations {
                     "*/*": components["schemas"]["UnavailabilityView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     releaseDriver: {
@@ -20420,6 +20382,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            default: components["responses"]["Problem"];
         };
     };
     get_16: {
@@ -20445,6 +20408,7 @@ export interface operations {
                     "*/*": components["schemas"]["DriverView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     update_17: {
@@ -20474,6 +20438,7 @@ export interface operations {
                     "*/*": components["schemas"]["DriverView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     activate_8: {
@@ -20499,6 +20464,7 @@ export interface operations {
                     "*/*": components["schemas"]["DriverView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     deactivate_10: {
@@ -20524,13 +20490,19 @@ export interface operations {
                     "*/*": components["schemas"]["DriverView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     list_21: {
         parameters: {
-            query: {
-                filter: components["schemas"]["VehicleTypeFilter"];
-                pageQuery: components["schemas"]["PageQuery"];
+            query?: {
+                code?: string;
+                name?: string;
+                bodyType?: "DRY_VAN" | "REFRIGERATED" | "FLATBED" | "TANKER" | "CONTAINER" | "CURTAIN_SIDER" | "OTHER";
+                active?: boolean;
+                page?: number;
+                size?: number;
+                sort?: string;
             };
             header: {
                 /** @description Id of a company the caller is a member of */
@@ -20550,6 +20522,7 @@ export interface operations {
                     "*/*": components["schemas"]["PageResponseVehicleTypeView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     create_18: {
@@ -20577,6 +20550,7 @@ export interface operations {
                     "*/*": components["schemas"]["VehicleTypeView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     apply_6: {
@@ -20607,6 +20581,7 @@ export interface operations {
                     "*/*": components["schemas"]["ImportReportVehicleTypeImportPreview"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     preview_5: {
@@ -20637,6 +20612,7 @@ export interface operations {
                     "*/*": components["schemas"]["ImportReportVehicleTypeImportPreview"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     template_3: {
@@ -20662,6 +20638,7 @@ export interface operations {
                     "*/*": string;
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     get_15: {
@@ -20687,6 +20664,7 @@ export interface operations {
                     "*/*": components["schemas"]["VehicleTypeView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     update_16: {
@@ -20716,6 +20694,7 @@ export interface operations {
                     "*/*": components["schemas"]["VehicleTypeView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     activate_7: {
@@ -20741,6 +20720,7 @@ export interface operations {
                     "*/*": components["schemas"]["VehicleTypeView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     deactivate_9: {
@@ -20766,13 +20746,21 @@ export interface operations {
                     "*/*": components["schemas"]["VehicleTypeView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     list_20: {
         parameters: {
-            query: {
-                filter: components["schemas"]["VehicleFilter"];
-                pageQuery: components["schemas"]["PageQuery"];
+            query?: {
+                code?: string;
+                licensePlate?: string;
+                carrierId?: string;
+                vehicleTypeId?: string;
+                availabilityStatus?: "AVAILABLE" | "IN_MAINTENANCE" | "OUT_OF_SERVICE";
+                active?: boolean;
+                page?: number;
+                size?: number;
+                sort?: string;
             };
             header: {
                 /** @description Id of a company the caller is a member of */
@@ -20792,6 +20780,7 @@ export interface operations {
                     "*/*": components["schemas"]["PageResponseVehicleView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     create_17: {
@@ -20819,6 +20808,7 @@ export interface operations {
                     "*/*": components["schemas"]["VehicleView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     apply_5: {
@@ -20849,6 +20839,7 @@ export interface operations {
                     "*/*": components["schemas"]["ImportReportVehicleImportPreview"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     preview_4: {
@@ -20879,6 +20870,7 @@ export interface operations {
                     "*/*": components["schemas"]["ImportReportVehicleImportPreview"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     template_2: {
@@ -20904,6 +20896,7 @@ export interface operations {
                     "*/*": string;
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     get_14: {
@@ -20929,6 +20922,7 @@ export interface operations {
                     "*/*": components["schemas"]["VehicleView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     update_15: {
@@ -20958,6 +20952,7 @@ export interface operations {
                     "*/*": components["schemas"]["VehicleView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     activate_6: {
@@ -20983,6 +20978,7 @@ export interface operations {
                     "*/*": components["schemas"]["VehicleView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     deactivate_8: {
@@ -21008,6 +21004,7 @@ export interface operations {
                     "*/*": components["schemas"]["VehicleView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     vehicleBlocks: {
@@ -21033,6 +21030,7 @@ export interface operations {
                     "*/*": components["schemas"]["UnavailabilityView"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     blockVehicle: {
@@ -21062,6 +21060,7 @@ export interface operations {
                     "*/*": components["schemas"]["UnavailabilityView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     releaseVehicle: {
@@ -21086,6 +21085,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            default: components["responses"]["Problem"];
         };
     };
     listForDay: {
@@ -21111,6 +21111,7 @@ export interface operations {
                     "*/*": components["schemas"]["WorkAssignmentView"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     create_16: {
@@ -21138,6 +21139,7 @@ export interface operations {
                     "*/*": components["schemas"]["WorkAssignmentView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     get_13: {
@@ -21163,6 +21165,7 @@ export interface operations {
                     "*/*": components["schemas"]["WorkAssignmentView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     update_14: {
@@ -21192,6 +21195,7 @@ export interface operations {
                     "*/*": components["schemas"]["WorkAssignmentView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     cancel_4: {
@@ -21217,6 +21221,7 @@ export interface operations {
                     "*/*": components["schemas"]["WorkAssignmentView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     confirm_2: {
@@ -21242,6 +21247,7 @@ export interface operations {
                     "*/*": components["schemas"]["WorkAssignmentView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     list_19: {
@@ -21265,6 +21271,7 @@ export interface operations {
                     "*/*": components["schemas"]["GpsConnectionView"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     create_15: {
@@ -21292,6 +21299,7 @@ export interface operations {
                     "*/*": components["schemas"]["GpsConnectionSecretView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     get_12: {
@@ -21317,6 +21325,7 @@ export interface operations {
                     "*/*": components["schemas"]["GpsConnectionView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     update_13: {
@@ -21346,6 +21355,7 @@ export interface operations {
                     "*/*": components["schemas"]["GpsConnectionView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     delete: {
@@ -21369,6 +21379,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            default: components["responses"]["Problem"];
         };
     };
     devices: {
@@ -21394,6 +21405,7 @@ export interface operations {
                     "*/*": components["schemas"]["GpsDevicesView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     replaceDevices: {
@@ -21423,6 +21435,7 @@ export interface operations {
                     "*/*": components["schemas"]["GpsDevicesView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     rotateSecret_1: {
@@ -21448,6 +21461,7 @@ export interface operations {
                     "*/*": components["schemas"]["GpsConnectionSecretView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     test_1: {
@@ -21473,6 +21487,7 @@ export interface operations {
                     "*/*": components["schemas"]["GpsDevicesView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     list_40: {
@@ -21504,12 +21519,15 @@ export interface operations {
                     "*/*": components["schemas"]["IncidentCentreServiceIncidentCentreView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     list_18: {
         parameters: {
-            query: {
-                pageQuery: components["schemas"]["PageQuery"];
+            query?: {
+                page?: number;
+                size?: number;
+                sort?: string;
             };
             header: {
                 /** @description Id of a company the caller is a member of */
@@ -21529,6 +21547,7 @@ export interface operations {
                     "*/*": components["schemas"]["PageResponseIntegrationClientView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     create_14: {
@@ -21556,13 +21575,16 @@ export interface operations {
                     "*/*": components["schemas"]["IntegrationClientSecretView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     requests: {
         parameters: {
-            query: {
+            query?: {
                 clientId?: string;
-                pageQuery: components["schemas"]["PageQuery"];
+                page?: number;
+                size?: number;
+                sort?: string;
             };
             header: {
                 /** @description Id of a company the caller is a member of */
@@ -21582,6 +21604,7 @@ export interface operations {
                     "*/*": components["schemas"]["PageResponseIntegrationRequestView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     scopes: {
@@ -21605,6 +21628,7 @@ export interface operations {
                     "*/*": components["schemas"]["IntegrationScopeView"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     get_11: {
@@ -21630,6 +21654,7 @@ export interface operations {
                     "*/*": components["schemas"]["IntegrationClientView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     update_12: {
@@ -21659,6 +21684,7 @@ export interface operations {
                     "*/*": components["schemas"]["IntegrationClientView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     revoke_1: {
@@ -21684,6 +21710,7 @@ export interface operations {
                     "*/*": components["schemas"]["IntegrationClientView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     rotate: {
@@ -21711,6 +21738,7 @@ export interface operations {
                     "*/*": components["schemas"]["IntegrationClientSecretView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     geocodePreview_1: {
@@ -21738,6 +21766,7 @@ export interface operations {
                     "*/*": components["schemas"]["AiGeocodePreviewView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     locationGeocodePreview: {
@@ -21763,6 +21792,7 @@ export interface operations {
                     "*/*": components["schemas"]["AiGeocodePreviewView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     normalize: {
@@ -21790,6 +21820,7 @@ export interface operations {
                     "*/*": components["schemas"]["AddressNormalizationView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     ask: {
@@ -21817,6 +21848,7 @@ export interface operations {
                     "*/*": components["schemas"]["AskView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     briefing: {
@@ -21842,6 +21874,7 @@ export interface operations {
                     "*/*": components["schemas"]["BriefingView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     backtest: {
@@ -21868,6 +21901,7 @@ export interface operations {
                     "*/*": components["schemas"]["DelayRiskViewsBacktestView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     fit: {
@@ -21891,6 +21925,7 @@ export interface operations {
                     "*/*": components["schemas"]["DelayRiskViewsFitView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     trips_3: {
@@ -21920,6 +21955,7 @@ export interface operations {
                     "*/*": components["schemas"]["DelayRiskViewsTripsView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     extract: {
@@ -21956,6 +21992,7 @@ export interface operations {
                     "*/*": components["schemas"]["DocumentExtractionView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     hub: {
@@ -21979,6 +22016,7 @@ export interface operations {
                     "*/*": components["schemas"]["AiHubView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     insights: {
@@ -22002,6 +22040,7 @@ export interface operations {
                     "*/*": components["schemas"]["AiInsightsServiceInsightsView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     scan: {
@@ -22025,6 +22064,7 @@ export interface operations {
                     "*/*": components["schemas"]["ProactiveAiAlertServiceScanResult"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     settings_1: {
@@ -22048,6 +22088,7 @@ export interface operations {
                     "*/*": components["schemas"]["AiHubSettingsView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     updateSettings_1: {
@@ -22075,6 +22116,7 @@ export interface operations {
                     "*/*": components["schemas"]["AiHubSettingsView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     analyze: {
@@ -22110,6 +22152,7 @@ export interface operations {
                     "*/*": components["schemas"]["SmartImportAnalysis"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     commit: {
@@ -22137,6 +22180,7 @@ export interface operations {
                     "*/*": components["schemas"]["SmartImportCommitReport"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     validate: {
@@ -22164,6 +22208,7 @@ export interface operations {
                     "*/*": components["schemas"]["PreviewRow"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     intake: {
@@ -22191,6 +22236,7 @@ export interface operations {
                     "*/*": components["schemas"]["OrderIntakeView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     intakeFile: {
@@ -22223,6 +22269,7 @@ export interface operations {
                     "*/*": components["schemas"]["OrderIntakeView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     settings: {
@@ -22246,6 +22293,7 @@ export interface operations {
                     "*/*": components["schemas"]["AiSettingsView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     updateSettings: {
@@ -22273,6 +22321,7 @@ export interface operations {
                     "*/*": components["schemas"]["AiSettingsView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     explainDiscrepancy: {
@@ -22298,6 +22347,7 @@ export interface operations {
                     "*/*": components["schemas"]["DiscrepancyExplanationView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     value: {
@@ -22324,13 +22374,18 @@ export interface operations {
                     "*/*": components["schemas"]["AiValueViewsValueReportView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     list_17: {
         parameters: {
-            query: {
-                filter: components["schemas"]["FrequencyFilter"];
-                pageQuery: components["schemas"]["PageQuery"];
+            query?: {
+                code?: string;
+                name?: string;
+                active?: boolean;
+                page?: number;
+                size?: number;
+                sort?: string;
             };
             header: {
                 /** @description Id of a company the caller is a member of */
@@ -22350,6 +22405,7 @@ export interface operations {
                     "*/*": components["schemas"]["PageResponseFrequencyView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     create_13: {
@@ -22377,6 +22433,7 @@ export interface operations {
                     "*/*": components["schemas"]["FrequencyView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     get_10: {
@@ -22402,6 +22459,7 @@ export interface operations {
                     "*/*": components["schemas"]["FrequencyView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     update_11: {
@@ -22431,6 +22489,7 @@ export interface operations {
                     "*/*": components["schemas"]["FrequencyView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     activate_5: {
@@ -22456,6 +22515,7 @@ export interface operations {
                     "*/*": components["schemas"]["FrequencyView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     deactivate_7: {
@@ -22481,6 +22541,7 @@ export interface operations {
                     "*/*": components["schemas"]["FrequencyView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     listExceptions: {
@@ -22506,6 +22567,7 @@ export interface operations {
                     "*/*": components["schemas"]["FrequencyExceptionView"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     createException: {
@@ -22535,6 +22597,7 @@ export interface operations {
                     "*/*": components["schemas"]["FrequencyExceptionView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     deleteException: {
@@ -22559,6 +22622,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            default: components["responses"]["Problem"];
         };
     };
     proposals_1: {
@@ -22584,6 +22648,7 @@ export interface operations {
                     "*/*": components["schemas"]["LocationProposalServiceLocationProposalView"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     approve_2: {
@@ -22613,6 +22678,7 @@ export interface operations {
                     "*/*": components["schemas"]["LocationProposalServiceLocationProposalView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     reject_4: {
@@ -22642,13 +22708,20 @@ export interface operations {
                     "*/*": components["schemas"]["LocationProposalServiceLocationProposalView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     list_16: {
         parameters: {
-            query: {
-                filter: components["schemas"]["LocationFilter"];
-                pageQuery: components["schemas"]["PageQuery"];
+            query?: {
+                search?: string;
+                type?: "WAREHOUSE" | "DISTRIBUTION_CENTER" | "PLANT" | "HUB" | "OTHER" | "CUSTOMER" | "STORE" | "BRANCH" | "DELIVERY_POINT";
+                role?: "ORIGIN" | "DESTINATION";
+                zoneId?: string;
+                active?: boolean;
+                page?: number;
+                size?: number;
+                sort?: string;
             };
             header: {
                 /** @description Id of a company the caller is a member of */
@@ -22668,6 +22741,7 @@ export interface operations {
                     "*/*": components["schemas"]["PageResponseLocationView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     create_12: {
@@ -22695,6 +22769,7 @@ export interface operations {
                     "*/*": components["schemas"]["LocationView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     geocodeMissing: {
@@ -22722,6 +22797,7 @@ export interface operations {
                     "*/*": components["schemas"]["GeocodeMissingReport"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     geocodePreview: {
@@ -22749,6 +22825,7 @@ export interface operations {
                     "*/*": components["schemas"]["GeocodePreviewView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     apply_4: {
@@ -22779,6 +22856,7 @@ export interface operations {
                     "*/*": components["schemas"]["ImportReportLocationImportPreview"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     preview_3: {
@@ -22809,6 +22887,7 @@ export interface operations {
                     "*/*": components["schemas"]["ImportReportLocationImportPreview"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     template_1: {
@@ -22834,6 +22913,7 @@ export interface operations {
                     "*/*": string;
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     get_9: {
@@ -22859,6 +22939,7 @@ export interface operations {
                     "*/*": components["schemas"]["LocationView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     update_10: {
@@ -22888,6 +22969,7 @@ export interface operations {
                     "*/*": components["schemas"]["LocationView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     activate_4: {
@@ -22913,6 +22995,7 @@ export interface operations {
                     "*/*": components["schemas"]["LocationView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     deactivate_6: {
@@ -22938,6 +23021,7 @@ export interface operations {
                     "*/*": components["schemas"]["LocationView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     eligibility: {
@@ -22965,6 +23049,7 @@ export interface operations {
                     "*/*": components["schemas"]["EligibilityView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     listFrequencies: {
@@ -22990,6 +23075,7 @@ export interface operations {
                     "*/*": components["schemas"]["LocationFrequencyView"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     createFrequency: {
@@ -23019,6 +23105,7 @@ export interface operations {
                     "*/*": components["schemas"]["LocationFrequencyView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     updateFrequency: {
@@ -23049,6 +23136,7 @@ export interface operations {
                     "*/*": components["schemas"]["LocationFrequencyView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     deleteFrequency: {
@@ -23073,6 +23161,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            default: components["responses"]["Problem"];
         };
     };
     activateFrequency: {
@@ -23099,6 +23188,7 @@ export interface operations {
                     "*/*": components["schemas"]["LocationFrequencyView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     deactivateFrequency: {
@@ -23125,6 +23215,7 @@ export interface operations {
                     "*/*": components["schemas"]["LocationFrequencyView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     geocode: {
@@ -23154,6 +23245,7 @@ export interface operations {
                     "*/*": components["schemas"]["LocationView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     setGeofence: {
@@ -23183,13 +23275,16 @@ export interface operations {
                     "*/*": components["schemas"]["LocationView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     list_39: {
         parameters: {
-            query: {
-                filter: components["schemas"]["MaterialProfileFilter"];
-                pageQuery: components["schemas"]["PageQuery"];
+            query?: {
+                search?: string;
+                page?: number;
+                size?: number;
+                sort?: string;
             };
             header: {
                 /** @description Id of a company the caller is a member of */
@@ -23209,6 +23304,7 @@ export interface operations {
                     "*/*": components["schemas"]["PageResponseMaterialProfileView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     get_31: {
@@ -23234,6 +23330,7 @@ export interface operations {
                     "*/*": components["schemas"]["MaterialProfileView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     list_15: {
@@ -23257,6 +23354,7 @@ export interface operations {
                     "*/*": components["schemas"]["OrderTypeView"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     create_11: {
@@ -23284,6 +23382,7 @@ export interface operations {
                     "*/*": components["schemas"]["OrderTypeView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     update_9: {
@@ -23313,13 +23412,20 @@ export interface operations {
                     "*/*": components["schemas"]["OrderTypeView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     list_14: {
         parameters: {
-            query: {
-                filter: components["schemas"]["RouteFilter"];
-                pageQuery: components["schemas"]["PageQuery"];
+            query?: {
+                code?: string;
+                name?: string;
+                originId?: string;
+                zoneId?: string;
+                active?: boolean;
+                page?: number;
+                size?: number;
+                sort?: string;
             };
             header: {
                 /** @description Id of a company the caller is a member of */
@@ -23339,6 +23445,7 @@ export interface operations {
                     "*/*": components["schemas"]["PageResponseRouteView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     create_10: {
@@ -23366,6 +23473,7 @@ export interface operations {
                     "*/*": components["schemas"]["RouteDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     optimizeStops: {
@@ -23393,6 +23501,7 @@ export interface operations {
                     "*/*": components["schemas"]["RouteStopOptimizationView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     get_8: {
@@ -23418,6 +23527,7 @@ export interface operations {
                     "*/*": components["schemas"]["RouteDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     update_8: {
@@ -23447,6 +23557,7 @@ export interface operations {
                     "*/*": components["schemas"]["RouteDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     activate_3: {
@@ -23472,6 +23583,7 @@ export interface operations {
                     "*/*": components["schemas"]["RouteDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     deactivate_5: {
@@ -23497,13 +23609,18 @@ export interface operations {
                     "*/*": components["schemas"]["RouteDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     list_13: {
         parameters: {
-            query: {
-                filter: components["schemas"]["ZoneFilter"];
-                pageQuery: components["schemas"]["PageQuery"];
+            query?: {
+                code?: string;
+                name?: string;
+                active?: boolean;
+                page?: number;
+                size?: number;
+                sort?: string;
             };
             header: {
                 /** @description Id of a company the caller is a member of */
@@ -23523,6 +23640,7 @@ export interface operations {
                     "*/*": components["schemas"]["PageResponseZoneView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     create_9: {
@@ -23550,6 +23668,7 @@ export interface operations {
                     "*/*": components["schemas"]["ZoneView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     get_7: {
@@ -23575,6 +23694,7 @@ export interface operations {
                     "*/*": components["schemas"]["ZoneView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     update_7: {
@@ -23604,6 +23724,7 @@ export interface operations {
                     "*/*": components["schemas"]["ZoneView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     activate_2: {
@@ -23629,6 +23750,7 @@ export interface operations {
                     "*/*": components["schemas"]["ZoneView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     deactivate_4: {
@@ -23654,6 +23776,7 @@ export interface operations {
                     "*/*": components["schemas"]["ZoneView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     me: {
@@ -23674,12 +23797,16 @@ export interface operations {
                     "*/*": components["schemas"]["MeView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     overview_1: {
         parameters: {
-            query: {
-                filter: components["schemas"]["ControlTowerFilter"];
+            query?: {
+                date?: string;
+                originId?: string;
+                carrierId?: string;
+                status?: "DRAFT" | "CONFIRMED" | "READY_FOR_DISPATCH" | "IN_TRANSIT" | "COMPLETED" | "CANCELLED";
             };
             header: {
                 /** @description Id of a company the caller is a member of */
@@ -23699,13 +23826,19 @@ export interface operations {
                     "*/*": components["schemas"]["ControlTowerView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     trips_2: {
         parameters: {
-            query: {
-                filter: components["schemas"]["ControlTowerFilter"];
-                pageQuery: components["schemas"]["PageQuery"];
+            query?: {
+                date?: string;
+                originId?: string;
+                carrierId?: string;
+                status?: "DRAFT" | "CONFIRMED" | "READY_FOR_DISPATCH" | "IN_TRANSIT" | "COMPLETED" | "CANCELLED";
+                page?: number;
+                size?: number;
+                sort?: string;
             };
             header: {
                 /** @description Id of a company the caller is a member of */
@@ -23725,6 +23858,7 @@ export interface operations {
                     "*/*": components["schemas"]["PageResponseControlTowerTripView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     fleet: {
@@ -23748,6 +23882,7 @@ export interface operations {
                     "*/*": components["schemas"]["LiveFleetView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     trip_2: {
@@ -23773,18 +23908,21 @@ export interface operations {
                     "*/*": components["schemas"]["LiveFleetViewTripDetail"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     list_38: {
         parameters: {
-            query: {
+            query?: {
                 dateFrom?: string;
                 dateTo?: string;
                 carrierId?: string;
                 status?: "DRAFT" | "CONFIRMED" | "READY_FOR_DISPATCH" | "IN_TRANSIT" | "COMPLETED" | "CANCELLED";
                 documents?: "PENDING" | "COMPLETE";
                 q?: string;
-                pageQuery: components["schemas"]["PageQuery"];
+                page?: number;
+                size?: number;
+                sort?: string;
             };
             header: {
                 /** @description Id of a company the caller is a member of */
@@ -23804,6 +23942,7 @@ export interface operations {
                     "*/*": components["schemas"]["PageResponseShipmentTrackingRowView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     summary_4: {
@@ -23832,6 +23971,7 @@ export interface operations {
                     "*/*": components["schemas"]["ShipmentTrackingSummaryView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     feed: {
@@ -23857,6 +23997,7 @@ export interface operations {
                     "*/*": components["schemas"]["NotificationFeedView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     markAllRead: {
@@ -23882,6 +24023,7 @@ export interface operations {
                     "*/*": components["schemas"]["NotificationFeedView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     markRead_2: {
@@ -23909,6 +24051,7 @@ export interface operations {
                     "*/*": components["schemas"]["NotificationFeedView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     list_12: {
@@ -23932,6 +24075,7 @@ export interface operations {
                     "*/*": components["schemas"]["OrderConnectorView"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     create_8: {
@@ -23959,6 +24103,7 @@ export interface operations {
                     "*/*": components["schemas"]["OrderConnectorView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     sourceOfOrder: {
@@ -23984,6 +24129,7 @@ export interface operations {
                     "*/*": components["schemas"]["OrderSourceView"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     get_6: {
@@ -24009,6 +24155,7 @@ export interface operations {
                     "*/*": components["schemas"]["OrderConnectorView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     update_6: {
@@ -24038,6 +24185,7 @@ export interface operations {
                     "*/*": components["schemas"]["OrderConnectorView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     disable: {
@@ -24065,6 +24213,7 @@ export interface operations {
                     "*/*": components["schemas"]["OrderConnectorView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     enable: {
@@ -24092,13 +24241,16 @@ export interface operations {
                     "*/*": components["schemas"]["OrderConnectorView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     events_2: {
         parameters: {
-            query: {
+            query?: {
                 status?: string;
-                pageQuery: components["schemas"]["PageQuery"];
+                page?: number;
+                size?: number;
+                sort?: string;
             };
             header: {
                 /** @description Id of a company the caller is a member of */
@@ -24120,6 +24272,7 @@ export interface operations {
                     "*/*": components["schemas"]["PageResponseOrderConnectorEventView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     retry_1: {
@@ -24146,6 +24299,7 @@ export interface operations {
                     "*/*": components["schemas"]["OrderConnectorEventView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     sync: {
@@ -24171,6 +24325,7 @@ export interface operations {
                     "*/*": components["schemas"]["ConnectorPollResult"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     test: {
@@ -24196,13 +24351,22 @@ export interface operations {
                     "*/*": components["schemas"]["ConnectionTestView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     list_9: {
         parameters: {
-            query: {
-                filter: components["schemas"]["OrderFilter"];
-                pageQuery: components["schemas"]["PageQuery"];
+            query?: {
+                orderNumber?: string;
+                originId?: string;
+                destinationId?: string;
+                serviceDateFrom?: string;
+                serviceDateTo?: string;
+                status?: "NOT_READY" | "READY_FOR_PLANNING" | "PLANNED" | "IN_EXECUTION" | "DELIVERED" | "PARTIALLY_DELIVERED" | "DELIVERY_FAILED" | "CANCELLED";
+                priority?: "LOW" | "NORMAL" | "HIGH" | "URGENT";
+                page?: number;
+                size?: number;
+                sort?: string;
             };
             header: {
                 /** @description Id of a company the caller is a member of */
@@ -24222,6 +24386,7 @@ export interface operations {
                     "*/*": components["schemas"]["PageResponseOrderView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     create_7: {
@@ -24249,6 +24414,7 @@ export interface operations {
                     "*/*": components["schemas"]["OrderDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     apply_3: {
@@ -24281,6 +24447,7 @@ export interface operations {
                     "*/*": components["schemas"]["OrderImportReport"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     preview_2: {
@@ -24313,6 +24480,7 @@ export interface operations {
                     "*/*": components["schemas"]["OrderImportReport"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     template: {
@@ -24338,6 +24506,7 @@ export interface operations {
                     "*/*": string;
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     redeliveryMode: {
@@ -24361,6 +24530,7 @@ export interface operations {
                     "*/*": components["schemas"]["OrderRedeliveryServiceRedeliveryModeView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     release_2: {
@@ -24388,6 +24558,7 @@ export interface operations {
                     "*/*": components["schemas"]["BulkReleaseResult"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     rescheduleAll: {
@@ -24415,13 +24586,27 @@ export interface operations {
                     "*/*": components["schemas"]["OrderBulkRescheduleServiceBulkRescheduleResult"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     search_2: {
         parameters: {
-            query: {
-                filter: components["schemas"]["SchedulingFilter"];
-                pageQuery: components["schemas"]["PageQuery"];
+            query?: {
+                originId?: string;
+                routeCode?: string;
+                serviceDateFrom?: string;
+                serviceDateTo?: string;
+                customer?: string;
+                priority?: "LOW" | "NORMAL" | "HIGH" | "URGENT";
+                eligibility?: "ELIGIBLE" | "WARNING" | "BLOCKED";
+                hasHold?: boolean;
+                status?: "NOT_READY" | "READY_FOR_PLANNING" | "PLANNED" | "IN_EXECUTION" | "DELIVERED" | "PARTIALLY_DELIVERED" | "DELIVERY_FAILED" | "CANCELLED";
+                frequency?: string;
+                orderNumber?: string;
+                rescheduled?: boolean;
+                page?: number;
+                size?: number;
+                sort?: string;
             };
             header: {
                 /** @description Id of a company the caller is a member of */
@@ -24441,12 +24626,24 @@ export interface operations {
                     "*/*": components["schemas"]["PageResponseSchedulingRowView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     summary_3: {
         parameters: {
-            query: {
-                filter: components["schemas"]["SchedulingFilter"];
+            query?: {
+                originId?: string;
+                routeCode?: string;
+                serviceDateFrom?: string;
+                serviceDateTo?: string;
+                customer?: string;
+                priority?: "LOW" | "NORMAL" | "HIGH" | "URGENT";
+                eligibility?: "ELIGIBLE" | "WARNING" | "BLOCKED";
+                hasHold?: boolean;
+                status?: "NOT_READY" | "READY_FOR_PLANNING" | "PLANNED" | "IN_EXECUTION" | "DELIVERED" | "PARTIALLY_DELIVERED" | "DELIVERY_FAILED" | "CANCELLED";
+                frequency?: string;
+                orderNumber?: string;
+                rescheduled?: boolean;
             };
             header: {
                 /** @description Id of a company the caller is a member of */
@@ -24466,12 +24663,19 @@ export interface operations {
                     "*/*": components["schemas"]["SchedulingSummaryView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     statusCounts: {
         parameters: {
-            query: {
-                filter: components["schemas"]["OrderFilter"];
+            query?: {
+                orderNumber?: string;
+                originId?: string;
+                destinationId?: string;
+                serviceDateFrom?: string;
+                serviceDateTo?: string;
+                status?: "NOT_READY" | "READY_FOR_PLANNING" | "PLANNED" | "IN_EXECUTION" | "DELIVERED" | "PARTIALLY_DELIVERED" | "DELIVERY_FAILED" | "CANCELLED";
+                priority?: "LOW" | "NORMAL" | "HIGH" | "URGENT";
             };
             header: {
                 /** @description Id of a company the caller is a member of */
@@ -24491,6 +24695,7 @@ export interface operations {
                     "*/*": components["schemas"]["OrderStatusCountsView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     get_5: {
@@ -24516,6 +24721,7 @@ export interface operations {
                     "*/*": components["schemas"]["OrderDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     update_5: {
@@ -24545,6 +24751,7 @@ export interface operations {
                     "*/*": components["schemas"]["OrderDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     cancel_3: {
@@ -24572,6 +24779,7 @@ export interface operations {
                     "*/*": components["schemas"]["OrderDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     markReadyForPlanning: {
@@ -24601,6 +24809,7 @@ export interface operations {
                     "*/*": components["schemas"]["OrderDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     createRedelivery: {
@@ -24630,6 +24839,7 @@ export interface operations {
                     "*/*": components["schemas"]["OrderDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     redeliveryPreview: {
@@ -24655,6 +24865,7 @@ export interface operations {
                     "*/*": components["schemas"]["OrderRedeliveryServiceRedeliveryPreview"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     reopenForPlanning: {
@@ -24682,6 +24893,7 @@ export interface operations {
                     "*/*": components["schemas"]["OrderDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     reschedule: {
@@ -24711,6 +24923,7 @@ export interface operations {
                     "*/*": components["schemas"]["OrderDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     history: {
@@ -24736,6 +24949,7 @@ export interface operations {
                     "*/*": components["schemas"]["OrderRescheduleServiceOrderRescheduleView"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     get_30: {
@@ -24761,6 +24975,7 @@ export interface operations {
                     "*/*": components["schemas"]["SchedulingRowView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     get_4: {
@@ -24786,6 +25001,7 @@ export interface operations {
                     "*/*": components["schemas"]["CashOnDeliveryServiceCashOnDeliveryView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     set_1: {
@@ -24815,6 +25031,7 @@ export interface operations {
                     "*/*": components["schemas"]["CashOnDeliveryServiceCashOnDeliveryView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     remove: {
@@ -24838,6 +25055,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            default: components["responses"]["Problem"];
         };
     };
     list_37: {
@@ -24863,6 +25081,7 @@ export interface operations {
                     "*/*": components["schemas"]["LogisticsDocumentPortDocument"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     list_11: {
@@ -24888,6 +25107,7 @@ export interface operations {
                     "*/*": components["schemas"]["OrderHoldView"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     place: {
@@ -24917,6 +25137,7 @@ export interface operations {
                     "*/*": components["schemas"]["OrderHoldView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     release_1: {
@@ -24947,6 +25168,7 @@ export interface operations {
                     "*/*": components["schemas"]["OrderHoldView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     list_10: {
@@ -24972,6 +25194,7 @@ export interface operations {
                     "*/*": components["schemas"]["TrackingLinkView"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     issue: {
@@ -24997,6 +25220,7 @@ export interface operations {
                     "*/*": components["schemas"]["IssuedTrackingLinkView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     revoke: {
@@ -25027,6 +25251,7 @@ export interface operations {
                     "*/*": components["schemas"]["TrackingLinkView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     compare: {
@@ -25064,13 +25289,19 @@ export interface operations {
                     "*/*": components["schemas"]["DrivinComparisonView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     eligibleOrders: {
         parameters: {
-            query: {
-                filter: components["schemas"]["EligibleOrderFilter"];
-                pageQuery: components["schemas"]["PageQuery"];
+            query?: {
+                originId?: string;
+                destinationId?: string;
+                serviceDate?: string;
+                orderNumber?: string;
+                page?: number;
+                size?: number;
+                sort?: string;
             };
             header: {
                 /** @description Id of a company the caller is a member of */
@@ -25090,18 +25321,21 @@ export interface operations {
                     "*/*": components["schemas"]["PageResponseEligibleOrderView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     findings: {
         parameters: {
-            query: {
+            query?: {
                 dateFrom?: string;
                 dateTo?: string;
                 type?: string;
                 carrierId?: string;
                 driverId?: string;
                 locationId?: string;
-                pageQuery: components["schemas"]["PageQuery"];
+                page?: number;
+                size?: number;
+                sort?: string;
             };
             header: {
                 /** @description Id of a company the caller is a member of */
@@ -25121,6 +25355,7 @@ export interface operations {
                     "*/*": components["schemas"]["PageResponseExecutionReviewViewsFindingRow"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     export_5: {
@@ -25151,6 +25386,7 @@ export interface operations {
                     "*/*": string;
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     locations: {
@@ -25178,6 +25414,7 @@ export interface operations {
                     "*/*": components["schemas"]["ExecutionReviewViewsLocationRow"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     summary_2: {
@@ -25205,6 +25442,7 @@ export interface operations {
                     "*/*": components["schemas"]["ExecutionReviewViewsSummary"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     insertionOptions: {
@@ -25230,6 +25468,7 @@ export interface operations {
                     "*/*": components["schemas"]["InsertionOptionsView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     applyInsertion: {
@@ -25259,6 +25498,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     list_36: {
@@ -25282,6 +25522,7 @@ export interface operations {
                     "*/*": components["schemas"]["OriginShipmentNumberingServiceOriginShipmentNumberingView"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     set: {
@@ -25311,13 +25552,20 @@ export interface operations {
                     "*/*": components["schemas"]["OriginShipmentNumberingServiceOriginShipmentNumberingView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     list_8: {
         parameters: {
-            query: {
-                filter: components["schemas"]["PlanningRunFilter"];
-                pageQuery: components["schemas"]["PageQuery"];
+            query?: {
+                planNumber?: string;
+                originId?: string;
+                planningDateFrom?: string;
+                planningDateTo?: string;
+                status?: "DRAFT" | "CONFIRMED" | "CANCELLED";
+                page?: number;
+                size?: number;
+                sort?: string;
             };
             header: {
                 /** @description Id of a company the caller is a member of */
@@ -25337,6 +25585,7 @@ export interface operations {
                     "*/*": components["schemas"]["PageResponsePlanningRunView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     create_6: {
@@ -25364,6 +25613,7 @@ export interface operations {
                     "*/*": components["schemas"]["PlanningRunDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     get_29: {
@@ -25389,6 +25639,7 @@ export interface operations {
                     "*/*": components["schemas"]["PlanningRunDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     autoPlan: {
@@ -25418,6 +25669,7 @@ export interface operations {
                     "*/*": components["schemas"]["AutoPlanView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     compare_1: {
@@ -25445,6 +25697,7 @@ export interface operations {
                     "*/*": components["schemas"]["AutoPlanComparisonView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     previewAutoPlan: {
@@ -25472,6 +25725,7 @@ export interface operations {
                     "*/*": components["schemas"]["AutoPlanView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     cancel_2: {
@@ -25501,6 +25755,7 @@ export interface operations {
                     "*/*": components["schemas"]["PlanningRunDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     confirm_1: {
@@ -25530,6 +25785,7 @@ export interface operations {
                     "*/*": components["schemas"]["PlanningRunDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     simulate: {
@@ -25559,6 +25815,7 @@ export interface operations {
                     "*/*": components["schemas"]["FleetSimulationView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     createTrip: {
@@ -25588,6 +25845,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     unread: {
@@ -25611,13 +25869,23 @@ export interface operations {
                     "*/*": components["schemas"]["TripMessageServiceUnreadTripView"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     list_32: {
         parameters: {
-            query: {
-                filter: components["schemas"]["TripFilter"];
-                pageQuery: components["schemas"]["PageQuery"];
+            query?: {
+                shipmentNumber?: string;
+                status?: "DRAFT" | "CONFIRMED" | "READY_FOR_DISPATCH" | "IN_TRANSIT" | "COMPLETED" | "CANCELLED";
+                originId?: string;
+                carrierId?: string;
+                vehicleId?: string;
+                driverId?: string;
+                planningDateFrom?: string;
+                planningDateTo?: string;
+                page?: number;
+                size?: number;
+                sort?: string;
             };
             header: {
                 /** @description Id of a company the caller is a member of */
@@ -25637,6 +25905,7 @@ export interface operations {
                     "*/*": components["schemas"]["PageResponseTripView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     get_28: {
@@ -25662,6 +25931,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     assignOrder: {
@@ -25691,6 +25961,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     removeOrder: {
@@ -25719,6 +25990,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     moveOrder: {
@@ -25749,6 +26021,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     cancel_1: {
@@ -25778,6 +26051,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     capacity: {
@@ -25803,6 +26077,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripCapacityView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     complete_1: {
@@ -25832,6 +26107,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     dispatch_1: {
@@ -25861,6 +26137,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     updateDriver: {
@@ -25890,6 +26167,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     proposeEnRoute: {
@@ -25915,6 +26193,7 @@ export interface operations {
                     "*/*": components["schemas"]["EnRouteOptimizationView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     applyEnRoute: {
@@ -25944,6 +26223,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     recomputeEta: {
@@ -25969,6 +26249,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     events_1: {
@@ -25994,6 +26275,7 @@ export interface operations {
                     "*/*": components["schemas"]["TransportEventView"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     reportException: {
@@ -26023,6 +26305,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     resolveException: {
@@ -26053,6 +26336,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     markReady: {
@@ -26082,6 +26366,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     updateRoute: {
@@ -26111,6 +26396,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     propose_1: {
@@ -26136,6 +26422,7 @@ export interface operations {
                     "*/*": components["schemas"]["SequenceOptimizationView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     apply_2: {
@@ -26165,6 +26452,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     preview_1: {
@@ -26194,6 +26482,7 @@ export interface operations {
                     "*/*": components["schemas"]["SequenceOptimizationView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     reorderStops: {
@@ -26223,6 +26512,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     arriveAtStop: {
@@ -26253,6 +26543,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     completeStop: {
@@ -26283,6 +26574,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     failStop: {
@@ -26313,6 +26605,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     startStopService: {
@@ -26343,6 +26636,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     skipStop: {
@@ -26373,6 +26667,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     updateVehicle: {
@@ -26402,6 +26697,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     attachEvidence_1: {
@@ -26438,6 +26734,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     downloadEvidence_1: {
@@ -26465,6 +26762,7 @@ export interface operations {
                     "*/*": string;
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     list_35: {
@@ -26490,6 +26788,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripDocumentQueryServiceOrderDocuments"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     list_34: {
@@ -26516,6 +26815,7 @@ export interface operations {
                     "*/*": components["schemas"]["IncidentEvidenceServiceIncidentEvidenceView"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     content: {
@@ -26543,6 +26843,7 @@ export interface operations {
                     "*/*": string;
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     review: {
@@ -26568,6 +26869,7 @@ export interface operations {
                     "*/*": components["schemas"]["ExecutionReviewViewsTripReview"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     recompute: {
@@ -26593,6 +26895,7 @@ export interface operations {
                     "*/*": components["schemas"]["ExecutionReviewViewsTripReview"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     loadCheck_1: {
@@ -26618,6 +26921,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripLoadCheckServiceTripLoadCheckView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     loadCheckPhoto_1: {
@@ -26643,6 +26947,7 @@ export interface operations {
                     "*/*": string;
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     thread_1: {
@@ -26668,6 +26973,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripMessageServiceTripMessageThreadView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     send_2: {
@@ -26703,6 +27009,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripMessageServiceTripMessageThreadView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     markRead_1: {
@@ -26728,6 +27035,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripMessageServiceTripMessageThreadView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     messagePhoto_1: {
@@ -26754,6 +27062,7 @@ export interface operations {
                     "*/*": string;
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     list_33: {
@@ -26779,6 +27088,7 @@ export interface operations {
                     "*/*": components["schemas"]["StopSequenceProposalsView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     approve_1: {
@@ -26809,6 +27119,7 @@ export interface operations {
                     "*/*": components["schemas"]["StopSequenceProposalsView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     reject_3: {
@@ -26839,6 +27150,7 @@ export interface operations {
                     "*/*": components["schemas"]["StopSequenceProposalsView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     recordDelivery: {
@@ -26870,6 +27182,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     list_7: {
@@ -26895,6 +27208,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripTenderView"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     create_5: {
@@ -26924,6 +27238,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripTenderView"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     waterfall: {
@@ -26949,6 +27264,7 @@ export interface operations {
                     "*/*": components["schemas"]["TenderWaterfallView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     startWaterfall: {
@@ -26977,6 +27293,7 @@ export interface operations {
                     "*/*": components["schemas"]["TenderWaterfallView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     advanceWaterfall: {
@@ -27002,6 +27319,7 @@ export interface operations {
                     "*/*": components["schemas"]["TenderWaterfallView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     stopWaterfall: {
@@ -27029,6 +27347,7 @@ export interface operations {
                     "*/*": components["schemas"]["TenderWaterfallView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     updateTerms: {
@@ -27059,6 +27378,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripTenderView"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     accept: {
@@ -27089,6 +27409,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripTenderView"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     reject_2: {
@@ -27119,6 +27440,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripTenderView"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     send_1: {
@@ -27145,6 +27467,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripTenderView"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     withdraw: {
@@ -27175,6 +27498,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripTenderView"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     get_27: {
@@ -27200,6 +27524,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripWarehouseView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     raw: {
@@ -27226,6 +27551,7 @@ export interface operations {
                     "text/plain": string;
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     summary_1: {
@@ -27251,6 +27577,7 @@ export interface operations {
                     "*/*": components["schemas"]["PortalCashSummaryView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     register: {
@@ -27278,6 +27605,7 @@ export interface operations {
                     "*/*": components["schemas"]["PushDeviceServicePushDeviceView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     unregister: {
@@ -27301,6 +27629,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            default: components["responses"]["Problem"];
         };
     };
     list_31: {
@@ -27324,6 +27653,7 @@ export interface operations {
                     "*/*": components["schemas"]["PortalInvoiceViewsSummary"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     detail_1: {
@@ -27349,6 +27679,7 @@ export interface operations {
                     "*/*": components["schemas"]["PortalInvoiceViewsDetail"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     list_30: {
@@ -27375,6 +27706,7 @@ export interface operations {
                     "*/*": components["schemas"]["PortalTripSummaryView"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     detail: {
@@ -27400,6 +27732,7 @@ export interface operations {
                     "*/*": components["schemas"]["PortalTripDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     classifyProblem: {
@@ -27429,6 +27762,7 @@ export interface operations {
                     "*/*": components["schemas"]["ProblemClassificationView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     evidence: {
@@ -27456,6 +27790,7 @@ export interface operations {
                     "*/*": string;
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     report: {
@@ -27496,6 +27831,7 @@ export interface operations {
                     "*/*": components["schemas"]["PortalDocumentView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     reportIncident: {
@@ -27535,6 +27871,7 @@ export interface operations {
                     "*/*": components["schemas"]["PortalTripDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     loadCheck: {
@@ -27560,6 +27897,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripLoadCheckServiceTripLoadCheckView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     submitLoadCheck: {
@@ -27597,6 +27935,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripLoadCheckServiceTripLoadCheckView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     loadCheckPhoto: {
@@ -27622,6 +27961,7 @@ export interface operations {
                     "*/*": string;
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     proposals: {
@@ -27647,6 +27987,7 @@ export interface operations {
                     "*/*": components["schemas"]["LocationProposalServiceLocationProposalView"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     thread: {
@@ -27672,6 +28013,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripMessageServiceTripMessageThreadView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     send: {
@@ -27708,6 +28050,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripMessageServiceTripMessageThreadView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     markRead: {
@@ -27733,6 +28076,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripMessageServiceTripMessageThreadView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     messagePhoto: {
@@ -27759,6 +28103,7 @@ export interface operations {
                     "*/*": string;
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     reportPositions: {
@@ -27789,6 +28134,7 @@ export interface operations {
                     "*/*": components["schemas"]["PortalPositionResult"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     route: {
@@ -27814,6 +28160,7 @@ export interface operations {
                     "*/*": components["schemas"]["PortalRouteView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     start: {
@@ -27844,6 +28191,7 @@ export interface operations {
                     "*/*": components["schemas"]["PortalTripDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     reorder: {
@@ -27874,6 +28222,7 @@ export interface operations {
                     "*/*": components["schemas"]["StopReorderResultView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     preview: {
@@ -27903,6 +28252,7 @@ export interface operations {
                     "*/*": components["schemas"]["StopSequencePreviewView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     arrive: {
@@ -27934,6 +28284,7 @@ export interface operations {
                     "*/*": components["schemas"]["PortalTripDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     collectTask: {
@@ -27976,6 +28327,7 @@ export interface operations {
                     "*/*": components["schemas"]["PortalTripDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     complete: {
@@ -28007,6 +28359,7 @@ export interface operations {
                     "*/*": components["schemas"]["PortalTripDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     fail: {
@@ -28046,6 +28399,7 @@ export interface operations {
                     "*/*": components["schemas"]["PortalTripDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     propose: {
@@ -28077,6 +28431,7 @@ export interface operations {
                     "*/*": components["schemas"]["LocationProposalServiceLocationProposalView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     collect: {
@@ -28119,6 +28474,7 @@ export interface operations {
                     "*/*": components["schemas"]["PortalTripDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     recordDelivery_1: {
@@ -28173,6 +28529,7 @@ export interface operations {
                     "*/*": components["schemas"]["PortalTripDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     startService: {
@@ -28204,6 +28561,7 @@ export interface operations {
                     "*/*": components["schemas"]["PortalTripDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     widgetLookup: {
@@ -28230,6 +28588,7 @@ export interface operations {
                     "*/*": components["schemas"]["PublicWidgetLookupView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     view_1: {
@@ -28252,6 +28611,7 @@ export interface operations {
                     "*/*": components["schemas"]["PublicTrackingView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     proofOfDelivery: {
@@ -28274,6 +28634,7 @@ export interface operations {
                     "*/*": string;
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     survey: {
@@ -28300,13 +28661,23 @@ export interface operations {
                     "*/*": components["schemas"]["PublicSurveyView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     list_6: {
         parameters: {
-            query: {
-                filter: components["schemas"]["RateCardFilter"];
-                pageQuery: components["schemas"]["PageQuery"];
+            query?: {
+                code?: string;
+                name?: string;
+                carrierId?: string;
+                scope?: "CARRIER" | "ORIGIN" | "LANE" | "ROUTE";
+                vehicleTypeId?: string;
+                currency?: string;
+                onDate?: string;
+                active?: boolean;
+                page?: number;
+                size?: number;
+                sort?: string;
             };
             header: {
                 /** @description Id of a company the caller is a member of */
@@ -28326,6 +28697,7 @@ export interface operations {
                     "*/*": components["schemas"]["PageResponseRateCardView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     create_4: {
@@ -28353,6 +28725,7 @@ export interface operations {
                     "*/*": components["schemas"]["RateCardView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     get_3: {
@@ -28378,6 +28751,7 @@ export interface operations {
                     "*/*": components["schemas"]["RateCardView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     update_4: {
@@ -28407,6 +28781,7 @@ export interface operations {
                     "*/*": components["schemas"]["RateCardView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     activate_1: {
@@ -28432,6 +28807,7 @@ export interface operations {
                     "*/*": components["schemas"]["RateCardView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     deactivate_3: {
@@ -28457,6 +28833,7 @@ export interface operations {
                     "*/*": components["schemas"]["RateCardView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     get_26: {
@@ -28482,6 +28859,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripCostView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     recordActual: {
@@ -28511,6 +28889,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripCostView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     close_1: {
@@ -28536,6 +28915,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripCostView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     estimate: {
@@ -28561,6 +28941,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripCostView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     reopen: {
@@ -28586,12 +28967,14 @@ export interface operations {
                     "*/*": components["schemas"]["TripCostView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     report_5: {
         parameters: {
-            query: {
-                filter: components["schemas"]["KpiFilter"];
+            query?: {
+                from?: string;
+                to?: string;
             };
             header: {
                 /** @description Id of a company the caller is a member of */
@@ -28611,12 +28994,14 @@ export interface operations {
                     "*/*": components["schemas"]["CarrierScorecardView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     export_4: {
         parameters: {
-            query: {
-                filter: components["schemas"]["KpiFilter"];
+            query?: {
+                from?: string;
+                to?: string;
             };
             header: {
                 /** @description Id of a company the caller is a member of */
@@ -28636,12 +29021,14 @@ export interface operations {
                     "*/*": string;
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     trips_1: {
         parameters: {
             query: {
-                filter: components["schemas"]["KpiFilter"];
+                from?: string;
+                to?: string;
                 carrier: string;
             };
             header: {
@@ -28662,12 +29049,14 @@ export interface operations {
                     "*/*": components["schemas"]["CarrierScorecardTripsView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     report_4: {
         parameters: {
-            query: {
-                filter: components["schemas"]["KpiFilter"];
+            query?: {
+                from?: string;
+                to?: string;
                 carrierId?: string;
             };
             header: {
@@ -28688,12 +29077,14 @@ export interface operations {
                     "*/*": components["schemas"]["DriverScorecardView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     trips: {
         parameters: {
             query: {
-                filter: components["schemas"]["KpiFilter"];
+                from?: string;
+                to?: string;
                 driverId: string;
             };
             header: {
@@ -28714,12 +29105,14 @@ export interface operations {
                     "*/*": components["schemas"]["DriverScorecardViewTripsView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     report_3: {
         parameters: {
-            query: {
-                filter: components["schemas"]["KpiFilter"];
+            query?: {
+                from?: string;
+                to?: string;
             };
             header: {
                 /** @description Id of a company the caller is a member of */
@@ -28739,12 +29132,14 @@ export interface operations {
                     "*/*": components["schemas"]["KpiReportView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     export_3: {
         parameters: {
-            query: {
-                filter: components["schemas"]["KpiFilter"];
+            query?: {
+                from?: string;
+                to?: string;
             };
             header: {
                 /** @description Id of a company the caller is a member of */
@@ -28764,16 +29159,19 @@ export interface operations {
                     "*/*": string;
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     list_29: {
         parameters: {
-            query: {
+            query?: {
                 period?: string;
                 carrierId?: string;
                 currency?: string;
                 status?: "OPEN" | "PARTIALLY_SETTLED" | "SETTLED" | "REVERSED";
-                pageQuery: components["schemas"]["PageQuery"];
+                page?: number;
+                size?: number;
+                sort?: string;
             };
             header: {
                 /** @description Id of a company the caller is a member of */
@@ -28793,6 +29191,7 @@ export interface operations {
                     "*/*": components["schemas"]["PageResponseAccrualSummaryView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     aging_1: {
@@ -28818,6 +29217,7 @@ export interface operations {
                     "*/*": components["schemas"]["AccrualAgingView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     journal: {
@@ -28845,6 +29245,7 @@ export interface operations {
                     "text/csv": string;
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     sweep: {
@@ -28871,6 +29272,7 @@ export interface operations {
                     "*/*": components["schemas"]["AccrualSweepResult"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     unaccrued: {
@@ -28897,6 +29299,7 @@ export interface operations {
                     "*/*": components["schemas"]["UnaccruedTripsView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     get_25: {
@@ -28922,6 +29325,7 @@ export interface operations {
                     "*/*": components["schemas"]["AccrualView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     reverse: {
@@ -28951,11 +29355,12 @@ export interface operations {
                     "*/*": components["schemas"]["AccrualView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     list_5: {
         parameters: {
-            query: {
+            query?: {
                 status?: ("OPEN" | "UNDER_REVIEW" | "ACCEPTED" | "PARTIALLY_ACCEPTED" | "REJECTED" | "CLOSED" | "CANCELLED")[];
                 carrierId?: string;
                 claimType?: "DAMAGE" | "SHORTAGE" | "LOSS" | "DELAY" | "WRONG_DELIVERY" | "OTHER";
@@ -28963,7 +29368,9 @@ export interface operations {
                 from?: string;
                 to?: string;
                 search?: string;
-                pageQuery: components["schemas"]["PageQuery"];
+                page?: number;
+                size?: number;
+                sort?: string;
             };
             header: {
                 /** @description Id of a company the caller is a member of */
@@ -28983,6 +29390,7 @@ export interface operations {
                     "*/*": components["schemas"]["PageResponseFreightClaimViewsClaimSummary"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     open: {
@@ -29010,6 +29418,7 @@ export interface operations {
                     "*/*": components["schemas"]["FreightClaimViewsClaimDetail"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     draft: {
@@ -29037,6 +29446,7 @@ export interface operations {
                     "*/*": components["schemas"]["FreightClaimViewsClaimDraft"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     overview: {
@@ -29060,6 +29470,7 @@ export interface operations {
                     "*/*": components["schemas"]["FreightClaimViewsClaimsOverview"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     penaltySuggestions: {
@@ -29087,6 +29498,7 @@ export interface operations {
                     "*/*": components["schemas"]["FreightClaimViewsPenaltySuggestion"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     get_2: {
@@ -29112,6 +29524,7 @@ export interface operations {
                     "*/*": components["schemas"]["FreightClaimViewsClaimDetail"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     update_3: {
@@ -29141,6 +29554,7 @@ export interface operations {
                     "*/*": components["schemas"]["FreightClaimViewsClaimDetail"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     cancel: {
@@ -29170,6 +29584,7 @@ export interface operations {
                     "*/*": components["schemas"]["FreightClaimViewsClaimDetail"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     close: {
@@ -29199,6 +29614,7 @@ export interface operations {
                     "*/*": components["schemas"]["FreightClaimViewsClaimDetail"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     decide: {
@@ -29228,6 +29644,7 @@ export interface operations {
                     "*/*": components["schemas"]["FreightClaimViewsClaimDetail"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     attachEvidence: {
@@ -29262,6 +29679,7 @@ export interface operations {
                     "*/*": components["schemas"]["FreightClaimViewsClaimDetail"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     downloadEvidence: {
@@ -29288,6 +29706,7 @@ export interface operations {
                     "*/*": string;
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     submit: {
@@ -29313,6 +29732,7 @@ export interface operations {
                     "*/*": components["schemas"]["FreightClaimViewsClaimDetail"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     trip_1: {
@@ -29338,6 +29758,7 @@ export interface operations {
                     "*/*": components["schemas"]["CostAllocationView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     recalculate: {
@@ -29363,6 +29784,7 @@ export interface operations {
                     "*/*": components["schemas"]["CostAllocationView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     version: {
@@ -29389,6 +29811,7 @@ export interface operations {
                     "*/*": components["schemas"]["CostAllocationViewRunView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     report_2: {
@@ -29416,6 +29839,7 @@ export interface operations {
                     "*/*": components["schemas"]["CostToServeView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     export_2: {
@@ -29444,6 +29868,7 @@ export interface operations {
                     "*/*": Record<string, never>;
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     report_1: {
@@ -29471,6 +29896,7 @@ export interface operations {
                     "*/*": components["schemas"]["EmissionReportView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     export_1: {
@@ -29499,6 +29925,7 @@ export interface operations {
                     "*/*": Record<string, never>;
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     trip: {
@@ -29524,6 +29951,7 @@ export interface operations {
                     "*/*": components["schemas"]["TripEmissionView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     get_1: {
@@ -29547,6 +29975,7 @@ export interface operations {
                     "*/*": components["schemas"]["TaxRegimeView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     replace: {
@@ -29574,6 +30003,7 @@ export interface operations {
                     "*/*": components["schemas"]["TaxRegimeView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     list_4: {
@@ -29599,6 +30029,7 @@ export interface operations {
                     "*/*": components["schemas"]["GlAccountMappingView"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     create_3: {
@@ -29626,6 +30057,7 @@ export interface operations {
                     "*/*": components["schemas"]["GlAccountMappingView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     update_2: {
@@ -29655,6 +30087,7 @@ export interface operations {
                     "*/*": components["schemas"]["GlAccountMappingView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     deactivate_2: {
@@ -29680,14 +30113,17 @@ export interface operations {
                     "*/*": components["schemas"]["GlAccountMappingView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     list_3: {
         parameters: {
-            query: {
+            query?: {
                 carrierId?: string;
                 status?: ("RECEIVED" | "MATCHING" | "MATCHED" | "DISCREPANCY" | "UNDER_REVIEW" | "APPROVED" | "REJECTED" | "EXPORTED" | "SCHEDULED" | "PARTIALLY_PAID" | "PAID" | "ON_HOLD")[];
-                pageQuery: components["schemas"]["PageQuery"];
+                page?: number;
+                size?: number;
+                sort?: string;
             };
             header: {
                 /** @description Id of a company the caller is a member of */
@@ -29707,6 +30143,7 @@ export interface operations {
                     "*/*": components["schemas"]["PageResponseCarrierInvoiceSummaryView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     receive_1: {
@@ -29734,6 +30171,7 @@ export interface operations {
                     "*/*": components["schemas"]["CarrierInvoiceView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     get_24: {
@@ -29759,6 +30197,7 @@ export interface operations {
                     "*/*": components["schemas"]["CarrierInvoiceView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     approve: {
@@ -29788,6 +30227,7 @@ export interface operations {
                     "*/*": components["schemas"]["CarrierInvoiceView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     resolveDiscrepancy: {
@@ -29818,6 +30258,7 @@ export interface operations {
                     "*/*": components["schemas"]["FreightDiscrepancyView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     export: {
@@ -29846,6 +30287,7 @@ export interface operations {
                     "*/*": components["schemas"]["PayableExportView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     match: {
@@ -29871,6 +30313,7 @@ export interface operations {
                     "*/*": components["schemas"]["CarrierInvoiceView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     reject_1: {
@@ -29900,6 +30343,7 @@ export interface operations {
                     "*/*": components["schemas"]["CarrierInvoiceView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     beginReview: {
@@ -29925,6 +30369,7 @@ export interface operations {
                     "*/*": components["schemas"]["CarrierInvoiceView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     aging: {
@@ -29950,6 +30395,7 @@ export interface operations {
                     "*/*": components["schemas"]["PayableReportViewsAgingView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     due: {
@@ -29976,6 +30422,7 @@ export interface operations {
                     "*/*": components["schemas"]["PayableReportViewsDuePayableView"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     pendingRequests: {
@@ -29999,6 +30446,7 @@ export interface operations {
                     "*/*": components["schemas"]["PayableReportViewsPendingPaymentRequestView"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     summary: {
@@ -30022,6 +30470,7 @@ export interface operations {
                     "*/*": components["schemas"]["PayableReportViewsSummaryView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     get_23: {
@@ -30047,6 +30496,7 @@ export interface operations {
                     "*/*": components["schemas"]["PayableView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     hold: {
@@ -30076,6 +30526,7 @@ export interface operations {
                     "*/*": components["schemas"]["PayableView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     requestPayment: {
@@ -30105,6 +30556,7 @@ export interface operations {
                     "*/*": components["schemas"]["PayableView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     confirm: {
@@ -30131,6 +30583,7 @@ export interface operations {
                     "*/*": components["schemas"]["PayableView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     reject: {
@@ -30161,6 +30614,7 @@ export interface operations {
                     "*/*": components["schemas"]["PayableView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     release: {
@@ -30190,6 +30644,7 @@ export interface operations {
                     "*/*": components["schemas"]["PayableView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     schedule: {
@@ -30219,6 +30674,7 @@ export interface operations {
                     "*/*": components["schemas"]["PayableView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     list_2: {
@@ -30244,6 +30700,7 @@ export interface operations {
                     "*/*": components["schemas"]["TolerancePolicyView"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     create_2: {
@@ -30271,6 +30728,7 @@ export interface operations {
                     "*/*": components["schemas"]["TolerancePolicyView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     update_1: {
@@ -30300,6 +30758,7 @@ export interface operations {
                     "*/*": components["schemas"]["TolerancePolicyView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     deactivate_1: {
@@ -30325,6 +30784,7 @@ export interface operations {
                     "*/*": components["schemas"]["TolerancePolicyView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     info: {
@@ -30345,6 +30805,7 @@ export interface operations {
                     "*/*": components["schemas"]["SystemInfoResponse"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     view: {
@@ -30368,6 +30829,7 @@ export interface operations {
                     "*/*": components["schemas"]["TrackingWidgetServiceTrackingWidgetView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     save: {
@@ -30395,6 +30857,7 @@ export interface operations {
                     "*/*": components["schemas"]["TrackingWidgetServiceTrackingWidgetView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     rotateKey: {
@@ -30418,6 +30881,7 @@ export interface operations {
                     "*/*": components["schemas"]["TrackingWidgetServiceTrackingWidgetView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     get_22: {
@@ -30443,12 +30907,15 @@ export interface operations {
                     "*/*": components["schemas"]["TripTrackingView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     list_1: {
         parameters: {
-            query: {
-                pageQuery: components["schemas"]["PageQuery"];
+            query?: {
+                page?: number;
+                size?: number;
+                sort?: string;
             };
             header: {
                 /** @description Id of a company the caller is a member of */
@@ -30468,6 +30935,7 @@ export interface operations {
                     "*/*": components["schemas"]["PageResponseWebhookSubscriptionView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     create_1: {
@@ -30495,14 +30963,17 @@ export interface operations {
                     "*/*": components["schemas"]["WebhookSubscriptionSecretView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     deliveries: {
         parameters: {
-            query: {
+            query?: {
                 subscriptionId?: string;
                 status?: "PENDING" | "PROCESSED" | "FAILED";
-                pageQuery: components["schemas"]["PageQuery"];
+                page?: number;
+                size?: number;
+                sort?: string;
             };
             header: {
                 /** @description Id of a company the caller is a member of */
@@ -30522,6 +30993,7 @@ export interface operations {
                     "*/*": components["schemas"]["PageResponseWebhookDeliveryView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     delivery: {
@@ -30547,6 +31019,7 @@ export interface operations {
                     "*/*": components["schemas"]["WebhookDeliveryDetailView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     retry: {
@@ -30572,6 +31045,7 @@ export interface operations {
                     "*/*": components["schemas"]["WebhookDeliveryView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     eventTypes: {
@@ -30595,6 +31069,7 @@ export interface operations {
                     "*/*": string[];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     health_1: {
@@ -30618,6 +31093,7 @@ export interface operations {
                     "*/*": components["schemas"]["IntegrationHealthView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     get: {
@@ -30643,6 +31119,7 @@ export interface operations {
                     "*/*": components["schemas"]["WebhookSubscriptionView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     update: {
@@ -30672,6 +31149,7 @@ export interface operations {
                     "*/*": components["schemas"]["WebhookSubscriptionView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     activate: {
@@ -30697,6 +31175,7 @@ export interface operations {
                     "*/*": components["schemas"]["WebhookSubscriptionView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     deactivate: {
@@ -30722,6 +31201,7 @@ export interface operations {
                     "*/*": components["schemas"]["WebhookSubscriptionView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     rotateSecret: {
@@ -30747,6 +31227,7 @@ export interface operations {
                     "*/*": components["schemas"]["WebhookSubscriptionSecretView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     upsert_4: {
@@ -30774,6 +31255,7 @@ export interface operations {
                     "*/*": components["schemas"]["CollectionTaskResultV1"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     jumpseller: {
@@ -30805,6 +31287,7 @@ export interface operations {
                     };
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     shopify: {
@@ -30836,6 +31319,7 @@ export interface operations {
                     };
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     tiendanube: {
@@ -30866,6 +31350,7 @@ export interface operations {
                     };
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     woocommerce: {
@@ -30897,6 +31382,7 @@ export interface operations {
                     };
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     dispatch: {
@@ -30920,6 +31406,7 @@ export interface operations {
                     "*/*": components["schemas"]["DispatchConfirmationResponseV1"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     positions_1: {
@@ -30948,6 +31435,7 @@ export interface operations {
                     "*/*": components["schemas"]["GpsRelayResult"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     upsert_3: {
@@ -30975,6 +31463,7 @@ export interface operations {
                     "*/*": components["schemas"]["LocationUpsertResult"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     batch_2: {
@@ -31002,6 +31491,7 @@ export interface operations {
                     "*/*": components["schemas"]["LocationBatchResult"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     upsert_2: {
@@ -31028,6 +31518,7 @@ export interface operations {
                     "*/*": components["schemas"]["LogisticsDocumentResultV1"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     batch_1: {
@@ -31055,6 +31546,7 @@ export interface operations {
                     "*/*": components["schemas"]["MaterialProfileBatchResultV1"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     upsert: {
@@ -31084,16 +31576,19 @@ export interface operations {
                     "*/*": components["schemas"]["MaterialProfileResultV1"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     search: {
         parameters: {
-            query: {
+            query?: {
                 /** @description One or more order statuses. Defaults to CANCELLED. */
                 status?: string[];
                 /** @description Only orders touched at or after this instant (ISO-8601). */
                 updatedSince?: string;
-                pageQuery: components["schemas"]["PageQuery"];
+                page?: number;
+                size?: number;
+                sort?: string;
             };
             header?: never;
             path?: never;
@@ -31110,6 +31605,7 @@ export interface operations {
                     "*/*": components["schemas"]["PageResponseOrderStatusV1"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     upsert_1: {
@@ -31137,6 +31633,7 @@ export interface operations {
                     "*/*": components["schemas"]["OrderUpsertResult"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     batch: {
@@ -31164,6 +31661,7 @@ export interface operations {
                     "*/*": components["schemas"]["OrderBatchResult"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     find_1: {
@@ -31186,6 +31684,7 @@ export interface operations {
                     "*/*": components["schemas"]["OrderStatusV1"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     record: {
@@ -31213,6 +31712,7 @@ export interface operations {
                     "*/*": components["schemas"]["PayablePaymentResultV1"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     ping: {
@@ -31233,16 +31733,19 @@ export interface operations {
                     "*/*": components["schemas"]["IntegrationIdentityControllerIntegrationIdentity"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     search_1: {
         parameters: {
-            query: {
+            query?: {
                 /** @description One or more of CONFIRMED, CANCELLED. Defaults to CONFIRMED. */
                 status?: string[];
                 /** @description Only shipments touched at or after this instant (ISO-8601). */
                 updatedSince?: string;
-                pageQuery: components["schemas"]["PageQuery"];
+                page?: number;
+                size?: number;
+                sort?: string;
             };
             header?: never;
             path?: never;
@@ -31259,14 +31762,17 @@ export interface operations {
                     "*/*": components["schemas"]["PageResponseShipmentPlanHeaderV1"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     events: {
         parameters: {
-            query: {
+            query?: {
                 /** @description Only events at or after this instant (ISO-8601). */
                 since?: string;
-                pageQuery: components["schemas"]["PageQuery"];
+                page?: number;
+                size?: number;
+                sort?: string;
             };
             header?: never;
             path?: never;
@@ -31283,6 +31789,7 @@ export interface operations {
                     "*/*": components["schemas"]["PageResponseShipmentEventV1"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     find: {
@@ -31305,6 +31812,7 @@ export interface operations {
                     "*/*": components["schemas"]["ShipmentPlanV1"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     openOffers: {
@@ -31328,6 +31836,7 @@ export interface operations {
                     "*/*": components["schemas"]["TenderOfferV1"][];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     respond: {
@@ -31357,6 +31866,7 @@ export interface operations {
                     "*/*": components["schemas"]["TenderOfferV1"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     positions: {
@@ -31384,6 +31894,7 @@ export interface operations {
                     "*/*": components["schemas"]["TrackingBatchResult"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     milestones: {
@@ -31410,6 +31921,7 @@ export interface operations {
                     "*/*": components["schemas"]["WarehouseMilestoneBatchResultV1"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     receive: {
@@ -31437,6 +31949,7 @@ export interface operations {
                     "*/*": components["schemas"]["WarehouseOrderEventBatchResultV1"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     manifest: {
@@ -31457,6 +31970,7 @@ export interface operations {
                     "*/*": string;
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     health: {
@@ -31479,6 +31993,7 @@ export interface operations {
                     };
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     list: {
@@ -31506,6 +32021,7 @@ export interface operations {
                     };
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     create: {
@@ -31533,6 +32049,7 @@ export interface operations {
                     "*/*": components["schemas"]["ProvisionedTenantView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     status: {
@@ -31555,6 +32072,7 @@ export interface operations {
                     "*/*": components["schemas"]["ProvisionedTenantView"];
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     applied_1: {
@@ -31579,6 +32097,7 @@ export interface operations {
                     };
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     apply_1: {
@@ -31610,6 +32129,7 @@ export interface operations {
                     };
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     applied: {
@@ -31634,6 +32154,7 @@ export interface operations {
                     };
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     apply: {
@@ -31665,6 +32186,7 @@ export interface operations {
                     };
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
     link: {
@@ -31696,6 +32218,7 @@ export interface operations {
                     };
                 };
             };
+            default: components["responses"]["Problem"];
         };
     };
 }

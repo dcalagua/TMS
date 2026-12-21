@@ -1,6 +1,6 @@
 import { apiRequest } from './httpClient'
 import type { PageResponse } from './pageResponse'
-import type { Schemas } from './schemas'
+import type { Query, Schemas } from './schemas'
 
 //
 // Seguimiento de despachos (ADR-019 §2): los envíos que el almacén despachó de verdad - el
@@ -13,7 +13,7 @@ import type { Schemas } from './schemas'
 export type DispatchVerification = Schemas['ShipmentTrackingRowView']['dispatchVerification']
 
 /** `PENDING` = con documentos pendientes; `COMPLETE` = ninguno pendiente. Omitido = todos. */
-export type ShipmentDocumentsFilter = 'PENDING' | 'COMPLETE'
+export type ShipmentDocumentsFilter = NonNullable<Query<'/monitoring/shipment-tracking'>['documents']>
 
 /**
  * The backend's `ShipmentTrackingStopView`, generated from its contract. `latitude` and `longitude` are null
@@ -30,21 +30,14 @@ export type ShipmentTrackingRow = Schemas['ShipmentTrackingRowView']
 /** The backend's `ShipmentTrackingSummaryView`. */
 export type ShipmentTrackingSummary = Schemas['ShipmentTrackingSummaryView']
 
-export interface ShipmentTrackingQuery {
-  /** `yyyy-mm-dd`, fecha de despacho en la zona de la empresa, ambos extremos incluidos. */
-  dateFrom?: string
-  dateTo?: string
-  carrierId?: string
-  /** Un `TripStatus`. */
-  status?: string
-  documents?: ShipmentDocumentsFilter
-  q?: string
-}
+/**
+ * - `dateFrom`: `yyyy-mm-dd`, fecha de despacho en la zona de la empresa, ambos extremos incluidos.
+ * - `status`: Un `TripStatus`.
+ */
+export type ShipmentTrackingQuery = Omit<Query<'/monitoring/shipment-tracking'>, 'page' | 'size' | 'sort'>
 
-export interface ShipmentTrackingListParams extends ShipmentTrackingQuery {
+export type ShipmentTrackingListParams = Query<'/monitoring/shipment-tracking'> & {
   companyId: string
-  page?: number
-  size?: number
   signal?: AbortSignal
 }
 

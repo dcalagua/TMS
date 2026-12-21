@@ -51,15 +51,10 @@ export type WorkAssignmentView = Schemas['WorkAssignmentView']
  * Añadir, quitar y reordenar son la misma operación para el servidor - y tienen que serlo, porque
  * las tres revalidan la secuencia completa: mover un envío rompe el tramo que entra en él **y** el
  * que sale.
+ *
+ * - `tripIds`: En el orden en que se van a ejecutar.
  */
-export interface WorkAssignmentRequest {
-  operationalDate: string
-  vehicleId: string
-  driverId?: string | null
-  notes?: string | null
-  /** En el orden en que se van a ejecutar. */
-  tripIds: string[]
-}
+export type WorkAssignmentRequest = Schemas['WorkAssignmentRequest']
 
 export function fetchWorkAssignments(
   companyId: string, date: string, signal?: AbortSignal,

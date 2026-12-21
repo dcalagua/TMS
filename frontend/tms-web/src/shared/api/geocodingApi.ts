@@ -26,13 +26,7 @@ export type GeocodeCandidate = Schemas['GeocodeCandidate']
 /** The backend's `GeocodePreviewView` record, generated from its contract. */
 export type GeocodePreview = Schemas['GeocodePreviewView']
 
-export interface GeocodePreviewRequest {
-  address?: string | null
-  district?: string | null
-  province?: string | null
-  department?: string | null
-  country?: string | null
-}
+export type GeocodePreviewRequest = Schemas['GeocodePreviewRequest']
 
 export type GeocodeOutcome = Schemas['GeocodeMissingReportItem']['outcome']
 export type GeocodeReason = Schemas['GeocodeMissingReportItem']['reason']
@@ -57,12 +51,13 @@ export function applyGeocode(
 ): Promise<LocationView> {
   return apiRequest<LocationView>(`/masterdata/locations/${id}/geocode`, {
     method: 'POST', companyId,
-    body: { latitude: candidate.latitude, longitude: candidate.longitude, precision: candidate.precision },
+    body: { latitude: candidate.latitude, longitude: candidate.longitude, precision: candidate.precision } satisfies
+      Schemas['GeocodeApplyRequest'],
   })
 }
 
 export function geocodeMissing(
-  companyId: string, request: { limit?: number; afterCode?: string | null } = {},
+  companyId: string, request: Schemas['GeocodeMissingRequest'] = {},
 ): Promise<GeocodeMissingReport> {
   return apiRequest<GeocodeMissingReport>('/masterdata/locations/geocode-missing', {
     method: 'POST', companyId, body: request,

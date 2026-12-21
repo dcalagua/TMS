@@ -1,5 +1,5 @@
 import { apiDownload, apiRequest, type DownloadedFile } from './httpClient'
-import type { Schemas } from './schemas'
+import type { Query, Schemas } from './schemas'
 
 /**
  * Huella de carbono (migración V73): kg CO₂e de un viaje (su distancia × el factor del tipo de
@@ -28,11 +28,7 @@ export type EmissionGroupBy = Schemas['EmissionReportView']['groupBy']
 /** `truncated`: el período tenía más viajes de los que lee un informe; hay que acortar el rango. */
 export type EmissionReportView = Schemas['EmissionReportView']
 
-export interface EmissionQuery {
-  from: string
-  to: string
-  groupBy: EmissionGroupBy
-}
+export type EmissionQuery = Query<'/settlement/emissions'>
 
 export function fetchTripEmissions(companyId: string, tripId: string, signal?: AbortSignal): Promise<TripEmissionView> {
   return apiRequest<TripEmissionView>(`/settlement/emissions/trips/${tripId}`, { companyId, signal })

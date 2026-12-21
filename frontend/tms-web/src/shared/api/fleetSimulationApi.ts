@@ -1,23 +1,13 @@
 import { apiRequest } from './httpClient'
 import type { Schemas } from './schemas'
 
-/** Mirrors `FleetSimulationRequest.Kind` (ADR-040). */
-export type FleetScenarioKind = 'CURRENT_FLEET' | 'FLEET_SIZE' | 'VEHICLE_MIX' | 'WIDER_WINDOWS' | 'SECOND_DEPOT'
+/** The backend's `FleetSimulationRequest.Kind` enum (ADR-040). */
+export type FleetScenarioKind = Schemas['FleetSimulationRequestScenario']['kind']
 
-/** Mirrors `FleetSimulationRequest.Scenario`: one change against the run's day. */
-export interface FleetScenarioRequest {
-  kind: FleetScenarioKind
-  vehicles?: number
-  vehicleTypeId?: string
-  mix?: { vehicleTypeId: string, count: number }[]
-  windowMinutes?: number
-  depotId?: string
-  vehiclesAtDepot?: number
-}
+/** The backend's `FleetSimulationRequest.Scenario`, generated from its contract: one change against the run's day. */
+export type FleetScenarioRequest = Schemas['FleetSimulationRequestScenario']
 
-export interface FleetSimulationRequest {
-  scenarios: FleetScenarioRequest[]
-}
+export type FleetSimulationRequest = Schemas['FleetSimulationRequest']
 
 export type FleetScenarioStatus = FleetScenarioResult['status']
 

@@ -1,6 +1,6 @@
 import { apiDownload, apiRequest, apiUpload, type DownloadedFile } from './httpClient'
 import type { PageResponse } from './pageResponse'
-import type { Schemas } from './schemas'
+import type { Query, Schemas } from './schemas'
 
 /** The backend's `PlanningRunStatus` enum, generated from its contract like the rest of the response types. */
 export type PlanningRunStatus = PlanningRunView['status']
@@ -140,17 +140,7 @@ export type CapacityBindingDimension = NonNullable<TripCapacityView['bindingDime
  */
 export type EligibleOrderView = Schemas['EligibleOrderView']
 
-export interface EligibleOrderListParams {
-  companyId: string
-  page?: number
-  size?: number
-  sort?: string
-  originId?: string
-  destinationId?: string
-  serviceDate?: string
-  orderNumber?: string
-  signal?: AbortSignal
-}
+export type EligibleOrderListParams = Query<'/planning/eligible-orders'> & { companyId: string; signal?: AbortSignal }
 
 export function fetchEligibleOrders(params: EligibleOrderListParams): Promise<PageResponse<EligibleOrderView>> {
   const { companyId, signal, ...query } = params
@@ -323,18 +313,7 @@ export type TripRouteMetrics = Schemas['TripRouteMetrics']
  */
 export type TripDetailView = Schemas['TripDetailView']
 
-export interface PlanningRunListParams {
-  companyId: string
-  page?: number
-  size?: number
-  sort?: string
-  planNumber?: string
-  originId?: string
-  planningDateFrom?: string
-  planningDateTo?: string
-  status?: PlanningRunStatus
-  signal?: AbortSignal
-}
+export type PlanningRunListParams = Query<'/planning/runs'> & { companyId: string; signal?: AbortSignal }
 
 export function fetchPlanningRuns(params: PlanningRunListParams): Promise<PageResponse<PlanningRunView>> {
   const { companyId, signal, ...query } = params
@@ -345,28 +324,21 @@ export function fetchPlanningRun(companyId: string, id: string, signal?: AbortSi
   return apiRequest<PlanningRunDetailView>(`/planning/runs/${id}`, { companyId, signal })
 }
 
-/** Mirrors the backend's `PlanningRunRequest` record. `mode` is absent on purpose - V1 only
+/** The backend's `PlanningRunRequest` record, generated from its contract. `mode` is absent on purpose - V1 only
  * creates `MANUAL` runs. */
-export interface PlanningRunRequest {
-  originId: string
-  planningDate: string
-  notes?: string | null
-}
+export type PlanningRunRequest = Schemas['PlanningRunRequest']
 
 export function createPlanningRun(companyId: string, request: PlanningRunRequest): Promise<PlanningRunDetailView> {
   return apiRequest<PlanningRunDetailView>('/planning/runs', { method: 'POST', companyId, body: request })
 }
 
-/** Mirrors the backend's `PlanningActionRequest` record: mandatory `version`, optional `reason`. */
-export interface PlanningActionRequest {
-  version: number
-  reason?: string | null
-  /**
-   * Qué motor ejecutar (JOB 05). Ausente significa `HEURISTIC_V1`, el de siempre: cambiar el
-   * algoritmo bajo un botón conocido sin decirlo sería el peor resultado posible.
-   */
-  engine?: string | null
-}
+/**
+ * The backend's `PlanningActionRequest` record, generated from its contract: mandatory `version`, optional `reason`.
+ *
+ * - `engine`: Qué motor ejecutar (JOB 05). Ausente significa `HEURISTIC_V1`, el de siempre: cambiar el algoritmo bajo
+ *   un botón conocido sin decirlo sería el peor resultado posible.
+ */
+export type PlanningActionRequest = Schemas['PlanningActionRequest']
 
 export function confirmPlanningRun(
   companyId: string, id: string, request: PlanningActionRequest,
@@ -413,7 +385,8 @@ export type PlaceView = Schemas['AutoPlanViewPlaceView']
  *   sin acuerdo no es gratis, y un plan que usara tres ganaría toda comparación.
  * - `MIXED_CURRENCIES` — los acuerdos no están todos en la misma moneda. **No se convierte**: este producto no
  *   inventa un tipo de cambio.
- * - `OWN_FLEET_NOT_COSTABLE` — algún viaje va con flota propia y no se puede costear: la unidad y su tipo no tienen un
+ * - `OWN_FLEET_NOT_COSTABLE` — algún viaje va con flota propia y no se puede costear: la unidad y su tipo no tienen
+ *   un
  *   perfil de costos vigente, o falta la distancia o el tiempo que ese perfil cobra.
  *
  * `incompleteTrips`: en cuántos viajes el precio deja fuera un cargo de la tarifa porque falta el dato que multiplica
@@ -483,13 +456,9 @@ export function applyAutoPlan(
   return apiRequest<AutoPlanView>(`/planning/runs/${runId}/auto-plan`, { method: 'POST', companyId, body: request })
 }
 
-/** Mirrors the backend's `TripCreateRequest` record. `version` is the *run's* version - trip
+/** The backend's `TripCreateRequest` record, generated from its contract. `version` is the *run's* version - trip
  * creation is a run-level operation (`PlanningRunController.createTrip`). */
-export interface TripCreateRequest {
-  vehicleId?: string | null
-  plannedDepartureAt?: string | null
-  version: number
-}
+export type TripCreateRequest = Schemas['TripCreateRequest']
 
 export function createTrip(companyId: string, runId: string, request: TripCreateRequest): Promise<TripDetailView> {
   return apiRequest<TripDetailView>(`/planning/runs/${runId}/trips`, { method: 'POST', companyId, body: request })
@@ -503,13 +472,9 @@ export function fetchTripCapacity(companyId: string, id: string, signal?: AbortS
   return apiRequest<TripCapacityView>(`/planning/trips/${id}/capacity`, { companyId, signal })
 }
 
-/** Mirrors the backend's `TripVehicleRequest` record. The carrier is never sent - it is
+/** The backend's `TripVehicleRequest` record, generated from its contract. The carrier is never sent - it is
  * resolved from the vehicle server-side. */
-export interface TripVehicleRequest {
-  vehicleId: string
-  plannedDepartureAt?: string | null
-  version: number
-}
+export type TripVehicleRequest = Schemas['TripVehicleRequest']
 
 export function updateTripVehicle(
   companyId: string, id: string, request: TripVehicleRequest,
@@ -517,15 +482,12 @@ export function updateTripVehicle(
   return apiRequest<TripDetailView>(`/planning/trips/${id}/vehicle`, { method: 'PUT', companyId, body: request })
 }
 
-/** Mirrors the backend's `TripDriverRequest` record.
+/** The backend's `TripDriverRequest` record, generated from its contract.
  *
  * `driverId` is nullable and that is the whole difference from `TripVehicleRequest`: sending null
  * clears the assignment, which is a real state a dispatcher records ("the driver we had is off"),
  * and releases the person for another trip that day. */
-export interface TripDriverRequest {
-  driverId: string | null
-  version: number
-}
+export type TripDriverRequest = Schemas['TripDriverRequest']
 
 /** Unlike the vehicle, this stays available after confirmation and up to departure - a driver
  * calling in sick at 05:00 is not a re-plan. The server refuses it once the truck has left. */
@@ -536,7 +498,7 @@ export function updateTripDriver(
 }
 
 /**
- * Mirrors the backend's `AssignOrderRequest` record.
+ * The backend's `AssignOrderRequest` record, generated from its contract.
  *
  * Sin cantidades significa "todo lo que queda por planificar de este pedido", que es el caso
  * ordinario. Con cantidades es un reparto (migración V37): 70 de los 100 pallets suben a este
@@ -545,15 +507,10 @@ export function updateTripDriver(
  * El servidor nunca se fía de estas cifras como carga: rechaza la asignación si excede lo
  * pendiente, en el servicio y otra vez en `ck_transport_order_not_over_allocated`. Ver
  * `docs/domain/CAPACITY_MODEL.md`, "The frontend is never trusted".
+ *
+ * - `floorAreaM2`: m² de piso del tramo (V62, ADR-022 §5): misma regla que las otras tres, omitido = 0.
  */
-export interface AssignOrderRequest {
-  orderId: string
-  weightKg?: number
-  volumeM3?: number
-  pallets?: number
-  /** m² de piso del tramo (V62, ADR-022 §5): misma regla que las otras tres, omitido = 0. */
-  floorAreaM2?: number
-}
+export type AssignOrderRequest = Schemas['AssignOrderRequest']
 
 export function assignOrderToTrip(
   companyId: string, tripId: string, request: AssignOrderRequest,
@@ -569,11 +526,9 @@ export function removeOrderFromTrip(
   })
 }
 
-/** Mirrors the backend's `MoveOrderRequest` record. Takes no version: moves are serialised by
+/** The backend's `MoveOrderRequest` record, generated from its contract. Takes no version: moves are serialised by
  * the two trips' row locks and the assignment uniqueness invariant. */
-export interface MoveOrderRequest {
-  targetTripId: string
-}
+export type MoveOrderRequest = Schemas['MoveOrderRequest']
 
 export function moveOrderToTrip(
   companyId: string, tripId: string, orderId: string, request: MoveOrderRequest,
@@ -583,11 +538,9 @@ export function moveOrderToTrip(
   })
 }
 
-/** Mirrors the backend's `TripStopOrderRequest` record: must be exactly the destinations the
+/** The backend's `TripStopOrderRequest` record, generated from its contract: must be exactly the destinations the
  * trip currently serves, in the desired sequence - sequence numbers are server-assigned. */
-export interface TripStopOrderRequest {
-  destinationIds: string[]
-}
+export type TripStopOrderRequest = Schemas['TripStopOrderRequest']
 
 export function reorderTripStops(
   companyId: string, tripId: string, request: TripStopOrderRequest,
@@ -595,17 +548,13 @@ export function reorderTripStops(
   return apiRequest<TripDetailView>(`/planning/trips/${tripId}/stops`, { method: 'PUT', companyId, body: request })
 }
 
-/** Mirrors the backend's `TripRouteRequest` record.
+/** The backend's `TripRouteRequest` record, generated from its contract.
  *
  * The route is a *suggestion*: sending it never changes which destinations the shipment serves.
  * `applySequence` asks the backend to reorder the stops the shipment already has into the route's
  * order - destinations the route omits are kept, at the end. Send `routeId: null` to clear the
  * reference. */
-export interface TripRouteRequest {
-  routeId: string | null
-  applySequence: boolean
-  version: number
-}
+export type TripRouteRequest = Schemas['TripRouteRequest']
 
 export function updateTripRoute(
   companyId: string, id: string, request: TripRouteRequest,
@@ -635,44 +584,28 @@ export function recomputeTripEta(companyId: string, id: string): Promise<TripDet
 // The Trips screen (`docs/domain/TRIP_EXECUTION_V1.md`): a dispatcher's view of the day, indexed
 // by date rather than by planning run, plus the three transitions that move a shipment through it.
 
-export interface TripListParams {
-  companyId: string
-  page?: number
-  size?: number
-  sort?: string
-  shipmentNumber?: string
-  status?: TripStatus
-  originId?: string
-  carrierId?: string
-  vehicleId?: string
-  /** "Where is Ana today" - narrows the board to one driver, cancelled trips included. */
-  driverId?: string
-  planningDateFrom?: string
-  planningDateTo?: string
-  signal?: AbortSignal
-}
+/**
+ * - `driverId`: "Where is Ana today" - narrows the board to one driver, cancelled trips included.
+ */
+export type TripListParams = Query<'/planning/trips'> & { companyId: string; signal?: AbortSignal }
 
 export function fetchTrips(params: TripListParams): Promise<PageResponse<TripView>> {
   const { companyId, signal, ...query } = params
   return apiRequest<PageResponse<TripView>>('/planning/trips', { companyId, signal, query })
 }
 
-/** Mirrors the backend's `TripExecutionRequest` record.
+/** The backend's `TripExecutionRequest` record, generated from its contract.
  *
  * `occurredAt` is the *business* time - when the truck actually left, not when the button was
  * pressed. Omit it and the server stamps its own clock, which is what a dispatcher acting live
  * means; send it to record something that happened earlier. The server refuses a future time and
- * one that would put the lifecycle out of order. */
-export interface TripExecutionRequest {
-  version: number
-  occurredAt?: string | null
-  /**
-   * ADR-013 §4: only read by `dispatch`, and only when the company requires the warehouse to
-   * confirm the departure (`EXTERNAL_REQUIRED`). 1-500 characters, and the caller must hold
-   * `planning.trip:dispatch-override` or the answer is 403. Ignored in `MANUAL` and `HYBRID`.
-   */
-  overrideReason?: string | null
-}
+ * one that would put the lifecycle out of order.
+ *
+ * - `overrideReason`: ADR-013 §4: only read by `dispatch`, and only when the company requires the warehouse to
+ *   confirm the departure (`EXTERNAL_REQUIRED`). 1-500 characters, and the caller must hold
+ *   `planning.trip:dispatch-override` or the answer is 403. Ignored in `MANUAL` and `HYBRID`.
+ */
+export type TripExecutionRequest = Schemas['TripExecutionRequest']
 
 export function markTripReady(
   companyId: string, id: string, request: TripExecutionRequest,
@@ -699,24 +632,17 @@ export function completeTrip(
 // stop transition table, the same rule the assignment endpoints follow. Every one of them returns
 // the whole trip, so the screen re-renders from one answer instead of patching its own state.
 
-/** Mirrors the backend's `TripStopExecutionRequest` record.
+/** The backend's `TripStopExecutionRequest` record, generated from its contract.
  *
  * `occurredAt` is the business time, as everywhere else in execution: omit it and the server
  * stamps its own clock. */
-export interface TripStopExecutionRequest {
-  occurredAt?: string | null
-  notes?: string | null
-}
+export type TripStopExecutionRequest = Schemas['TripStopExecutionRequest']
 
-/** Mirrors the backend's `TripStopFailureRequest` record - a stop that was not served.
+/** The backend's `TripStopFailureRequest` record, generated from its contract - a stop that was not served.
  *
  * `exceptionType` is mandatory and opens a `TripException` of that type, which is what makes
  * "how many deliveries did we miss, and why" a query rather than a reading exercise. */
-export interface TripStopFailureRequest {
-  occurredAt?: string | null
-  exceptionType: TripExceptionType
-  notes?: string | null
-}
+export type TripStopFailureRequest = Schemas['TripStopFailureRequest']
 
 export function arriveAtStop(
   companyId: string, tripId: string, stopId: string, request: TripStopExecutionRequest,
@@ -760,20 +686,12 @@ export function fetchTripEvents(
   return apiRequest<TransportEventView[]>(`/planning/trips/${tripId}/events`, { companyId, signal })
 }
 
-/** Mirrors the backend's `TripExceptionRequest` record. */
-export interface TripExceptionRequest {
-  tripStopId?: string | null
-  exceptionType: TripExceptionType
-  occurredAt?: string | null
-  notes?: string | null
-}
+/** The backend's `TripExceptionRequest` record, generated from its contract. */
+export type TripExceptionRequest = Schemas['TripExceptionRequest']
 
-/** Mirrors the backend's `TripExceptionResolutionRequest` record. `notes` is required: "RESOLVED"
+/** The backend's `TripExceptionResolutionRequest` record, generated from its contract. `notes` is required: "RESOLVED"
  * with no explanation says a row was clicked, not that anything was done. */
-export interface TripExceptionResolutionRequest {
-  occurredAt?: string | null
-  notes: string
-}
+export type TripExceptionResolutionRequest = Schemas['TripExceptionResolutionRequest']
 
 export function reportTripException(
   companyId: string, tripId: string, request: TripExceptionRequest,
@@ -795,39 +713,21 @@ export function resolveTripException(
 // takes `planning.trip:execute` like the stop actions; reading and downloading take
 // `planning.trip:read` plus `orders.order:read`, because a delivery names an order.
 
-/** Mirrors the backend's `DeliveryResultRequest` record.
+/** The backend's `DeliveryResultRequest` record, generated from its contract.
  *
  * A `PUT` carrying the *whole* state of one delivery, not a patch: an omitted `receiverName` means
  * there is no receiver, which is the only way a name typed by mistake can be removed. Which
  * combinations are legal is the server's answer - see `DELIVERY_RESULTS_NEEDING_NOTES` and its
- * siblings for the copies this client keeps only to shape the form. */
-export interface DeliveryResultRequest {
-  result: DeliveryResult
-  deliveredAt?: string | null
-  receiverName?: string | null
-  receiverDocument?: string | null
-  notes?: string | null
-  /**
-   * Las cantidades (V45, deuda D3). **Opcional**: omitirlo es no afirmar nada sobre cantidades, que
-   * es lo que hacía toda entrega antes de V45 y sigue siendo una forma legítima de trabajar.
-   *
-   * Mandar ceros NO es lo mismo: eso afirma que el cliente no se llevó nada.
-   */
-  quantities?: DeliveryQuantitiesRequest | null
-}
+ * siblings for the copies this client keeps only to shape the form.
+ *
+ * - `quantities`: Las cantidades (V45, deuda D3). **Opcional**: omitirlo es no afirmar nada sobre cantidades, que es
+ *   lo que hacía toda entrega antes de V45 y sigue siendo una forma legítima de trabajar. Mandar ceros NO es lo
+ *   mismo: eso afirma que el cliente no se llevó nada.
+ */
+export type DeliveryResultRequest = Schemas['DeliveryResultRequest']
 
 /** Los nueve números viajan juntos o no viaja ninguno - el servidor rechaza medio bloque. */
-export interface DeliveryQuantitiesRequest {
-  attemptedWeightKg: number
-  attemptedVolumeM3: number
-  attemptedPallets: number
-  deliveredWeightKg: number
-  deliveredVolumeM3: number
-  deliveredPallets: number
-  refusedWeightKg: number
-  refusedVolumeM3: number
-  refusedPallets: number
-}
+export type DeliveryQuantitiesRequest = Schemas['DeliveryResultRequestDeliveryQuantitiesRequest']
 
 export function recordDelivery(
   companyId: string, tripId: string, stopId: string, orderId: string, request: DeliveryResultRequest,

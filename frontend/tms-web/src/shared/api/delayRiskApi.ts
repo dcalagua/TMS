@@ -1,5 +1,5 @@
 import { apiRequest } from './httpClient'
-import type { Schemas } from './schemas'
+import type { Query, Schemas } from './schemas'
 
 //
 // IA-8: riesgo de retraso predictivo aprendido del historial de la empresa (ADR-036). Una
@@ -46,7 +46,7 @@ export type DelayRiskBacktest = Schemas['DelayRiskViewsBacktestView']
  * viaje (`tripId`, el espacio de trabajo) o el resumen por viaje sin paradas (`stops: false`, el mapa
  * en vivo y la tarjeta del modelo). Sin opciones, la respuesta completa de siempre.
  */
-export type DelayRiskTripsOptions = { tripId?: string; stops?: boolean }
+export type DelayRiskTripsOptions = Pick<Query<'/intelligence/delay-risk/trips'>, 'tripId' | 'stops'>
 
 export const delayRiskKeys = {
   trips: (companyId: string, date: string | null, options?: DelayRiskTripsOptions) =>

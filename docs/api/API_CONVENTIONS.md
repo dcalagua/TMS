@@ -102,6 +102,12 @@ Every error, from a filter or a controller, is one `application/problem+json` do
 
 ### 4.1 Catalogue
 
+The codes every module can answer with. The complete list - these and each module's own - is
+`ProblemType`, and the contract publishes it as the `code` enum of the `ApiProblem` schema, the
+`default` response of every operation (`ProblemResponsesCustomizer`, ADR-049). The frontend's
+`ProblemCode` is generated from it, and `shared/api/problemMessages.ts` does not compile until a
+new code has its message.
+
 | `code` | Status | Meaning |
 |---|---|---|
 | `unauthenticated` | 401 | no credentials were sent |

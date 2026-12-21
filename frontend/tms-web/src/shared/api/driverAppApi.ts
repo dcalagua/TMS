@@ -159,7 +159,7 @@ export function downloadTripLoadCheckPhoto(companyId: string, tripId: string,
 export type DriverAppSettings = Schemas['DriverAppSettingsServiceDriverAppSettingsView']
 
 /** Lo que se guarda: `loadCheckMode` siempre; lo demás, si falta, queda como estaba. */
-export type DriverAppSettingsChanges = Pick<DriverAppSettings, 'loadCheckMode'> & Partial<DriverAppSettings>
+export type DriverAppSettingsChanges = Schemas['DriverAppSettingsServiceDriverAppSettingsRequest']
 
 /** `iam.company:read`. */
 export function fetchDriverAppSettings(companyId: string, signal?: AbortSignal): Promise<DriverAppSettings> {
@@ -180,13 +180,7 @@ export type LocationProposalStatus = LocationProposal['status']
 /** `distanceFromCurrentM`: straight-line metres between the location as it is now and the proposal. */
 export type LocationProposal = Schemas['LocationProposalServiceLocationProposalView']
 
-export interface LocationProposalInput {
-  latitude: number
-  longitude: number
-  accuracyM: number | null
-  note: string | null
-  capturedAt: string
-}
+export type LocationProposalInput = Schemas['PortalDriverAppControllerProposalRequest']
 
 /** `portal.trip:read`. */
 export function fetchPortalLocationProposals(companyId: string, tripId: string,
@@ -212,6 +206,6 @@ export function fetchLocationProposals(companyId: string, status: LocationPropos
 export function reviewLocationProposal(companyId: string, id: string, decision: 'approve' | 'reject',
   note: string | null): Promise<LocationProposal> {
   return apiRequest<LocationProposal>(`/masterdata/location-proposals/${id}/${decision}`, {
-    method: 'POST', companyId, body: { note },
+    method: 'POST', companyId, body: { note } satisfies Schemas['TripDriverAppControllerReviewRequest'],
   })
 }

@@ -45,6 +45,12 @@ export const EN_ROBUSTNESS: Record<string, string> = {
   "El fichero es demasiado grande. Prueba con uno más pequeño o comprímelo.": "The file is too large. Try a smaller one or compress it.",
   "El almacenamiento de fotos y evidencias no está configurado en esta instalación. Un administrador debe habilitarlo.":
     "Photo and evidence storage is not configured in this installation. An administrator must enable it.",
+  "La identificación tributaria del emisor no coincide con la del transportista. Revisa si el documento es de otro transportista o si sus datos están mal.":
+    "The issuer's tax id does not match the carrier's. Check whether the document belongs to another carrier or the carrier's data is wrong.",
+  "El pago supera el saldo pendiente de la factura. Revisa el monto, o si falta registrar una nota de crédito o débito.":
+    "The payment exceeds the invoice's open balance. Check the amount, or whether a credit or debit note is still to be recorded.",
+  "El pago está en otra moneda que la factura. TMS no convierte monedas: regístralo en la moneda de la factura.":
+    "The payment is in another currency than the invoice. TMS converts no currency: record it in the invoice's currency.",
   // Títulos de error
   "Sin conexión con el servidor": "No connection to the server",
   "Tu sesión expiró": "Your session expired",

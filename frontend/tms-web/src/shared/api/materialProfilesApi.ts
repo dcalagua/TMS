@@ -1,6 +1,6 @@
 import { apiRequest } from './httpClient'
 import type { PageResponse } from './pageResponse'
-import type { Schemas } from './schemas'
+import type { Query, Schemas } from './schemas'
 
 /**
  * Perfiles de material: las dimensiones, el peso y las reglas de apilado de un material tal como
@@ -24,15 +24,14 @@ export type MaterialProfileView = Schemas['MaterialProfileView']
 /** Claves de orden que acepta el backend. */
 export type MaterialProfileSortKey = 'materialCode' | 'sourceUpdatedAt' | 'updatedAt'
 
-export interface MaterialProfileListParams {
+/**
+ * - `search`: Contiene, sin distinguir mayúsculas, sobre código o descripción.
+ * - `sort`: `clave,dirección`, p. ej. `materialCode,asc`.
+ */
+export type MaterialProfileListParams = Omit<Query<'/masterdata/material-profiles'>, 'sort'> & {
   companyId: string
-  /** Contiene, sin distinguir mayúsculas, sobre código o descripción. */
-  search?: string
-  page?: number
-  size?: number
-  /** `clave,dirección`, p. ej. `materialCode,asc`. */
-  sort?: `${MaterialProfileSortKey},${'asc' | 'desc'}`
   signal?: AbortSignal
+  sort?: `${MaterialProfileSortKey},${'asc' | 'desc'}`
 }
 
 export function fetchMaterialProfiles(params: MaterialProfileListParams): Promise<PageResponse<MaterialProfileView>> {

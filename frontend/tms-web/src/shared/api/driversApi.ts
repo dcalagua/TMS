@@ -1,6 +1,6 @@
 import { apiRequest } from './httpClient'
 import type { PageResponse } from './pageResponse'
-import type { Schemas } from './schemas'
+import type { Query, Schemas } from './schemas'
 
 /**
  * The backend's `DriverLicenseStatus` enum, as `DriverView` publishes it.
@@ -26,36 +26,16 @@ export type DriverView = Schemas['DriverView']
 /** The app user linked to a fleet driver (ADR-044). `active` false: an access that was revoked. */
 export type DriverLinkedUser = NonNullable<Schemas['DriverView']['linkedUser']>
 
-/** Mirrors the backend's `DriverRequest` record - shared shape for create and update.
+/** The backend's `DriverRequest` record, generated from its contract - shared shape for create and update.
  *
  * There is no `active` field: activation is its own endpoint, so retiring a driver is never a
  * side effect of correcting their phone number. */
-export interface DriverRequest {
-  code: string
-  firstName: string
-  lastName: string
-  documentType: string
-  documentNumber: string
-  phone?: string | null
-  licenseNumber: string
-  licenseCategory?: string | null
-  licenseExpiresOn?: string | null
-  carrierId?: string | null
-}
+export type DriverRequest = Schemas['DriverRequest']
 
-export interface DriverListParams {
-  companyId: string
-  page?: number
-  size?: number
-  sort?: string
-  code?: string
-  /** Matched against either half of the name - the backend does not care which one it is. */
-  name?: string
-  carrierId?: string
-  licenseStatus?: DriverLicenseStatus
-  active?: boolean
-  signal?: AbortSignal
-}
+/**
+ * - `name`: Matched against either half of the name - the backend does not care which one it is.
+ */
+export type DriverListParams = Query<'/fleet/drivers'> & { companyId: string; signal?: AbortSignal }
 
 export function fetchDrivers(params: DriverListParams): Promise<PageResponse<DriverView>> {
   const { companyId, signal, ...query } = params

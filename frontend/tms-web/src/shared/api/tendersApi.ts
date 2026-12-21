@@ -27,24 +27,21 @@ export const TENDER_RESPONSE_SOURCES: TenderResponseSource[] = ['OPERATOR', 'INT
  */
 export type TripTenderView = Schemas['TripTenderView']
 
-/** Mirrors the backend's `TenderRequest` - the terms of an offer. Every field is optional. */
-export interface TenderRequest {
-  offeredAmount?: number | null
-  currency?: string | null
-  notes?: string | null
-  /** ISO-8601 instant. Must still be in the future when the offer is sent, not when it is drafted. */
-  expiresAt?: string | null
-}
+/**
+ * The backend's `TenderRequest`, generated from its contract - the terms of an offer. Every field is optional.
+ *
+ * - `expiresAt`: ISO-8601 instant. Must still be in the future when the offer is sent, not when it is drafted.
+ */
+export type TenderRequest = Schemas['TenderRequest']
 
-/** Mirrors the backend's `TenderResponseRequest`. Required on a rejection, optional on an acceptance. */
-export interface TenderResponseRequest {
-  notes?: string | null
-}
+/**
+ * The backend's `TenderResponseRequest`, generated from its contract. Required on a rejection, optional on an
+ * acceptance.
+ */
+export type TenderResponseRequest = Schemas['TenderResponseRequest']
 
-/** Mirrors the backend's `TenderWithdrawRequest`. */
-export interface TenderWithdrawRequest {
-  reason: string
-}
+/** The backend's `TenderWithdrawRequest`, generated from its contract. */
+export type TenderWithdrawRequest = Schemas['TenderWithdrawRequest']
 
 /**
  * Every mutation answers with the shipment's whole tender history, newest attempt first - not the

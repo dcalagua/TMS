@@ -1,7 +1,9 @@
 package com.ebim.tms.shared.api;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.time.OffsetDateTime;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Public, non-sensitive service identification payload.
@@ -18,10 +20,11 @@ import java.util.List;
  * revision only to somebody who already has the repository. It is {@code null} rather than a
  * guess wherever the build did not stamp one; see {@link SystemInfoController}.
  */
+@DeclaredNullability
 public record SystemInfoResponse(
         String application,
         String version,
-        String commit,
+        @Nullable String commit,
         String status,
         List<String> profiles,
         OffsetDateTime timestamp) {

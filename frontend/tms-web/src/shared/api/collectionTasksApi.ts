@@ -1,5 +1,5 @@
 import { apiRequest } from './httpClient'
-import type { Schemas } from './schemas'
+import type { Query, Schemas } from './schemas'
 
 //
 // Tareas de cobro (V98, ADR-046): una deuda que el conductor cobra en una parada **sin entrega** —una
@@ -25,7 +25,9 @@ export type CollectionDocumentType = CollectionTask['documentType']
 export const COLLECTION_DOCUMENT_TYPES: CollectionDocumentType[] = ['INVOICE', 'RECEIPT', 'DEBIT_NOTE', 'OTHER']
 
 /** Una tarea de cobro no acepta crédito: es una deuda que se cobra, no una venta que se fía. */
-export const TASK_PAYMENT_METHODS = ['CASH', 'TRANSFER', 'YAPE_PLIN', 'CHECK'] as const
+export const TASK_PAYMENT_METHODS = [
+  'CASH', 'TRANSFER', 'YAPE_PLIN', 'CHECK',
+] as const satisfies readonly CollectionTask['acceptedMethods'][number][]
 export type TaskPaymentMethod = (typeof TASK_PAYMENT_METHODS)[number]
 
 /** Un cobro de la tarea: el `CollectionView` de la cobranza, con el viaje en que se hizo. */
@@ -42,30 +44,27 @@ export type CollectionTask = Schemas['CollectionTaskViewsTaskView']
 /** `truncated`: el servidor cortó la lista, hay más tareas que no vinieron. */
 export type CollectionTaskList = Schemas['CollectionTaskViewsTaskListView']
 
-export interface CollectionTaskRequest {
-  destinationId: string
-  customerName: string
-  documentType: CollectionDocumentType
-  documentNumber: string
-  currency: string
-  amount: number
-  acceptedMethods?: TaskPaymentMethod[]
-  dueDate?: string | null
-  collectFrom?: string | null
-  notes?: string | null
+/**
+ * `documentType` y `acceptedMethods` llegan al backend como texto y los valida él; aquí se acotan a lo que
+ * publica.
+ */
+export type CollectionTaskRequest = Omit<
+  Schemas['CollectionTaskServiceTaskRequest'], 'documentType' | 'acceptedMethods'
+> & {
+  documentType?: CollectionDocumentType | null
+  acceptedMethods?: TaskPaymentMethod[] | null
 }
 
 export type CollectionTaskTripCandidate = Schemas['CollectionTaskViewsTripCandidateView']
 
-export interface CollectionTaskListParams {
+/**
+ * - `from`: Filtran `collectFrom`.
+ */
+export type CollectionTaskListParams = Omit<Query<'/collection-tasks'>, 'status'> & {
   companyId: string
-  status?: CollectionTaskStatus | null
-  q?: string | null
-  tripId?: string | null
-  /** Filtran `collectFrom`. */
-  from?: string | null
-  to?: string | null
   signal?: AbortSignal
+  /** Texto en el backend, que lo valida; aquí, los estados que publica. */
+  status?: CollectionTaskStatus
 }
 
 /** `settlement.invoice:read`. */
@@ -94,7 +93,7 @@ export function updateCollectionTask(companyId: string, taskId: string,
 export function cancelCollectionTask(companyId: string, taskId: string, reason: string,
   version: number): Promise<CollectionTask> {
   return apiRequest<CollectionTask>(`/collection-tasks/${taskId}/cancel`, {
-    method: 'POST', companyId, body: { reason, version },
+    method: 'POST', companyId, body: { reason, version } satisfies Schemas['CollectionTaskServiceCancelRequest'],
   })
 }
 
@@ -108,7 +107,7 @@ export function fetchCollectionTaskCandidates(companyId: string, taskId: string,
 export function assignCollectionTask(companyId: string, taskId: string, tripId: string,
   version: number): Promise<CollectionTask> {
   return apiRequest<CollectionTask>(`/collection-tasks/${taskId}/assignment`, {
-    method: 'PUT', companyId, body: { tripId, version },
+    method: 'PUT', companyId, body: { tripId, version } satisfies Schemas['CollectionTaskServiceAssignRequest'],
   })
 }
 

@@ -1,5 +1,5 @@
 import { apiDownload, apiRequest, type DownloadedFile } from './httpClient'
-import type { Schemas } from './schemas'
+import type { Query, Schemas } from './schemas'
 
 //
 // Cobranza contra entrega (V93, ADR-041). TMS **registra** lo que el pedido pide cobrar, lo que el
@@ -29,11 +29,11 @@ export const HANDED_IN_METHODS: CashPaymentMethod[] = ['CASH', 'CHECK']
 /** El `CashOnDeliveryView` del backend, generado desde su contrato: lo que el pedido pide cobrar. */
 export type OrderCashOnDelivery = Schemas['CashOnDeliveryServiceCashOnDeliveryView']
 
-export interface OrderCashOnDeliveryRequest {
-  currency: string
-  amount: number
-  acceptedMethods: CashPaymentMethod[]
-  notes?: string | null
+/** `acceptedMethods` llega al backend como texto y lo valida él; aquí se acota a los métodos que publica. */
+export type OrderCashOnDeliveryRequest = Omit<
+  Schemas['CashOnDeliveryServiceCashOnDeliveryRequest'], 'acceptedMethods'
+> & {
+  acceptedMethods?: CashPaymentMethod[] | null
 }
 
 /** `orders.order:read`. `null` cuando el pedido no tiene nada que cobrar (204). */
@@ -112,14 +112,7 @@ export type CodHandIn = Schemas['CodViewsHandInView']
 /** El `CodViews.TripDetailView` del backend. `tasks` (V98): las tareas de cobro sin entrega del viaje. */
 export type CodTripDetail = Schemas['CodViewsTripDetailView']
 
-export interface CodReportParams {
-  companyId: string
-  from?: string
-  to?: string
-  carrierId?: string | null
-  driverId?: string | null
-  signal?: AbortSignal
-}
+export type CodReportParams = Query<'/cash-on-delivery'> & { companyId: string; signal?: AbortSignal }
 
 /** `settlement.invoice:read`. */
 export function fetchCodReport(params: CodReportParams): Promise<CodReport> {
@@ -143,8 +136,7 @@ export function downloadCodVoucher(companyId: string, tripId: string, collection
 
 /** `settlement.payment:record`: un cobro que el conductor no pudo registrar. */
 export function recordOfficeCollection(companyId: string, tripId: string, stopId: string, orderId: string,
-  body: { method: CashPaymentMethod; amount: number; currency?: string | null; reference?: string | null;
-    notes?: string | null; collectedAt?: string | null }): Promise<CodTripDetail> {
+  body: Schemas['CashOnDeliveryControllerOfficeCollectionRequest']): Promise<CodTripDetail> {
   return apiRequest<CodTripDetail>(`/cash-on-delivery/trips/${tripId}/stops/${stopId}/orders/${orderId}/collections`, {
     method: 'POST', companyId, body,
   })
@@ -152,7 +144,7 @@ export function recordOfficeCollection(companyId: string, tripId: string, stopId
 
 /** `settlement.payment:record`: una corrección con signo y motivo. */
 export function recordCodAdjustment(companyId: string, tripId: string, orderId: string,
-  body: { method: CashPaymentMethod; amount: number; reason: string; notes?: string | null }): Promise<CodTripDetail> {
+  body: Schemas['CodCollectionServiceAdjustmentCommand']): Promise<CodTripDetail> {
   return apiRequest<CodTripDetail>(`/cash-on-delivery/trips/${tripId}/orders/${orderId}/adjustments`, {
     method: 'POST', companyId, body,
   })
@@ -160,8 +152,7 @@ export function recordCodAdjustment(companyId: string, tripId: string, orderId: 
 
 /** V98, `settlement.payment:record`: un cobro de una tarea de cobro que el conductor no pudo registrar. */
 export function recordOfficeTaskCollection(companyId: string, tripId: string, taskId: string,
-  body: { method: CashPaymentMethod; amount: number; currency?: string | null; reference?: string | null;
-    notes?: string | null; collectedAt?: string | null }): Promise<CodTripDetail> {
+  body: Schemas['CashOnDeliveryControllerOfficeCollectionRequest']): Promise<CodTripDetail> {
   return apiRequest<CodTripDetail>(`/cash-on-delivery/trips/${tripId}/collection-tasks/${taskId}/collections`, {
     method: 'POST', companyId, body,
   })
@@ -169,7 +160,7 @@ export function recordOfficeTaskCollection(companyId: string, tripId: string, ta
 
 /** V98, `settlement.payment:record`: una corrección con signo y motivo sobre una tarea de cobro. */
 export function recordTaskAdjustment(companyId: string, tripId: string, taskId: string,
-  body: { method: CashPaymentMethod; amount: number; reason: string; notes?: string | null }): Promise<CodTripDetail> {
+  body: Schemas['CodCollectionServiceAdjustmentCommand']): Promise<CodTripDetail> {
   return apiRequest<CodTripDetail>(`/cash-on-delivery/trips/${tripId}/collection-tasks/${taskId}/adjustments`, {
     method: 'POST', companyId, body,
   })
@@ -186,21 +177,21 @@ export function canRecordSupplementary(handIn: CodHandIn): boolean {
 
 /** `settlement.payment:record`: la liquidación de caja, primer par de ojos. */
 export function recordCodHandover(companyId: string, tripId: string,
-  body: { currency: string; handedAmount: number; notes?: string | null }): Promise<CodTripDetail> {
+  body: Schemas['CodCollectionServiceHandoverCommand']): Promise<CodTripDetail> {
   return apiRequest<CodTripDetail>(`/cash-on-delivery/trips/${tripId}/handovers`, { method: 'POST', companyId, body })
 }
 
 /** `settlement.payment:confirm`: segundo par de ojos; nunca quien contó. */
 export function confirmCodHandover(companyId: string, handoverId: string, version: number): Promise<CodTripDetail> {
   return apiRequest<CodTripDetail>(`/cash-on-delivery/handovers/${handoverId}/confirm`, {
-    method: 'POST', companyId, body: { version },
+    method: 'POST', companyId, body: { version } satisfies Schemas['CodCollectionServiceHandoverDecision'],
   })
 }
 
 export function rejectCodHandover(companyId: string, handoverId: string, version: number,
   reason: string): Promise<CodTripDetail> {
   return apiRequest<CodTripDetail>(`/cash-on-delivery/handovers/${handoverId}/reject`, {
-    method: 'POST', companyId, body: { version, reason },
+    method: 'POST', companyId, body: { version, reason } satisfies Schemas['CodCollectionServiceHandoverDecision'],
   })
 }
 

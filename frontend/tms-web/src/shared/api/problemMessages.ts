@@ -52,6 +52,12 @@ const CODE_COPY: Record<ProblemCode, string> = {
     "Esta propuesta ya no está pendiente: otra persona la resolvió o el conductor envió una más nueva.",
   "cod-feature-disabled":
     "Las tareas de cobro sin entrega están desactivadas en esta empresa. Actívalas en Configuración › Empresa › Cobranza contra entrega.",
+  "issuer-tax-id-mismatch":
+    "La identificación tributaria del emisor no coincide con la del transportista. Revisa si el documento es de otro transportista o si sus datos están mal.",
+  "payment-exceeds-balance":
+    "El pago supera el saldo pendiente de la factura. Revisa el monto, o si falta registrar una nota de crédito o débito.",
+  "payment-currency-mismatch":
+    "El pago está en otra moneda que la factura. TMS no convierte monedas: regístralo en la moneda de la factura.",
 };
 
 const FALLBACK = "Algo salió mal. Vuelve a intentarlo.";

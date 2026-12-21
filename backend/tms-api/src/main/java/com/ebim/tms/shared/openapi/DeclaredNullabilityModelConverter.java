@@ -44,6 +44,12 @@ import org.springframework.stereotype.Component;
  *   <tr><td>{@code NON_EMPTY}</td><td>required unless it can be empty</td><td>optional, {@code T}</td></tr>
  *   <tr><td>anything else</td><td>optional, {@code T}</td><td>optional, {@code T}</td></tr>
  * </table>
+ *
+ * <p>A record without the mark keeps what the chain read from Bean Validation as required, and every other
+ * component that is not a primitive says it accepts {@code null} (unless its inclusion drops null keys): a request
+ * body may send {@code "carrierId": null}, Jackson binds it as it binds an absent key, and a client typed
+ * {@code carrierId?: string} could not write it. Jackson 3 refuses a null for a primitive, and an absent one with
+ * it ({@code FAIL_ON_NULL_FOR_PRIMITIVES}), so a primitive is {@code required} and stays {@code T}.
  */
 @Component
 public class DeclaredNullabilityModelConverter implements ModelConverter {
@@ -63,7 +69,7 @@ public class DeclaredNullabilityModelConverter implements ModelConverter {
             return resolved;
         }
         Class<?> raw = Json.mapper().constructType(type.getType()).getRawClass();
-        if (!raw.isRecord() || !raw.isAnnotationPresent(DeclaredNullability.class)) {
+        if (!raw.isRecord()) {
             return resolved;
         }
         Schema target = resolved;
@@ -71,10 +77,42 @@ public class DeclaredNullabilityModelConverter implements ModelConverter {
             target = context.getDefinedModels().get(resolved.get$ref().substring(REF_PREFIX.length()));
         }
         if (target != null) {
-            declare(raw, target);
+            if (raw.isAnnotationPresent(DeclaredNullability.class)) {
+                declare(raw, target);
+            } else {
+                admitNulls(raw, target);
+            }
             repairReferencedModels(target, context);
         }
         return resolved;
+    }
+
+    /**
+     * An unmarked record: a primitive is required, and what Bean Validation does not require, and is not a
+     * primitive, accepts null.
+     */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    static void admitNulls(Class<?> record, Schema schema) {
+        Map<String, Schema> properties = schema.getProperties();
+        if (properties == null) {
+            return;
+        }
+        List<String> required = schema.getRequired() == null ? List.of() : List.copyOf(schema.getRequired());
+        JsonInclude.Include recordInclusion = inclusion(record).orElse(JsonInclude.Include.ALWAYS);
+        for (RecordComponent component : record.getRecordComponents()) {
+            String name = jsonName(component);
+            JsonInclude.Include inclusion = componentInclusion(record, component).orElse(recordInclusion);
+            if (!properties.containsKey(name) || required.contains(name)) {
+                continue;
+            }
+            if (component.getType().isPrimitive()) {
+                if (alwaysPresent(inclusion, false, component.getType())) {
+                    schema.addRequiredItem(name);
+                }
+            } else if (keepsNulls(inclusion)) {
+                properties.put(name, withNull(properties.get(name)));
+            }
+        }
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})

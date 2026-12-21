@@ -1,8 +1,6 @@
 import { apiRequest } from './httpClient'
 import type { PageResponse } from './pageResponse'
-import type { CostAllocationBasis } from './costToServeApi'
-import type { TrackingPlateDisplay } from './trackingLinksApi'
-import type { Schemas } from './schemas'
+import type { Query, Schemas } from './schemas'
 
 /**
  * The backend's `CompanySettingsView` record (migration V34), generated from its contract. `defaultCountry` is
@@ -38,31 +36,21 @@ export const DISPATCH_CONFIRMATION_MODES: DispatchConfirmationMode[] = ['MANUAL'
  */
 export type CompanyProfileView = Schemas['CompanyProfileView']
 
-/** Mirrors the backend's `CompanyProfileRequest`: profile and settings saved as one screen. */
-export interface CompanyProfileRequest {
-  name: string
-  taxIdentifier?: string | null
-  timeZone: string
-  defaultCountry: string
-  orderNumberPrefix: string
-  shipmentNumberPrefix: string
-  /** Opcional: omitirlo conserva el modo actual en lugar de devolverlo a `MANUAL`. */
-  dispatchConfirmationMode?: DispatchConfirmationMode
-  /** Opcional, como el modo: omitirlo conserva el disparador actual. */
-  accrualTrigger?: AccrualTrigger
-  /** Opcional: omitirlo conserva la base actual (V68). */
-  costAllocationBasis?: CostAllocationBasis
-  /** Opcional: omitirlo conserva cómo se muestra la placa en los enlaces de seguimiento (V74). */
-  trackingPlateDisplay?: TrackingPlateDisplay
-}
+/**
+ * The backend's `CompanyProfileRequest`, generated from its contract: profile and settings saved as one screen.
+ *
+ * - `dispatchConfirmationMode`: Opcional: omitirlo conserva el modo actual en lugar de devolverlo a `MANUAL`.
+ * - `accrualTrigger`: Opcional, como el modo: omitirlo conserva el disparador actual.
+ * - `costAllocationBasis`: Opcional: omitirlo conserva la base actual (V68).
+ * - `trackingPlateDisplay`: Opcional: omitirlo conserva cómo se muestra la placa en los enlaces de seguimiento (V74).
+ */
+export type CompanyProfileRequest = Schemas['CompanyProfileRequest']
 
-/** Mirrors the backend's `CompanyCreateRequest`. There is no `organizationId`: the caller's own is used. */
-export interface CompanyCreateRequest {
-  code: string
-  name: string
-  taxIdentifier?: string | null
-  timeZone: string
-}
+/**
+ * The backend's `CompanyCreateRequest`, generated from its contract. There is no `organizationId`: the caller's own
+ * is used.
+ */
+export type CompanyCreateRequest = Schemas['CompanyCreateRequest']
 
 /**
  * The backend's `AdministeredUserView` record, generated from its contract.
@@ -115,26 +103,16 @@ export function needsDriver(roles: RoleView[], selected: string[]): boolean {
   return selected.some((code) => roles.find((role) => role.code === code)?.scopeLevel === 'DRIVER')
 }
 
-export interface UserInviteRequest {
-  email: string
-  fullName: string
-  roleCodes: string[]
-  /** ADR-018: con transportista, la membresía es de transportista y solo admite roles `CARRIER`. */
-  carrierId?: string | null
-  /** ADR-044: con conductor (requiere transportista), solo roles `DRIVER` (`CARRIER_DRIVER`). */
-  driverId?: string | null
-}
+/**
+ * - `carrierId`: ADR-018: con transportista, la membresía es de transportista y solo admite roles `CARRIER`.
+ * - `driverId`: ADR-044: con conductor (requiere transportista), solo roles `DRIVER` (`CARRIER_DRIVER`).
+ */
+export type UserInviteRequest = Schemas['UserInviteRequest']
 
-export interface UserListParams {
-  companyId: string
-  page?: number
-  size?: number
-  sort?: string
-  /** Matched against email and full name together - one box, because that is how people search. */
-  search?: string
-  active?: boolean
-  signal?: AbortSignal
-}
+/**
+ * - `search`: Matched against email and full name together - one box, because that is how people search.
+ */
+export type UserListParams = Query<'/admin/users'> & { companyId: string; signal?: AbortSignal }
 
 export function fetchCompanyProfile(companyId: string, signal?: AbortSignal): Promise<CompanyProfileView> {
   return apiRequest<CompanyProfileView>('/admin/companies/current', { companyId, signal })
@@ -184,7 +162,7 @@ export function updateUserProfile(
   return apiRequest<AdministeredUserView>(`/admin/users/${membershipId}`, {
     method: 'PUT',
     companyId,
-    body: { fullName },
+    body: { fullName } satisfies Schemas['UserProfileRequest'],
   })
 }
 
@@ -198,7 +176,7 @@ export function updateUserRoles(
   return apiRequest<AdministeredUserView>(`/admin/users/${membershipId}/roles`, {
     method: 'PUT',
     companyId,
-    body: driverId === undefined ? { roleCodes } : { roleCodes, driverId },
+    body: (driverId === undefined ? { roleCodes } : { roleCodes, driverId }) satisfies Schemas['UserRolesRequest'],
   })
 }
 

@@ -80,7 +80,7 @@ export function fetchAiHubSettings(companyId: string, signal?: AbortSignal): Pro
 
 export function updateAiHubSettings(
   companyId: string,
-  settings: { proactiveAlerts?: boolean; assumptions?: Partial<AiValueAssumptions> },
+  settings: Schemas['AiHubSettingsRequest'],
 ): Promise<AiHubSettings> {
   return apiRequest<AiHubSettings>(`${BASE}/hub/settings`, { method: 'PUT', companyId, body: settings })
 }

@@ -1,6 +1,6 @@
 import { apiRequest } from './httpClient'
 import type { PageResponse } from './pageResponse'
-import type { Schemas } from './schemas'
+import type { Query, Schemas } from './schemas'
 
 /**
  * Documentos de cumplimiento de flota (migración V72): los papeles de vehículos y conductores más
@@ -37,16 +37,7 @@ export type ComplianceEnforcement = Schemas['FleetDocumentView']['enforcement']
  */
 export type FleetDocumentView = Schemas['FleetDocumentView']
 
-export interface FleetDocumentRequest {
-  subjectType: FleetDocumentSubject
-  subjectId: string
-  documentType: FleetDocumentType
-  documentNumber?: string | null
-  issuer?: string | null
-  issuedOn?: string | null
-  expiresOn?: string | null
-  notes?: string | null
-}
+export type FleetDocumentRequest = Schemas['FleetDocumentRequest']
 
 /**
  * The backend's `ComplianceFinding` record, generated from its contract: algo que está mal con los papeles en un
@@ -66,24 +57,9 @@ export type TypePolicy = Schemas['FleetComplianceViewsTypePolicy']
 
 export type FleetDocumentPolicy = Schemas['FleetComplianceViewsPolicy']
 
-export interface FleetDocumentPolicyRequest {
-  alertDays: number
-  types: { documentType: FleetDocumentType; mandatory: boolean; enforcement: ComplianceEnforcement }[]
-}
+export type FleetDocumentPolicyRequest = Schemas['FleetComplianceViewsPolicyRequest']
 
-export interface FleetDocumentListParams {
-  companyId: string
-  page?: number
-  size?: number
-  sort?: string
-  subjectType?: FleetDocumentSubject
-  vehicleId?: string
-  driverId?: string
-  documentType?: FleetDocumentType
-  status?: FleetDocumentStatus
-  active?: boolean
-  signal?: AbortSignal
-}
+export type FleetDocumentListParams = Query<'/fleet/documents'> & { companyId: string; signal?: AbortSignal }
 
 export function fetchFleetDocuments(params: FleetDocumentListParams): Promise<PageResponse<FleetDocumentView>> {
   const { companyId, signal, ...query } = params

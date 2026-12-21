@@ -1,6 +1,5 @@
 import { apiRequest } from './httpClient'
 import type { Schemas } from './schemas'
-import type { ReportedWithholding } from './settlementApi'
 
 //
 // Cuentas por pagar (fase 65): el estado de pago de cada factura aprobada y exportada. TMS no
@@ -36,15 +35,12 @@ export type PaymentRequestView = Schemas['PayableViewPaymentRequestView']
  */
 export type PayableView = Schemas['PayableView']
 
-/** El cuerpo de una solicitud de pago manual. La moneda es la de la factura. */
-export interface PaymentRequestInput {
-  paymentReference: string
-  paidOn: string
-  amount: number
-  currency: string
-  /** Sólo retenciones que la factura lleva; su comprobante queda en la factura al confirmar. */
-  withholdings?: ReportedWithholding[]
-}
+/**
+ * El cuerpo de una solicitud de pago manual. La moneda es la de la factura.
+ *
+ * - `withholdings`: Sólo retenciones que la factura lleva; su comprobante queda en la factura al confirmar.
+ */
+export type PaymentRequestInput = Schemas['PayableRequestsManualPaymentRequest']
 
 /** Una solicitud pendiente en la bandeja de quien confirma. */
 export type PendingPaymentRequestRow = Schemas['PayableReportViewsPendingPaymentRequestView']
@@ -82,18 +78,22 @@ export function fetchPayable(companyId: string, invoiceId: string, signal?: Abor
 /** `settlement.payment:record`. */
 export function schedulePayable(companyId: string, invoiceId: string, scheduledPaymentDate: string): Promise<PayableView> {
   return apiRequest<PayableView>(`${BASE}/${invoiceId}/schedule`, {
-    method: 'POST', companyId, body: { scheduledPaymentDate },
+    method: 'POST', companyId, body: { scheduledPaymentDate } satisfies Schemas['PayableRequestsScheduleRequest'],
   })
 }
 
 /** `settlement.payment:record`. Retener exige motivo. */
 export function holdPayable(companyId: string, invoiceId: string, reason: string): Promise<PayableView> {
-  return apiRequest<PayableView>(`${BASE}/${invoiceId}/hold`, { method: 'POST', companyId, body: { reason } })
+  return apiRequest<PayableView>(`${BASE}/${invoiceId}/hold`, {
+    method: 'POST', companyId, body: { reason } satisfies Schemas['PayableRequestsReasonRequest'],
+  })
 }
 
 /** `settlement.payment:record`. Liberar también exige motivo. */
 export function releasePayable(companyId: string, invoiceId: string, reason: string): Promise<PayableView> {
-  return apiRequest<PayableView>(`${BASE}/${invoiceId}/release`, { method: 'POST', companyId, body: { reason } })
+  return apiRequest<PayableView>(`${BASE}/${invoiceId}/release`, {
+    method: 'POST', companyId, body: { reason } satisfies Schemas['PayableRequestsReasonRequest'],
+  })
 }
 
 /**
@@ -114,7 +114,7 @@ export function rejectPaymentRequest(
   companyId: string, invoiceId: string, requestId: string, comment: string,
 ): Promise<PayableView> {
   return apiRequest<PayableView>(`${BASE}/${invoiceId}/payment-requests/${requestId}/reject`, {
-    method: 'POST', companyId, body: { comment },
+    method: 'POST', companyId, body: { comment } satisfies Schemas['PayableRequestsDecisionRequest'],
   })
 }
 

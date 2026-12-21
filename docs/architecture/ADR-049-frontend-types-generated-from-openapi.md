@@ -78,4 +78,43 @@ would only have moved the lie. Measured on the document the binary served:
   compile (usually a test fixture that omitted a field the backend always sends) is information, not noise.
 - Not done here, by scope: the remaining hand-written types (count and slice order in `docs/frontend/API_TYPES.md`),
   request bodies, the generic `PageResponse<T>` helper, and the `*/*` media type of the 508 success responses that
-  declare no `produces` (harmless for the generated types; a correction for a later slice).
+  declare no `produces` (harmless for the generated types; a correction for a later slice). All but the last were
+  done by the addendum below.
+
+## Addendum (2026-12-21): requests, list parameters, errors - the migration is complete
+
+Nine slices moved every response. The tenth moved what was left, after three more corrections of the contract in
+`com.ebim.tms.shared.openapi`, each pinned by `OpenApiContractIntegrationTest`:
+
+1. **Requests are published by Bean Validation** (`DeclaredNullabilityModelConverter.admitNulls`, every record not
+   marked `@DeclaredNullability`). What `@NotNull`, `@NotBlank` or `@NotEmpty` demands is required; every other
+   component accepts `null`, because Jackson binds an absent component and a null one alike - so decision 7's worry
+   ("in a request a missing value and a null mean different things") does not hold for TMS's records, and a client
+   typed `carrierId?: string` could not write the `"carrierId": null` the office sends. A primitive is the exception:
+   Jackson 3 refuses it null **and** absent (`FAIL_ON_NULL_FOR_PRIMITIVES`, checked on the project's Jackson), so it
+   is required and never nullable. A `String` the service validates against a catalogue stays text in the contract;
+   the frontend narrows it to the enum the contract publishes elsewhere (`Omit<...> & { reasonCode: X }`).
+2. **List filters are loose query parameters.** A controller that takes its filters and page as records (`Filter`,
+   `PageQuery`) was published as two object parameters no client can send. `QueryObjectsCustomizer` spreads each
+   into its properties (22 schemas gone). springdoc's own `default-flat-param-object` was tried and refused: it also
+   flattened `@AuthenticationPrincipal` into five query parameters of `GET /me` and dropped the file part of 22
+   multipart uploads.
+3. **Errors are in the contract.** `ProblemResponsesCustomizer` publishes `ApiProblem` - the RFC 9457 document
+   `ApiProblems` builds, its `code` the values of `ProblemType` - and makes it the `default` response of every
+   operation. The frontend's hand-written list of codes had fallen three behind (`issuer-tax-id-mismatch`,
+   `payment-exceeds-balance`, `payment-currency-mismatch`): their message fell back to the generic one. The schema
+   does not say `additionalProperties: true` (JSON Schema admits extension members anyway), which would type every
+   document as an open map in TypeScript.
+
+`PageResponse` and `SystemInfoResponse` are marked `@DeclaredNullability`. In the frontend: request types are
+aliases (`Schemas['VehicleRequest']`), bodies built inline say `satisfies Schemas['X']`, list parameters are
+`Query<'/fleet/vehicles'> & { companyId: string; signal?: AbortSignal }` (`schemas.ts`), `PageResponse<T>`,
+`ProblemCode`, `ProblemDetails` and `SystemInfo` come from the contract. A vitest guard,
+`src/shared/api/generatedTypes.test.ts`, fails on an exported type of `src/shared/api` that does not come from the
+contract, unless it is named, with its reason, in its list of client-side types (the multipart forms that carry
+files, the HTTP client's options, the few texts the contract does not close).
+
+Still open, none of them a hand-written type: a typed client over `paths`; the `*/*` media type of the success
+responses that declare no `produces`; the text parts of the multipart uploads, published as query parameters by
+springdoc (Spring binds an `@RequestParam` from either), whose names the frontend pins with tests; and the extension
+members of the release gate's 409 (`ReleaseRefusal`), which the contract does not describe.

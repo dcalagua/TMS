@@ -36,17 +36,9 @@ export type PreviewRow = Schemas["PreviewRow"];
 /** `examples`: hasta tres valores por columna, tal cual (datos de la persona que solo se le muestran a ella). */
 export type SmartImportAnalysis = Schemas["SmartImportAnalysis"];
 
-export interface CommitRow {
-  rowNumber: number;
-  values: Record<string, string>;
-}
+export type CommitRow = Schemas["SmartImportCommitRequestRow"];
 
-export interface SmartImportCommitRequest {
-  target: SmartImportTarget;
-  fileHash: string;
-  preset: ImportPreset;
-  rows: CommitRow[];
-}
+export type SmartImportCommitRequest = Schemas["SmartImportCommitRequest"];
 
 export type CommitOutcome = CommitRowResult["outcome"];
 

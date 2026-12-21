@@ -1,6 +1,6 @@
 import { apiDownload, apiRequest, type DownloadedFile } from './httpClient'
 import type { TripStatus } from './planningApi'
-import type { Schemas } from './schemas'
+import type { Query, Schemas } from './schemas'
 
 //
 // KPIs and reporting (`docs/domain/KPIS_REPORTING_V1.md`): one company, a span of operating days,
@@ -105,14 +105,11 @@ export type KpiDailyRow = Schemas['KpiDailyRow']
  */
 export type KpiReportView = Omit<Schemas['KpiReportView'], 'shipments'> & { shipments: KpiShipmentsView }
 
-export interface KpiParams {
-  companyId: string
-  /** Inclusive. Omitted means thirty days before `to`, decided by the server. */
-  from?: string
-  /** Inclusive. Omitted means today *in the company's time zone* - never the browser's. */
-  to?: string
-  signal?: AbortSignal
-}
+/**
+ * - `from`: Inclusive. Omitted means thirty days before `to`, decided by the server.
+ * - `to`: Inclusive. Omitted means today *in the company's time zone* - never the browser's.
+ */
+export type KpiParams = Query<'/reporting/kpis'> & { companyId: string; signal?: AbortSignal }
 
 export function fetchKpiReport(params: KpiParams): Promise<KpiReportView> {
   const { companyId, signal, ...query } = params

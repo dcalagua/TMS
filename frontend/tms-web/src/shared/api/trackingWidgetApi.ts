@@ -16,12 +16,7 @@ import type { Schemas } from "./schemas";
  */
 export type TrackingWidgetView = Schemas["TrackingWidgetServiceTrackingWidgetView"];
 
-export interface TrackingWidgetRequest {
-  enabled: boolean;
-  allowedOrigins: string[];
-  themeColor: string;
-  version: number | null;
-}
+export type TrackingWidgetRequest = Schemas["TrackingWidgetServiceTrackingWidgetRequest"];
 
 export function fetchTrackingWidget(companyId: string, signal?: AbortSignal): Promise<TrackingWidgetView> {
   return apiRequest<TrackingWidgetView>("/tracking-widget", { companyId, signal });
@@ -56,13 +51,11 @@ export function normalizeOrigin(raw: string): string | null {
 
 // ── Lo público ─────────────────────────────────────────────────────────────────────────────────────
 
-export interface WidgetLookupRequest {
-  orderNumber: string;
-  /** Los cuatro últimos dígitos del teléfono de quien recibe. */
-  verification: string;
-  /** El origen de la página que contiene el widget, si está dentro de un iframe. */
-  embedOrigin?: string | null;
-}
+/**
+ * - `verification`: Los cuatro últimos dígitos del teléfono de quien recibe.
+ * - `embedOrigin`: El origen de la página que contiene el widget, si está dentro de un iframe.
+ */
+export type WidgetLookupRequest = Schemas["PublicWidgetLookupRequest"];
 
 /** El `PublicWidgetLookupView` del backend. */
 export type WidgetLookupResult = Schemas["PublicWidgetLookupView"];
