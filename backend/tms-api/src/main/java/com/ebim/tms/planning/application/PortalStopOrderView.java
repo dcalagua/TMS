@@ -3,6 +3,7 @@ package com.ebim.tms.planning.application;
 import com.ebim.tms.planning.application.port.CodCollectionStorePort;
 import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -62,7 +63,7 @@ public record PortalStopOrderView(UUID orderId, String orderNumber, @Nullable St
     public record PortalCollectionTaskView(UUID taskId, String customerName,
             CollectionTaskViews.DocumentType documentType, String documentNumber, String currency, BigDecimal amount,
             List<com.ebim.tms.shared.reference.CashPaymentMethod> acceptedMethods,
-            @Nullable java.time.LocalDate dueDate, @Nullable String notes, BigDecimal collected, BigDecimal remaining,
+            @Nullable LocalDate dueDate, @Nullable String notes, BigDecimal collected, BigDecimal remaining,
             CollectionTaskViews.TaskStatus status,
             List<PortalCollectionView> collections) {
     }
