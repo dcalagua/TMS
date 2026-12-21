@@ -1,10 +1,12 @@
 package com.ebim.tms.intelligence.application.hub;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 
 /**
  * {@code GET /intelligence/value} (ADR-035 addendum "AI hub"): what TMS and its AI saved over a range,
@@ -27,6 +29,9 @@ public final class AiValueViews {
         NONE
     }
 
+    /** What a metric's value is measured in. */
+    public enum ValueUnit { KM, KG_CO2E, HOURS, COUNT, MONEY, RATING }
+
     /** How the trend is bucketed: by ISO week up to 92 days, by month beyond. */
     public enum Bucketing { WEEK, MONTH }
 
@@ -36,13 +41,14 @@ public final class AiValueViews {
      * @param otherCurrencyRecovered recovered invoice amounts in currencies other than {@code currency};
      *     TMS holds no exchange rates, so they are shown apart and never added
      */
+    @DeclaredNullability
     public record ValueReportView(
             LocalDate from,
             LocalDate to,
             String currency,
             Bucketing bucketing,
             OffsetDateTime generatedAt,
-            AiValueAssumptions assumptions,
+            AiValueAssumptionsView assumptions,
             CostPerKmView costPerKm,
             List<ValueMetric> metrics,
             BigDecimal totalMoney,
@@ -60,7 +66,8 @@ public final class AiValueViews {
     }
 
     /** @param profiles own-fleet profiles averaged, 0 unless the source is {@code OWN_FLEET_PROFILES} */
-    public record CostPerKmView(BigDecimal value, String currency, CostPerKmSource source, int profiles) {
+    @DeclaredNullability
+    public record CostPerKmView(@Nullable BigDecimal value, String currency, CostPerKmSource source, int profiles) {
     }
 
     /**
@@ -76,14 +83,15 @@ public final class AiValueViews {
      * @param assumption true when an assumption of the company (not a measurement) is part of it
      * @param inputs the numbers the formula used, by name - printed by «¿Cómo se calcula?»
      */
+    @DeclaredNullability
     public record ValueMetric(
             String code,
             boolean available,
-            String unavailableReason,
-            BigDecimal value,
-            String unit,
-            BigDecimal money,
-            String currency,
+            @Nullable String unavailableReason,
+            @Nullable BigDecimal value,
+            ValueUnit unit,
+            @Nullable BigDecimal money,
+            @Nullable String currency,
             boolean assumption,
             Map<String, Object> inputs) {
 
@@ -98,20 +106,22 @@ public final class AiValueViews {
      *
      * @param satisfactionAverage null when nobody rated a delivery in the bucket (or no permission)
      */
+    @DeclaredNullability
     public record TrendPoint(
             LocalDate start,
             LocalDate end,
             BigDecimal kmSaved,
-            BigDecimal optimizationMoney,
-            BigDecimal recoveredMoney,
-            BigDecimal laborMoney,
+            @Nullable BigDecimal optimizationMoney,
+            @Nullable BigDecimal recoveredMoney,
+            @Nullable BigDecimal laborMoney,
             BigDecimal hoursSaved,
             BigDecimal co2Kg,
-            BigDecimal satisfactionAverage,
+            @Nullable BigDecimal satisfactionAverage,
             long surveys) {
     }
 
     /** A number the page deliberately does not show, and why. */
+    @DeclaredNullability
     public record OmittedMetric(String code, String reason) {
     }
 }

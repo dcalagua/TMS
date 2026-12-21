@@ -7579,7 +7579,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "$ref": "#/components/schemas/AiHubSettings"
+                  "$ref": "#/components/schemas/AiHubSettingsView"
                 }
               }
             }
@@ -7616,7 +7616,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "$ref": "#/components/schemas/AiHubSettings"
+                  "$ref": "#/components/schemas/AiHubSettingsView"
                 }
               }
             }
@@ -24943,7 +24943,10 @@
             ]
           },
           "aiModel": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "aiCached": {
             "type": "boolean"
@@ -24952,34 +24955,76 @@
             "type": "string"
           },
           "street": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "number": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "district": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "city": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "region": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "country": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "reference": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "normalizedLine": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "confidence": {
-            "type": "number",
+            "type": [
+              "number",
+              "null"
+            ],
             "format": "double"
           }
-        }
+        },
+        "required": [
+          "aiCached",
+          "aiModel",
+          "aiStatus",
+          "city",
+          "confidence",
+          "country",
+          "district",
+          "normalizedLine",
+          "number",
+          "original",
+          "reference",
+          "region",
+          "street"
+        ]
       },
       "AdministeredUserFilter": {
         "type": "object",
@@ -25079,7 +25124,10 @@
         "type": "object",
         "properties": {
           "locationId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "normalization": {
@@ -25126,18 +25174,17 @@
               "MULTIPLE_MATCHES"
             ]
           }
-        }
-      },
-      "AiHubSettings": {
-        "type": "object",
-        "properties": {
-          "proactiveAlerts": {
-            "type": "boolean"
-          },
-          "assumptions": {
-            "$ref": "#/components/schemas/AiValueAssumptions"
-          }
-        }
+        },
+        "required": [
+          "locationId",
+          "normalization",
+          "outcome",
+          "preview",
+          "rawOutcome",
+          "rawStatus",
+          "reason",
+          "usedNormalized"
+        ]
       },
       "AiHubSettingsRequest": {
         "type": "object",
@@ -25149,6 +25196,21 @@
             "$ref": "#/components/schemas/AiValueAssumptions"
           }
         }
+      },
+      "AiHubSettingsView": {
+        "type": "object",
+        "properties": {
+          "proactiveAlerts": {
+            "type": "boolean"
+          },
+          "assumptions": {
+            "$ref": "#/components/schemas/AiValueAssumptionsView"
+          }
+        },
+        "required": [
+          "assumptions",
+          "proactiveAlerts"
+        ]
       },
       "AiHubView": {
         "type": "object",
@@ -25174,7 +25236,10 @@
             "type": "boolean"
           },
           "model": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "capabilities": {
             "type": "array",
@@ -25194,7 +25259,18 @@
               "$ref": "#/components/schemas/AiHubViewFeatureSwitch"
             }
           }
-        }
+        },
+        "required": [
+          "availability",
+          "capabilities",
+          "companyEnabled",
+          "featureSwitches",
+          "generatedAt",
+          "installationEnabled",
+          "model",
+          "proactive",
+          "usage"
+        ]
       },
       "AiHubViewCapability": {
         "type": "object",
@@ -25203,10 +25279,18 @@
             "type": "string"
           },
           "kind": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "LANGUAGE_MODEL",
+              "STATISTICAL",
+              "ALGORITHM"
+            ]
           },
           "feature": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "on": {
             "type": "boolean"
@@ -25215,32 +25299,61 @@
             "type": "string"
           },
           "link": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "accessible": {
             "type": "boolean"
           },
           "lastUsedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "callsThisMonth": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int64"
           },
           "okCallsThisMonth": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int64"
           },
           "tokensThisMonth": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int64"
           },
           "detail": {
             "type": "object",
             "additionalProperties": {}
           }
-        }
+        },
+        "required": [
+          "accessible",
+          "callsThisMonth",
+          "code",
+          "detail",
+          "feature",
+          "kind",
+          "lastUsedAt",
+          "link",
+          "okCallsThisMonth",
+          "on",
+          "reason",
+          "tokensThisMonth"
+        ]
       },
       "AiHubViewFeatureSwitch": {
         "type": "object",
@@ -25254,7 +25367,12 @@
           "property": {
             "type": "string"
           }
-        }
+        },
+        "required": [
+          "enabled",
+          "feature",
+          "property"
+        ]
       },
       "AiHubViewFeatureUsage": {
         "type": "object",
@@ -25274,7 +25392,13 @@
             "type": "integer",
             "format": "int64"
           }
-        }
+        },
+        "required": [
+          "calls",
+          "feature",
+          "okCalls",
+          "tokens"
+        ]
       },
       "AiHubViewProactive": {
         "type": "object",
@@ -25289,7 +25413,12 @@
             "type": "integer",
             "format": "int64"
           }
-        }
+        },
+        "required": [
+          "enabled",
+          "intervalMinutes",
+          "scheduled"
+        ]
       },
       "AiHubViewUsage": {
         "type": "object",
@@ -25323,18 +25452,39 @@
             }
           },
           "costPerMillionTokens": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "costCurrency": {
             "type": "string"
           },
           "estimatedCostToday": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "estimatedCostThisMonth": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "byFeatureThisMonth",
+          "byFeatureToday",
+          "callsThisMonth",
+          "costCurrency",
+          "costPerMillionTokens",
+          "dailyTokenBudget",
+          "estimatedCostThisMonth",
+          "estimatedCostToday",
+          "tokensThisMonth",
+          "tokensUsedToday"
+        ]
       },
       "AiInsightsServiceInsight": {
         "type": "object",
@@ -25343,20 +25493,38 @@
             "type": "string"
           },
           "severity": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "CRITICAL",
+              "HIGH",
+              "MEDIUM",
+              "LOW"
+            ]
           },
           "reference": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "metric": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int64"
           },
           "amount": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "currency": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "link": {
             "type": "string"
@@ -25365,7 +25533,17 @@
             "type": "object",
             "additionalProperties": {}
           }
-        }
+        },
+        "required": [
+          "amount",
+          "args",
+          "currency",
+          "kind",
+          "link",
+          "metric",
+          "reference",
+          "severity"
+        ]
       },
       "AiInsightsServiceInsightsView": {
         "type": "object",
@@ -25403,7 +25581,15 @@
               "type": "string"
             }
           }
-        }
+        },
+        "required": [
+          "date",
+          "generatedAt",
+          "insights",
+          "recoverable",
+          "totals",
+          "unavailable"
+        ]
       },
       "AiSettingsRequest": {
         "type": "object",
@@ -25436,7 +25622,10 @@
             "type": "boolean"
           },
           "model": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "dailyTokenBudget": {
             "type": "integer",
@@ -25446,7 +25635,15 @@
             "type": "integer",
             "format": "int64"
           }
-        }
+        },
+        "required": [
+          "availability",
+          "companyEnabled",
+          "dailyTokenBudget",
+          "installationEnabled",
+          "model",
+          "tokensUsedToday"
+        ]
       },
       "AiValueAssumptions": {
         "type": "object",
@@ -25483,11 +25680,72 @@
           }
         }
       },
+      "AiValueAssumptionsView": {
+        "type": "object",
+        "properties": {
+          "costPerKm": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "currency": {
+            "type": "string"
+          },
+          "planningMinutesPerOptimizedTrip": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "minutesPerDocumentRead": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "minutesPerOrderIntake": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hourlyLaborCost": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fallbackEmissionFactorKgPerKm": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "aiCostPerMillionTokens": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "aiCostCurrency": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "aiCostCurrency",
+          "aiCostPerMillionTokens",
+          "costPerKm",
+          "currency",
+          "fallbackEmissionFactorKgPerKm",
+          "hourlyLaborCost",
+          "minutesPerDocumentRead",
+          "minutesPerOrderIntake",
+          "planningMinutesPerOptimizedTrip"
+        ]
+      },
       "AiValueViewsCostPerKmView": {
         "type": "object",
         "properties": {
           "value": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "currency": {
             "type": "string"
@@ -25504,7 +25762,13 @@
             "type": "integer",
             "format": "int32"
           }
-        }
+        },
+        "required": [
+          "currency",
+          "profiles",
+          "source",
+          "value"
+        ]
       },
       "AiValueViewsOmittedMetric": {
         "type": "object",
@@ -25515,7 +25779,11 @@
           "reason": {
             "type": "string"
           }
-        }
+        },
+        "required": [
+          "code",
+          "reason"
+        ]
       },
       "AiValueViewsTrendPoint": {
         "type": "object",
@@ -25532,13 +25800,22 @@
             "type": "number"
           },
           "optimizationMoney": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "recoveredMoney": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "laborMoney": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "hoursSaved": {
             "type": "number"
@@ -25547,13 +25824,28 @@
             "type": "number"
           },
           "satisfactionAverage": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "surveys": {
             "type": "integer",
             "format": "int64"
           }
-        }
+        },
+        "required": [
+          "co2Kg",
+          "end",
+          "hoursSaved",
+          "kmSaved",
+          "laborMoney",
+          "optimizationMoney",
+          "recoveredMoney",
+          "satisfactionAverage",
+          "start",
+          "surveys"
+        ]
       },
       "AiValueViewsValueMetric": {
         "type": "object",
@@ -25565,19 +25857,39 @@
             "type": "boolean"
           },
           "unavailableReason": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "value": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "unit": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "KM",
+              "KG_CO2E",
+              "HOURS",
+              "COUNT",
+              "MONEY",
+              "RATING"
+            ]
           },
           "money": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "currency": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "assumption": {
             "type": "boolean"
@@ -25586,7 +25898,18 @@
             "type": "object",
             "additionalProperties": {}
           }
-        }
+        },
+        "required": [
+          "assumption",
+          "available",
+          "code",
+          "currency",
+          "inputs",
+          "money",
+          "unavailableReason",
+          "unit",
+          "value"
+        ]
       },
       "AiValueViewsValueReportView": {
         "type": "object",
@@ -25614,7 +25937,7 @@
             "format": "date-time"
           },
           "assumptions": {
-            "$ref": "#/components/schemas/AiValueAssumptions"
+            "$ref": "#/components/schemas/AiValueAssumptionsView"
           },
           "costPerKm": {
             "$ref": "#/components/schemas/AiValueViewsCostPerKmView"
@@ -25649,7 +25972,22 @@
               "$ref": "#/components/schemas/AiValueViewsOmittedMetric"
             }
           }
-        }
+        },
+        "required": [
+          "assumptions",
+          "bucketing",
+          "costPerKm",
+          "currency",
+          "from",
+          "generatedAt",
+          "metrics",
+          "omitted",
+          "otherCurrencyRecovered",
+          "to",
+          "totalHours",
+          "totalMoney",
+          "trend"
+        ]
       },
       "AppointmentRequest": {
         "type": "object",
@@ -25710,18 +26048,28 @@
             "format": "uuid"
           },
           "resourceCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "resourceName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "resourceType": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "DOCK",
               "DOOR",
               "BAY",
-              "YARD"
+              "YARD",
+              null
             ]
           },
           "locationId": {
@@ -25729,17 +26077,29 @@
             "format": "uuid"
           },
           "locationCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "locationName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "tripId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "tripStopId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "purpose": {
@@ -25790,28 +26150,49 @@
             "format": "int64"
           },
           "reference": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "notes": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "arrivedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "completedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "cancelledAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "cancelReason": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "rescheduledFromStart": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "createdAt": {
@@ -25822,7 +26203,34 @@
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "allowedTransitions",
+          "arrivedAt",
+          "cancelReason",
+          "cancelledAt",
+          "completedAt",
+          "createdAt",
+          "durationMinutes",
+          "id",
+          "locationCode",
+          "locationId",
+          "locationName",
+          "notes",
+          "purpose",
+          "reference",
+          "rescheduledFromStart",
+          "resourceCode",
+          "resourceId",
+          "resourceName",
+          "resourceType",
+          "status",
+          "tripId",
+          "tripStopId",
+          "updatedAt",
+          "windowEnd",
+          "windowStart"
+        ]
       },
       "AskRequest": {
         "type": "object",
@@ -25868,7 +26276,10 @@
         "type": "object",
         "properties": {
           "answer": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "toolsUsed": {
             "type": "array",
@@ -25898,13 +26309,24 @@
             ]
           },
           "aiModel": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "generatedAt": {
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "aiModel",
+          "aiStatus",
+          "answer",
+          "generatedAt",
+          "links",
+          "toolsUsed"
+        ]
       },
       "AskViewLink": {
         "type": "object",
@@ -25915,7 +26337,11 @@
           "path": {
             "type": "string"
           }
-        }
+        },
+        "required": [
+          "label",
+          "path"
+        ]
       },
       "AskViewToolUse": {
         "type": "object",
@@ -25932,9 +26358,18 @@
             "format": "int32"
           },
           "error": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "error",
+          "name",
+          "params",
+          "rowCount"
+        ]
       },
       "AssignOrderRequest": {
         "type": "object",
@@ -26648,15 +27083,30 @@
             ]
           },
           "aiModel": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "aiCached": {
             "type": "boolean"
           },
           "summary": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "aiCached",
+          "aiModel",
+          "aiStatus",
+          "date",
+          "findings",
+          "generatedAt",
+          "summary"
+        ]
       },
       "BriefingViewFindingView": {
         "type": "object",
@@ -26702,12 +27152,27 @@
             }
           },
           "whyItMatters": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "whatToDo": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "code",
+          "count",
+          "items",
+          "link",
+          "severity",
+          "whatToDo",
+          "whyItMatters"
+        ]
       },
       "BulkReleaseRequest": {
         "type": "object",
@@ -30323,7 +30788,10 @@
             "type": "string"
           },
           "column": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "transform": {
             "type": "string",
@@ -30348,14 +30816,21 @@
             ]
           },
           "constant": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "confidence": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "HIGH",
               "MEDIUM",
-              "LOW"
+              "LOW",
+              null
             ]
           },
           "source": {
@@ -30367,9 +30842,21 @@
             ]
           },
           "reason": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "column",
+          "confidence",
+          "constant",
+          "field",
+          "reason",
+          "source",
+          "transform"
+        ]
       },
       "ColumnProfile": {
         "type": "object",
@@ -30394,7 +30881,14 @@
               "type": "string"
             }
           }
-        }
+        },
+        "required": [
+          "column",
+          "distinct",
+          "filled",
+          "samples",
+          "shape"
+        ]
       },
       "CompanyAccessView": {
         "type": "object",
@@ -31853,19 +32347,37 @@
             "type": "string"
           },
           "documentValue": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "tmsValue": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "referenceId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "problem": {
             "type": "boolean"
           }
-        }
+        },
+        "required": [
+          "code",
+          "documentValue",
+          "field",
+          "problem",
+          "referenceId",
+          "status",
+          "tmsValue"
+        ]
       },
       "CustomerNotificationViewsContactRequest": {
         "type": "object",
@@ -32428,14 +32940,28 @@
             "format": "int32"
           },
           "meanPredicted": {
-            "type": "number",
+            "type": [
+              "number",
+              "null"
+            ],
             "format": "double"
           },
           "actualRate": {
-            "type": "number",
+            "type": [
+              "number",
+              "null"
+            ],
             "format": "double"
           }
-        }
+        },
+        "required": [
+          "actualRate",
+          "from",
+          "label",
+          "meanPredicted",
+          "stops",
+          "to"
+        ]
       },
       "DelayRiskCalibrationSummary": {
         "type": "object",
@@ -32449,11 +32975,17 @@
             "format": "int32"
           },
           "brierScore": {
-            "type": "number",
+            "type": [
+              "number",
+              "null"
+            ],
             "format": "double"
           },
           "baseRateBrier": {
-            "type": "number",
+            "type": [
+              "number",
+              "null"
+            ],
             "format": "double"
           },
           "bands": {
@@ -32468,7 +33000,15 @@
               "$ref": "#/components/schemas/DelayRiskCalibrationBucket"
             }
           }
-        }
+        },
+        "required": [
+          "bands",
+          "baseRateBrier",
+          "bins",
+          "brierScore",
+          "late",
+          "stops"
+        ]
       },
       "DelayRiskPredictorFactor": {
         "type": "object",
@@ -32490,20 +33030,35 @@
             ]
           },
           "value": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "label": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "secondaryLabel": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "lateRate": {
-            "type": "number",
+            "type": [
+              "number",
+              "null"
+            ],
             "format": "double"
           },
           "sampleSize": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           },
           "weight": {
@@ -32511,14 +33066,31 @@
             "format": "double"
           },
           "minutes": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int64"
           },
           "ratio": {
-            "type": "number",
+            "type": [
+              "number",
+              "null"
+            ],
             "format": "double"
           }
-        }
+        },
+        "required": [
+          "code",
+          "label",
+          "lateRate",
+          "minutes",
+          "ratio",
+          "sampleSize",
+          "secondaryLabel",
+          "value",
+          "weight"
+        ]
       },
       "DelayRiskViewsBacktestView": {
         "type": "object",
@@ -32553,7 +33125,16 @@
           "calibration": {
             "$ref": "#/components/schemas/DelayRiskCalibrationSummary"
           }
-        }
+        },
+        "required": [
+          "calibration",
+          "from",
+          "provenance",
+          "to",
+          "trainFrom",
+          "trainSampleSize",
+          "trainTo"
+        ]
       },
       "DelayRiskViewsFitView": {
         "type": "object",
@@ -32579,7 +33160,10 @@
             "format": "int32"
           },
           "baseRate": {
-            "type": "number",
+            "type": [
+              "number",
+              "null"
+            ],
             "format": "double"
           },
           "lambda": {
@@ -32605,7 +33189,20 @@
             "type": "integer",
             "format": "int32"
           }
-        }
+        },
+        "required": [
+          "baseRate",
+          "destinationsMeasured",
+          "fittedAt",
+          "lambda",
+          "lateCount",
+          "minSamples",
+          "offset",
+          "provenance",
+          "sampleSize",
+          "windowFrom",
+          "windowTo"
+        ]
       },
       "DelayRiskViewsModelInfo": {
         "type": "object",
@@ -32626,26 +33223,48 @@
             "format": "int32"
           },
           "baseRate": {
-            "type": "number",
+            "type": [
+              "number",
+              "null"
+            ],
             "format": "double"
           },
           "fittedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "windowFrom": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date"
           },
           "windowTo": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date"
           },
           "minSamples": {
             "type": "integer",
             "format": "int32"
           }
-        }
+        },
+        "required": [
+          "baseRate",
+          "fittedAt",
+          "lateCount",
+          "minSamples",
+          "provenance",
+          "sampleSize",
+          "windowFrom",
+          "windowTo"
+        ]
       },
       "DelayRiskViewsStopRisk": {
         "type": "object",
@@ -32659,57 +33278,95 @@
             "format": "int32"
           },
           "destinationId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "destinationCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "destinationName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "executionStatus": {
             "type": "string"
           },
           "windowStart": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "windowEnd": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "plannedEtaAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "projectedArrivalAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "probability": {
-            "type": "number",
+            "type": [
+              "number",
+              "null"
+            ],
             "format": "double"
           },
           "band": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "LOW",
               "MEDIUM",
-              "HIGH"
+              "HIGH",
+              null
             ]
           },
           "expectedDelayMinutes": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int64"
           },
           "provenance": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "HISTORY",
-              "RULE"
+              "RULE",
+              null
             ]
           },
           "sampleSize": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           },
           "factors": {
@@ -32718,7 +33375,25 @@
               "$ref": "#/components/schemas/DelayRiskPredictorFactor"
             }
           }
-        }
+        },
+        "required": [
+          "band",
+          "destinationCode",
+          "destinationId",
+          "destinationName",
+          "executionStatus",
+          "expectedDelayMinutes",
+          "factors",
+          "plannedEtaAt",
+          "probability",
+          "projectedArrivalAt",
+          "provenance",
+          "sampleSize",
+          "sequence",
+          "stopId",
+          "windowEnd",
+          "windowStart"
+        ]
       },
       "DelayRiskViewsTripRisk": {
         "type": "object",
@@ -32734,45 +33409,74 @@
             "type": "string"
           },
           "carrierName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "probability": {
-            "type": "number",
+            "type": [
+              "number",
+              "null"
+            ],
             "format": "double"
           },
           "band": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "LOW",
               "MEDIUM",
-              "HIGH"
+              "HIGH",
+              null
             ]
           },
           "expectedDelayMinutes": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int64"
           },
           "provenance": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "HISTORY",
-              "RULE"
+              "RULE",
+              null
             ]
           },
           "sampleSize": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           },
           "worstStopId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "worstStopSequence": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           },
           "worstStopName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "factors": {
             "type": "array",
@@ -32781,7 +33485,10 @@
             }
           },
           "runningDelayMinutes": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int64"
           },
           "liveEstimate": {
@@ -32793,7 +33500,25 @@
               "$ref": "#/components/schemas/DelayRiskViewsStopRisk"
             }
           }
-        }
+        },
+        "required": [
+          "band",
+          "carrierName",
+          "expectedDelayMinutes",
+          "factors",
+          "liveEstimate",
+          "probability",
+          "provenance",
+          "runningDelayMinutes",
+          "sampleSize",
+          "shipmentNumber",
+          "stops",
+          "tripId",
+          "tripStatus",
+          "worstStopId",
+          "worstStopName",
+          "worstStopSequence"
+        ]
       },
       "DelayRiskViewsTripsView": {
         "type": "object",
@@ -32815,7 +33540,13 @@
               "$ref": "#/components/schemas/DelayRiskViewsTripRisk"
             }
           }
-        }
+        },
+        "required": [
+          "date",
+          "generatedAt",
+          "model",
+          "trips"
+        ]
       },
       "DeliveryEvidenceView": {
         "type": "object",
@@ -33096,13 +33827,22 @@
             ]
           },
           "expectedAmount": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "invoicedAmount": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "differenceAmount": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "currency": {
             "type": "string"
@@ -33135,13 +33875,19 @@
             ]
           },
           "aiModel": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "aiCached": {
             "type": "boolean"
           },
           "summary": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "likelyCauses": {
             "type": "array",
@@ -33150,22 +33896,54 @@
             }
           },
           "recommendation": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "APPROVE",
               "REJECT",
               "REQUEST_CREDIT_NOTE",
-              "INVESTIGATE"
+              "INVESTIGATE",
+              null
             ]
           },
           "confidence": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "HIGH",
+              "MEDIUM",
+              "LOW",
+              null
+            ]
           },
           "generatedAt": {
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "aiCached",
+          "aiModel",
+          "aiStatus",
+          "baselineReason",
+          "baselineRecommendation",
+          "confidence",
+          "currency",
+          "differenceAmount",
+          "discrepancyId",
+          "expectedAmount",
+          "generatedAt",
+          "invoiceId",
+          "invoicedAmount",
+          "likelyCauses",
+          "recommendation",
+          "summary",
+          "type"
+        ]
       },
       "DispatchConfirmationResponseV1": {
         "type": "object",
@@ -33741,7 +34519,10 @@
             ]
           },
           "aiModel": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "aiCached": {
             "type": "boolean"
@@ -33777,17 +34558,37 @@
             }
           },
           "suggestedCarrierId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "suggestedCarrierName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "generatedAt": {
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "aiCached",
+          "aiModel",
+          "aiStatus",
+          "crossChecks",
+          "documentType",
+          "fields",
+          "generatedAt",
+          "lines",
+          "notes",
+          "suggestedCarrierId",
+          "suggestedCarrierName",
+          "warnings"
+        ]
       },
       "DocumentExtractionViewFieldView": {
         "type": "object",
@@ -33799,45 +34600,91 @@
             "type": "number",
             "format": "double"
           }
-        }
+        },
+        "required": [
+          "confidence",
+          "value"
+        ]
       },
       "DocumentExtractionViewLineView": {
         "type": "object",
         "properties": {
           "description": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "shipmentReference": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "tripId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "shipmentNumber": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "quantity": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "unitAmount": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "lineAmount": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "description",
+          "lineAmount",
+          "quantity",
+          "shipmentNumber",
+          "shipmentReference",
+          "tripId",
+          "unitAmount"
+        ]
       },
       "DocumentExtractionViewWarning": {
         "type": "object",
         "properties": {
           "code": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "LOW_CONFIDENCE",
+              "UNREADABLE_VALUE",
+              "NOT_EXPECTED_DOCUMENT"
+            ]
           },
           "field": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "code",
+          "field"
+        ]
       },
       "DocumentReturnRequest": {
         "type": "object",
@@ -36190,20 +37037,35 @@
         "type": "object",
         "properties": {
           "reference": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "kind": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "metric": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int64"
           },
           "amount": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "currency": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "link": {
             "type": "string"
@@ -36214,7 +37076,16 @@
               "type": "string"
             }
           }
-        }
+        },
+        "required": [
+          "amount",
+          "currency",
+          "factors",
+          "kind",
+          "link",
+          "metric",
+          "reference"
+        ]
       },
       "FiscalSettingsRequest": {
         "type": "object",
@@ -42893,7 +43764,19 @@
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "active",
+          "code",
+          "createdAt",
+          "defaultSlotMinutes",
+          "id",
+          "locationId",
+          "name",
+          "openingHours",
+          "resourceType",
+          "updatedAt"
+        ]
       },
       "LocationResourceViewDayHoursView": {
         "type": "object",
@@ -42916,7 +43799,12 @@
           "closesAt": {
             "type": "string"
           }
-        }
+        },
+        "required": [
+          "closesAt",
+          "day",
+          "opensAt"
+        ]
       },
       "LocationUpsertRequest": {
         "type": "object",
@@ -43854,13 +44742,24 @@
         "type": "object",
         "properties": {
           "field": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "column": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "severity": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "ERROR",
+              "WARNING",
+              "INFO"
+            ]
           },
           "code": {
             "type": "string"
@@ -43868,7 +44767,14 @@
           "message": {
             "type": "string"
           }
-        }
+        },
+        "required": [
+          "code",
+          "column",
+          "field",
+          "message",
+          "severity"
+        ]
       },
       "MasterMatch": {
         "type": "object",
@@ -43885,22 +44791,35 @@
             "type": "string"
           },
           "matchedBy": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "CODE",
               "NAME",
-              "ONLY_ONE"
+              "ONLY_ONE",
+              null
             ]
           },
           "id": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "code": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "name": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "score": {
             "type": "number",
@@ -43915,26 +44834,49 @@
           "resolved": {
             "type": "boolean"
           }
-        }
+        },
+        "required": [
+          "candidates",
+          "code",
+          "id",
+          "matchedBy",
+          "name",
+          "query",
+          "resolved",
+          "score",
+          "status"
+        ]
       },
       "MasterMatchCandidate": {
         "type": "object",
         "properties": {
           "id": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "code": {
             "type": "string"
           },
           "name": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "score": {
             "type": "number",
             "format": "double"
           }
-        }
+        },
+        "required": [
+          "code",
+          "id",
+          "name",
+          "score"
+        ]
       },
       "MaterialProfileBatchResultV1": {
         "type": "object",
@@ -45797,13 +46739,22 @@
             "$ref": "#/components/schemas/MasterMatch"
           },
           "customerName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "customerReference": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "serviceDate": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date"
           },
           "priority": {
@@ -45816,16 +46767,28 @@
             ]
           },
           "windowStart": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "windowEnd": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "declaredWeightKg": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "declaredPallets": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "lines": {
             "type": "array",
@@ -45836,7 +46799,12 @@
           "confidence": {
             "type": "object",
             "additionalProperties": {
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "HIGH",
+                "MEDIUM",
+                "LOW"
+              ]
             }
           },
           "issues": {
@@ -45846,12 +46814,33 @@
             }
           },
           "sourceExcerpt": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "ready": {
             "type": "boolean"
           }
-        }
+        },
+        "required": [
+          "confidence",
+          "customerName",
+          "customerReference",
+          "declaredPallets",
+          "declaredWeightKg",
+          "destination",
+          "index",
+          "issues",
+          "lines",
+          "origin",
+          "priority",
+          "ready",
+          "serviceDate",
+          "sourceExcerpt",
+          "windowEnd",
+          "windowStart"
+        ]
       },
       "OrderDraftViewIssue": {
         "type": "object",
@@ -45870,9 +46859,18 @@
             "type": "string"
           },
           "detail": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "code",
+          "detail",
+          "field",
+          "severity"
+        ]
       },
       "OrderDraftViewLine": {
         "type": "object",
@@ -45885,21 +46883,47 @@
             "$ref": "#/components/schemas/MasterMatch"
           },
           "materialCode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "materialDescription": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "quantity": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "uom": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "confidence": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "HIGH",
+              "MEDIUM",
+              "LOW"
+            ]
           }
-        }
+        },
+        "required": [
+          "confidence",
+          "lineNumber",
+          "material",
+          "materialCode",
+          "materialDescription",
+          "quantity",
+          "uom"
+        ]
       },
       "OrderFilter": {
         "type": "object",
@@ -46338,7 +47362,10 @@
             ]
           },
           "aiModel": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "aiCached": {
             "type": "boolean"
@@ -46372,7 +47399,17 @@
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "aiCached",
+          "aiModel",
+          "aiStatus",
+          "drafts",
+          "generatedAt",
+          "readyCount",
+          "source",
+          "warnings"
+        ]
       },
       "OrderRedeliveryServiceCashBalance": {
         "type": "object",
@@ -52494,7 +53531,13 @@
             "format": "int32"
           },
           "status": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "VALID",
+              "WARNING",
+              "ERROR",
+              "DUPLICATE"
+            ]
           },
           "values": {
             "type": "object",
@@ -52509,37 +53552,87 @@
             }
           },
           "duplicate": {
-            "$ref": "#/components/schemas/PreviewRowDuplicate"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PreviewRowDuplicate"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "geocode": {
-            "$ref": "#/components/schemas/PreviewRowGeocode"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PreviewRowGeocode"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
-        }
+        },
+        "required": [
+          "duplicate",
+          "geocode",
+          "issues",
+          "rowNumber",
+          "status",
+          "values"
+        ]
       },
       "PreviewRowDuplicate": {
         "type": "object",
         "properties": {
           "kind": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "CODE",
+              "NAME_ADDRESS",
+              "DOCUMENT",
+              "PLATE",
+              "IN_FILE"
+            ]
           },
           "existingCode": {
             "type": "string"
           },
           "existingName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "existingCode",
+          "existingName",
+          "kind"
+        ]
       },
       "PreviewRowGeocode": {
         "type": "object",
         "properties": {
           "plan": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "HAS_COORDINATES",
+              "WILL_GEOCODE",
+              "NO_ADDRESS",
+              "GEOCODER_OFF"
+            ]
           },
           "query": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "plan",
+          "query"
+        ]
       },
       "ProactiveAiAlertServiceScanResult": {
         "type": "object",
@@ -52563,7 +53656,14 @@
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "criticalFindings",
+          "delayRisks",
+          "enabled",
+          "raised",
+          "scannedAt"
+        ]
       },
       "ProblemClassificationRequest": {
         "type": "object",
@@ -52610,7 +53710,10 @@
             ]
           },
           "aiModel": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "context": {
             "type": "string",
@@ -52621,16 +53724,40 @@
             ]
           },
           "category": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "description": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "urgency": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "HIGH",
+              "MEDIUM",
+              "LOW",
+              null
+            ]
           },
           "confidence": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "HIGH",
+              "MEDIUM",
+              "LOW",
+              null
+            ]
           },
           "allowed": {
             "type": "array",
@@ -52642,7 +53769,18 @@
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "required": [
+          "aiModel",
+          "aiStatus",
+          "allowed",
+          "category",
+          "confidence",
+          "context",
+          "description",
+          "generatedAt",
+          "urgency"
+        ]
       },
       "ProposalPricing": {
         "type": "object",
@@ -53634,7 +54772,14 @@
           "reason": {
             "type": "string"
           }
-        }
+        },
+        "required": [
+          "endsAt",
+          "id",
+          "reason",
+          "resourceId",
+          "startsAt"
+        ]
       },
       "ResourceCalendarRequest": {
         "type": "object",
@@ -54183,18 +55328,35 @@
         "type": "object",
         "properties": {
           "field": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "severity": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "ERROR",
+              "WARNING",
+              "INFO"
+            ]
           },
           "code": {
             "type": "string"
           },
           "message": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
-        }
+        },
+        "required": [
+          "code",
+          "field",
+          "message",
+          "severity"
+        ]
       },
       "SchedulingFilter": {
         "type": "object",
@@ -55766,7 +56928,10 @@
             "type": "string"
           },
           "aiModel": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "aiNotes": {
             "type": "array",
@@ -55778,7 +56943,14 @@
             "$ref": "#/components/schemas/SmartImportAnalysisSummary"
           },
           "geocoding": {
-            "$ref": "#/components/schemas/SmartImportAnalysisGeocoding"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SmartImportAnalysisGeocoding"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "duplicateCheckComplete": {
             "type": "boolean"
@@ -55789,7 +56961,30 @@
               "$ref": "#/components/schemas/PreviewRow"
             }
           }
-        }
+        },
+        "required": [
+          "aiModel",
+          "aiNotes",
+          "aiStatus",
+          "columns",
+          "duplicateCheckComplete",
+          "examples",
+          "fields",
+          "fileHash",
+          "fileName",
+          "geocoding",
+          "headers",
+          "mapping",
+          "mappingBlocking",
+          "mappingIssues",
+          "mappingSource",
+          "preset",
+          "rowCount",
+          "rows",
+          "summary",
+          "target",
+          "unusedColumns"
+        ]
       },
       "SmartImportAnalysisGeocoding": {
         "type": "object",
@@ -55812,7 +57007,14 @@
             "type": "integer",
             "format": "int32"
           }
-        }
+        },
+        "required": [
+          "available",
+          "provider",
+          "toGeocode",
+          "withCoordinates",
+          "withoutAddress"
+        ]
       },
       "SmartImportAnalysisSummary": {
         "type": "object",
@@ -55837,7 +57039,14 @@
             "type": "integer",
             "format": "int32"
           }
-        }
+        },
+        "required": [
+          "duplicates",
+          "errors",
+          "total",
+          "valid",
+          "warnings"
+        ]
       },
       "SmartImportCommitReport": {
         "type": "object",
@@ -55878,7 +57087,16 @@
               "$ref": "#/components/schemas/SmartImportCommitReportRowResult"
             }
           }
-        }
+        },
+        "required": [
+          "created",
+          "failed",
+          "received",
+          "rows",
+          "skipped",
+          "target",
+          "withoutCoordinates"
+        ]
       },
       "SmartImportCommitReportRowResult": {
         "type": "object",
@@ -55888,17 +57106,31 @@
             "format": "int32"
           },
           "outcome": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "CREATED",
+              "SKIPPED_DUPLICATE",
+              "FAILED"
+            ]
           },
           "code": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "id": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "reference": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "issues": {
             "type": "array",
@@ -55906,7 +57138,15 @@
               "$ref": "#/components/schemas/RowIssue"
             }
           }
-        }
+        },
+        "required": [
+          "code",
+          "id",
+          "issues",
+          "outcome",
+          "reference",
+          "rowNumber"
+        ]
       },
       "SmartImportCommitRequest": {
         "type": "object",
@@ -56479,7 +57719,16 @@
             "format": "int32"
           },
           "unit": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "KG",
+              "M3",
+              "MIN",
+              null
+            ]
           },
           "allowedValues": {
             "type": "array",
@@ -56493,7 +57742,17 @@
           "hint": {
             "type": "string"
           }
-        }
+        },
+        "required": [
+          "allowedValues",
+          "generated",
+          "hint",
+          "key",
+          "kind",
+          "maxLength",
+          "required",
+          "unit"
+        ]
       },
       "TaxRegimeView": {
         "type": "object",

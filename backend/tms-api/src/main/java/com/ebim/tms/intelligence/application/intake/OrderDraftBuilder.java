@@ -2,6 +2,7 @@ package com.ebim.tms.intelligence.application.intake;
 
 import com.ebim.tms.intelligence.application.intake.OrderDraftView.Issue;
 import com.ebim.tms.intelligence.application.intake.OrderDraftView.Issue.Severity;
+import com.ebim.tms.intelligence.domain.AiConfidence;
 import com.ebim.tms.orders.domain.OrderPriority;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -124,7 +125,7 @@ final class OrderDraftBuilder {
             issues.add(warning("lines", "NO_LINES", null));
         }
 
-        Map<String, String> confidence = confidence(order.confidence());
+        Map<String, AiConfidence> confidence = confidence(order.confidence());
         boolean ready = origin.isResolved() && destination.isResolved()
                 && issues.stream().noneMatch(issue -> issue.severity() == Severity.ERROR);
         return new OrderDraftView(index, origin, destination, trimTo(order.customerName(), 200),
@@ -155,7 +156,7 @@ final class OrderDraftBuilder {
             issues.add(error(prefix + ".uom", "UOM_MISSING", null));
         }
         return new OrderDraftView.Line(number, material, code, description, quantity, uom,
-                oneOf(line.confidence(), Extraction.CONFIDENCE, "LOW"));
+                confidenceOf(line.confidence()));
     }
 
     /** A decimal as a person writes it: "1,5", "1.500,25", "2 500". Comma alone is decimal unless it groups thousands. */
@@ -223,16 +224,16 @@ final class OrderDraftBuilder {
         return value.length() > 16 ? value.substring(0, 16) : value;
     }
 
-    private static Map<String, String> confidence(Extraction.Confidence confidence) {
-        Map<String, String> values = new LinkedHashMap<>();
+    private static Map<String, AiConfidence> confidence(Extraction.Confidence confidence) {
+        Map<String, AiConfidence> values = new LinkedHashMap<>();
         Extraction.Confidence given = confidence == null ? new Extraction.Confidence(null, null, null, null, null, null)
                 : confidence;
-        values.put("origin", oneOf(given.origin(), Extraction.CONFIDENCE, "LOW"));
-        values.put("destination", oneOf(given.destination(), Extraction.CONFIDENCE, "LOW"));
-        values.put("customer", oneOf(given.customer(), Extraction.CONFIDENCE, "LOW"));
-        values.put("serviceDate", oneOf(given.serviceDate(), Extraction.CONFIDENCE, "LOW"));
-        values.put("window", oneOf(given.window(), Extraction.CONFIDENCE, "LOW"));
-        values.put("lines", oneOf(given.lines(), Extraction.CONFIDENCE, "LOW"));
+        values.put("origin", confidenceOf(given.origin()));
+        values.put("destination", confidenceOf(given.destination()));
+        values.put("customer", confidenceOf(given.customer()));
+        values.put("serviceDate", confidenceOf(given.serviceDate()));
+        values.put("window", confidenceOf(given.window()));
+        values.put("lines", confidenceOf(given.lines()));
         return values;
     }
 
@@ -240,9 +241,10 @@ final class OrderDraftBuilder {
         return order.lines() == null ? List.of() : order.lines().stream().filter(line -> line != null).toList();
     }
 
-    private static String oneOf(String value, List<String> allowed, String fallback) {
+    /** The model's word for its certainty; anything but HIGH, MEDIUM or LOW reads as LOW. */
+    private static AiConfidence confidenceOf(String value) {
         String upper = value == null ? "" : value.strip().toUpperCase(Locale.ROOT);
-        return allowed.contains(upper) ? upper : fallback;
+        return Extraction.CONFIDENCE.contains(upper) ? AiConfidence.valueOf(upper) : AiConfidence.LOW;
     }
 
     private static String trimTo(String value, int max) {

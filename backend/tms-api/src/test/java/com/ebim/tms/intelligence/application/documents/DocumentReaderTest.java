@@ -133,7 +133,8 @@ class DocumentReaderTest {
         assertThat(view.aiStatus()).isEqualTo(AiNarrationStatus.GENERATED);
         assertThat(view.fields().get("vehiclePlate").value()).isEqualTo("ABC-123");
         assertThat(view.warnings()).extracting(DocumentExtractionView.Warning::code, DocumentExtractionView.Warning::field)
-                .containsExactly(org.assertj.core.groups.Tuple.tuple("LOW_CONFIDENCE", "carrierName"));
+                .containsExactly(org.assertj.core.groups.Tuple.tuple(DocumentExtractionView.WarningCode.LOW_CONFIDENCE,
+                        "carrierName"));
         assertThat(view.crossChecks()).filteredOn(check -> check.code().equals("PLATE_VS_TRIP")).singleElement()
                 .satisfies(check -> assertThat(check.status()).isEqualTo(CrossCheck.Status.MISMATCH));
     }

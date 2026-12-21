@@ -1,11 +1,14 @@
 package com.ebim.tms.intelligence.application.intake;
 
+import com.ebim.tms.intelligence.domain.AiConfidence;
 import com.ebim.tms.orders.domain.OrderPriority;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One order the text seems to ask for, in the shape of the order create request
@@ -23,22 +26,23 @@ import java.util.Map;
  * @param ready origin and destination resolved and no ERROR issue: creatable as it stands
  * @param sourceExcerpt the fragment of the text this order was read from, so the person can compare
  */
+@DeclaredNullability
 public record OrderDraftView(
         int index,
         MasterMatch origin,
         MasterMatch destination,
-        String customerName,
-        String customerReference,
-        LocalDate serviceDate,
+        @Nullable String customerName,
+        @Nullable String customerReference,
+        @Nullable LocalDate serviceDate,
         OrderPriority priority,
-        LocalTime windowStart,
-        LocalTime windowEnd,
-        BigDecimal declaredWeightKg,
-        BigDecimal declaredPallets,
+        @Nullable LocalTime windowStart,
+        @Nullable LocalTime windowEnd,
+        @Nullable BigDecimal declaredWeightKg,
+        @Nullable BigDecimal declaredPallets,
         List<Line> lines,
-        Map<String, String> confidence,
+        Map<String, AiConfidence> confidence,
         List<Issue> issues,
-        String sourceExcerpt,
+        @Nullable String sourceExcerpt,
         boolean ready) {
 
     /**
@@ -46,14 +50,15 @@ public record OrderDraftView(
      * material resolved, else the code the text gave (a material outside the profile master is
      * still a valid order line - TMS does not own the material catalogue).
      */
+    @DeclaredNullability
     public record Line(
             int lineNumber,
             MasterMatch material,
-            String materialCode,
-            String materialDescription,
-            BigDecimal quantity,
-            String uom,
-            String confidence) {
+            @Nullable String materialCode,
+            @Nullable String materialDescription,
+            @Nullable BigDecimal quantity,
+            @Nullable String uom,
+            AiConfidence confidence) {
     }
 
     /**
@@ -64,7 +69,8 @@ public record OrderDraftView(
      *     {@code declaredWeightKg}, {@code declaredPallets}, {@code lines}, or {@code lines[n].quantity},
      *     {@code lines[n].uom}, {@code lines[n].materialCode}, {@code lines[n].material}
      */
-    public record Issue(String field, Severity severity, String code, String detail) {
+    @DeclaredNullability
+    public record Issue(String field, Severity severity, String code, @Nullable String detail) {
 
         public enum Severity {
             ERROR,

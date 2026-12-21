@@ -3,6 +3,7 @@ package com.ebim.tms.intelligence.api;
 import com.ebim.tms.intelligence.application.hub.AiHubService;
 import com.ebim.tms.intelligence.application.hub.AiHubSettings;
 import com.ebim.tms.intelligence.application.hub.AiHubSettingsRequest;
+import com.ebim.tms.intelligence.application.hub.AiHubSettingsView;
 import com.ebim.tms.intelligence.application.hub.AiHubView;
 import com.ebim.tms.intelligence.application.hub.AiInsightsService;
 import com.ebim.tms.intelligence.application.hub.AiValueService;
@@ -74,9 +75,9 @@ public class AiHubController {
     @Operation(summary = "The hub's settings: proactive alerts and the assumptions behind «Valor generado»")
     @Parameter(name = "X-Company-Id", in = ParameterIn.HEADER, required = true,
             description = "Id of a company the caller is a member of")
-    public AiHubSettings settings(CompanyScope scope) {
+    public AiHubSettingsView settings(CompanyScope scope) {
         refuseCarrier(scope);
-        return valueService.settings(scope);
+        return AiHubSettingsView.from(valueService.settings(scope));
     }
 
     @PutMapping("/hub/settings")
@@ -84,9 +85,9 @@ public class AiHubController {
     @Operation(summary = "Change the proactive alerts switch and the value assumptions (audited)")
     @Parameter(name = "X-Company-Id", in = ParameterIn.HEADER, required = true,
             description = "Id of a company the caller is a member of")
-    public AiHubSettings updateSettings(CompanyScope scope, @RequestBody AiHubSettingsRequest request) {
+    public AiHubSettingsView updateSettings(CompanyScope scope, @RequestBody AiHubSettingsRequest request) {
         refuseCarrier(scope);
-        return valueService.updateSettings(scope, request);
+        return AiHubSettingsView.from(valueService.updateSettings(scope, request));
     }
 
     /**

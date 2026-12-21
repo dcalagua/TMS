@@ -1,6 +1,8 @@
 package com.ebim.tms.intelligence.application.documents;
 
 import com.ebim.tms.intelligence.application.AiAssistant;
+import com.ebim.tms.intelligence.application.documents.DocumentExtractionView.Warning;
+import com.ebim.tms.intelligence.application.documents.DocumentExtractionView.WarningCode;
 import com.ebim.tms.intelligence.domain.AiAvailability;
 import com.ebim.tms.intelligence.domain.AiContent;
 import com.ebim.tms.intelligence.domain.AiEffort;
@@ -111,7 +113,7 @@ public class DocumentReader {
         Map<String, DocumentExtractionView.FieldView> fields = new LinkedHashMap<>();
         List<DocumentExtractionView.Warning> warnings = new ArrayList<>();
         if (!document.expectedDocument()) {
-            warnings.add(new DocumentExtractionView.Warning("NOT_EXPECTED_DOCUMENT", null));
+            warnings.add(new Warning(WarningCode.NOT_EXPECTED_DOCUMENT, null));
         }
         for (DocumentFieldCatalog.FieldSpec spec : DocumentFieldCatalog.fields(document.type())) {
             ExtractedDocument.Field field = document.fields().get(spec.name());
@@ -120,9 +122,9 @@ public class DocumentReader {
             }
             fields.put(spec.name(), new DocumentExtractionView.FieldView(field.value(), round(field.confidence())));
             if (document.unreadable().contains(spec.name())) {
-                warnings.add(new DocumentExtractionView.Warning("UNREADABLE_VALUE", spec.name()));
+                warnings.add(new Warning(WarningCode.UNREADABLE_VALUE, spec.name()));
             } else if (field.confidence() < LOW_CONFIDENCE) {
-                warnings.add(new DocumentExtractionView.Warning("LOW_CONFIDENCE", spec.name()));
+                warnings.add(new Warning(WarningCode.LOW_CONFIDENCE, spec.name()));
             }
         }
         List<DocumentExtractionView.LineView> lines = document.lines().stream().map(line -> {

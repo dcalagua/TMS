@@ -3,6 +3,7 @@ package com.ebim.tms.appointments.application;
 import com.ebim.tms.appointments.domain.LocationResource;
 import com.ebim.tms.appointments.domain.ResourceCalendarEntry;
 import com.ebim.tms.appointments.domain.ResourceType;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.time.DayOfWeek;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
@@ -17,6 +18,7 @@ import java.util.UUID;
  *     refusing every booking until somebody fills in a form would make the feature unusable on day
  *     one
  */
+@DeclaredNullability
 public record LocationResourceView(
         UUID id,
         UUID locationId,
@@ -29,6 +31,7 @@ public record LocationResourceView(
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt) {
 
+    @DeclaredNullability
     public record DayHoursView(DayOfWeek day, LocalTime opensAt, LocalTime closesAt) {
     }
 

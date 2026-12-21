@@ -348,7 +348,7 @@ function ProactiveCard({ hub, admin, companyId }: { hub: AiHubView; admin: boole
  * (`tms.ai.features.<código>.enabled`), no aquí: esta tarjeta solo los muestra.
  */
 function FeatureSwitchesCard({ hub }: { hub: AiHubView }) {
-  const switches = hub.featureSwitches ?? [];
+  const switches = hub.featureSwitches;
   if (switches.length === 0) return null;
   const off = switches.filter((featureSwitch) => !featureSwitch.enabled);
   return (

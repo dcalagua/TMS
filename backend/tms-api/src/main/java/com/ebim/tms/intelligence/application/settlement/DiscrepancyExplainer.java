@@ -2,6 +2,7 @@ package com.ebim.tms.intelligence.application.settlement;
 
 import com.ebim.tms.intelligence.application.AiAssistant;
 import com.ebim.tms.intelligence.domain.AiAvailability;
+import com.ebim.tms.intelligence.domain.AiConfidence;
 import com.ebim.tms.intelligence.domain.AiFeatures;
 import com.ebim.tms.intelligence.domain.AiNarrationStatus;
 import com.ebim.tms.intelligence.domain.AiRequest;
@@ -332,7 +333,7 @@ public class DiscrepancyExplainer {
                 explanation == null ? null : explanation.summary(),
                 explanation == null ? List.of() : explanation.likelyCauses(),
                 explanation == null ? null : explanation.recommendation(),
-                explanation == null ? null : explanation.confidence(),
+                explanation == null ? null : AiConfidence.valueOf(explanation.confidence()),
                 OffsetDateTime.now(clock));
     }
 

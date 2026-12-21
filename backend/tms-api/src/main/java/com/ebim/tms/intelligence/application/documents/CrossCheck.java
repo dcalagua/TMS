@@ -1,6 +1,8 @@
 package com.ebim.tms.intelligence.application.documents;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One deterministic comparison between what the document says and what TMS knows or what the
@@ -13,8 +15,9 @@ import java.util.UUID;
  * @param referenceId the TMS record the check found (the carrier with that RUC, the trip with that
  *     shipment number, the registered document), so the form can use it; {@code null} otherwise
  */
-public record CrossCheck(String code, Status status, String field, String documentValue, String tmsValue,
-        UUID referenceId) {
+@DeclaredNullability
+public record CrossCheck(String code, Status status, String field, @Nullable String documentValue,
+        @Nullable String tmsValue, @Nullable UUID referenceId) {
 
     public enum Status {
         /** The document agrees with TMS or with the rule. */

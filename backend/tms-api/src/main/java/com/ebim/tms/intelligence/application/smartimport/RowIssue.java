@@ -1,6 +1,8 @@
 package com.ebim.tms.intelligence.application.smartimport;
 
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Something about one row.
@@ -12,27 +14,28 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
  *                 {@code EXISTS}, {@code POSSIBLE_DUPLICATE}, {@code MASTER_RULE}...)
  * @param message  an English detail: the value that failed, or the owning module's own message
  */
-public record RowIssue(String field, String severity, String code, String message) {
+@DeclaredNullability
+public record RowIssue(@Nullable String field, IssueSeverity severity, String code, @Nullable String message) {
 
     static RowIssue error(String field, String code, String message) {
-        return new RowIssue(field, "ERROR", code, message);
+        return new RowIssue(field, IssueSeverity.ERROR, code, message);
     }
 
     static RowIssue warning(String field, String code, String message) {
-        return new RowIssue(field, "WARNING", code, message);
+        return new RowIssue(field, IssueSeverity.WARNING, code, message);
     }
 
     static RowIssue info(String field, String code, String message) {
-        return new RowIssue(field, "INFO", code, message);
+        return new RowIssue(field, IssueSeverity.INFO, code, message);
     }
 
     @JsonIgnore
     public boolean isError() {
-        return "ERROR".equals(severity);
+        return severity == IssueSeverity.ERROR;
     }
 
     @JsonIgnore
     public boolean isWarning() {
-        return "WARNING".equals(severity);
+        return severity == IssueSeverity.WARNING;
     }
 }

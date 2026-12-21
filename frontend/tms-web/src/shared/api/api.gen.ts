@@ -8154,20 +8154,20 @@ export interface components {
         };
         AddressNormalizationView: {
             /** @enum {string} */
-            aiStatus?: "GENERATED" | "INSTALLATION_DISABLED" | "NOT_CONFIGURED" | "FEATURE_DISABLED" | "COMPANY_DISABLED" | "BUDGET_EXHAUSTED" | "REFUSED" | "TRUNCATED" | "FAILED" | "NOTHING_TO_NARRATE";
-            aiModel?: string;
-            aiCached?: boolean;
-            original?: string;
-            street?: string;
-            number?: string;
-            district?: string;
-            city?: string;
-            region?: string;
-            country?: string;
-            reference?: string;
-            normalizedLine?: string;
+            aiStatus: "GENERATED" | "INSTALLATION_DISABLED" | "NOT_CONFIGURED" | "FEATURE_DISABLED" | "COMPANY_DISABLED" | "BUDGET_EXHAUSTED" | "REFUSED" | "TRUNCATED" | "FAILED" | "NOTHING_TO_NARRATE";
+            aiModel: string | null;
+            aiCached: boolean;
+            original: string;
+            street: string | null;
+            number: string | null;
+            district: string | null;
+            city: string | null;
+            region: string | null;
+            country: string | null;
+            reference: string | null;
+            normalizedLine: string | null;
             /** Format: double */
-            confidence?: number;
+            confidence: number | null;
         };
         AdministeredUserFilter: {
             search?: string;
@@ -8196,136 +8196,138 @@ export interface components {
         };
         AiGeocodePreviewView: {
             /** Format: uuid */
-            locationId?: string;
-            normalization?: components["schemas"]["AddressNormalizationView"];
-            preview?: components["schemas"]["GeocodePreviewView"];
-            usedNormalized?: boolean;
+            locationId: string | null;
+            normalization: components["schemas"]["AddressNormalizationView"];
+            preview: components["schemas"]["GeocodePreviewView"];
+            usedNormalized: boolean;
             /** @enum {string} */
-            rawStatus?: "FOUND" | "NOT_FOUND" | "UNAVAILABLE";
+            rawStatus: "FOUND" | "NOT_FOUND" | "UNAVAILABLE";
             /** @enum {string} */
-            rawOutcome?: "GEOCODED" | "AMBIGUOUS" | "FAILED";
+            rawOutcome: "GEOCODED" | "AMBIGUOUS" | "FAILED";
             /** @enum {string} */
-            outcome?: "GEOCODED" | "AMBIGUOUS" | "FAILED";
+            outcome: "GEOCODED" | "AMBIGUOUS" | "FAILED";
             /** @enum {string} */
-            reason?: "MATCHED" | "PROVIDER_UNAVAILABLE" | "NOT_FOUND" | "NO_ADDRESS" | "LOW_PRECISION" | "MULTIPLE_MATCHES";
-        };
-        AiHubSettings: {
-            proactiveAlerts?: boolean;
-            assumptions?: components["schemas"]["AiValueAssumptions"];
+            reason: "MATCHED" | "PROVIDER_UNAVAILABLE" | "NOT_FOUND" | "NO_ADDRESS" | "LOW_PRECISION" | "MULTIPLE_MATCHES";
         };
         AiHubSettingsRequest: {
             proactiveAlerts?: boolean;
             assumptions?: components["schemas"]["AiValueAssumptions"];
         };
+        AiHubSettingsView: {
+            proactiveAlerts: boolean;
+            assumptions: components["schemas"]["AiValueAssumptionsView"];
+        };
         AiHubView: {
             /** Format: date-time */
-            generatedAt?: string;
+            generatedAt: string;
             /** @enum {string} */
-            availability?: "INSTALLATION_DISABLED" | "NOT_CONFIGURED" | "FEATURE_DISABLED" | "COMPANY_DISABLED" | "ENABLED";
-            installationEnabled?: boolean;
-            companyEnabled?: boolean;
-            model?: string;
-            capabilities?: components["schemas"]["AiHubViewCapability"][];
-            usage?: components["schemas"]["AiHubViewUsage"];
-            proactive?: components["schemas"]["AiHubViewProactive"];
-            featureSwitches?: components["schemas"]["AiHubViewFeatureSwitch"][];
+            availability: "INSTALLATION_DISABLED" | "NOT_CONFIGURED" | "FEATURE_DISABLED" | "COMPANY_DISABLED" | "ENABLED";
+            installationEnabled: boolean;
+            companyEnabled: boolean;
+            model: string | null;
+            capabilities: components["schemas"]["AiHubViewCapability"][];
+            usage: components["schemas"]["AiHubViewUsage"];
+            proactive: components["schemas"]["AiHubViewProactive"];
+            featureSwitches: components["schemas"]["AiHubViewFeatureSwitch"][];
         };
         AiHubViewCapability: {
-            code?: string;
-            kind?: string;
-            feature?: string;
-            on?: boolean;
-            reason?: string;
-            link?: string;
-            accessible?: boolean;
+            code: string;
+            /** @enum {string} */
+            kind: "LANGUAGE_MODEL" | "STATISTICAL" | "ALGORITHM";
+            feature: string | null;
+            on: boolean;
+            reason: string;
+            link: string | null;
+            accessible: boolean;
             /** Format: date-time */
-            lastUsedAt?: string;
+            lastUsedAt: string | null;
             /** Format: int64 */
-            callsThisMonth?: number;
+            callsThisMonth: number | null;
             /** Format: int64 */
-            okCallsThisMonth?: number;
+            okCallsThisMonth: number | null;
             /** Format: int64 */
-            tokensThisMonth?: number;
-            detail?: {
+            tokensThisMonth: number | null;
+            detail: {
                 [key: string]: unknown;
             };
         };
         AiHubViewFeatureSwitch: {
-            feature?: string;
-            enabled?: boolean;
-            property?: string;
+            feature: string;
+            enabled: boolean;
+            property: string;
         };
         AiHubViewFeatureUsage: {
-            feature?: string;
+            feature: string;
             /** Format: int64 */
-            calls?: number;
+            calls: number;
             /** Format: int64 */
-            okCalls?: number;
+            okCalls: number;
             /** Format: int64 */
-            tokens?: number;
+            tokens: number;
         };
         AiHubViewProactive: {
-            enabled?: boolean;
-            scheduled?: boolean;
+            enabled: boolean;
+            scheduled: boolean;
             /** Format: int64 */
-            intervalMinutes?: number;
+            intervalMinutes: number;
         };
         AiHubViewUsage: {
             /** Format: int64 */
-            dailyTokenBudget?: number;
+            dailyTokenBudget: number;
             /** Format: int64 */
-            tokensUsedToday?: number;
+            tokensUsedToday: number;
             /** Format: int64 */
-            tokensThisMonth?: number;
+            tokensThisMonth: number;
             /** Format: int64 */
-            callsThisMonth?: number;
-            byFeatureToday?: components["schemas"]["AiHubViewFeatureUsage"][];
-            byFeatureThisMonth?: components["schemas"]["AiHubViewFeatureUsage"][];
-            costPerMillionTokens?: number;
-            costCurrency?: string;
-            estimatedCostToday?: number;
-            estimatedCostThisMonth?: number;
+            callsThisMonth: number;
+            byFeatureToday: components["schemas"]["AiHubViewFeatureUsage"][];
+            byFeatureThisMonth: components["schemas"]["AiHubViewFeatureUsage"][];
+            costPerMillionTokens: number | null;
+            costCurrency: string;
+            estimatedCostToday: number | null;
+            estimatedCostThisMonth: number | null;
         };
         AiInsightsServiceInsight: {
-            kind?: string;
-            severity?: string;
-            reference?: string;
+            kind: string;
+            /** @enum {string} */
+            severity: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
+            reference: string | null;
             /** Format: int64 */
-            metric?: number;
-            amount?: number;
-            currency?: string;
-            link?: string;
-            args?: {
+            metric: number | null;
+            amount: number | null;
+            currency: string | null;
+            link: string;
+            args: {
                 [key: string]: unknown;
             };
         };
         AiInsightsServiceInsightsView: {
             /** Format: date */
-            date?: string;
+            date: string;
             /** Format: date-time */
-            generatedAt?: string;
-            insights?: components["schemas"]["AiInsightsServiceInsight"][];
-            totals?: {
+            generatedAt: string;
+            insights: components["schemas"]["AiInsightsServiceInsight"][];
+            totals: {
                 [key: string]: number;
             };
-            recoverable?: {
+            recoverable: {
                 [key: string]: number;
             };
-            unavailable?: string[];
+            unavailable: string[];
         };
         AiSettingsRequest: {
             aiEnabled: boolean;
         };
         AiSettingsView: {
             /** @enum {string} */
-            availability?: "INSTALLATION_DISABLED" | "NOT_CONFIGURED" | "FEATURE_DISABLED" | "COMPANY_DISABLED" | "ENABLED";
-            installationEnabled?: boolean;
-            companyEnabled?: boolean;
-            model?: string;
+            availability: "INSTALLATION_DISABLED" | "NOT_CONFIGURED" | "FEATURE_DISABLED" | "COMPANY_DISABLED" | "ENABLED";
+            installationEnabled: boolean;
+            companyEnabled: boolean;
+            model: string | null;
             /** Format: int64 */
-            dailyTokenBudget?: number;
+            dailyTokenBudget: number;
             /** Format: int64 */
-            tokensUsedToday?: number;
+            tokensUsedToday: number;
         };
         AiValueAssumptions: {
             costPerKm?: number;
@@ -8341,66 +8343,81 @@ export interface components {
             aiCostPerMillionTokens?: number;
             aiCostCurrency?: string;
         };
-        AiValueViewsCostPerKmView: {
-            value?: number;
-            currency?: string;
-            /** @enum {string} */
-            source?: "SETTING" | "OWN_FLEET_PROFILES" | "NONE";
+        AiValueAssumptionsView: {
+            costPerKm: number | null;
+            currency: string;
             /** Format: int32 */
-            profiles?: number;
+            planningMinutesPerOptimizedTrip: number;
+            /** Format: int32 */
+            minutesPerDocumentRead: number;
+            /** Format: int32 */
+            minutesPerOrderIntake: number;
+            hourlyLaborCost: number | null;
+            fallbackEmissionFactorKgPerKm: number | null;
+            aiCostPerMillionTokens: number | null;
+            aiCostCurrency: string;
+        };
+        AiValueViewsCostPerKmView: {
+            value: number | null;
+            currency: string;
+            /** @enum {string} */
+            source: "SETTING" | "OWN_FLEET_PROFILES" | "NONE";
+            /** Format: int32 */
+            profiles: number;
         };
         AiValueViewsOmittedMetric: {
-            code?: string;
-            reason?: string;
+            code: string;
+            reason: string;
         };
         AiValueViewsTrendPoint: {
             /** Format: date */
-            start?: string;
+            start: string;
             /** Format: date */
-            end?: string;
-            kmSaved?: number;
-            optimizationMoney?: number;
-            recoveredMoney?: number;
-            laborMoney?: number;
-            hoursSaved?: number;
-            co2Kg?: number;
-            satisfactionAverage?: number;
+            end: string;
+            kmSaved: number;
+            optimizationMoney: number | null;
+            recoveredMoney: number | null;
+            laborMoney: number | null;
+            hoursSaved: number;
+            co2Kg: number;
+            satisfactionAverage: number | null;
             /** Format: int64 */
-            surveys?: number;
+            surveys: number;
         };
         AiValueViewsValueMetric: {
-            code?: string;
-            available?: boolean;
-            unavailableReason?: string;
-            value?: number;
-            unit?: string;
-            money?: number;
-            currency?: string;
-            assumption?: boolean;
-            inputs?: {
+            code: string;
+            available: boolean;
+            unavailableReason: string | null;
+            value: number | null;
+            /** @enum {string} */
+            unit: "KM" | "KG_CO2E" | "HOURS" | "COUNT" | "MONEY" | "RATING";
+            money: number | null;
+            currency: string | null;
+            assumption: boolean;
+            inputs: {
                 [key: string]: unknown;
             };
         };
         AiValueViewsValueReportView: {
             /** Format: date */
-            from?: string;
+            from: string;
             /** Format: date */
-            to?: string;
-            currency?: string;
+            to: string;
+            currency: string;
             /** @enum {string} */
-            bucketing?: "WEEK" | "MONTH";
+            bucketing: "WEEK" | "MONTH";
             /** Format: date-time */
-            generatedAt?: string;
-            assumptions?: components["schemas"]["AiValueAssumptions"];
-            costPerKm?: components["schemas"]["AiValueViewsCostPerKmView"];
-            metrics?: components["schemas"]["AiValueViewsValueMetric"][];
-            totalMoney?: number;
-            totalHours?: number;
-            otherCurrencyRecovered?: {
+            generatedAt: string;
+            assumptions: components["schemas"]["AiValueAssumptionsView"];
+            costPerKm: components["schemas"]["AiValueViewsCostPerKmView"];
+            metrics: components["schemas"]["AiValueViewsValueMetric"][];
+            totalMoney: number;
+            totalHours: number;
+            otherCurrencyRecovered: {
                 [key: string]: number;
             };
-            trend?: components["schemas"]["AiValueViewsTrendPoint"][];
-            omitted?: components["schemas"]["AiValueViewsOmittedMetric"][];
+            trend: components["schemas"]["AiValueViewsTrendPoint"][];
+            omitted: components["schemas"]["AiValueViewsOmittedMetric"][];
         };
         AppointmentRequest: {
             /** Format: uuid */
@@ -8420,47 +8437,47 @@ export interface components {
         };
         AppointmentView: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** Format: uuid */
-            resourceId?: string;
-            resourceCode?: string;
-            resourceName?: string;
+            resourceId: string;
+            resourceCode: string | null;
+            resourceName: string | null;
+            /** @enum {string|null} */
+            resourceType: "DOCK" | "DOOR" | "BAY" | "YARD" | null;
+            /** Format: uuid */
+            locationId: string;
+            locationCode: string | null;
+            locationName: string | null;
+            /** Format: uuid */
+            tripId: string | null;
+            /** Format: uuid */
+            tripStopId: string | null;
             /** @enum {string} */
-            resourceType?: "DOCK" | "DOOR" | "BAY" | "YARD";
-            /** Format: uuid */
-            locationId?: string;
-            locationCode?: string;
-            locationName?: string;
-            /** Format: uuid */
-            tripId?: string;
-            /** Format: uuid */
-            tripStopId?: string;
+            purpose: "PICKUP" | "DELIVERY";
             /** @enum {string} */
-            purpose?: "PICKUP" | "DELIVERY";
-            /** @enum {string} */
-            status?: "REQUESTED" | "CONFIRMED" | "RESCHEDULED" | "ARRIVED" | "COMPLETED" | "CANCELLED" | "NO_SHOW";
-            allowedTransitions?: ("REQUESTED" | "CONFIRMED" | "RESCHEDULED" | "ARRIVED" | "COMPLETED" | "CANCELLED" | "NO_SHOW")[];
+            status: "REQUESTED" | "CONFIRMED" | "RESCHEDULED" | "ARRIVED" | "COMPLETED" | "CANCELLED" | "NO_SHOW";
+            allowedTransitions: ("REQUESTED" | "CONFIRMED" | "RESCHEDULED" | "ARRIVED" | "COMPLETED" | "CANCELLED" | "NO_SHOW")[];
             /** Format: date-time */
-            windowStart?: string;
+            windowStart: string;
             /** Format: date-time */
-            windowEnd?: string;
+            windowEnd: string;
             /** Format: int64 */
-            durationMinutes?: number;
-            reference?: string;
-            notes?: string;
+            durationMinutes: number;
+            reference: string | null;
+            notes: string | null;
             /** Format: date-time */
-            arrivedAt?: string;
+            arrivedAt: string | null;
             /** Format: date-time */
-            completedAt?: string;
+            completedAt: string | null;
             /** Format: date-time */
-            cancelledAt?: string;
-            cancelReason?: string;
+            cancelledAt: string | null;
+            cancelReason: string | null;
             /** Format: date-time */
-            rescheduledFromStart?: string;
+            rescheduledFromStart: string | null;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: date-time */
-            updatedAt?: string;
+            updatedAt: string;
         };
         AskRequest: {
             question: string;
@@ -8471,27 +8488,27 @@ export interface components {
             content: string;
         };
         AskView: {
-            answer?: string;
-            toolsUsed?: components["schemas"]["AskViewToolUse"][];
-            links?: components["schemas"]["AskViewLink"][];
+            answer: string | null;
+            toolsUsed: components["schemas"]["AskViewToolUse"][];
+            links: components["schemas"]["AskViewLink"][];
             /** @enum {string} */
-            aiStatus?: "GENERATED" | "INSTALLATION_DISABLED" | "NOT_CONFIGURED" | "FEATURE_DISABLED" | "COMPANY_DISABLED" | "BUDGET_EXHAUSTED" | "REFUSED" | "TRUNCATED" | "FAILED" | "NOTHING_TO_NARRATE";
-            aiModel?: string;
+            aiStatus: "GENERATED" | "INSTALLATION_DISABLED" | "NOT_CONFIGURED" | "FEATURE_DISABLED" | "COMPANY_DISABLED" | "BUDGET_EXHAUSTED" | "REFUSED" | "TRUNCATED" | "FAILED" | "NOTHING_TO_NARRATE";
+            aiModel: string | null;
             /** Format: date-time */
-            generatedAt?: string;
+            generatedAt: string;
         };
         AskViewLink: {
-            label?: string;
-            path?: string;
+            label: string;
+            path: string;
         };
         AskViewToolUse: {
-            name?: string;
-            params?: {
+            name: string;
+            params: {
                 [key: string]: unknown;
             };
             /** Format: int32 */
-            rowCount?: number;
-            error?: string;
+            rowCount: number;
+            error: string | null;
         };
         AssignOrderRequest: {
             /** Format: uuid */
@@ -8609,27 +8626,27 @@ export interface components {
         };
         BriefingView: {
             /** Format: date */
-            date?: string;
+            date: string;
             /** Format: date-time */
-            generatedAt?: string;
-            findings?: components["schemas"]["BriefingViewFindingView"][];
+            generatedAt: string;
+            findings: components["schemas"]["BriefingViewFindingView"][];
             /** @enum {string} */
-            aiStatus?: "GENERATED" | "INSTALLATION_DISABLED" | "NOT_CONFIGURED" | "FEATURE_DISABLED" | "COMPANY_DISABLED" | "BUDGET_EXHAUSTED" | "REFUSED" | "TRUNCATED" | "FAILED" | "NOTHING_TO_NARRATE";
-            aiModel?: string;
-            aiCached?: boolean;
-            summary?: string;
+            aiStatus: "GENERATED" | "INSTALLATION_DISABLED" | "NOT_CONFIGURED" | "FEATURE_DISABLED" | "COMPANY_DISABLED" | "BUDGET_EXHAUSTED" | "REFUSED" | "TRUNCATED" | "FAILED" | "NOTHING_TO_NARRATE";
+            aiModel: string | null;
+            aiCached: boolean;
+            summary: string | null;
         };
         BriefingViewFindingView: {
             /** @enum {string} */
-            code?: "STOPS_PAST_WINDOW" | "DELAY_RISK" | "TRIPS_OVERDUE" | "TRIPS_DEPARTED_LATE" | "OPEN_EXCEPTIONS" | "DISPATCH_BLOCKED" | "AWAITING_DISPATCH_CONFIRMATION" | "ORDER_HOLD_ON_COMMITTED_TRIP" | "SETTLEMENT_DISCREPANCIES" | "FLEET_DOCUMENTS_EXPIRED" | "FLEET_DOCUMENTS_EXPIRING" | "UNPLANNED_ORDERS" | "DRAFT_TRIPS";
+            code: "STOPS_PAST_WINDOW" | "DELAY_RISK" | "TRIPS_OVERDUE" | "TRIPS_DEPARTED_LATE" | "OPEN_EXCEPTIONS" | "DISPATCH_BLOCKED" | "AWAITING_DISPATCH_CONFIRMATION" | "ORDER_HOLD_ON_COMMITTED_TRIP" | "SETTLEMENT_DISCREPANCIES" | "FLEET_DOCUMENTS_EXPIRED" | "FLEET_DOCUMENTS_EXPIRING" | "UNPLANNED_ORDERS" | "DRAFT_TRIPS";
             /** @enum {string} */
-            severity?: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
+            severity: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
             /** Format: int64 */
-            count?: number;
-            link?: string;
-            items?: components["schemas"]["FindingItem"][];
-            whyItMatters?: string;
-            whatToDo?: string;
+            count: number;
+            link: string;
+            items: components["schemas"]["FindingItem"][];
+            whyItMatters: string | null;
+            whatToDo: string | null;
         };
         BulkReleaseRequest: {
             orderIds: string[];
@@ -9500,25 +9517,25 @@ export interface components {
             carrierName: string | null;
         };
         ColumnMapping: {
-            field?: string;
-            column?: string;
+            field: string;
+            column: string | null;
             /** @enum {string} */
-            transform?: "NONE" | "UPPERCASE" | "TITLE_CASE" | "DISTRICT" | "RANGE_START" | "RANGE_END" | "SPLIT_FIRST_NAME" | "SPLIT_LAST_NAME" | "LATLNG_LAT" | "LATLNG_LNG" | "DIGITS" | "TONNES_TO_KG" | "GRAMS_TO_KG" | "LITRES_TO_M3" | "CM3_TO_M3" | "HOURS_TO_MINUTES" | "SECONDS_TO_MINUTES";
-            constant?: string;
+            transform: "NONE" | "UPPERCASE" | "TITLE_CASE" | "DISTRICT" | "RANGE_START" | "RANGE_END" | "SPLIT_FIRST_NAME" | "SPLIT_LAST_NAME" | "LATLNG_LAT" | "LATLNG_LNG" | "DIGITS" | "TONNES_TO_KG" | "GRAMS_TO_KG" | "LITRES_TO_M3" | "CM3_TO_M3" | "HOURS_TO_MINUTES" | "SECONDS_TO_MINUTES";
+            constant: string | null;
+            /** @enum {string|null} */
+            confidence: "HIGH" | "MEDIUM" | "LOW" | null;
             /** @enum {string} */
-            confidence?: "HIGH" | "MEDIUM" | "LOW";
-            /** @enum {string} */
-            source?: "AI" | "PRESET" | "MANUAL";
-            reason?: string;
+            source: "AI" | "PRESET" | "MANUAL";
+            reason: string | null;
         };
         ColumnProfile: {
-            column?: string;
-            shape?: string;
+            column: string;
+            shape: string;
             /** Format: int32 */
-            filled?: number;
+            filled: number;
             /** Format: int32 */
-            distinct?: number;
-            samples?: string[];
+            distinct: number;
+            samples: string[];
         };
         CompanyAccessView: {
             /** Format: uuid */
@@ -9877,15 +9894,15 @@ export interface components {
             costPerKg: number | null;
         };
         CrossCheck: {
-            code?: string;
+            code: string;
             /** @enum {string} */
-            status?: "MATCH" | "MISMATCH" | "INVALID" | "NOT_FOUND" | "INFO";
-            field?: string;
-            documentValue?: string;
-            tmsValue?: string;
+            status: "MATCH" | "MISMATCH" | "INVALID" | "NOT_FOUND" | "INFO";
+            field: string;
+            documentValue: string | null;
+            tmsValue: string | null;
             /** Format: uuid */
-            referenceId?: string;
-            problem?: boolean;
+            referenceId: string | null;
+            problem: boolean;
         };
         CustomerNotificationViewsContactRequest: {
             phone?: string;
@@ -10016,166 +10033,166 @@ export interface components {
             skipped: number;
         };
         DelayRiskCalibrationBucket: {
-            label?: string;
+            label: string;
             /** Format: double */
-            from?: number;
+            from: number;
             /** Format: double */
-            to?: number;
+            to: number;
             /** Format: int32 */
-            stops?: number;
+            stops: number;
             /** Format: double */
-            meanPredicted?: number;
+            meanPredicted: number | null;
             /** Format: double */
-            actualRate?: number;
+            actualRate: number | null;
         };
         DelayRiskCalibrationSummary: {
             /** Format: int32 */
-            stops?: number;
+            stops: number;
             /** Format: int32 */
-            late?: number;
+            late: number;
             /** Format: double */
-            brierScore?: number;
+            brierScore: number | null;
             /** Format: double */
-            baseRateBrier?: number;
-            bands?: components["schemas"]["DelayRiskCalibrationBucket"][];
-            bins?: components["schemas"]["DelayRiskCalibrationBucket"][];
+            baseRateBrier: number | null;
+            bands: components["schemas"]["DelayRiskCalibrationBucket"][];
+            bins: components["schemas"]["DelayRiskCalibrationBucket"][];
         };
         DelayRiskPredictorFactor: {
             /** @enum {string} */
-            code?: "CARRIER" | "CARRIER_ZONE" | "DESTINATION" | "ROUTE" | "VEHICLE_TYPE" | "WEEKDAY" | "HOUR_BUCKET" | "PLAN_SLACK" | "RUNNING_DELAY" | "OPEN_INCIDENTS" | "LEG_SLOWNESS";
-            value?: string;
-            label?: string;
-            secondaryLabel?: string;
+            code: "CARRIER" | "CARRIER_ZONE" | "DESTINATION" | "ROUTE" | "VEHICLE_TYPE" | "WEEKDAY" | "HOUR_BUCKET" | "PLAN_SLACK" | "RUNNING_DELAY" | "OPEN_INCIDENTS" | "LEG_SLOWNESS";
+            value: string | null;
+            label: string | null;
+            secondaryLabel: string | null;
             /** Format: double */
-            lateRate?: number;
+            lateRate: number | null;
             /** Format: int32 */
-            sampleSize?: number;
+            sampleSize: number | null;
             /** Format: double */
-            weight?: number;
+            weight: number;
             /** Format: int64 */
-            minutes?: number;
+            minutes: number | null;
             /** Format: double */
-            ratio?: number;
+            ratio: number | null;
         };
         DelayRiskViewsBacktestView: {
             /** Format: date */
-            from?: string;
+            from: string;
             /** Format: date */
-            to?: string;
+            to: string;
             /** Format: date */
-            trainFrom?: string;
+            trainFrom: string;
             /** Format: date */
-            trainTo?: string;
+            trainTo: string;
             /** Format: int32 */
-            trainSampleSize?: number;
+            trainSampleSize: number;
             /** @enum {string} */
-            provenance?: "HISTORY" | "RULE";
-            calibration?: components["schemas"]["DelayRiskCalibrationSummary"];
+            provenance: "HISTORY" | "RULE";
+            calibration: components["schemas"]["DelayRiskCalibrationSummary"];
         };
         DelayRiskViewsFitView: {
             /** Format: date-time */
-            fittedAt?: string;
+            fittedAt: string;
             /** Format: date */
-            windowFrom?: string;
+            windowFrom: string;
             /** Format: date */
-            windowTo?: string;
+            windowTo: string;
             /** Format: int32 */
-            sampleSize?: number;
+            sampleSize: number;
             /** Format: int32 */
-            lateCount?: number;
+            lateCount: number;
             /** Format: double */
-            baseRate?: number;
+            baseRate: number | null;
             /** Format: double */
-            lambda?: number;
+            lambda: number;
             /** Format: double */
-            offset?: number;
+            offset: number;
             /** Format: int32 */
-            destinationsMeasured?: number;
+            destinationsMeasured: number;
             /** @enum {string} */
-            provenance?: "HISTORY" | "RULE";
+            provenance: "HISTORY" | "RULE";
             /** Format: int32 */
-            minSamples?: number;
+            minSamples: number;
         };
         DelayRiskViewsModelInfo: {
             /** @enum {string} */
-            provenance?: "HISTORY" | "RULE";
+            provenance: "HISTORY" | "RULE";
             /** Format: int32 */
-            sampleSize?: number;
+            sampleSize: number;
             /** Format: int32 */
-            lateCount?: number;
+            lateCount: number;
             /** Format: double */
-            baseRate?: number;
+            baseRate: number | null;
             /** Format: date-time */
-            fittedAt?: string;
+            fittedAt: string | null;
             /** Format: date */
-            windowFrom?: string;
+            windowFrom: string | null;
             /** Format: date */
-            windowTo?: string;
+            windowTo: string | null;
             /** Format: int32 */
-            minSamples?: number;
+            minSamples: number;
         };
         DelayRiskViewsStopRisk: {
             /** Format: uuid */
-            stopId?: string;
+            stopId: string;
             /** Format: int32 */
-            sequence?: number;
+            sequence: number;
             /** Format: uuid */
-            destinationId?: string;
-            destinationCode?: string;
-            destinationName?: string;
-            executionStatus?: string;
-            windowStart?: string;
-            windowEnd?: string;
+            destinationId: string | null;
+            destinationCode: string | null;
+            destinationName: string | null;
+            executionStatus: string;
+            windowStart: string | null;
+            windowEnd: string | null;
             /** Format: date-time */
-            plannedEtaAt?: string;
+            plannedEtaAt: string | null;
             /** Format: date-time */
-            projectedArrivalAt?: string;
+            projectedArrivalAt: string | null;
             /** Format: double */
-            probability?: number;
-            /** @enum {string} */
-            band?: "LOW" | "MEDIUM" | "HIGH";
+            probability: number | null;
+            /** @enum {string|null} */
+            band: "LOW" | "MEDIUM" | "HIGH" | null;
             /** Format: int64 */
-            expectedDelayMinutes?: number;
-            /** @enum {string} */
-            provenance?: "HISTORY" | "RULE";
+            expectedDelayMinutes: number | null;
+            /** @enum {string|null} */
+            provenance: "HISTORY" | "RULE" | null;
             /** Format: int32 */
-            sampleSize?: number;
-            factors?: components["schemas"]["DelayRiskPredictorFactor"][];
+            sampleSize: number | null;
+            factors: components["schemas"]["DelayRiskPredictorFactor"][];
         };
         DelayRiskViewsTripRisk: {
             /** Format: uuid */
-            tripId?: string;
-            shipmentNumber?: string;
-            tripStatus?: string;
-            carrierName?: string;
+            tripId: string;
+            shipmentNumber: string;
+            tripStatus: string;
+            carrierName: string | null;
             /** Format: double */
-            probability?: number;
-            /** @enum {string} */
-            band?: "LOW" | "MEDIUM" | "HIGH";
+            probability: number | null;
+            /** @enum {string|null} */
+            band: "LOW" | "MEDIUM" | "HIGH" | null;
             /** Format: int64 */
-            expectedDelayMinutes?: number;
-            /** @enum {string} */
-            provenance?: "HISTORY" | "RULE";
+            expectedDelayMinutes: number | null;
+            /** @enum {string|null} */
+            provenance: "HISTORY" | "RULE" | null;
             /** Format: int32 */
-            sampleSize?: number;
+            sampleSize: number | null;
             /** Format: uuid */
-            worstStopId?: string;
+            worstStopId: string | null;
             /** Format: int32 */
-            worstStopSequence?: number;
-            worstStopName?: string;
-            factors?: components["schemas"]["DelayRiskPredictorFactor"][];
+            worstStopSequence: number | null;
+            worstStopName: string | null;
+            factors: components["schemas"]["DelayRiskPredictorFactor"][];
             /** Format: int64 */
-            runningDelayMinutes?: number;
-            liveEstimate?: boolean;
-            stops?: components["schemas"]["DelayRiskViewsStopRisk"][];
+            runningDelayMinutes: number | null;
+            liveEstimate: boolean;
+            stops: components["schemas"]["DelayRiskViewsStopRisk"][];
         };
         DelayRiskViewsTripsView: {
             /** Format: date */
-            date?: string;
+            date: string;
             /** Format: date-time */
-            generatedAt?: string;
-            model?: components["schemas"]["DelayRiskViewsModelInfo"];
-            trips?: components["schemas"]["DelayRiskViewsTripRisk"][];
+            generatedAt: string;
+            model: components["schemas"]["DelayRiskViewsModelInfo"];
+            trips: components["schemas"]["DelayRiskViewsTripRisk"][];
         };
         DeliveryEvidenceView: {
             /** Format: uuid */
@@ -10249,29 +10266,30 @@ export interface components {
         };
         DiscrepancyExplanationView: {
             /** Format: uuid */
-            discrepancyId?: string;
+            discrepancyId: string;
             /** Format: uuid */
-            invoiceId?: string;
+            invoiceId: string;
             /** @enum {string} */
-            type?: "TOTAL_AMOUNT" | "LINE_AMOUNT" | "UNMATCHED_TRIP" | "DUPLICATE_INVOICE" | "CURRENCY_MISMATCH" | "MISSING_EXPECTED_COST" | "PENALTY";
-            expectedAmount?: number;
-            invoicedAmount?: number;
-            differenceAmount?: number;
-            currency?: string;
+            type: "TOTAL_AMOUNT" | "LINE_AMOUNT" | "UNMATCHED_TRIP" | "DUPLICATE_INVOICE" | "CURRENCY_MISMATCH" | "MISSING_EXPECTED_COST" | "PENALTY";
+            expectedAmount: number | null;
+            invoicedAmount: number | null;
+            differenceAmount: number | null;
+            currency: string;
             /** @enum {string} */
-            baselineRecommendation?: "APPROVE" | "REJECT" | "REQUEST_CREDIT_NOTE" | "INVESTIGATE";
-            baselineReason?: string;
+            baselineRecommendation: "APPROVE" | "REJECT" | "REQUEST_CREDIT_NOTE" | "INVESTIGATE";
+            baselineReason: string;
             /** @enum {string} */
-            aiStatus?: "GENERATED" | "INSTALLATION_DISABLED" | "NOT_CONFIGURED" | "FEATURE_DISABLED" | "COMPANY_DISABLED" | "BUDGET_EXHAUSTED" | "REFUSED" | "TRUNCATED" | "FAILED" | "NOTHING_TO_NARRATE";
-            aiModel?: string;
-            aiCached?: boolean;
-            summary?: string;
-            likelyCauses?: string[];
-            /** @enum {string} */
-            recommendation?: "APPROVE" | "REJECT" | "REQUEST_CREDIT_NOTE" | "INVESTIGATE";
-            confidence?: string;
+            aiStatus: "GENERATED" | "INSTALLATION_DISABLED" | "NOT_CONFIGURED" | "FEATURE_DISABLED" | "COMPANY_DISABLED" | "BUDGET_EXHAUSTED" | "REFUSED" | "TRUNCATED" | "FAILED" | "NOTHING_TO_NARRATE";
+            aiModel: string | null;
+            aiCached: boolean;
+            summary: string | null;
+            likelyCauses: string[];
+            /** @enum {string|null} */
+            recommendation: "APPROVE" | "REJECT" | "REQUEST_CREDIT_NOTE" | "INVESTIGATE" | null;
+            /** @enum {string|null} */
+            confidence: "HIGH" | "MEDIUM" | "LOW" | null;
             /** Format: date-time */
-            generatedAt?: string;
+            generatedAt: string;
         };
         DispatchConfirmationResponseV1: {
             /** Format: uuid */
@@ -10410,42 +10428,43 @@ export interface components {
         };
         DocumentExtractionView: {
             /** @enum {string} */
-            documentType?: "INVOICE" | "REMISSION_GUIDE" | "SIGNED_CARGO";
+            documentType: "INVOICE" | "REMISSION_GUIDE" | "SIGNED_CARGO";
             /** @enum {string} */
-            aiStatus?: "GENERATED" | "INSTALLATION_DISABLED" | "NOT_CONFIGURED" | "FEATURE_DISABLED" | "COMPANY_DISABLED" | "BUDGET_EXHAUSTED" | "REFUSED" | "TRUNCATED" | "FAILED" | "NOTHING_TO_NARRATE";
-            aiModel?: string;
-            aiCached?: boolean;
-            fields?: {
+            aiStatus: "GENERATED" | "INSTALLATION_DISABLED" | "NOT_CONFIGURED" | "FEATURE_DISABLED" | "COMPANY_DISABLED" | "BUDGET_EXHAUSTED" | "REFUSED" | "TRUNCATED" | "FAILED" | "NOTHING_TO_NARRATE";
+            aiModel: string | null;
+            aiCached: boolean;
+            fields: {
                 [key: string]: components["schemas"]["DocumentExtractionViewFieldView"];
             };
-            lines?: components["schemas"]["DocumentExtractionViewLineView"][];
-            warnings?: components["schemas"]["DocumentExtractionViewWarning"][];
-            crossChecks?: components["schemas"]["CrossCheck"][];
-            notes?: string[];
+            lines: components["schemas"]["DocumentExtractionViewLineView"][];
+            warnings: components["schemas"]["DocumentExtractionViewWarning"][];
+            crossChecks: components["schemas"]["CrossCheck"][];
+            notes: string[];
             /** Format: uuid */
-            suggestedCarrierId?: string;
-            suggestedCarrierName?: string;
+            suggestedCarrierId: string | null;
+            suggestedCarrierName: string | null;
             /** Format: date-time */
-            generatedAt?: string;
+            generatedAt: string;
         };
         DocumentExtractionViewFieldView: {
-            value?: string;
+            value: string;
             /** Format: double */
-            confidence?: number;
+            confidence: number;
         };
         DocumentExtractionViewLineView: {
-            description?: string;
-            shipmentReference?: string;
+            description: string | null;
+            shipmentReference: string | null;
             /** Format: uuid */
-            tripId?: string;
-            shipmentNumber?: string;
-            quantity?: number;
-            unitAmount?: number;
-            lineAmount?: number;
+            tripId: string | null;
+            shipmentNumber: string | null;
+            quantity: number | null;
+            unitAmount: number | null;
+            lineAmount: number | null;
         };
         DocumentExtractionViewWarning: {
-            code?: string;
-            field?: string;
+            /** @enum {string} */
+            code: "LOW_CONFIDENCE" | "UNREADABLE_VALUE" | "NOT_EXPECTED_DOCUMENT";
+            field: string | null;
         };
         DocumentReturnRequest: {
             remark?: string;
@@ -11032,14 +11051,14 @@ export interface components {
             findings: components["schemas"]["ExecutionReviewViewsFinding"][];
         };
         FindingItem: {
-            reference?: string;
-            kind?: string;
+            reference: string | null;
+            kind: string | null;
             /** Format: int64 */
-            metric?: number;
-            amount?: number;
-            currency?: string;
-            link?: string;
-            factors?: string[];
+            metric: number | null;
+            amount: number | null;
+            currency: string | null;
+            link: string;
+            factors: string[];
         };
         FiscalSettingsRequest: {
             fiscalCountry?: string;
@@ -12741,27 +12760,27 @@ export interface components {
         };
         LocationResourceView: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** Format: uuid */
-            locationId?: string;
-            code?: string;
-            name?: string;
+            locationId: string;
+            code: string;
+            name: string;
             /** @enum {string} */
-            resourceType?: "DOCK" | "DOOR" | "BAY" | "YARD";
+            resourceType: "DOCK" | "DOOR" | "BAY" | "YARD";
             /** Format: int32 */
-            defaultSlotMinutes?: number;
-            active?: boolean;
-            openingHours?: components["schemas"]["LocationResourceViewDayHoursView"][];
+            defaultSlotMinutes: number;
+            active: boolean;
+            openingHours: components["schemas"]["LocationResourceViewDayHoursView"][];
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: date-time */
-            updatedAt?: string;
+            updatedAt: string;
         };
         LocationResourceViewDayHoursView: {
             /** @enum {string} */
-            day?: "MONDAY" | "TUESDAY" | "WEDNESDAY" | "THURSDAY" | "FRIDAY" | "SATURDAY" | "SUNDAY";
-            opensAt?: string;
-            closesAt?: string;
+            day: "MONDAY" | "TUESDAY" | "WEDNESDAY" | "THURSDAY" | "FRIDAY" | "SATURDAY" | "SUNDAY";
+            opensAt: string;
+            closesAt: string;
         };
         LocationUpsertRequest: {
             code: string;
@@ -12955,34 +12974,35 @@ export interface components {
             items?: components["schemas"]["LogisticsDocumentV1Item"][];
         };
         MappingIssue: {
-            field?: string;
-            column?: string;
-            severity?: string;
-            code?: string;
-            message?: string;
+            field: string | null;
+            column: string | null;
+            /** @enum {string} */
+            severity: "ERROR" | "WARNING" | "INFO";
+            code: string;
+            message: string;
         };
         MasterMatch: {
             /** @enum {string} */
-            status?: "RESOLVED" | "AMBIGUOUS" | "UNKNOWN";
-            query?: string;
-            /** @enum {string} */
-            matchedBy?: "CODE" | "NAME" | "ONLY_ONE";
+            status: "RESOLVED" | "AMBIGUOUS" | "UNKNOWN";
+            query: string;
+            /** @enum {string|null} */
+            matchedBy: "CODE" | "NAME" | "ONLY_ONE" | null;
             /** Format: uuid */
-            id?: string;
-            code?: string;
-            name?: string;
+            id: string | null;
+            code: string | null;
+            name: string | null;
             /** Format: double */
-            score?: number;
-            candidates?: components["schemas"]["MasterMatchCandidate"][];
-            resolved?: boolean;
+            score: number;
+            candidates: components["schemas"]["MasterMatchCandidate"][];
+            resolved: boolean;
         };
         MasterMatchCandidate: {
             /** Format: uuid */
-            id?: string;
-            code?: string;
-            name?: string;
+            id: string | null;
+            code: string;
+            name: string | null;
             /** Format: double */
-            score?: number;
+            score: number;
         };
         MaterialProfileBatchResultV1: {
             /** Format: int32 */
@@ -13420,43 +13440,44 @@ export interface components {
         };
         OrderDraftView: {
             /** Format: int32 */
-            index?: number;
-            origin?: components["schemas"]["MasterMatch"];
-            destination?: components["schemas"]["MasterMatch"];
-            customerName?: string;
-            customerReference?: string;
+            index: number;
+            origin: components["schemas"]["MasterMatch"];
+            destination: components["schemas"]["MasterMatch"];
+            customerName: string | null;
+            customerReference: string | null;
             /** Format: date */
-            serviceDate?: string;
+            serviceDate: string | null;
             /** @enum {string} */
-            priority?: "LOW" | "NORMAL" | "HIGH" | "URGENT";
-            windowStart?: string;
-            windowEnd?: string;
-            declaredWeightKg?: number;
-            declaredPallets?: number;
-            lines?: components["schemas"]["OrderDraftViewLine"][];
-            confidence?: {
-                [key: string]: string;
+            priority: "LOW" | "NORMAL" | "HIGH" | "URGENT";
+            windowStart: string | null;
+            windowEnd: string | null;
+            declaredWeightKg: number | null;
+            declaredPallets: number | null;
+            lines: components["schemas"]["OrderDraftViewLine"][];
+            confidence: {
+                [key: string]: "HIGH" | "MEDIUM" | "LOW";
             };
-            issues?: components["schemas"]["OrderDraftViewIssue"][];
-            sourceExcerpt?: string;
-            ready?: boolean;
+            issues: components["schemas"]["OrderDraftViewIssue"][];
+            sourceExcerpt: string | null;
+            ready: boolean;
         };
         OrderDraftViewIssue: {
-            field?: string;
+            field: string;
             /** @enum {string} */
-            severity?: "ERROR" | "WARNING";
-            code?: string;
-            detail?: string;
+            severity: "ERROR" | "WARNING";
+            code: string;
+            detail: string | null;
         };
         OrderDraftViewLine: {
             /** Format: int32 */
-            lineNumber?: number;
-            material?: components["schemas"]["MasterMatch"];
-            materialCode?: string;
-            materialDescription?: string;
-            quantity?: number;
-            uom?: string;
-            confidence?: string;
+            lineNumber: number;
+            material: components["schemas"]["MasterMatch"];
+            materialCode: string | null;
+            materialDescription: string | null;
+            quantity: number | null;
+            uom: string | null;
+            /** @enum {string} */
+            confidence: "HIGH" | "MEDIUM" | "LOW";
         };
         OrderFilter: {
             orderNumber?: string;
@@ -13566,17 +13587,17 @@ export interface components {
         };
         OrderIntakeView: {
             /** @enum {string} */
-            aiStatus?: "GENERATED" | "INSTALLATION_DISABLED" | "NOT_CONFIGURED" | "FEATURE_DISABLED" | "COMPANY_DISABLED" | "BUDGET_EXHAUSTED" | "REFUSED" | "TRUNCATED" | "FAILED" | "NOTHING_TO_NARRATE";
-            aiModel?: string;
-            aiCached?: boolean;
+            aiStatus: "GENERATED" | "INSTALLATION_DISABLED" | "NOT_CONFIGURED" | "FEATURE_DISABLED" | "COMPANY_DISABLED" | "BUDGET_EXHAUSTED" | "REFUSED" | "TRUNCATED" | "FAILED" | "NOTHING_TO_NARRATE";
+            aiModel: string | null;
+            aiCached: boolean;
             /** @enum {string} */
-            source?: "EMAIL" | "WHATSAPP" | "SPREADSHEET" | "TEXT";
-            drafts?: components["schemas"]["OrderDraftView"][];
-            warnings?: string[];
+            source: "EMAIL" | "WHATSAPP" | "SPREADSHEET" | "TEXT";
+            drafts: components["schemas"]["OrderDraftView"][];
+            warnings: string[];
             /** Format: int32 */
-            readyCount?: number;
+            readyCount: number;
             /** Format: date-time */
-            generatedAt?: string;
+            generatedAt: string;
         };
         OrderRedeliveryServiceCashBalance: {
             currency: string;
@@ -15160,34 +15181,37 @@ export interface components {
         };
         PreviewRow: {
             /** Format: int32 */
-            rowNumber?: number;
-            status?: string;
-            values?: {
+            rowNumber: number;
+            /** @enum {string} */
+            status: "VALID" | "WARNING" | "ERROR" | "DUPLICATE";
+            values: {
                 [key: string]: string;
             };
-            issues?: components["schemas"]["RowIssue"][];
-            duplicate?: components["schemas"]["PreviewRowDuplicate"];
-            geocode?: components["schemas"]["PreviewRowGeocode"];
+            issues: components["schemas"]["RowIssue"][];
+            duplicate: components["schemas"]["PreviewRowDuplicate"] | null;
+            geocode: components["schemas"]["PreviewRowGeocode"] | null;
         };
         PreviewRowDuplicate: {
-            kind?: string;
-            existingCode?: string;
-            existingName?: string;
+            /** @enum {string} */
+            kind: "CODE" | "NAME_ADDRESS" | "DOCUMENT" | "PLATE" | "IN_FILE";
+            existingCode: string;
+            existingName: string | null;
         };
         PreviewRowGeocode: {
-            plan?: string;
-            query?: string;
+            /** @enum {string} */
+            plan: "HAS_COORDINATES" | "WILL_GEOCODE" | "NO_ADDRESS" | "GEOCODER_OFF";
+            query: string | null;
         };
         ProactiveAiAlertServiceScanResult: {
-            enabled?: boolean;
+            enabled: boolean;
             /** Format: int32 */
-            delayRisks?: number;
+            delayRisks: number;
             /** Format: int32 */
-            criticalFindings?: number;
+            criticalFindings: number;
             /** Format: int32 */
-            raised?: number;
+            raised: number;
             /** Format: date-time */
-            scannedAt?: string;
+            scannedAt: string;
         };
         ProblemClassificationRequest: {
             /** @enum {string} */
@@ -15198,17 +15222,19 @@ export interface components {
         };
         ProblemClassificationView: {
             /** @enum {string} */
-            aiStatus?: "GENERATED" | "INSTALLATION_DISABLED" | "NOT_CONFIGURED" | "FEATURE_DISABLED" | "COMPANY_DISABLED" | "BUDGET_EXHAUSTED" | "REFUSED" | "TRUNCATED" | "FAILED" | "NOTHING_TO_NARRATE";
-            aiModel?: string;
+            aiStatus: "GENERATED" | "INSTALLATION_DISABLED" | "NOT_CONFIGURED" | "FEATURE_DISABLED" | "COMPANY_DISABLED" | "BUDGET_EXHAUSTED" | "REFUSED" | "TRUNCATED" | "FAILED" | "NOTHING_TO_NARRATE";
+            aiModel: string | null;
             /** @enum {string} */
-            context?: "INCIDENT" | "STOP_FAILURE" | "DELIVERY";
-            category?: string;
-            description?: string;
-            urgency?: string;
-            confidence?: string;
-            allowed?: string[];
+            context: "INCIDENT" | "STOP_FAILURE" | "DELIVERY";
+            category: string | null;
+            description: string | null;
+            /** @enum {string|null} */
+            urgency: "HIGH" | "MEDIUM" | "LOW" | null;
+            /** @enum {string|null} */
+            confidence: "HIGH" | "MEDIUM" | "LOW" | null;
+            allowed: string[];
             /** Format: date-time */
-            generatedAt?: string;
+            generatedAt: string;
         };
         ProposalPricing: {
             totalCost: number | null;
@@ -15455,14 +15481,14 @@ export interface components {
         };
         ResourceBlockView: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** Format: uuid */
-            resourceId?: string;
+            resourceId: string;
             /** Format: date-time */
-            startsAt?: string;
+            startsAt: string;
             /** Format: date-time */
-            endsAt?: string;
-            reason?: string;
+            endsAt: string;
+            reason: string;
         };
         ResourceCalendarRequest: {
             days: components["schemas"]["ResourceCalendarRequestDayHours"][];
@@ -15600,10 +15626,11 @@ export interface components {
             updatedAt: string;
         };
         RowIssue: {
-            field?: string;
-            severity?: string;
-            code?: string;
-            message?: string;
+            field: string | null;
+            /** @enum {string} */
+            severity: "ERROR" | "WARNING" | "INFO";
+            code: string;
+            message: string | null;
         };
         SchedulingFilter: {
             /** Format: uuid */
@@ -16024,79 +16051,80 @@ export interface components {
         };
         SmartImportAnalysis: {
             /** @enum {string} */
-            target?: "LOCATIONS" | "CUSTOMERS" | "VEHICLES" | "DRIVERS" | "ORDERS";
+            target: "LOCATIONS" | "CUSTOMERS" | "VEHICLES" | "DRIVERS" | "ORDERS";
             /** @enum {string} */
-            preset?: "AUTO" | "DRIVIN";
-            fileName?: string;
-            fileHash?: string;
+            preset: "AUTO" | "DRIVIN";
+            fileName: string;
+            fileHash: string;
             /** Format: int32 */
-            rowCount?: number;
-            headers?: string[];
-            columns?: components["schemas"]["ColumnProfile"][];
-            examples?: {
+            rowCount: number;
+            headers: string[];
+            columns: components["schemas"]["ColumnProfile"][];
+            examples: {
                 [key: string]: string[];
             };
-            fields?: components["schemas"]["TargetField"][];
-            mapping?: components["schemas"]["ColumnMapping"][];
-            mappingIssues?: components["schemas"]["MappingIssue"][];
-            unusedColumns?: string[];
-            mappingBlocking?: boolean;
+            fields: components["schemas"]["TargetField"][];
+            mapping: components["schemas"]["ColumnMapping"][];
+            mappingIssues: components["schemas"]["MappingIssue"][];
+            unusedColumns: string[];
+            mappingBlocking: boolean;
             /** @enum {string} */
-            mappingSource?: "AI" | "PRESET" | "MANUAL";
-            aiStatus?: string;
-            aiModel?: string;
-            aiNotes?: string[];
-            summary?: components["schemas"]["SmartImportAnalysisSummary"];
-            geocoding?: components["schemas"]["SmartImportAnalysisGeocoding"];
-            duplicateCheckComplete?: boolean;
-            rows?: components["schemas"]["PreviewRow"][];
+            mappingSource: "AI" | "PRESET" | "MANUAL";
+            aiStatus: string;
+            aiModel: string | null;
+            aiNotes: string[];
+            summary: components["schemas"]["SmartImportAnalysisSummary"];
+            geocoding: components["schemas"]["SmartImportAnalysisGeocoding"] | null;
+            duplicateCheckComplete: boolean;
+            rows: components["schemas"]["PreviewRow"][];
         };
         SmartImportAnalysisGeocoding: {
-            provider?: string;
-            available?: boolean;
+            provider: string;
+            available: boolean;
             /** Format: int32 */
-            withCoordinates?: number;
+            withCoordinates: number;
             /** Format: int32 */
-            toGeocode?: number;
+            toGeocode: number;
             /** Format: int32 */
-            withoutAddress?: number;
+            withoutAddress: number;
         };
         SmartImportAnalysisSummary: {
             /** Format: int32 */
-            total?: number;
+            total: number;
             /** Format: int32 */
-            valid?: number;
+            valid: number;
             /** Format: int32 */
-            warnings?: number;
+            warnings: number;
             /** Format: int32 */
-            errors?: number;
+            errors: number;
             /** Format: int32 */
-            duplicates?: number;
+            duplicates: number;
         };
         SmartImportCommitReport: {
             /** @enum {string} */
-            target?: "LOCATIONS" | "CUSTOMERS" | "VEHICLES" | "DRIVERS" | "ORDERS";
+            target: "LOCATIONS" | "CUSTOMERS" | "VEHICLES" | "DRIVERS" | "ORDERS";
             /** Format: int32 */
-            received?: number;
+            received: number;
             /** Format: int32 */
-            created?: number;
+            created: number;
             /** Format: int32 */
-            skipped?: number;
+            skipped: number;
             /** Format: int32 */
-            failed?: number;
+            failed: number;
             /** Format: int32 */
-            withoutCoordinates?: number;
-            rows?: components["schemas"]["SmartImportCommitReportRowResult"][];
+            withoutCoordinates: number;
+            rows: components["schemas"]["SmartImportCommitReportRowResult"][];
         };
         SmartImportCommitReportRowResult: {
             /** Format: int32 */
-            rowNumber?: number;
-            outcome?: string;
-            code?: string;
+            rowNumber: number;
+            /** @enum {string} */
+            outcome: "CREATED" | "SKIPPED_DUPLICATE" | "FAILED";
+            code: string | null;
             /** Format: uuid */
-            id?: string;
-            reference?: string;
-            issues?: components["schemas"]["RowIssue"][];
+            id: string | null;
+            reference: string | null;
+            issues: components["schemas"]["RowIssue"][];
         };
         SmartImportCommitRequest: {
             /** @enum {string} */
@@ -16235,16 +16263,17 @@ export interface components {
             timestamp?: string;
         };
         TargetField: {
-            key?: string;
+            key: string;
             /** @enum {string} */
-            kind?: "TEXT" | "CODE" | "INTEGER" | "DECIMAL" | "TIME" | "DATE" | "LATITUDE" | "LONGITUDE" | "PHONE" | "EMAIL" | "ENUM" | "ENUM_LIST";
-            required?: boolean;
+            kind: "TEXT" | "CODE" | "INTEGER" | "DECIMAL" | "TIME" | "DATE" | "LATITUDE" | "LONGITUDE" | "PHONE" | "EMAIL" | "ENUM" | "ENUM_LIST";
+            required: boolean;
             /** Format: int32 */
-            maxLength?: number;
-            unit?: string;
-            allowedValues?: string[];
-            generated?: boolean;
-            hint?: string;
+            maxLength: number;
+            /** @enum {string|null} */
+            unit: "KG" | "M3" | "MIN" | null;
+            allowedValues: string[];
+            generated: boolean;
+            hint: string;
         };
         TaxRegimeView: {
             /** @enum {string} */
@@ -22016,7 +22045,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["AiHubSettings"];
+                    "*/*": components["schemas"]["AiHubSettingsView"];
                 };
             };
         };
@@ -22043,7 +22072,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["AiHubSettings"];
+                    "*/*": components["schemas"]["AiHubSettingsView"];
                 };
             };
         };

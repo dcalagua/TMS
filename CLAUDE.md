@@ -406,11 +406,12 @@ Authoritative documents live under `docs/architecture/`:
   overwritten), arguments TMS's own resolvers supply (`CompanyScope`...) kept out of parameters and multipart bodies
   with `X-Company-Id` declared, `JsonNode` as any JSON, and opt-in `@DeclaredNullability` on response records (all
   components required; `@Nullable` ones `T | null`, since TMS serialises nulls). Migrated by slices; done:
-  every response of fleet, master data, configuration, administration, the read-only reports, orders, planning,
-  the carrier portal and settlement (intelligence, AI, the smart import and dock appointments are next); request
-  bodies stay hand-written for now. A field added to a portal trip record is also named in `AbsentInOldCopies`
-  (`portalApi.ts`): the copies kept on the phone may lack it. Generate from a clean compile: an IDE writing into
-  `target/` can hide a source `javac` refuses, and publish its record as `{}` (`noSchemaIsEmpty`).
+  every response of `src/shared/api` but `/system/info` - fleet, master data, configuration, administration, the
+  read-only reports, orders, planning, the carrier portal, settlement, intelligence and AI, the smart import and dock
+  appointments; request bodies stay hand-written for now and are next. A field added to a portal trip record is
+  also named in `AbsentInOldCopies` (`portalApi.ts`): the copies kept on the phone may lack it. Generate from a
+  clean compile: an IDE writing into `target/` can hide a source `javac` refuses, and publish its record as `{}`
+  (`noSchemaIsEmpty`).
   Guide: `docs/frontend/API_TYPES.md`.
 - `ADR-033-live-fleet-map.md` - the live fleet map (V81) lifted from "Deferred" for a prospect migrating
   from Drivin: `GET /api/v1/monitoring/live-fleet[/{tripId}]` (`monitoring.transport:read`) lists the

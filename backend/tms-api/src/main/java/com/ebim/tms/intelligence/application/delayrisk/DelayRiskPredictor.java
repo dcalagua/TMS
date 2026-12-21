@@ -4,10 +4,12 @@ import com.ebim.tms.intelligence.domain.delayrisk.DelayRiskFeature;
 import com.ebim.tms.intelligence.domain.delayrisk.DelayRiskModel;
 import com.ebim.tms.intelligence.domain.delayrisk.RiskBand;
 import com.ebim.tms.intelligence.domain.delayrisk.RiskProvenance;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Scores one stop (ADR-036). Pure and cheap - a handful of map lookups - so it runs on every read.
@@ -54,8 +56,10 @@ public final class DelayRiskPredictor {
      * @param ratio      actual / planned leg time, for LEG_SLOWNESS
      * @param secondaryLabel the carrier's name on a CARRIER_ZONE factor
      */
-    public record Factor(DelayRiskFeature code, String value, String label, String secondaryLabel, Double lateRate,
-            Integer sampleSize, double weight, Long minutes, Double ratio) {
+    @DeclaredNullability
+    public record Factor(DelayRiskFeature code, @Nullable String value, @Nullable String label,
+            @Nullable String secondaryLabel, @Nullable Double lateRate, @Nullable Integer sampleSize, double weight,
+            @Nullable Long minutes, @Nullable Double ratio) {
     }
 
     /** The answer for one stop. {@code sampleSize} is the model's (0 under RULE without a model). */

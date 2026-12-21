@@ -4,9 +4,11 @@ import com.ebim.tms.intelligence.domain.AiNarrationStatus;
 import com.ebim.tms.intelligence.domain.copilot.FindingCode;
 import com.ebim.tms.intelligence.domain.copilot.FindingItem;
 import com.ebim.tms.intelligence.domain.copilot.FindingSeverity;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The control tower copilot's answer (IA-1).
@@ -17,14 +19,15 @@ import java.util.List;
  * @param aiCached served from the narration cache (same situation, no new call)
  * @param summary the model's shift summary in Spanish, or {@code null} without AI
  */
+@DeclaredNullability
 public record BriefingView(
         LocalDate date,
         OffsetDateTime generatedAt,
         List<FindingView> findings,
         AiNarrationStatus aiStatus,
-        String aiModel,
+        @Nullable String aiModel,
         boolean aiCached,
-        String summary) {
+        @Nullable String summary) {
 
     public BriefingView {
         findings = List.copyOf(findings);
@@ -37,14 +40,15 @@ public record BriefingView(
      * @param whatToDo the model's next step, or {@code null} without AI (the screen then shows the
      *     finding's default next action)
      */
+    @DeclaredNullability
     public record FindingView(
             FindingCode code,
             FindingSeverity severity,
             long count,
             String link,
             List<FindingItem> items,
-            String whyItMatters,
-            String whatToDo) {
+            @Nullable String whyItMatters,
+            @Nullable String whatToDo) {
 
         public FindingView {
             items = List.copyOf(items);

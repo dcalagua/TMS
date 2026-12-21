@@ -107,7 +107,7 @@ export function crossCheckMessage(check: CrossCheck): string {
   const doc = check.documentValue ?? "";
   const tms = check.tmsValue ?? "";
   const ok = check.status === "MATCH";
-  const line = /^lines\[(\d+)\]$/.exec(check.field ?? "");
+  const line = /^lines\[(\d+)\]$/.exec(check.field);
   const n = line ? Number(line[1]) + 1 : 0;
   switch (check.code) {
     case "TAX_ID_CHECK_DIGIT":

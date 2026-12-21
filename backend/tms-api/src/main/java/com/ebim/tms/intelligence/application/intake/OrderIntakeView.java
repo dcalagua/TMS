@@ -1,8 +1,10 @@
 package com.ebim.tms.intelligence.application.intake;
 
 import com.ebim.tms.intelligence.domain.AiNarrationStatus;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.time.OffsetDateTime;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The answer of {@code POST /api/v1/intelligence/orders/intake}: drafts to review, never orders.
@@ -12,9 +14,10 @@ import java.util.List;
  * @param warnings what the model could not place ("la línea 7 no indica cantidad"), in Spanish
  * @param readyCount how many drafts are creatable as they stand
  */
+@DeclaredNullability
 public record OrderIntakeView(
         AiNarrationStatus aiStatus,
-        String aiModel,
+        @Nullable String aiModel,
         boolean aiCached,
         OrderIntakeSource source,
         List<OrderDraftView> drafts,

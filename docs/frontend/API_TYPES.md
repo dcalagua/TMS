@@ -2,10 +2,10 @@
 
 > **Status (2026-12-21).** Phase 1 of EBIM guideline **F-02** ("types are generated, never written by hand"),
 > decided in [ADR-049](../architecture/ADR-049-frontend-types-generated-from-openapi.md). Done: the contract
-> corrected in the backend, versioned, the generation, both CI checks and **eight slices**: all the responses of
-> fleet, master data, configuration, administration, the read-only reports, orders, planning, the carrier portal and
-> settlement.
-> Pending: the rest of the hand-written types (section 5).
+> corrected in the backend, versioned, the generation, both CI checks and **nine slices**: every response of
+> `src/shared/api` - fleet, master data, configuration, administration, the read-only reports, orders, planning, the
+> carrier portal, settlement, intelligence and AI, the smart import and dock appointments - except `/system/info`.
+> Pending: request bodies and the rest of the hand-written types (section 5).
 
 ## 1. The pipeline
 
@@ -127,6 +127,9 @@ Per record:
    `AbsentInOldCopies<Schemas['PortalStopView'], 'orders' | 'collectionTasks'>` (`portalApi.ts`) - and the compiler
    keeps asking for `?.` or `??`. **A field added to a portal trip record goes into that list**; a view that is never
    kept (invoices, «Mi caja», the route) takes the plain alias.
+9. A record's `isX()` / `getX()` method is serialised, so the contract publishes it as a field: `CrossCheck.isProblem()`
+   is `problem`, `MasterMatch.isResolved()` is `resolved`. A fixture needs it; a method that is only for Java takes
+   `@JsonIgnore` (`MappingIssue.blocking()`, `RowIssue.isError()`).
 
 ### First slice (2026-12-18)
 
@@ -259,11 +262,32 @@ The answer of `POST /portal/devices` is not marked: no screen reads it.
 Text on purpose: `type` and `status` of the incident centre (a trip's incident and a claim share the column) and
 `deliveryResult` / `exceptionType` of a claim's draft (planning's, read through a port).
 
+### Ninth slice (2026-12-21): intelligence and AI, the smart import and dock appointments
+
+86 types in 5 modules. No exported name changed. The lists of dock appointments stay as arrays typed with the
+generated union (the drawers and `appointmentStatus.test.ts` use them).
+
+| Module | Types | What really changed |
+|---|---|---|
+| `intelligenceApi` | AI settings, the copilot's briefing and findings, the discrepancy explanation, «Pregúntale al TMS», the document reader and its cross-checks, address normalisation and the AI geocode, order intake, the driver's problem assistant | the confidence and urgency a model gives were `String` (new enum `AiConfidence`; anything else still reads as `LOW`), and so was a reading's warning code (`DocumentExtractionView.WarningCode`); a finding and its items always carry a `link` and the items `factors`; a cross-check's `field` and the explanation's `currency` are never null; the explanation's `type` is the discrepancy type; a material candidate may have no `name`; `problem` (cross-check) and `resolved` (master match) were published and missing; the AI geocode's `reason` is the verdict |
+| `aiHubApi` | the hub, its capabilities, usage and switches, the insights, the value report, the hub settings, the proactive scan | **the hub settings were both the request body and the answer**: the answer is now `AiHubSettingsView` / `AiValueAssumptionsView`, the body keeps admitting gaps; `featureSwitches` is always sent; an insight's `link` is never null; a capability's kind, a metric's unit and an insight's severity were `String` (new enums `CapabilityKind`, `ValueUnit`; `FindingSeverity`) |
+| `delayRiskApi` | the trips and stops at risk, their factors, the model, the fit, the backtest and its calibration | `shipmentNumber` of a trip is never null |
+| `smartImportApi` | the analysis, its columns, mapping, issues and rows, the commit report | a mapping or row issue's severity, a row's status, a duplicate's kind, a row's geocoding plan, a commit row's outcome and a field's unit were `String` (new enums `IssueSeverity`, `RowStatus`, `PreviewRow.Duplicate.Kind`, `PreviewRow.Geocode.Plan`, `SmartImportCommitReport.Outcome`, `QuantityUnit`) |
+| `appointmentsApi` | the appointment, the dock and its hours, the blocks | nothing |
+
+Text on purpose: a capability's `code` and `reason`, an insight's `kind`, a value metric's `code` and
+`unavailableReason`, a cross-check's `code`, a finding item's `kind`, a column's `shape` (catalogues that grow, worded
+by code with a fallback); the smart import's `aiStatus` (`AiNarrationStatus` plus `NOT_REQUESTED` / `NOT_PERMITTED`);
+the driver assistant's `category` and `allowed` (the portal's own catalogues); the delay risk's `tripStatus` and
+`executionStatus` (planning's, read through a port). The copilot keeps its fallback for a finding code it does not know
+yet: a page loaded before a deploy can meet one.
+
 ## 5. Plan for the rest
 
-**Left:** about 245 exported types in 64 modules of `src/shared/api` (not all mirror a record: list parameters,
-helpers and request bodies are among them; about 95 are the views of item 8). The contract has 446 paths, 525 operations
-and 716 schemas.
+**Left:** about 160 exported types in 63 modules of `src/shared/api`, nearly all request bodies and list parameters;
+the rest are client-side helpers (`PageResponse<T>`, `ProblemDetails`, the connectivity snapshot), the extension of a
+409 (`ReleaseRefusal`) and one response, `SystemInfo` of `/system/info`. The contract has 446 paths, 525 operations and
+717 schemas.
 
 Suggested order - from the most isolated and stable to the most cross-cutting, one module per slice:
 
@@ -278,8 +302,8 @@ Suggested order - from the most isolated and stable to the most cross-cutting, o
 6. ~~**The carrier portal and the driver app**: `portalApi`, `documentDeliveriesApi`, `driverRouteApi`, the rest of
    `driverAppApi`~~ - done, seventh slice (section 4).
 7. ~~**Settlement**: invoices, payables, accruals, claims, taxes, rates~~ - done, eighth slice (section 4).
-8. **Intelligence and AI** (`intelligenceApi`, `aiHubApi`, `delayRiskApi`), the smart import (`smartImportApi`) and dock
-   appointments (`appointmentsApi`).
+8. ~~**Intelligence and AI** (`intelligenceApi`, `aiHubApi`, `delayRiskApi`), the smart import (`smartImportApi`) and
+   dock appointments (`appointmentsApi`)~~ - done, ninth slice (section 4).
 
 Later phases: request bodies (Bean Validation already marks what is required); the generic `PageResponse<T>`
-helper; a typed client over `paths`; and declaring `produces` on the 508 success responses published as `*/*`.
+helper; a typed client over `paths`; and declaring `produces` on the 507 success responses published as `*/*`.

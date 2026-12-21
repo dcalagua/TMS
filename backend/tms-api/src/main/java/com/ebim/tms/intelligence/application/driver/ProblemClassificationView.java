@@ -1,8 +1,11 @@
 package com.ebim.tms.intelligence.application.driver;
 
+import com.ebim.tms.intelligence.domain.AiConfidence;
 import com.ebim.tms.intelligence.domain.AiNarrationStatus;
+import com.ebim.tms.shared.openapi.DeclaredNullability;
 import java.time.OffsetDateTime;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A suggestion for the driver's form - never a report. The driver confirms (or changes) it and
@@ -16,14 +19,15 @@ import java.util.List;
  * @param confidence {@code LOW | MEDIUM | HIGH}
  * @param allowed the catalogue the suggestion was chosen from, for the form to check against
  */
+@DeclaredNullability
 public record ProblemClassificationView(
         AiNarrationStatus aiStatus,
-        String aiModel,
+        @Nullable String aiModel,
         ProblemContext context,
-        String category,
-        String description,
-        String urgency,
-        String confidence,
+        @Nullable String category,
+        @Nullable String description,
+        @Nullable AiConfidence urgency,
+        @Nullable AiConfidence confidence,
         List<String> allowed,
         OffsetDateTime generatedAt) {
 

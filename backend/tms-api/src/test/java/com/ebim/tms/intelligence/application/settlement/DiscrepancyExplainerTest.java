@@ -13,6 +13,7 @@ import static org.mockito.Mockito.when;
 import com.ebim.tms.intelligence.application.AiAssistant;
 import com.ebim.tms.intelligence.application.AiBudgetExhaustedException;
 import com.ebim.tms.intelligence.domain.AiAvailability;
+import com.ebim.tms.intelligence.domain.AiConfidence;
 import com.ebim.tms.intelligence.domain.AiFeatures;
 import com.ebim.tms.intelligence.domain.AiNarrationStatus;
 import com.ebim.tms.intelligence.domain.AiOutcome;
@@ -104,7 +105,7 @@ class DiscrepancyExplainerTest {
 
         assertThat(view.aiStatus()).isEqualTo(AiNarrationStatus.GENERATED);
         assertThat(view.recommendation()).isEqualTo(DiscrepancyRecommendation.REQUEST_CREDIT_NOTE);
-        assertThat(view.confidence()).isEqualTo("MEDIUM");
+        assertThat(view.confidence()).isEqualTo(AiConfidence.MEDIUM);
         assertThat(view.likelyCauses()).containsExactly("Recargo de combustible no pactado");
         assertThat(view.aiModel()).isEqualTo("claude-opus-5-5");
 
