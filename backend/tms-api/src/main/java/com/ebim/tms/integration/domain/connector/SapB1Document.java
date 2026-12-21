@@ -1,6 +1,6 @@
 package com.ebim.tms.integration.domain.connector;
 
-/** Which SAP Business One documents a connector reads (V92, {@code ck_order_connector_sapb1}). */
+/** Which SAP Business One documents a connector reads ({@code ck_order_connector_sapb1_document_value}, V100). */
 public enum SapB1Document {
     ORDERS("Orders"),
     DELIVERY_NOTES("DeliveryNotes");
